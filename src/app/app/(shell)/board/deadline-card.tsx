@@ -1,0 +1,81 @@
+"use client";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { CheckCircle2 } from "lucide-react";
+import { moveDeadlineEtapa, conferirPrazo } from "../../_actions/board";
+import { MoveButtons } from "./move-buttons";
+import { ConfirmarPrazoButton } from "./confirmar-prazo";
+import { useArrastavel } from "./dnd";
+import type { EtapaPrazo } from "./board-config";
+import type { Responsavel } from "./task-card";
+
+const TOM = { danger: "text-danger font-semibold", warn: "text-warn font-semibold", ok: "text-brand-700", muted: "text-muted" } as const;
+
+/**
+ * Cartão de prazo. Mostra meta interna e data fatal, a situação em dias úteis e quem conferiu.
+ * Sugeridos ("A confirmar") não se movem: levam à publicação para conferir a contagem e confirmar.
+ */
+export function DeadlineCard(p: {
+  id: string; title: string; processo: string | null; fatal: string | null; meta: string | null;
+  situacao: { texto: string; tom: keyof typeof TOM }; etapa: EtapaPrazo; sugerido: boolean;
+  responsavel: Responsavel; conferidoPor: string | null; conferidoTribunal: boolean; parado: number;
+  cols: { key: EtapaPrazo; label: string }[]; bloqueios: Partial<Record<EtapaPrazo, string>>; semVoltar: boolean;
+  podeConferirAgora: boolean; openHref: string; publicacaoHref: string | null;
+  /** "A confirmar": confirmar ali mesmo (quem tem prazo.confirmar). null = só o link para conferir. */
+  confirmar?: "confirmar" | "cadastrar" | null;
+}) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const dm = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().slice(0, 2).join("/") : "—");
+  const mostraMeta = !!p.meta && !!p.fatal && p.meta < p.fatal && p.etapa !== "concluido";
+  // sugeridos não se arrastam: precisam ser conferidos e confirmados na publicação
+  const arr = useArrastavel({ id: p.id, from: p.etapa, title: p.title, bloqueios: p.bloqueios, semVoltar: p.semVoltar, desligado: p.sugerido });
+
+  return (
+    <article {...arr.props} className={`card p-3 text-sm ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
+      <Link href={p.openHref} scroll={false} className={`block font-semibold hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
+        {p.title}
+      </Link>
+      <p className="mono truncate text-xs text-muted">{p.processo ?? "sem processo"}</p>
+      <p className="mt-1 text-xs">
+        {mostraMeta && <span className="text-ink-2">Meta {dm(p.meta)} · </span>}
+        <span className="text-ink-2">Fatal {dm(p.fatal)}</span>
+      </p>
+      {p.etapa !== "concluido" && <p className={`text-xs ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+        {p.conferidoPor && <span className="text-brand-700"><CheckCircle2 size={12} className="mr-0.5 inline" aria-hidden />conferido por {p.conferidoPor}</span>}
+        {p.conferidoTribunal && <span className="text-brand-700">✓ no tribunal</span>}
+        {p.parado >= 3 && p.etapa !== "concluido" && !p.sugerido && <span className="text-muted">parado há {p.parado}d</span>}
+        <span className={`ml-auto ${p.responsavel ? "text-ink-2" : "text-muted"}`} title={p.responsavel ? `Responsável: ${p.responsavel.nome}` : undefined}>
+          {p.responsavel ? p.responsavel.curto : "sem responsável"}
+        </span>
+      </div>
+      {p.sugerido ? (
+        p.confirmar ? (
+          <div className="mt-2 flex flex-wrap items-start gap-1">
+            <ConfirmarPrazoButton id={p.id} fatal={p.fatal} modo={p.confirmar} className="btn-primary px-2 py-1 text-xs">
+              {p.confirmar === "cadastrar" ? "Cadastrar e confirmar" : "Confirmar"}
+            </ConfirmarPrazoButton>
+            {p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost px-2 py-1 text-xs">Conferir antes</Link>}
+          </div>
+        ) : (
+          p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost mt-2 w-full px-2 py-1 text-xs">Conferir e confirmar</Link>
+        )
+      ) : (
+        <>
+          {p.podeConferirAgora && (
+            <div className="mt-2 flex gap-1">
+              <button type="button" className="btn-primary flex-1 px-2 py-1 text-xs" disabled={pending}
+                onClick={() => start(async () => { setErr(null); const r = await conferirPrazo(p.id, true); if (!r.ok) setErr(r.error); })}>
+                {pending ? "Registrando…" : "Conferi, está certo"}
+              </button>
+              <Link href={p.openHref} scroll={false} className="btn-ghost px-2 py-1 text-xs">Devolver</Link>
+            </div>
+          )}
+          {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}
+          <MoveButtons idBase={`d-${p.id}`} cols={p.cols} current={p.etapa} mover={(k) => moveDeadlineEtapa(p.id, k)} bloqueios={p.bloqueios} semVoltar={p.semVoltar} />
+        </>
+      )}
+    </article>
+  );
+}

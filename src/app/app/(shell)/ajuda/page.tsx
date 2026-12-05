@@ -1,0 +1,166 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { SITE, legalIdentity } from "@/lib/site";
+import { requireOffice } from "@/lib/auth";
+import { HELP_ARTICLES, HELP_CATEGORIES } from "@/lib/help-articles";
+import { PageHeader, relTime } from "@/components/app/bits";
+import { KbSearch, OpenFromHash } from "./kb-search";
+import { getNovidades } from "./novidades";
+import { STATUS_LABEL, STATUS_CLS } from "./suporte/status";
+import { SUPORTE_PRAZO_RESPOSTA, suporteWhatsapp } from "@/lib/suporte";
+import { QrCode } from "../hoje/qr";
+import { InstalarCelular } from "./instalar-dialog";
+import { Assistente } from "./assistente";
+import { MessageCircle } from "lucide-react";
+
+export const metadata: Metadata = { title: "Ajuda" };
+
+const KBD = "mono rounded border border-line bg-sunken px-1.5 text-xs";
+
+type TicketRow = { id: string; subject: string; status: string; last_message_at: string };
+
+export default async function Ajuda() {
+  const { supabase, office, user } = await requireOffice();
+  const t = await supabase.from("support_tickets").select("id, subject, status, last_message_at")
+    .eq("office_id", office.id).eq("user_id", user.id).order("last_message_at", { ascending: false }).limit(3);
+  const suporteOk = !t.error;
+  const tickets = (t.data ?? []) as TicketRow[];
+  const novidades = getNovidades(4);
+  const now = Date.now();
+  const wa = suporteWhatsapp();
+  const appUrl = `${SITE.url}/app/hoje`;
+
+  return (
+    <>
+      <OpenFromHash />
+      <PageHeader title="Ajuda" sub="Como o Advogando funciona, com a lei citada quando importa.">
+        <Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>
+      </PageHeader>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="space-y-6">
+          <KbSearch />
+          <Assistente />
+          {HELP_CATEGORIES.map((cat, ci) => {
+            const arts = HELP_ARTICLES.filter((a) => a.category === cat);
+            if (!arts.length) return null;
+            // id sem espaço nem acento (o nome da categoria tem espaços e quebraria o aria-labelledby)
+            return (
+              <section key={cat} aria-labelledby={`cat-${ci}`}>
+                <h2 id={`cat-${ci}`} className="eyebrow mb-2">{cat}</h2>
+                <div className="space-y-2">
+                  {arts.map((a) => (
+                    <details key={a.id} id={a.id} className="card scroll-mt-24 p-5">
+                      <summary className="cursor-pointer font-semibold">{a.title}<span className="block text-xs font-normal text-muted">{a.summary}</span></summary>
+                      <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                        {a.body.map((p, i) => <p key={i}>{p}</p>)}
+                      </div>
+                      {a.refs?.length ? <p className="mt-3 text-xs text-muted">Fundamento: {a.refs.join("; ")}.</p> : null}
+                      <p className="mt-3 text-xs">
+                        <a href={`#${a.id}`} className="btn-link text-xs">Link deste artigo</a>
+                        <span className="text-muted"> · </span>
+                        <Link href={`/app/ajuda/suporte?novo=1&assunto=${encodeURIComponent(`Dúvida: ${a.title}`)}`} className="btn-link text-xs">Ainda com dúvida?</Link>
+                      </p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+
+          <section id="novidades" className="scroll-mt-24" aria-labelledby="novidades-titulo">
+            <h2 id="novidades-titulo" className="eyebrow mb-2">Novidades</h2>
+            {novidades.length ? (
+              <ol className="space-y-3">
+                {novidades.map((n) => (
+                  <li key={n.slug} className="card p-5">
+                    <p className="text-xs text-muted">
+                      <time dateTime={n.date}>{n.date.split("-").reverse().join("/")}</time>
+                      {n.tags.length > 0 && <> · {n.tags.join(", ")}</>}
+                    </p>
+                    <h3 className="mt-1 font-semibold">{n.title}</h3>
+                    <div className="prose-adv mt-1 text-sm [overflow-wrap:anywhere] [&_p]:my-2 [&_p]:leading-6 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_img]:max-w-full" dangerouslySetInnerHTML={{ __html: n.html }} />
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="text-sm text-muted">Sem novidades por enquanto.</p>}
+          </section>
+        </div>
+
+        <aside className="min-w-0 space-y-4">
+          <section id="suporte" className="card scroll-mt-24 p-5" aria-labelledby="suporte-titulo">
+            <h2 id="suporte-titulo" className="font-bold">Falar com o suporte</h2>
+            <p className="mt-1 text-sm text-ink-2">Abra um chamado e acompanhe a resposta aqui. {SUPORTE_PRAZO_RESPOSTA}</p>
+            {suporteOk && tickets.length > 0 && (
+              <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
+                {tickets.map((tk) => (
+                  <li key={tk.id}>
+                    <Link href={`/app/ajuda/suporte/${tk.id}`} className="flex items-center gap-2 p-2.5 hover:bg-sunken">
+                      <span className="min-w-0 flex-1 truncate text-sm">{tk.subject}</span>
+                      <span className={`badge ${STATUS_CLS[tk.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[tk.status] ?? tk.status}</span>
+                      <span className="sr-only">, atualizado {relTime(tk.last_message_at, now)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <div className="mt-3 flex flex-wrap gap-2">
+              {suporteOk ? (
+                <>
+                  <Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>
+                  <Link href="/app/ajuda/suporte" className="btn-ghost">Meus chamados</Link>
+                </>
+              ) : (
+                <a href={`mailto:${SITE.email}`} className="btn-primary max-w-full break-all">{SITE.email}</a>
+              )}
+            </div>
+            {wa && (
+              <div className="mt-3 rounded-xl border border-line p-3">
+                <a href={wa.href} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle size={15} aria-hidden />Falar no WhatsApp</a>
+                {wa.horario && <p className="hint mt-1">Atendimento: {wa.horario}</p>}
+              </div>
+            )}
+            <p className="hint mt-2">Urgente e fora do horário? Escreva para <a href={`mailto:${SITE.email}`} className="underline">{SITE.email}</a>.</p>
+          </section>
+
+          {/* id diferente do artigo "celular" (o link /app/ajuda#celular abre o artigo) */}
+          <section id="instalar" className="card scroll-mt-24 p-5" aria-labelledby="celular-titulo">
+            <h2 id="celular-titulo" className="font-bold">Instalar no celular</h2>
+            <p className="mt-1 text-sm text-ink-2">Funciona como app, com ícone e avisos de prazo. Leia o código com a câmera e siga os passos.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              <InstalarCelular url={appUrl}
+                qr={<QrCode text={appUrl} label={`Código QR com o endereço ${appUrl}`} className="size-40 rounded-lg border border-line" />} />
+              <Link href="/app/notificacoes?aba=preferencias" className="btn-ghost mt-3">Ativar avisos</Link>
+            </div>
+          </section>
+
+          <section id="atalhos" className="card scroll-mt-24 p-5 text-sm" aria-labelledby="atalhos-titulo">
+            <h2 id="atalhos-titulo" className="font-bold">Atalhos</h2>
+            <ul className="mt-2 space-y-1.5">
+              <li><kbd className={KBD}>Ctrl K</kbd> busca processos, clientes e textos, cria itens e abre artigos.</li>
+              <li><kbd className={KBD}>N</kbd> abre o menu + Novo.</li>
+              <li><kbd className={KBD}>G</kbd> e depois uma letra leva a uma tela: <kbd className={KBD}>H</kbd> Hoje, <kbd className={KBD}>P</kbd> Publicações, <kbd className={KBD}>A</kbd> Agenda, <kbd className={KBD}>B</kbd> Board, <kbd className={KBD}>R</kbd> Processos, <kbd className={KBD}>C</kbd> Clientes, <kbd className={KBD}>F</kbd> Financeiro, <kbd className={KBD}>E</kbd> Escritório, <kbd className={KBD}>N</kbd> Avisos, <kbd className={KBD}>S</kbd> Suporte.</li>
+              <li>Na busca, <kbd className={KBD}>Shift Enter</kbd> abre a publicação na visão rápida.</li>
+              <li>Na visão rápida: <kbd className={KBD}>C</kbd> confirma o prazo, <kbd className={KBD}>L</kbd> marca a publicação como lida sem providência, <kbd className={KBD}>T</kbd> cria tarefa.</li>
+              <li><kbd className={KBD}>?</kbd> mostra a lista em qualquer tela, com os atalhos da tela em que você está.</li>
+            </ul>
+            <p className="hint">Não funcionam enquanto você digita num campo.</p>
+          </section>
+
+          <footer className="space-y-1 px-1 text-xs text-muted">
+            <p>
+              <a href="/termos" target="_blank" rel="noopener" className="underline underline-offset-2">Termos de uso</a>
+              {" · "}
+              <a href="/privacidade" target="_blank" rel="noopener" className="underline underline-offset-2">Política de privacidade</a>
+            </p>
+            <p>
+              Encarregado de dados (DPO){SITE.legal.dpoNome ? `: ${SITE.legal.dpoNome}` : ""}
+              {" · "}
+              <a href={`mailto:${SITE.legal.dpoEmail}`} className="underline underline-offset-2">{SITE.legal.dpoEmail}</a>
+            </p>
+            <p>{legalIdentity()}</p>
+          </footer>
+        </aside>
+      </div>
+    </>
+  );
+}

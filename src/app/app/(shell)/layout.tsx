@@ -1,0 +1,186 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import { requireOffice, officeHasAccess } from "@/lib/auth";
+import { SideNav, NewMenu, CommandPalette, NotificationBell, CaptureStrip, MobileNavButton, type StepsData, type NotifItem } from "@/components/app/nav";
+import { HelpMenu } from "@/components/app/help-menu";
+import { AccountMenu } from "@/components/app/account-menu";
+import { ShortcutsDialog } from "@/components/app/shortcuts-dialog";
+import { ScreenTip } from "@/components/app/screen-tip";
+import { Tour } from "@/components/app/tour";
+import { NavProgress } from "@/components/app/nav-progress";
+import { PreviewBanner } from "@/components/app/preview-banner";
+import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
+import { permsFor, type Perm } from "@/lib/permissions";
+
+export const metadata: Metadata = { title: { default: "App", template: "%s · Advogando" }, robots: { index: false, follow: false } };
+
+type Prefs = { tips?: Record<string, boolean>; passos_ocultos?: boolean; densidade?: "conforto" | "compacta"; atalhos?: boolean };
+type OabRow = { uf: string; number: string; last_sync_error?: string | null; last_synced_at?: string | null; created_at?: string | null };
+
+/** Permissão exigida por item do "+ Novo" (a tela confere de novo no servidor). */
+const NOVO_PERM: Record<string, Perm> = {
+  "/app/agenda?novo=prazo": "prazo.lancar",
+  "/app/agenda?novo=audiencia": "agenda.editar",
+  "/app/agenda?novo=compromisso": "agenda.editar",
+  "/app/board?tab=tarefas&novo=1": "tarefa.editar",
+  "/app/processos?novo=1": "processo.criar",
+  "/app/clientes?novo=1": "cliente.editar",
+  "/app/financeiro?novo=1": "fin.lancar",
+  "/app/escritorio?parte=captura": "oab.gerenciar",
+  "/app/escritorio?parte=equipe": "equipe.convidar",
+};
+
+const HORAS_ATRASO = 30;
+// Antes de pintar: tema escuro salvo (ou do sistema) e densidade compacta (as escolhas ficam no aparelho).
+// O tema saiu do layout raiz para que as páginas públicas continuem estáticas (o nonce exige headers()).
+const DENSITY_BOOT = "try{var t=localStorage.getItem('adv-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');if(localStorage.getItem('adv-density')==='compacta')document.documentElement.classList.add('dense')}catch(e){}";
+
+/** Dia da semana em Brasília (0 = domingo). */
+function diaSemanaBR(d = new Date()) {
+  const w = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", weekday: "short" }).format(d);
+  return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].indexOf(w);
+}
+
+export default async function AppShell({ children }: { children: React.ReactNode }) {
+  const ctx = await requireOffice();
+  // Nonce da CSP gerado pelo middleware (só em produção); vai no <script> inline abaixo.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  const { supabase, office, user, profile, role } = ctx;
+  const prefs: Prefs = profile?.prefs && typeof profile.prefs === "object" ? (profile.prefs as Prefs) : {};
+  const ob = ((office.onboarding as { steps?: Record<string, boolean> } | null)?.steps) ?? {};
+  const oid = office.id;
+
+  // Publicações novas sem contar as canceladas no DJEN (ativo = false); sem a coluna, conta todas.
+  const novasQ = (async () => {
+    const r = await supabase.from("publications").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "nova").eq("ativo", true);
+    if (!r.error) return r.count ?? 0;
+    const r2 = await supabase.from("publications").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "nova");
+    return r2.count ?? 0;
+  })();
+
+  // OABs ativas com o estado da captura; sem as colunas novas, só a lista.
+  const oabsQ = (async (): Promise<{ rows: OabRow[]; saude: boolean }> => {
+    const r = await supabase.from("oabs").select("uf, number, last_sync_error, last_synced_at, created_at").eq("office_id", oid).eq("active", true).limit(50);
+    if (!r.error) return { rows: (r.data ?? []) as OabRow[], saude: true };
+    const r2 = await supabase.from("oabs").select("uf, number").eq("office_id", oid).eq("active", true).limit(50);
+    return { rows: (r2.data ?? []) as OabRow[], saude: false };
+  })();
+
+  // Chamados do suporte com resposta ainda não vista (some ao abrir o chamado).
+  // Sem a coluna user_unread, conta os "respondido"; sem a tabela, zero.
+  const suporteQ = (async () => {
+    const base = () => supabase.from("support_tickets").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("user_id", user.id);
+    const r = await base().eq("user_unread", true);
+    if (!r.error) return r.count ?? 0;
+    const r2 = await base().eq("status", "respondido");
+    return r2.error ? 0 : r2.count ?? 0;
+  })();
+
+  // Outros escritórios da pessoa (para "Trocar escritório" no menu da conta).
+  const officesQ = (async () => {
+    const r = await supabase.from("office_members").select("office_id, offices(name)").eq("user_id", user.id).limit(20);
+    if (r.error) return [] as { id: string; name: string }[];
+    return ((r.data ?? []) as unknown as { office_id: string; offices: { name: string } | { name: string }[] | null }[])
+      .map((m) => ({ id: m.office_id, name: (Array.isArray(m.offices) ? m.offices[0]?.name : m.offices?.name) ?? "Escritório" }));
+  })();
+
+  // Financeiro visível? Sócio sempre; os demais precisam de office_members.can_finance e de "fin.ver" (mesma regra de finContext).
+  const finQ = podeVerFinanceiro(ctx).catch(() => true);
+  const permsQ = permsFor(ctx).catch(() => new Set<Perm>());
+
+  const contar = async (p: PromiseLike<{ count: number | null; error: unknown }>) => {
+    const r = await p;
+    return r.error ? 0 : r.count ?? 0;
+  };
+
+  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procComCliente, offices, verFinanceiro, perms] = await Promise.all([
+    novasQ,
+    supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "sugerido"),
+    supabase.from("notifications").select("id, title, body, link, read_at, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(12),
+    supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null),
+    oabsQ,
+    suporteQ,
+    ob.celular ? Promise.resolve(1) : contar(supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", user.id)),
+    ob.primeiro_prazo ? Promise.resolve(1) : contar(supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).in("status", ["confirmado", "cumprido"])),
+    ob.cliente ? Promise.resolve(1) : contar(supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", oid).not("client_id", "is", null)),
+    officesQ,
+    finQ,
+    permsQ,
+  ]);
+  const escondidas = verFinanceiro ? [] : ["/app/financeiro"];
+  // "+ Novo" e Ctrl K sem o que a pessoa não pode criar. Sem permissões lidas (erro), não esconde nada.
+  const novoEscondidos = perms.size ? [...escondidas, ...Object.entries(NOVO_PERM).filter(([, p]) => !perms.has(p)).map(([h]) => h)] : escondidas;
+
+  // Primeiros passos com valor jurídico; completam-se pelo uso.
+  const items: StepsData["items"] = [
+    { key: "oab", label: "Cadastrar a OAB monitorada", hint: "As publicações do DJEN chegam por ela.", href: "/app/escritorio?parte=captura", done: !!ob.oab || oabs.rows.length > 0 },
+    { key: "celular", label: "Ativar avisos no celular", hint: "Lembretes de prazo chegam mesmo com o app fechado.", href: "/app/notificacoes?aba=preferencias", done: pushN > 0 },
+    { key: "ver_prazo", label: "Ver como um prazo foi contado", hint: "Abra uma publicação e confira “Como contamos”.", href: "/app/publicacoes", done: !!ob.ver_prazo },
+    { key: "primeiro_prazo", label: "Confirmar o primeiro prazo", hint: "Confirmado, ele vai para a Agenda e gera lembretes.", href: "/app/hoje", done: prazosConf > 0 },
+    { key: "cliente", label: "Ligar um cliente a um processo", hint: "Na ficha do processo, escolha o cliente.", href: "/app/processos", done: procComCliente > 0 },
+    { key: "ficha", label: "Abrir a ficha de um processo", hint: "Publicações, prazos e cliente num só lugar.", href: "/app/processos", done: !!ob.ficha },
+  ];
+  const steps: StepsData | null = items.every((s) => s.done) ? null : { items, hidden: !!prefs.passos_ocultos };
+
+  // Saúde da captura: falha na última busca ou atraso em dia útil.
+  const agora = Date.now();
+  const diaUtil = (() => { const w = diaSemanaBR(); return w >= 1 && w <= 5; })();
+  const falhas = oabs.saude ? oabs.rows.filter((o) => o.last_sync_error).map((o) => `${o.uf} ${o.number}`) : [];
+  const atrasadas = oabs.saude && diaUtil
+    ? oabs.rows.filter((o) => {
+        if (o.last_sync_error) return false;
+        const ref = o.last_synced_at ?? o.created_at;
+        return !!ref && (agora - new Date(ref).getTime()) / 3_600_000 > HORAS_ATRASO;
+      }).length
+    : 0;
+
+  const access = officeHasAccess(office);
+  const msLeft = office.trial_ends_at ? new Date(office.trial_ends_at).getTime() - agora : 0;
+  const daysLeft = Math.ceil(msLeft / 86_400_000);
+  const trialMsg = msLeft <= 0 ? "terminou" : msLeft < 86_400_000 ? "termina nas próximas horas" : daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`;
+  const tipsSeen = Object.entries(prefs.tips ?? {}).filter(([, v]) => v).map(([k]) => k);
+
+  return (
+    <div className="flex min-h-dvh bg-canvas">
+      <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
+      <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
+      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": sugeridos ?? 0, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        {!access && (
+          <div className="bg-danger px-4 py-2 text-center text-sm text-white">
+            Escritório em modo leitura: a captura do DJEN está pausada. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Assinar agora</Link>
+          </div>
+        )}
+        {access && office.status === "trialing" && (
+          <div className="bg-ink px-4 py-2 text-center text-sm text-sheet">
+            Teste grátis: {trialMsg}. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Escolher plano</Link>
+          </div>
+        )}
+        {office.status === "past_due" && (
+          <div className="bg-warn px-4 py-2 text-center text-sm text-ink">
+            Pagamento pendente. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Regularizar</Link> para não perder a captura.
+          </div>
+        )}
+        {access && <CaptureStrip falhas={falhas} atrasadas={atrasadas} />}
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur lg:px-8">
+          <MobileNavButton />
+          <CommandPalette hidden={novoEscondidos} />
+          <div className="ml-auto flex items-center gap-2">
+            <NotificationBell items={(notifs ?? []) as NotifItem[]} unread={naoLidas ?? 0} />
+            <HelpMenu />
+            <NewMenu hidden={novoEscondidos} />
+            <AccountMenu name={String(profile?.full_name ?? "")} email={user.email ?? ""} officeName={office.name} role={role}
+              initialDensity={prefs.densidade ?? null} officeId={office.id} offices={offices.length > 1 ? offices : []} />
+          </div>
+        </header>
+        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 outline-none lg:px-8">{children}</main>
+      </div>
+      <ShortcutsDialog enabled={prefs.atalhos !== false} hidden={escondidas} />
+      <ScreenTip seen={tipsSeen} />
+      <Tour />
+      <NavProgress />
+      {ctx.preview && <PreviewBanner name={ctx.preview.name} expiresAt={ctx.preview.expiresAt} />}
+    </div>
+  );
+}

@@ -1,0 +1,155 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { hojeBR } from "@/lib/sync";
+import { PageHeader, Empty } from "@/components/app/bits";
+import { ActionButton, NewPanel } from "@/components/app/action";
+import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
+import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
+import { ContractForm } from "@/components/app/financeiro/process-forms";
+import { TIPO_CONTRATO, brl } from "@/components/app/financeiro/money";
+import { deleteContractAction, setContractStatusAction } from "@/app/app/_actions/financeiro";
+
+export const metadata: Metadata = { title: "Contratos de honorários" };
+
+const dmy = (iso?: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().join("/") : "—");
+const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+type C = {
+  id: string; kind: string; description: string; total_cents: number | null; installments: number | null; monthly_cents: number | null;
+  first_due: string | null; due_day: number | null; end_date: string | null; success_pct: number | string | null; status: string; created_at: string;
+  clients: { id: string; name: string } | { id: string; name: string }[] | null;
+  processes: { id: string; numero_mask: string | null; numero: string } | { id: string; numero_mask: string | null; numero: string }[] | null;
+};
+
+const STATUS: Record<string, [string, string]> = {
+  ativo: ["Ativo", "border-brand/30 bg-brand-50 text-brand-700"],
+  encerrado: ["Encerrado", "border-line bg-sunken text-muted"],
+  cancelado: ["Cancelado", "border-danger/30 bg-danger-50 text-danger"],
+};
+
+export default async function Contratos({ searchParams }: { searchParams: Promise<{ status?: string; novo?: string }> }) {
+  const sp = await searchParams;
+  const ctx = await finContext();
+  if (!ctx.canFinance) return <SemAcesso />;
+  const { supabase, office } = ctx;
+  const hoje = hojeBR();
+  const status = sp.status === "encerrado" || sp.status === "cancelado" || sp.status === "todos" ? sp.status : "ativo";
+
+  let qb = supabase.from("fin_contracts")
+    .select("id, kind, description, total_cents, installments, monthly_cents, first_due, due_day, end_date, success_pct, status, created_at, clients(id, name), processes(id, numero_mask, numero)")
+    .eq("office_id", office.id);
+  if (status !== "todos") qb = qb.eq("status", status);
+  const { data, error } = await qb.order("created_at", { ascending: false }).limit(300);
+  const contratos = (data ?? []) as C[];
+
+  // Situação das parcelas por contrato (pago / em aberto / vencido)
+  const ids = contratos.map((c) => c.id);
+  const parc = new Map<string, { pago: number; aberto: number; vencido: number; n: number; pagas: number; proxima: string | null }>();
+  if (ids.length) {
+    type E = { contract_id: string; status: string; paid_cents: number; open_cents: number; due_date: string | null };
+    const lotes: string[][] = [];
+    for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100)); // URL curta para o PostgREST
+    const ents = (await Promise.all(lotes.map((lote) => fetchAllRows<E>((a, b) => supabase.from("financial_entries")
+      .select("contract_id, status, paid_cents, open_cents, due_date")
+      .eq("office_id", office.id).in("contract_id", lote).order("id").range(a, b), 10_000).catch(() => [] as E[])))).flat();
+    for (const e of ents) {
+      const p = parc.get(e.contract_id) ?? { pago: 0, aberto: 0, vencido: 0, n: 0, pagas: 0, proxima: null };
+      if (e.status === "cancelado") { parc.set(e.contract_id, p); continue; }
+      p.n++;
+      p.pago += e.paid_cents;
+      p.aberto += e.open_cents;
+      if (e.status === "pago") p.pagas++;
+      if (e.open_cents > 0 && e.due_date && e.due_date < hoje) p.vencido += e.open_cents;
+      if (e.open_cents > 0 && e.due_date && e.due_date >= hoje && (!p.proxima || e.due_date < p.proxima)) p.proxima = e.due_date;
+      parc.set(e.contract_id, p);
+    }
+  }
+
+  const valorTexto = (c: C) =>
+    c.kind === "exito" ? `${String(c.success_pct ?? "").replace(".", ",")}% do proveito`
+      : c.kind === "mensal" ? `${brl(c.monthly_cents ?? 0)}/mês${c.end_date ? ` até ${dmy(c.end_date)}` : ""}`
+        : c.kind === "parcelado" ? `${brl(c.total_cents ?? 0)} em ${c.installments}x`
+          : brl(c.total_cents ?? 0);
+
+  return (
+    <>
+      <PageHeader title="Financeiro" sub="Contratos de honorários: as parcelas entram sozinhas em A receber." />
+      <FinNav current="contratos" />
+      <div className="space-y-4">
+        {ctx.fin.lancar && <NewPanel label="Novo contrato" open={!!sp.novo}>
+          <ContractForm hoje={hoje} />
+        </NewPanel>}
+        <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filtrar contratos">
+          {([["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"], ["todos", "Todos"]] as [string, string][]).map(([k, l]) => (
+            <Link key={k} href={`/app/financeiro/contratos?status=${k}`} aria-current={status === k ? "page" : undefined}
+              className={`badge px-3 py-1 ${status === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:text-ink"}`}>{l}</Link>
+          ))}
+        </nav>
+        {error ? <Empty>Não foi possível carregar os contratos.</Empty> : contratos.length ? (
+          <ul className="space-y-3">
+            {contratos.map((c) => {
+              const cl = one(c.clients), pr = one(c.processes), p = parc.get(c.id);
+              const [stLabel, stCls] = STATUS[c.status] ?? STATUS.ativo;
+              return (
+                <li key={c.id} className="card p-4">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold">{c.description} <span className={`badge ml-1 align-middle ${stCls}`}>{stLabel}</span></p>
+                      <p className="text-xs text-muted">
+                        {TIPO_CONTRATO[c.kind] ?? c.kind} · {valorTexto(c)}
+                        {cl && <> · <Link href={`/app/clientes/${cl.id}`} className="hover:text-ink">{cl.name}</Link></>}
+                        {pr && <> · <Link href={`/app/processos/${pr.id}`} className="mono hover:text-ink">{pr.numero_mask ?? pr.numero}</Link></>}
+                      </p>
+                    </div>
+                    {c.kind !== "exito" && p && (
+                      <dl className="grid grid-cols-3 gap-x-4 text-right text-xs">
+                        <div><dt className="text-muted">Recebido</dt><dd className="mono text-sm text-brand-700">{brl(p.pago)}</dd></div>
+                        <div><dt className="text-muted">Em aberto</dt><dd className="mono text-sm">{brl(p.aberto)}</dd></div>
+                        <div><dt className="text-muted">Vencido</dt><dd className={`mono text-sm ${p.vencido ? "font-semibold text-danger" : ""}`}>{brl(p.vencido)}</dd></div>
+                      </dl>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
+                    {c.kind === "exito" ? (
+                      <span className="text-muted">O honorário é calculado ao registrar o levantamento do processo.</span>
+                    ) : p ? (
+                      <span className="text-muted">
+                        {p.pagas} de {p.n} {p.n === 1 ? "parcela paga" : "parcelas pagas"}{p.proxima ? ` · próxima ${dmy(p.proxima)}` : ""}
+                      </span>
+                    ) : <span className="text-muted">Sem parcelas geradas.</span>}
+                    <span className="ml-auto flex flex-wrap gap-1">
+                      {c.kind !== "exito" && <Link href={`/app/financeiro?tab=receber&situacao=todos&contrato=${c.id}`} className="btn-ghost px-2 py-1 text-xs">Ver parcelas</Link>}
+                      {c.kind === "exito" && pr && <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${pr.id}`} className="btn-ghost px-2 py-1 text-xs">Registrar levantamento</Link>}
+                      {ctx.fin.lancar && c.status === "ativo" && (
+                        <>
+                          {c.kind === "mensal" && (
+                            <ActionButton action={setContractStatusAction.bind(null, c.id, "encerrado")} className="btn-ghost px-2 py-1 text-xs"
+                              confirm="Encerrar o contrato? Paramos de gerar novas mensalidades; as já lançadas continuam.">Encerrar</ActionButton>
+                          )}
+                          <ActionButton action={setContractStatusAction.bind(null, c.id, "cancelado")} className="btn-ghost px-2 py-1 text-xs"
+                            confirm="Cancelar o contrato? As parcelas sem pagamento são canceladas (dá para reativar depois).">Cancelar</ActionButton>
+                        </>
+                      )}
+                      {ctx.fin.lancar && c.status !== "ativo" && (
+                        <ActionButton action={setContractStatusAction.bind(null, c.id, "ativo")} className="btn-ghost px-2 py-1 text-xs">Reativar</ActionButton>
+                      )}
+                      {ctx.fin.excluir && (!p || p.pago === 0) && (
+                        <ActionButton action={deleteContractAction.bind(null, c.id)} className="btn-ghost px-2 py-1 text-xs text-danger"
+                          confirm="Excluir o contrato e todas as parcelas? Não dá para desfazer.">Excluir</ActionButton>
+                      )}
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <Empty>
+            {status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}{" "}
+            {ctx.fin.lancar && <Link href="/app/financeiro/contratos?novo=1" className="btn-link">Criar contrato de honorários</Link>}
+          </Empty>
+        )}
+      </div>
+    </>
+  );
+}

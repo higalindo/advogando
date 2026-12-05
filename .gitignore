@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+# Segredos: qualquer .env (inclusive .env.production, .env.staging, .env.test...). Só o exemplo vai para o Git.
+.env
+.env.*
+.vercel
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+supabase/.temp
+*.local.json
+!.env.example

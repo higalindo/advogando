@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { SITE, legalIdentity } from "@/lib/site";
+import { pageMeta } from "@/lib/seo";
+
+export const metadata: Metadata = pageMeta({
+  title: "Política de privacidade",
+  description: `Como o ${SITE.name} trata dados pessoais: cadastro, conteúdo processual, chat do site, IA, pagamentos, cookies, retenção e direitos do titular (LGPD).`,
+  path: "/privacidade",
+});
+
+// ATENÇÃO: revisar com advogado antes de publicar. Controlador, CNPJ e encarregado vêm de
+// NEXT_PUBLIC_LEGAL_NAME, NEXT_PUBLIC_LEGAL_CNPJ, NEXT_PUBLIC_DPO_NAME e NEXT_PUBLIC_DPO_EMAIL.
+export default function Privacidade() {
+  const dpo = SITE.legal.dpoNome ? `${SITE.legal.dpoNome}, ` : "";
+  return (
+    <article className="prose-adv mx-auto max-w-3xl px-4 py-16">
+      <h1 className="font-display text-5xl">Política de privacidade</h1>
+      <p><em>Versão de 05/12/2026. Controlador dos dados do site e do cadastro: {legalIdentity()}. Encarregado (DPO): {dpo}<a href={`mailto:${SITE.legal.dpoEmail}`}>{SITE.legal.dpoEmail}</a>.</em></p>
+
+      <h2>Papéis</h2>
+      <p>Para os dados de cadastro, cobrança e do site, somos controladores. Para o conteúdo que o escritório guarda no app (processos, clientes, prazos e lançamentos), o escritório é o controlador e o {SITE.name} atua como operador, tratando esses dados só para prestar o serviço.</p>
+
+      <h2>Quais dados tratamos</h2>
+      <ul>
+        <li><strong>Cadastro no site (etapa 1):</strong> nome, e-mail, celular e se você é advogado. Guardamos esses dados assim que você clica em Continuar, mesmo que não conclua o cadastro, junto com a origem da visita (parâmetros de campanha, como utm) e um código irreversível (hash) do endereço IP, para prevenir fraude e abuso do teste.</li>
+        <li><strong>Cadastro no site (etapa 2):</strong> inscrição na OAB, nome do escritório, plano escolhido, aceite dos termos e, se você marcar, o consentimento para receber novidades.</li>
+        <li><strong>Primeiro acesso ao app:</strong> dados do escritório informados por você, como a cidade.</li>
+        <li><strong>Conteúdo processual:</strong> comunicações públicas do DJEN destinadas às OABs monitoradas, processos, clientes, prazos e lançamentos financeiros que o escritório cadastrar.</li>
+        <li><strong>Chat do site:</strong> as mensagens que você escreve e um identificador aleatório de visitante guardado no seu navegador (localStorage). As perguntas podem ser enviadas ao provedor de IA para gerar a resposta. Não escreva dados de clientes no chat.</li>
+        <li><strong>Notificações:</strong> se você permitir, o endereço técnico de notificação do seu navegador, para enviar avisos de publicação e de prazo.</li>
+        <li><strong>Pagamento:</strong> processado pelo Pagar.me. Não armazenamos o número do cartão.</li>
+        <li><strong>Uso:</strong> registros de acesso e ações no sistema (trilha de auditoria), exigidos pelo Marco Civil da Internet.</li>
+        <li><strong>Medição de anúncios:</strong> cookies do Google e da Meta apenas com o seu consentimento, dado no aviso de cookies.</li>
+      </ul>
+
+      <h2>Para que usamos e com qual base legal</h2>
+      <ul>
+        <li>Prestar o serviço contratado e o teste grátis (execução de contrato e procedimentos preliminares).</li>
+        <li>Prevenir fraude e uso indevido do teste (legítimo interesse).</li>
+        <li>Guardar registros de acesso (obrigação legal).</li>
+        <li>Responder no chat e ajudar no começo do uso (legítimo interesse, com opção de não usar o chat).</li>
+        <li>Enviar novidades e medir campanhas (consentimento, que você pode retirar quando quiser).</li>
+      </ul>
+
+      <h2>Inteligência artificial</h2>
+      <p>Para gerar resumos, o texto das publicações é enviado a provedores de IA por meio do OpenRouter, que podem processar os dados fora do Brasil. Não autorizamos o uso dos dados para treinar modelos. O sócio pode desligar a IA em Escritório › IA. As perguntas feitas no chat do site também podem ser processadas por IA.</p>
+
+      <h2>Com quem compartilhamos</h2>
+      <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Pagar.me), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional. Não vendemos dados.</p>
+
+      <h2>Segurança</h2>
+      <p>Isolamento por escritório no banco de dados (Row Level Security), criptografia em trânsito (TLS) e em repouso, controle de acesso por função e registro de atividades. Veja mais em <Link href="/seguranca">Segurança e LGPD</Link>.</p>
+
+      <h2>Retenção</h2>
+      <p>Dados do app: enquanto a conta estiver ativa e por pelo menos 90 dias após o encerramento, para exportação, salvo obrigação legal de guarda. Cadastros não concluídos e conversas do chat: pelo tempo necessário para atendimento e prevenção de fraude, e não mais que 12 meses. Registros de acesso: 6 meses, como exige o Marco Civil da Internet.</p>
+
+      <h2>Seus direitos</h2>
+      <p>Confirmação, acesso, correção, portabilidade, eliminação, informação sobre compartilhamento e revogação de consentimento, pelo e-mail <a href={`mailto:${SITE.legal.dpoEmail}`}>{SITE.legal.dpoEmail}</a>. O sócio do escritório também pode exportar os dados em Escritório › Exportar.</p>
+    </article>
+  );
+}

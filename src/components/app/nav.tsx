@@ -1,0 +1,655 @@
+"use client";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  Sun, Newspaper, CalendarDays, KanbanSquare, FolderOpen, Users, Wallet, Building2, LifeBuoy, Search, Plus, Menu, X, Bell,
+  Check, Circle, TriangleAlert, Hourglass, Gavel, ListTodo, UserPlus, FilePlus2, Receipt, BookOpen, Keyboard, Compass, Clock,
+  Handshake, MapPin, Files, type LucideIcon,
+} from "lucide-react";
+import { normalizeBusca } from "@/lib/doc";
+import { cnjDigits, maskCNJ } from "@/lib/cnj";
+import { searchArticles } from "@/lib/help-articles";
+import {
+  NEW_MENU_EVENT, PALETTE_EVENT, STEPS_EVENT, openShortcuts, startTour, useDismiss,
+} from "@/lib/use-hotkeys";
+import { relTime } from "@/components/app/bits";
+import { useFitDetails } from "@/components/app/fit-panel";
+import {
+  paletteSearch, markNotificationRead, markAllNotificationsRead, setStepsHidden, markStepSeen, type PaletteItem,
+} from "@/app/app/_actions/shell";
+import { processoJaCadastrado } from "@/app/app/_actions/paleta-cnj";
+
+export const NAV = [
+  { href: "/app/hoje", label: "Hoje", icon: Sun },
+  { href: "/app/publicacoes", label: "Publicações", icon: Newspaper },
+  { href: "/app/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/app/board", label: "Board", icon: KanbanSquare },
+  { href: "/app/processos", label: "Processos", icon: FolderOpen },
+  { href: "/app/clientes", label: "Clientes", icon: Users },
+  { href: "/app/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/app/escritorio", label: "Escritório", icon: Building2 },
+  { href: "/app/ajuda", label: "Ajuda", icon: LifeBuoy },
+];
+
+/** Itens do "+ Novo" (e do grupo Criar do Ctrl K). Cada um abre o formulário dentro do módulo. */
+export const NEW_ITEMS: { label: string; href: string; icon: LucideIcon; keywords: string }[] = [
+  { label: "Lançar prazo", href: "/app/agenda?novo=prazo", icon: Hourglass, keywords: "prazo manual contar dobro" },
+  { label: "Nova audiência", href: "/app/agenda?novo=audiencia", icon: Gavel, keywords: "audiencia pericia agenda" },
+  { label: "Atendimento", href: "/app/agenda?novo=atendimento", icon: Handshake, keywords: "atendimento cliente consulta reuniao agenda" },
+  { label: "Diligência", href: "/app/agenda?novo=diligencia", icon: MapPin, keywords: "diligencia forum cartorio protocolo agenda" },
+  { label: "Nova tarefa", href: "/app/board?tab=tarefas&novo=1", icon: ListTodo, keywords: "tarefa board fazer" },
+  { label: "Novo processo", href: "/app/processos?novo=1", icon: FilePlus2, keywords: "processo cnj cadastrar" },
+  { label: "Cadastrar vários processos", href: "/app/processos?lote=1", icon: Files, keywords: "processos lote lista colar varios importar cnj" },
+  { label: "Novo cliente", href: "/app/clientes?novo=1", icon: UserPlus, keywords: "cliente cadastrar cpf cnpj" },
+  { label: "Novo lançamento", href: "/app/financeiro?novo=1", icon: Receipt, keywords: "financeiro honorario receita despesa" },
+  { label: "Novo compromisso", href: "/app/agenda?novo=compromisso", icon: CalendarDays, keywords: "reuniao compromisso agenda" },
+];
+
+/** Itens do "+ Novo" que levam ao Escritório (abaixo da linha). */
+const EXTRA_NEW_ITEMS: { label: string; href: string; icon: LucideIcon }[] = [
+  { label: "OAB monitorada", href: "/app/escritorio?parte=captura", icon: Newspaper },
+  { label: "Convidar pessoa", href: "/app/escritorio?parte=equipe", icon: Users },
+];
+
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])";
+
+/** Mantém o Tab dentro do diálogo. */
+function trapTab(e: ReactKeyboardEvent, root: HTMLElement | null) {
+  if (e.key !== "Tab" || !root) return;
+  const els = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+  if (!els.length) return;
+  const first = els[0], last = els[els.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
+/** Devolve o foco ao elemento que abriu o diálogo quando ele fecha. */
+function useRestoreFocus(open: boolean) {
+  const last = useRef<Element | null>(null);
+  useEffect(() => {
+    if (open) last.current = document.activeElement;
+    else if (last.current instanceof HTMLElement) { last.current.focus(); last.current = null; }
+  }, [open]);
+}
+
+/* ======================================================================
+ * Lateral + Primeiros passos
+ * ====================================================================== */
+
+export type StepItem = { key: string; label: string; hint: string; href: string; done: boolean };
+export type StepsData = { items: StepItem[]; hidden: boolean };
+
+const fmtBadge = (n: number) => (n > 99 ? "99+" : String(n));
+
+/** Lateral: as telas principais e "Avisos" (antes só pelo sino), logo antes de Ajuda. */
+const SIDE_NAV = NAV.flatMap((n) => (n.href === "/app/ajuda" ? [{ href: "/app/notificacoes", label: "Avisos", icon: Bell }, n] : [n]));
+
+const MOBILE_NAV_EVENT = "advogando:menu-mobile";
+
+/** Botão do menu no celular (fica no cabeçalho; a gaveta é da SideNav). */
+export function MobileNavButton() {
+  return (
+    <button type="button" className="btn-ghost px-2.5 lg:hidden" aria-label="Abrir menu" aria-haspopup="dialog"
+      onClick={() => window.dispatchEvent(new Event(MOBILE_NAV_EVENT))}>
+      <Menu size={18} aria-hidden />
+    </button>
+  );
+}
+
+/** Rotas escondidas para a pessoa (ex.: "/app/financeiro" sem acesso ao financeiro). */
+const visivel = (href: string, hidden: readonly string[]) => !hidden.some((h) => href === h || href.startsWith(`${h}?`) || href.startsWith(`${h}/`));
+
+export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[] }) {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+  useEffect(() => setOpen(false), [path]);
+  useRestoreFocus(open);
+  useEffect(() => {
+    if (open) drawerRef.current?.querySelector<HTMLElement>("button, a")?.focus();
+  }, [open]);
+  useEffect(() => {
+    const show = () => setStepsOpen(true);
+    const menu = () => setOpen(true);
+    window.addEventListener(STEPS_EVENT, show);
+    window.addEventListener(MOBILE_NAV_EVENT, menu);
+    return () => { window.removeEventListener(STEPS_EVENT, show); window.removeEventListener(MOBILE_NAV_EVENT, menu); };
+  }, []);
+  useStepTracker(path, steps);
+
+  const links = (
+    <nav className="space-y-0.5" aria-label="Principal">
+      {SIDE_NAV.filter((n) => visivel(n.href, hidden)).map(({ href, label, icon: Icon }) => {
+        const active = path.startsWith(href);
+        const n = badges[href] ?? 0;
+        return (
+          <Link key={href} href={href} aria-current={active ? "page" : undefined} data-tour={`nav-${href}`}
+            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken"}`}>
+            <Icon size={17} aria-hidden />{label}
+            {n > 0 ? (
+              <span className={`ml-auto rounded-full px-1.5 text-xs ${active ? "bg-sheet/20" : "bg-brand-50 text-brand-700"}`}>
+                {fmtBadge(n)}<span className="sr-only">{n === 1 ? " pendente" : " pendentes"}</span>
+              </span>
+            ) : null}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+  const pending = steps?.items.filter((s) => !s.done).length ?? 0;
+  const card = steps && !steps.hidden && pending > 0 ? <StepsCard steps={steps} onOpen={() => setStepsOpen(true)} /> : null;
+
+  return (
+    <>
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-sheet px-3 py-5 lg:flex">
+        <Link href="/app/hoje" className="px-3 font-display text-2xl">Advogando</Link>
+        {links}
+        {card && <div className="mt-auto">{card}</div>}
+      </aside>
+      {open && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
+          onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-sheet px-3 py-5">
+            <div className="flex items-center justify-between px-3">
+              <span className="font-display text-2xl">Advogando</span>
+              <button className="btn-ghost px-2 py-1" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} /></button>
+            </div>
+            {links}
+            {card}
+          </aside>
+        </div>
+      )}
+      {stepsOpen && steps && <StepsDrawer steps={steps} onClose={() => setStepsOpen(false)} />}
+    </>
+  );
+}
+
+/** Completa "ver um prazo contado" e "abrir a ficha de um processo" quando a pessoa visita essas telas. */
+function useStepTracker(path: string, steps?: StepsData | null) {
+  const sent = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!steps) return;
+    const done = new Set(steps.items.filter((s) => s.done).map((s) => s.key));
+    const id = "[0-9a-f-]{36}";
+    let step: "ver_prazo" | "ficha" | null = null;
+    if (new RegExp(`^/app/processos/${id}$`, "i").test(path)) step = "ficha";
+    else if (new RegExp(`^/app/publicacoes/${id}$`, "i").test(path)) step = "ver_prazo";
+    if (!step || done.has(step) || sent.current.has(step)) return;
+    sent.current.add(step);
+    markStepSeen(step).catch(() => sent.current.delete(step!));
+  }, [path, steps]);
+}
+
+function StepsCard({ steps, onOpen }: { steps: StepsData; onOpen: () => void }) {
+  const total = steps.items.length;
+  const done = steps.items.filter((s) => s.done).length;
+  const next = steps.items.find((s) => !s.done);
+  return (
+    <section className="card p-3" aria-label="Primeiros passos">
+      <div className="flex items-baseline justify-between">
+        <p className="text-sm font-semibold">Primeiros passos</p>
+        <p className="text-xs text-muted">{done} de {total}</p>
+      </div>
+      <div className="mt-2 h-1.5 rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
+        <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(done / total) * 100}%` }} />
+      </div>
+      {next && <p className="mt-2 line-clamp-2 text-xs text-ink-2">Próximo: {next.label}</p>}
+      <button type="button" className="btn-link mt-1 text-xs" onClick={onOpen}>Ver os passos</button>
+    </section>
+  );
+}
+
+function StepsDrawer({ steps, onClose }: { steps: StepsData; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  const titleId = useId();
+  const total = steps.items.length;
+  const done = steps.items.filter((s) => s.done).length;
+  useRestoreFocus(true);
+  useEffect(() => { ref.current?.querySelector<HTMLElement>("button")?.focus(); }, []);
+  return (
+    <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
+      <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
+      <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
+        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto bg-sheet p-5 shadow-2xl">
+        <div className="flex items-center justify-between">
+          <h2 id={titleId} className="text-lg font-bold">Primeiros passos</h2>
+          <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
+        </div>
+        <p className="text-sm text-ink-2">{done} de {total} feitos. Os passos se completam sozinhos conforme você usa o Advogando.</p>
+        <ol className="space-y-2">
+          {steps.items.map((s, i) => (
+            <li key={s.key} className={`card flex gap-3 p-3 ${s.done ? "opacity-70" : ""}`}>
+              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${s.done ? "bg-brand text-white" : "border border-line text-muted"}`} aria-hidden>
+                {s.done ? <Check size={14} /> : i + 1}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-semibold">{s.label}<span className="sr-only">{s.done ? " (feito)" : " (a fazer)"}</span></p>
+                <p className="text-xs text-muted">{s.hint}</p>
+                {!s.done && <Link href={s.href} onClick={onClose} className="btn-link mt-1 inline-block text-xs">Fazer agora</Link>}
+              </div>
+              <span className={`badge h-fit ${s.done ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line bg-sunken text-muted"}`}>{s.done ? "Feito" : "A fazer"}</span>
+            </li>
+          ))}
+        </ol>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-ghost" onClick={() => { onClose(); startTour(); }}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
+          <button type="button" className="btn-ghost" disabled={pending}
+            onClick={() => start(async () => {
+              setErr(null);
+              const r = await setStepsHidden(!steps.hidden);
+              if (!r.ok) setErr(r.error); else onClose();
+            })}>
+            {steps.hidden ? "Mostrar na lateral" : "Ocultar da lateral"}
+          </button>
+        </div>
+        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+        <p className="hint">Dá para abrir esta lista de novo pelo menu “?” do topo.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ======================================================================
+ * Faixa de saúde da captura
+ * ====================================================================== */
+
+export function CaptureStrip({ falhas, atrasadas }: { falhas: string[]; atrasadas: number }) {
+  const path = usePathname();
+  // Hoje e Escritório já mostram o estado completo da captura.
+  if (path.startsWith("/app/hoje") || path.startsWith("/app/escritorio")) return null;
+  if (!falhas.length && !atrasadas) return null;
+  const txt = falhas.length
+    ? `A última busca no DJEN falhou para ${falhas.length === 1 ? `a OAB ${falhas[0]}` : `${falhas.length} OABs`}. Tentamos de novo na próxima rodada.`
+    : `A captura está atrasada para ${atrasadas === 1 ? "1 OAB" : `${atrasadas} OABs`}. Confira os horários da última busca.`;
+  return (
+    <div role="status" className="flex items-center justify-center gap-2 border-b border-warn/30 bg-warn-50 px-4 py-1.5 text-center text-xs text-ink">
+      <TriangleAlert size={14} className="shrink-0 text-warn" aria-hidden />
+      <span>{txt}</span>
+      <Link href="/app/escritorio?parte=captura" className="font-semibold underline underline-offset-2">Ver captura</Link>
+    </div>
+  );
+}
+
+/* ======================================================================
+ * Sino
+ * ====================================================================== */
+
+export type NotifItem = { id: string; title: string; body: string | null; link: string | null; read_at: string | null; created_at: string };
+
+export function NotificationBell({ items, unread }: { items: NotifItem[]; unread: number }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const path = usePathname();
+  useDismiss(ref, path);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFitDetails(ref, panelRef);
+  const [pending, start] = useTransition();
+  const [readLocal, setReadLocal] = useState<Set<string>>(new Set());
+  // Tempo relativo só depois de montar (evita diferença entre o HTML do servidor e o do navegador).
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => { setNow(Date.now()); }, [items]);
+  const close = () => { if (ref.current) ref.current.open = false; };
+  const count = Math.max(0, unread - items.filter((n) => !n.read_at && readLocal.has(n.id)).length);
+  return (
+    <details ref={ref} className="relative" onKeyDown={(e) => { if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); } }}>
+      <summary className="btn-ghost relative list-none px-2.5" aria-label={`Avisos${count ? ` (${count} não lidos)` : ""}`} title="Avisos">
+        <Bell size={17} aria-hidden />
+        {count > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white" aria-hidden>{fmtBadge(count)}</span>}
+      </summary>
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-lg">
+        <div className="flex items-center justify-between px-2 py-1">
+          <span className="eyebrow">Avisos</span>
+          {count > 0 && (
+            <button type="button" className="btn-link text-xs" disabled={pending}
+              onClick={() => start(async () => { const r = await markAllNotificationsRead(); if (r.ok) setReadLocal(new Set(items.map((n) => n.id))); })}>
+              Marcar todos como lidos
+            </button>
+          )}
+        </div>
+        <ul className="max-h-96 overflow-y-auto">
+          {items.map((n) => {
+            const lido = !!n.read_at || readLocal.has(n.id);
+            const onOpen = () => {
+              close();
+              if (!lido) { setReadLocal((s) => new Set(s).add(n.id)); markNotificationRead(n.id).catch(() => {}); }
+            };
+            const inner = (
+              <>
+                <span className="flex items-start gap-2">
+                  {!lido && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" aria-hidden />}
+                  <span className="min-w-0 flex-1">
+                    <span className={`block text-sm ${lido ? "" : "font-semibold"}`}>{n.title}{!lido && <span className="sr-only"> (não lido)</span>}</span>
+                    {n.body && <span className="line-clamp-2 block text-xs text-muted">{n.body}</span>}
+                  </span>
+                  {now !== null && <span className="shrink-0 text-[11px] text-muted">{relTime(n.created_at, now)}</span>}
+                </span>
+              </>
+            );
+            return (
+              <li key={n.id}>
+                {n.link && n.link.startsWith("/")
+                  ? <Link href={n.link} onClick={onOpen} className={`block rounded-lg px-2 py-2 hover:bg-sunken ${lido ? "opacity-70" : ""}`}>{inner}</Link>
+                  : <button type="button" onClick={onOpen} className={`block w-full rounded-lg px-2 py-2 text-left hover:bg-sunken ${lido ? "opacity-70" : ""}`}>{inner}</button>}
+              </li>
+            );
+          })}
+          {!items.length && <li className="px-2 py-4 text-sm text-muted">Nenhum aviso. Prazos, publicações novas e respostas do suporte aparecem aqui.</li>}
+        </ul>
+        <div className="mt-1 flex items-center justify-between border-t border-line px-2 pt-2">
+          <Link href="/app/notificacoes" onClick={close} className="btn-link text-xs">Ver todos</Link>
+          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className="btn-link text-xs">Preferências</Link>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+/* ======================================================================
+ * + Novo
+ * ====================================================================== */
+
+/** Menu "+ Novo". Abre também pela tecla N (evento NEW_MENU_EVENT). */
+export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const path = usePathname();
+  useDismiss(ref, path);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useFitDetails(ref, panelRef);
+  const close = () => { if (ref.current) ref.current.open = false; };
+  const extras = EXTRA_NEW_ITEMS.filter((n) => visivel(n.href, hidden));
+  useEffect(() => {
+    const show = () => {
+      if (!ref.current) return;
+      ref.current.open = true;
+      ref.current.querySelector<HTMLAnchorElement>("a")?.focus();
+    };
+    window.addEventListener(NEW_MENU_EVENT, show);
+    return () => window.removeEventListener(NEW_MENU_EVENT, show);
+  }, []);
+  const onKey = (e: ReactKeyboardEvent<HTMLDetailsElement>) => {
+    if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); return; }
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const items = [...(ref.current?.querySelectorAll<HTMLAnchorElement>("[data-menu-item]") ?? [])];
+    if (!items.length) return;
+    e.preventDefault();
+    const i = items.indexOf(document.activeElement as HTMLAnchorElement);
+    const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
+    items[next].focus();
+  };
+  const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-sunken focus:bg-sunken focus:outline-none";
+  return (
+    <details ref={ref} className="relative" onKeyDown={onKey}>
+      <summary className="btn-brand list-none" title="Novo (N)"><Plus size={16} aria-hidden />Novo</summary>
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-lg" role="menu" aria-label="Criar">
+        {NEW_ITEMS.filter((n) => visivel(n.href, hidden)).map(({ label, href, icon: Icon }) => (
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={15} aria-hidden />{label}</Link>
+        ))}
+        {extras.length > 0 && <div className="my-1 border-t border-line" />}
+        {extras.map(({ label, href, icon: Icon }) => (
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={15} aria-hidden />{label}</Link>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+/* ======================================================================
+ * Paleta Ctrl K
+ * ====================================================================== */
+
+type Cmd = {
+  id: string;
+  group: string;
+  label: string;
+  sub?: string;
+  type?: string;
+  href?: string;
+  run?: () => void;
+  icon?: LucideIcon;
+  keywords?: string;
+};
+
+const RECENT_KEY = "adv-recentes";
+type Recent = { type: string; label: string; sub: string; href: string };
+
+function loadRecents(): Recent[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    return Array.isArray(v) ? (v as Recent[]).filter((r) => r && typeof r.href === "string" && r.href.startsWith("/app/")).slice(0, 6) : [];
+  } catch { return []; }
+}
+function saveRecent(r: Recent) {
+  try {
+    const list = [r, ...loadRecents().filter((x) => x.href !== r.href)].slice(0, 6);
+    localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+  } catch { /* ok */ }
+}
+
+const GO_CMDS: Cmd[] = [
+  ...NAV.map((n) => ({ id: `go-${n.href}`, group: "Ir para", label: n.label, href: n.href, icon: n.icon })),
+  { id: "go-notif", group: "Ir para", label: "Avisos", href: "/app/notificacoes", icon: Bell, keywords: "notificacoes sino" },
+  { id: "go-prefs", group: "Ir para", label: "Preferências de avisos", href: "/app/notificacoes?aba=preferencias", icon: Bell, keywords: "lembrete resumo celular aparelho push" },
+  { id: "go-suporte", group: "Ir para", label: "Suporte", href: "/app/ajuda/suporte", icon: LifeBuoy, keywords: "chamado ticket ajuda contato" },
+];
+const CREATE_CMDS: Cmd[] = [
+  ...NEW_ITEMS.map((n) => ({ id: `new-${n.href}`, group: "Criar", label: n.label, href: n.href, icon: n.icon, keywords: n.keywords })),
+  { id: "new-ticket", group: "Criar", label: "Abrir chamado no suporte", href: "/app/ajuda/suporte?novo=1", icon: LifeBuoy, keywords: "suporte ajuda erro duvida" },
+];
+const ACTION_CMDS: Cmd[] = [
+  { id: "act-atalhos", group: "Ajuda", label: "Atalhos de teclado", run: openShortcuts, icon: Keyboard, keywords: "teclado tecla" },
+  { id: "act-tour", group: "Ajuda", label: "Visita de 1 minuto", run: startTour, icon: Compass, keywords: "tour tutorial" },
+];
+
+function matches(c: Cmd, terms: string[]) {
+  const hay = normalizeBusca(`${c.label} ${c.keywords ?? ""}`);
+  return terms.every((t) => hay.includes(t));
+}
+
+const TYPE_ICON: Record<string, LucideIcon> = { Processo: FolderOpen, Cliente: Users, "Publicação": Newspaper };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Referência da visão rápida (?abrir=) de um resultado, quando o tipo tem gaveta.
+ * Hoje só publicações aparecem na busca com gaveta própria (prazos e compromissos não são resultados da busca).
+ */
+function quickRef(c: Cmd | undefined): string | null {
+  if (!c?.href || c.type !== "Publicação") return null;
+  const m = /^\/app\/publicacoes\/([^/?#]+)$/.exec(c.href);
+  return m && UUID_RE.test(m[1]) ? `pub:${m[1].toLowerCase()}` : null;
+}
+
+/** Onde abrir a gaveta: na própria tela se ela tiver visão rápida (Hoje, Agenda); senão no Hoje. */
+function quickHref(ref: string): string {
+  const path = window.location.pathname;
+  const temGaveta = path === "/app/hoje" || path === "/app/agenda";
+  const sp = new URLSearchParams(temGaveta ? window.location.search : "");
+  sp.delete("abrir");
+  sp.set("abrir", ref);
+  return `${temGaveta ? path : "/app/hoje"}?${sp.toString()}`;
+}
+
+/** Busca global e comandos (Ctrl/Cmd + K). */
+export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState<PaletteItem[]>([]);
+  const [loading, setLoading] = useState(false);
+  /** CNJ completo colado: resultado da checagem no banco, do termo a que pertence (null = ainda não checou). */
+  const [cnjStatus, setCnjStatus] = useState<{ term: string; ok: boolean; existe: boolean } | null>(null);
+  const [active, setActive] = useState(0);
+  const [recents, setRecents] = useState<Recent[]>([]);
+  const router = useRouter();
+  const listId = useId();
+  const reqId = useRef(0);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useRestoreFocus(open);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") { e.preventDefault(); setOpen((o) => !o); }
+    };
+    const onOpen = () => setOpen(true);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener(PALETTE_EVENT, onOpen);
+    return () => { window.removeEventListener("keydown", onKey); window.removeEventListener(PALETTE_EVENT, onOpen); };
+  }, []);
+
+  useEffect(() => {
+    if (open) { setRecents(loadRecents()); setActive(0); requestAnimationFrame(() => inputRef.current?.focus()); }
+    else { setQ(""); setResults([]); setLoading(false); setCnjStatus(null); }
+  }, [open]);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) { setResults([]); setLoading(false); setCnjStatus(null); reqId.current++; return; }
+    setLoading(true);
+    const id = ++reqId.current;
+    const cnj = cnjDigits(term);
+    const checaCnj = cnj.length === 20 && term.replace(/[\d\s.\-/]/g, "").length === 0;
+    const t = setTimeout(async () => {
+      const [r, st] = await Promise.all([
+        paletteSearch(term).catch(() => [] as PaletteItem[]),
+        checaCnj ? processoJaCadastrado(cnj).catch(() => ({ ok: false, existe: false })) : Promise.resolve(null),
+      ]);
+      if (id !== reqId.current) return; // resposta velha
+      setResults(r);
+      setCnjStatus(st ? { term, ...st } : null);
+      setLoading(false);
+    }, 220);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const hiddenKey = hidden.join("|");
+  const items: Cmd[] = useMemo(() => {
+    const esconder = hiddenKey ? hiddenKey.split("|") : [];
+    const ok = (c: Cmd) => !c.href || visivel(c.href, esconder);
+    const create = CREATE_CMDS.filter(ok), go = GO_CMDS.filter(ok);
+    const terms = normalizeBusca(q).split(/\s+/).filter(Boolean);
+    if (!terms.length) {
+      return [
+        ...recents.map((r, i) => ({ id: `rec-${i}`, group: "Recentes", label: r.label, sub: r.sub, type: r.type, href: r.href, icon: Clock })),
+        ...create,
+        ...go,
+        ...ACTION_CMDS,
+      ];
+    }
+    const cmds = [...create, ...go, ...ACTION_CMDS].filter((c) => matches(c, terms)).slice(0, 6).map((c) => ({ ...c, group: "Comandos" }));
+    const found: Cmd[] = results.map((r, i) => ({ id: `res-${i}-${r.href}`, group: r.type === "Processo" ? "Processos" : r.type === "Cliente" ? "Clientes" : "Publicações", label: r.label, sub: r.sub, type: r.type, href: r.href, icon: TYPE_ICON[r.type] }));
+    // Número CNJ completo colado que não bate com nenhum processo: oferece o cadastro já com o número.
+    const cnj = cnjDigits(q);
+    const soCnj = cnj.length === 20 && q.replace(/[\d\s.\-/]/g, "").length === 0;
+    // Só oferece quando a checagem no banco é deste mesmo termo, deu certo e não achou o número
+    // (falha ou busca atrasada = não oferece; evita cadastro duplicado).
+    const checado = cnjStatus !== null && cnjStatus.term === q.trim() && cnjStatus.ok && !cnjStatus.existe;
+    const jaTem = results.some((r) => r.type === "Processo" && cnjDigits(r.label) === cnj);
+    const cadastrar: Cmd[] = soCnj && checado && !loading && !jaTem && visivel("/app/processos", esconder)
+      ? [{ id: "new-cnj", group: "Processos", label: "Cadastrar este processo", sub: maskCNJ(cnj), href: `/app/processos?novo=1&numero=${cnj}`, icon: FilePlus2 }]
+      : [];
+    const arts: Cmd[] = searchArticles(q, 3).map((a) => ({ id: `art-${a.id}`, group: "Ajuda", label: a.title, sub: a.summary, href: `/app/ajuda#${a.id}`, icon: BookOpen }));
+    return [...cadastrar, ...cmds, ...found, ...arts];
+  }, [q, results, recents, hiddenKey, loading, cnjStatus]);
+
+  useEffect(() => { setActive((a) => (a >= items.length ? 0 : a)); }, [items.length]);
+  useEffect(() => {
+    document.getElementById(`${listId}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, listId]);
+
+  const choose = (c: Cmd | undefined, rapida = false) => {
+    if (!c) return;
+    setOpen(false);
+    if (c.type && c.href && (c.type === "Processo" || c.type === "Cliente" || c.type === "Publicação")) saveRecent({ type: c.type, label: c.label, sub: c.sub ?? "", href: c.href });
+    if (c.run) { c.run(); return; }
+    if (!c.href) return;
+    // Shift+Enter: abre na visão rápida (gaveta) quando o tipo tem uma
+    const ref = rapida ? quickRef(c) : null;
+    if (ref) { router.push(quickHref(ref), { scroll: false }); return; }
+    const [p, hash] = c.href.split("#");
+    // Mesma página com âncora: troca só o hash (dispara hashchange e abre o artigo).
+    if (hash && p === window.location.pathname) window.location.hash = hash;
+    else router.push(c.href);
+  };
+
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => (items.length ? (a + 1) % items.length : 0)); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => (items.length ? (a - 1 + items.length) % items.length : 0)); }
+    else if (e.key === "PageDown") { e.preventDefault(); setActive((a) => Math.min(items.length - 1, a + 5)); }
+    else if (e.key === "PageUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 5)); }
+    else if (e.key === "Enter") { e.preventDefault(); choose(items[active], e.shiftKey); }
+    else if (e.key === "Escape") { e.preventDefault(); setOpen(false); }
+  };
+
+  const term = q.trim();
+  const status = term.length >= 2 && loading
+    ? "Buscando…"
+    : term && !items.length
+      ? "Nada encontrado."
+      : term ? `${items.length} ${items.length === 1 ? "resultado" : "resultados"}. Use as setas para escolher.` : "";
+
+  let lastGroup = "";
+  return (
+    <>
+      <button onClick={() => setOpen(true)} className="btn-ghost hidden min-w-64 justify-start text-muted sm:inline-flex" aria-haspopup="dialog">
+        <Search size={16} aria-hidden />Buscar ou criar…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">Ctrl K</kbd>
+      </button>
+      <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} /></button>
+      {open && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
+          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-xl flex-col p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}
+            role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
+            <div className="flex items-center gap-2 px-2">
+              <Search size={16} className="shrink-0 text-muted" aria-hidden />
+              <input ref={inputRef} className="input border-0 px-1 text-base focus:ring-0"
+                placeholder="Número do processo, cliente, trecho da publicação ou comando"
+                role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
+                aria-activedescendant={items[active] ? `${listId}-opt-${active}` : undefined}
+                value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKeyDown} />
+              {loading && <span className="shrink-0 text-xs text-muted" aria-hidden>Buscando…</span>}
+            </div>
+            <p className="sr-only" aria-live="polite" role="status">{status}</p>
+            <ul id={listId} role="listbox" aria-label="Resultados" className="mt-1 overflow-y-auto">
+              {items.map((c, i) => {
+                const header = c.group !== lastGroup ? c.group : null;
+                lastGroup = c.group;
+                const Icon = c.icon ?? Circle;
+                return (
+                  <li key={c.id} role="presentation">
+                    {header && <p className="eyebrow px-3 pb-1 pt-3" role="presentation">{header}</p>}
+                    <div id={`${listId}-opt-${i}`} role="option" aria-selected={i === active}
+                      onMouseMove={() => setActive(i)} onClick={(e) => choose(c, e.shiftKey)}
+                      className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? "bg-sunken" : ""}`}>
+                      <Icon size={15} className="shrink-0 text-muted" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-sm">{c.label}</span>
+                      {c.sub && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-muted">{c.sub}</span>}
+                      {i === active && quickRef(c) && <span className="hidden shrink-0 text-[10px] text-muted sm:inline">Shift Enter: gaveta</span>}
+                    </div>
+                  </li>
+                );
+              })}
+              {term.length >= 2 && !loading && !items.length && (
+                <li role="presentation" className="px-3 py-6 text-center text-sm text-muted">
+                  Nada encontrado para “{term}”. Tente o número do processo só com dígitos ou parte do nome.
+                </li>
+              )}
+              {term.length === 1 && <li role="presentation" className="px-3 py-3 text-xs text-muted">Digite mais uma letra para buscar.</li>}
+            </ul>
+            <p className="hint flex flex-wrap gap-x-3 border-t border-line px-3 pt-2">
+              <span><kbd className="mono">↑</kbd> <kbd className="mono">↓</kbd> escolher</span>
+              <span><kbd className="mono">Enter</kbd> abrir</span>
+              <span className={quickRef(items[active]) ? "text-ink-2" : undefined}><kbd className="mono">Shift Enter</kbd> abrir na visão rápida (publicações)</span>
+              <span><kbd className="mono">Esc</kbd> fechar</span>
+            </p>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Nome antigo, mantido para quem ainda importa. */
+export const CommandSearch = CommandPalette;

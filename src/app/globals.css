@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+/* Advogando — tokens. Navy profundo + verde-água (confiança) + âmbar (atenção). */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-serif), Georgia, serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-ink: #0b1b33;
+  --color-ink-2: #1e2f4d;
+  --color-muted: #5b6b82;
+  --color-line: #e3e8ef;
+  --color-canvas: #f6f8fb;
+  --color-sheet: #ffffff;
+  --color-sunken: #eef2f7;
+
+  --color-brand: #0e9f8e;
+  --color-brand-600: #0b8577;
+  --color-brand-50: #e6f7f4;
+  --color-brand-700: #086b60; /* texto verde sobre fundo claro (contraste AA) */
+  --color-warn: #c77700;
+  --color-warn-50: #fff5e0;
+  --color-danger: #c2362b;
+  --color-danger-50: #fdecea;
+  --color-info: #3b5bdb;
+  --color-info-50: #edf1ff;
+
+  --radius-card: 14px;
+}
+
+:root { color-scheme: light; }
+
+html.dark {
+  color-scheme: dark;
+  --color-ink: #e8eef8;
+  --color-ink-2: #c9d4e6;
+  --color-muted: #8b9ab3;
+  --color-line: #233350;
+  --color-canvas: #0a1426;
+  --color-sheet: #101d35;
+  --color-sunken: #0d1930;
+  --color-brand-50: #0f2f33;
+  --color-warn-50: #33270d;
+  --color-danger-50: #3a1714;
+  --color-info-50: #172447;
+}
+
+/* Site público e telas de cadastro/login: sempre no tema claro, mesmo se o app estiver no escuro. */
+html.dark .force-light {
+  color-scheme: light;
+  --color-ink: #0b1b33;
+  --color-ink-2: #1e2f4d;
+  --color-muted: #5b6b82;
+  --color-line: #e3e8ef;
+  --color-canvas: #f6f8fb;
+  --color-sheet: #ffffff;
+  --color-sunken: #eef2f7;
+  --color-brand-50: #e6f7f4;
+  --color-warn-50: #fff5e0;
+  --color-danger-50: #fdecea;
+  --color-info-50: #edf1ff;
+}
+/* Em @layer base para que utilitários (ex.: bg-[#0b1b33] em /entrar) continuem valendo */
+@layer base {
+  .force-light { background-color: var(--color-canvas); color: var(--color-ink); }
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display { letter-spacing: -0.01em; }
+
+/* Componentes utilitários (Tailwind v4: @utility permite usar com variantes) */
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn-primary { @apply btn bg-ink text-sheet hover:bg-ink-2; }
+@utility btn-brand { @apply btn bg-brand text-white hover:bg-brand-600; }
+@utility btn-ghost { @apply btn border border-line bg-sheet text-ink hover:bg-sunken; }
+@utility btn-link { @apply text-sm font-semibold text-ink underline-offset-4 hover:underline; }
+@utility card { @apply rounded-[14px] border border-line bg-sheet; }
+@utility input { @apply w-full rounded-xl border border-line bg-sheet px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/15; }
+@utility label { @apply mb-1.5 block text-sm font-semibold text-ink; }
+@utility hint { @apply mt-1 text-xs text-muted; }
+@utility badge { @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium; }
+@utility eyebrow { @apply text-xs font-bold uppercase tracking-[0.14em] text-muted; }
+@utility mono { font-family: var(--font-mono); }
+@utility dashed-pending { @apply border-2 border-dashed border-warn/60; }
+
+mark.hl-prazo { background: #fff1c2; padding: 0 2px; border-radius: 3px; }
+mark.hl-ordem { background: #dff5ef; padding: 0 2px; border-radius: 3px; }
+mark.hl-data { background: #e6ebff; padding: 0 2px; border-radius: 3px; }
+mark.hl-valor { background: #fde4e1; padding: 0 2px; border-radius: 3px; }
+html.dark mark { color: #0b1b33; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Visita guiada: contorno no elemento da parada, sem escurecer a tela */
+.tour-target {
+  outline: 3px solid var(--color-brand);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* Densidade compacta (menu da conta). Fora de @layer para valer sobre os utilitários. */
+html.dense main .p-5 { padding: 0.875rem; }
+html.dense main .p-4 { padding: 0.625rem; }
+html.dense main .p-3 { padding: 0.5rem; }
+html.dense main .py-3 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+html.dense main .py-2 { padding-top: 0.3rem; padding-bottom: 0.3rem; }
+html.dense main .gap-3 { gap: 0.5rem; }
+html.dense main .space-y-3 > :not(:last-child) { margin-bottom: 0.5rem; }
+html.dense main .text-sm { line-height: 1.3rem; }
+
+/* Conteúdo do blog */
+.prose-adv h2 { @apply mt-10 mb-3 font-display text-2xl text-ink; }
+.prose-adv h3 { @apply mt-6 mb-2 text-lg font-bold text-ink; }
+.prose-adv p { @apply my-4 leading-7 text-ink-2; }
+.prose-adv ul { @apply my-4 list-disc pl-6 text-ink-2; }
+.prose-adv ol { @apply my-4 list-decimal pl-6 text-ink-2; }
+.prose-adv li { @apply my-1.5 leading-7; }
+.prose-adv a { @apply font-semibold text-brand-600 underline underline-offset-4; }
+.prose-adv blockquote { @apply my-6 rounded-xl border-l-4 border-brand bg-brand-50 px-5 py-3 text-ink; }
+.prose-adv table { @apply my-6 w-full border-collapse text-sm; }
+.prose-adv th, .prose-adv td { @apply border border-line px-3 py-2 text-left; }
+.prose-adv th { @apply bg-sunken font-semibold; }
+.prose-adv code { @apply rounded bg-sunken px-1.5 py-0.5 text-[0.9em]; }
+
+/* Barra de carregamento entre telas do app (NavProgress). */
+@keyframes nav-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { [role="progressbar"] > div { animation: none !important; width: 100%; opacity: .6; } }
+
+/* Tabela larga em post do blog: rola dentro dela mesma, sem rolagem lateral na página. */
+.prose-adv table { display: block; max-width: 100%; overflow-x: auto; }

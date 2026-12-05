@@ -1,0 +1,160 @@
+import { Gift } from "lucide-react";
+import { createAdminClient } from "@/lib/supabase/server";
+import { ensureReferralCode, REFERRAL_MAX_POR_ANO, REFERRAL_MAX_CREDITO } from "@/lib/indicacao";
+import { dmy } from "@/components/app/bits";
+import { ReferralLink, AceiteRegras } from "../indique-client";
+import { quando, type EscCtx } from "./types";
+
+type Ref = { id: string; referrer_office_id: string; referred_office_id: string; status: "liberada" | "recusada"; reason: string | null; reward_months: number; created_at: string };
+type Uso = { id: string; method: string | null; old_period_end: string; new_period_end: string; pagarme_status: string; created_at: string };
+
+/** Aceite das regras: coluna nova em offices; sem ela, o registro na trilha de auditoria. */
+async function aceiteDoEscritorio(officeId: string): Promise<{ em: string; por: string | null } | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("offices").select("referral_terms_accepted_at, referral_terms_accepted_by").eq("id", officeId).maybeSingle();
+  const row = data as { referral_terms_accepted_at: string | null; referral_terms_accepted_by: string | null } | null;
+  if (!error) return row?.referral_terms_accepted_at ? { em: row.referral_terms_accepted_at, por: row.referral_terms_accepted_by } : null;
+  const { data: log } = await admin.from("activity_log").select("created_at, user_id").eq("office_id", officeId).eq("action", "referral.terms_accepted")
+    .order("created_at", { ascending: true }).limit(1).maybeSingle();
+  const l = log as { created_at: string; user_id: string | null } | null;
+  return l ? { em: l.created_at, por: l.user_id } : null;
+}
+
+const Regras = () => (
+  <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
+    <li>Vale para escritório novo, cadastrado pelo seu link com o mesmo e-mail que vai assinar.</li>
+    <li>O prêmio sai no primeiro pagamento do indicado: 1 mês de crédito para cada lado.</li>
+    <li>Quem indica precisa estar com a assinatura ativa.</li>
+    <li>Não vale indicar a si mesmo, alguém da própria equipe ou uma OAB que o escritório já monitora.</li>
+    <li>Até {REFERRAL_MAX_POR_ANO} indicações premiadas por ano e até {REFERRAL_MAX_CREDITO} meses acumulados.</li>
+    <li>O crédito é usado sozinho, 1 mês por renovação: no Pix, a mensalidade do mês não é gerada; no cartão, a próxima cobrança é adiada em 1 mês.</li>
+    <li>O crédito não vira dinheiro e não passa para outro escritório.</li>
+  </ul>
+);
+
+/** Indique um colega (item 136): aceite das regras, link, indicações, meses de crédito e uso automático. */
+export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
+  const { office, perms, role } = ctx;
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  const admin = createAdminClient();
+  const aceite = await aceiteDoEscritorio(office.id);
+  const podeAceitar = role === "owner" || role === "admin" || perms.has("plano.ver");
+
+  if (!aceite) {
+    return (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="card h-fit p-5">
+          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
+          <p className="mt-1 text-sm text-ink-2">Quem assinar pelo seu link ganha 1 mês de crédito, e o seu escritório também. Antes de ver o link, leia e aceite as regras.</p>
+          <div className="mt-4"><AceiteRegras podeAceitar={podeAceitar} /></div>
+        </div>
+        <div className="card h-fit p-5 text-sm"><h3 className="font-bold">Regras</h3><Regras /></div>
+      </div>
+    );
+  }
+
+  // O código só é criado depois do aceite.
+  const code = await ensureReferralCode(office.id);
+  if (!code || !site) {
+    return <p role="status" className="card border-warn bg-warn-50 p-4 text-sm">O programa de indicação fica disponível após a atualização do sistema. Tente de novo mais tarde.</p>;
+  }
+  const [{ data: refs }, { data: off }, { count: cadastros }, usosRes, quemAceitou] = await Promise.all([
+    admin.from("referrals").select("id, referrer_office_id, referred_office_id, status, reason, reward_months, created_at")
+      .or(`referrer_office_id.eq.${office.id},referred_office_id.eq.${office.id}`).order("created_at", { ascending: false }).limit(50),
+    admin.from("offices").select("referral_credit_months").eq("id", office.id).maybeSingle(),
+    // cadastros feitos pelo link (o nome de quem se cadastrou não aparece aqui)
+    admin.from("signup_leads").select("id", { count: "exact", head: true }).eq("utm->>parceiro", code),
+    admin.from("referral_credit_uses").select("id, method, old_period_end, new_period_end, pagarme_status, created_at")
+      .eq("office_id", office.id).order("created_at", { ascending: false }).limit(24),
+    aceite.por ? admin.from("profiles").select("full_name, email").eq("id", aceite.por).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  const lista = (refs ?? []) as Ref[];
+  const minhas = lista.filter((r) => r.referrer_office_id === office.id);
+  const veioPor = lista.find((r) => r.referred_office_id === office.id) ?? null;
+  const liberadas = minhas.filter((r) => r.status === "liberada").length;
+  const aguardando = Math.max(0, (cadastros ?? 0) - minhas.length);
+  const credito = Number((off as { referral_credit_months?: number } | null)?.referral_credit_months ?? 0);
+  const usos = usosRes.error ? null : ((usosRes.data ?? []) as Uso[]);
+  const aceitouNome = (quemAceitou.data as { full_name?: string | null; email?: string } | null);
+  const link = `${site}/comecar?parceiro=${code}`;
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-4">
+        <div className="card p-5">
+          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
+          <p className="mt-1 text-sm text-ink-2">Quem assinar pelo seu link ganha 1 mês de crédito. Você também ganha 1 mês. O crédito entra depois do primeiro pagamento de quem foi indicado e é usado sozinho nas próximas renovações.</p>
+          <div className="mt-4"><ReferralLink link={link} /></div>
+        </div>
+
+        <div className="card grid gap-3 p-4 text-sm sm:grid-cols-3">
+          <div>
+            <p className="eyebrow">Meses de crédito</p>
+            <p className="mt-1 text-lg font-bold">{credito}</p>
+            <p className="text-xs text-muted">{credito ? "Usados sozinhos, 1 por renovação da assinatura." : "Nenhum mês a usar ainda."}</p>
+          </div>
+          <div>
+            <p className="eyebrow">Indicações premiadas</p>
+            <p className="mt-1 text-lg font-bold">{liberadas}</p>
+            <p className="text-xs text-muted">Até {REFERRAL_MAX_POR_ANO} por ano.</p>
+          </div>
+          <div>
+            <p className="eyebrow">Aguardando pagamento</p>
+            <p className="mt-1 text-lg font-bold">{aguardando}</p>
+            <p className="text-xs text-muted">Cadastros pelo seu link que ainda não pagaram.</p>
+          </div>
+        </div>
+
+        {veioPor?.status === "liberada" && (
+          <p role="status" className="card border-brand/30 bg-brand-50 p-4 text-sm">Seu escritório veio por indicação e ganhou {veioPor.reward_months} mês de crédito em {dmy(veioPor.created_at)}.</p>
+        )}
+
+        <section aria-labelledby="h-ind" className="card p-5 text-sm">
+          <h3 id="h-ind" className="font-bold">Suas indicações</h3>
+          {minhas.length ? (
+            <ul className="mt-2 divide-y divide-line">
+              {minhas.map((r) => (
+                <li key={r.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                  <span>Escritório indicado assinou em {dmy(r.created_at)}</span>
+                  {r.status === "liberada"
+                    ? <span className="badge border-brand/30 bg-brand-50 text-brand-700">+{r.reward_months} mês</span>
+                    : <span className="text-right text-xs text-muted"><span className="badge border-line">sem prêmio</span><span className="mt-1 block">{r.reason}</span></span>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-muted">Ninguém assinou pelo seu link ainda. Envie para um colega que ainda controla prazos na planilha.</p>
+          )}
+        </section>
+
+        {usos && (
+          <section aria-labelledby="h-usos" className="card p-5 text-sm">
+            <h3 id="h-usos" className="font-bold">Crédito usado</h3>
+            {usos.length ? (
+              <ul className="mt-2 divide-y divide-line">
+                {usos.map((u) => (
+                  <li key={u.id} className="flex flex-wrap items-start justify-between gap-2 py-2">
+                    <span>
+                      {dmy(u.created_at)} · mensalidade {u.method === "pix" ? "no Pix" : "no cartão"} passou de {dmy(u.old_period_end)} para {dmy(u.new_period_end)}
+                    </span>
+                    {u.pagarme_status === "failed"
+                      ? <span className="badge border-warn/40 bg-warn-50 text-ink">devolvido ao saldo</span>
+                      : u.pagarme_status === "pending"
+                        ? <span className="badge border-info/30 bg-info-50 text-info">adiando no cartão</span>
+                        : <span className="badge border-brand/30 bg-brand-50 text-brand-700">1 mês usado</span>}
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 text-muted">Nenhum mês usado ainda. O próximo é usado na renovação, a partir de 3 dias antes do vencimento.</p>}
+          </section>
+        )}
+      </div>
+
+      <div className="card h-fit p-5 text-sm">
+        <h3 className="font-bold">Regras</h3>
+        <Regras />
+        <p className="mt-3 text-xs text-muted">Aceitas em {quando(aceite.em)}{aceitouNome ? ` por ${aceitouNome.full_name || aceitouNome.email}` : ""}.</p>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,111 @@
+"use client";
+import { useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { CATEGORIAS, CATEGORIA_ORDEM } from "../_lib/categorias";
+
+/**
+ * Filtros da caixa (item 92): Tribunal (só os que aparecem na caixa), Categoria, Vara ou órgão, OAB que recebeu e Mais
+ * (Só ciência, Com prazo confirmado, Sem providência, Descartadas). Tudo na URL.
+ */
+export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos }: {
+  params: Record<string, string>;
+  tribunais: { tribunal: string; n: number }[];
+  oabs: { id: string; label: string }[];
+  orgaos?: { valor: string; label: string; n: number }[];
+  mais: [string, string][];
+  ativos: number;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const ir = (k: string, v: string) => {
+    const sp = new URLSearchParams(params);
+    sp.delete("p");
+    if (k === "f") { if (v) sp.set("f", v); else sp.delete("f"); }
+    else if (v) sp.set(k, v); else sp.delete(k);
+    const qs = sp.toString();
+    start(() => router.push(`/app/publicacoes${qs ? `?${qs}` : ""}`, { scroll: false }));
+  };
+  const maisAtual = mais.some(([k]) => k === params.f) ? params.f : "";
+  const limpar = () => {
+    const sp = new URLSearchParams();
+    if (params.f && !maisAtual) sp.set("f", params.f);
+    if (params.q) sp.set("q", params.q);
+    if (params.ordem) sp.set("ordem", params.ordem);
+    const qs = sp.toString();
+    start(() => router.push(`/app/publicacoes${qs ? `?${qs}` : ""}`, { scroll: false }));
+  };
+
+  return (
+    <details className="group relative open:w-full" open={ativos > 0 || undefined}>
+      <summary className="btn-ghost list-none py-2" aria-label={`Filtros${ativos ? ` (${ativos} ativos)` : ""}`}>
+        <SlidersHorizontal size={15} aria-hidden />Filtros
+        {ativos > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] text-sheet">{ativos}</span>}
+      </summary>
+      <div className="mt-2 grid gap-2 rounded-xl border border-line bg-sheet p-3 sm:grid-cols-2" aria-busy={pending || undefined}>
+        <label className="text-xs font-semibold text-muted">Tribunal
+          <select className="input mt-1" value={params.trib ?? ""} onChange={(e) => ir("trib", e.target.value)}>
+            <option value="">Todos</option>
+            {tribunais.map((t) => <option key={t.tribunal} value={t.tribunal}>{t.tribunal} ({t.n})</option>)}
+            {params.trib && !tribunais.some((t) => t.tribunal === params.trib) && <option value={params.trib}>{params.trib}</option>}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted">Categoria
+          <select className="input mt-1" value={params.cat ?? ""} onChange={(e) => ir("cat", e.target.value)}>
+            <option value="">Todas</option>
+            {CATEGORIA_ORDEM.map((c) => <option key={c} value={c}>{CATEGORIAS[c].label}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted sm:col-span-2">Vara ou órgão
+          <select className="input mt-1" value={params.org ?? ""} onChange={(e) => ir("org", e.target.value)} disabled={!orgaos.length && !params.org}>
+            <option value="">Todos</option>
+            {orgaos.map((o) => <option key={o.valor} value={o.valor}>{o.label.length > 90 ? `${o.label.slice(0, 88)}…` : o.label} ({o.n})</option>)}
+            {params.org && !orgaos.some((o) => o.valor === params.org) && <option value={params.org}>{params.org.startsWith("id:") ? "Órgão selecionado" : params.org}</option>}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted">OAB que recebeu
+          <select className="input mt-1" value={params.oab ?? ""} onChange={(e) => ir("oab", e.target.value)} disabled={!oabs.length}>
+            <option value="">Todas</option>
+            {oabs.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-muted">Mais
+          <select className="input mt-1" value={maisAtual} onChange={(e) => ir("f", e.target.value || "todas")}>
+            <option value="">—</option>
+            {mais.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </label>
+        {(ativos > 0 || maisAtual) && (
+          <div className="sm:col-span-2">
+            <button type="button" className="btn-link text-xs" onClick={limpar}>Limpar filtros</button>
+          </div>
+        )}
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Ordem da lista (?ordem=), vale em todas as abas. Sem o parâmetro, cada aba usa a própria ordem padrão
+ * ("A confirmar": data fatal; as demais: mais recentes).
+ */
+export function PubOrdem({ params, atual, padrao, opcoes }: { params: Record<string, string>; atual: string; padrao: string; opcoes: [string, string][] }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted" aria-busy={pending || undefined}>
+      <ArrowUpDown size={13} aria-hidden />
+      <span className="sr-only">Ordenar por</span>
+      <select className="rounded-lg border border-line bg-sheet px-2 py-1.5 text-xs text-ink" value={atual}
+        onChange={(e) => {
+          const sp = new URLSearchParams(params);
+          sp.delete("p");
+          if (e.target.value === padrao) sp.delete("ordem"); else sp.set("ordem", e.target.value);
+          const qs = sp.toString();
+          start(() => router.push(`/app/publicacoes${qs ? `?${qs}` : ""}`, { scroll: false }));
+        }}>
+        {opcoes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+      </select>
+    </label>
+  );
+}

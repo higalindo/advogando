@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download } from "lucide-react";
+import { hojeBR } from "@/lib/sync";
+import { PageHeader, Empty } from "@/components/app/bits";
+import { finContext } from "@/components/app/financeiro/guard";
+import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
+import { PrintButton } from "@/components/app/financeiro/print-button";
+import { RELATORIOS, gerarRelatorio, isRelatorio, periodo, type Relatorio } from "@/components/app/financeiro/reports";
+import { brl, monthRange, shiftMonth } from "@/components/app/financeiro/money";
+
+export const metadata: Metadata = { title: "Relatórios financeiros" };
+
+const dmy = (iso: string) => iso.split("-").reverse().join("/");
+
+export default async function Relatorios({ searchParams }: { searchParams: Promise<{ r?: string; de?: string; ate?: string }> }) {
+  const sp = await searchParams;
+  const ctx = await finContext();
+  if (!ctx.canFinance) return <SemAcesso />;
+  const hoje = hojeBR();
+  const tipo = isRelatorio(sp.r) ? sp.r : "recebimentos";
+  const { de, ate, aviso } = periodo(sp.de, sp.ate, hoje);
+
+  const rel: Relatorio | null = await gerarRelatorio(ctx.supabase, ctx.office.id, tipo, de, ate, hoje).catch(() => null);
+  const falha = !rel;
+
+  const mes = hoje.slice(0, 7);
+  const atalhos: [string, string, string][] = [
+    ["Este mês", `${mes}-01`, hoje],
+    ["Mês passado", ...monthRange(shiftMonth(mes, -1))],
+    ["Últimos 3 meses", monthRange(shiftMonth(mes, -2))[0], hoje],
+    ["Este ano", `${hoje.slice(0, 4)}-01-01`, hoje],
+    ["Últimos 12 meses", monthRange(shiftMonth(mes, -11))[0], hoje],
+  ];
+  const q = (r: string, d: string, a: string) => `/app/financeiro/relatorios?r=${r}&de=${d}&ate=${a}`;
+  const fmt = (money: boolean | undefined, date: boolean | undefined, v: string | number | null | undefined) =>
+    v === null || v === undefined || v === "" ? "—" : money && typeof v === "number" ? brl(v) : date && typeof v === "string" ? dmy(v) : String(v);
+
+  return (
+    <>
+      <PageHeader title="Financeiro" sub="Relatórios com período de até 24 meses, para conferir, imprimir ou baixar em CSV." />
+      <FinNav current="relatorios" />
+      <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
+        <nav aria-label="Relatórios" className="print:hidden">
+          <ul className="space-y-1">
+            {Object.entries(RELATORIOS).map(([k, v]) => (
+              <li key={k}>
+                <Link href={q(k, de, ate)} aria-current={tipo === k ? "page" : undefined}
+                  className={`block rounded px-3 py-2 text-sm ${tipo === k ? "bg-sunken font-semibold text-ink" : "text-ink-2 hover:bg-sunken"}`}>
+                  {v.titulo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <section id="relatorio" aria-labelledby="rel-titulo" className="min-w-0 space-y-4">
+          {/* Na impressão (ou "Salvar como PDF"), só o relatório aparece, sem menu nem filtros */}
+          <style>{`@media print { body * { visibility: hidden !important; } #relatorio, #relatorio * { visibility: visible !important; } #relatorio { position: absolute; left: 0; top: 0; width: 100%; } #relatorio .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } @page { size: landscape; margin: 12mm; } }`}</style>
+          <p className="hidden text-sm print:block">{ctx.office.name}</p>
+          <div>
+            <h2 id="rel-titulo" className="text-xl font-semibold">{RELATORIOS[tipo].titulo}</h2>
+            <p className="text-sm text-muted">{RELATORIOS[tipo].desc}</p>
+          </div>
+          {/* key: as datas não são controladas; sem remontar, os atalhos mudariam o relatório mas não os campos */}
+          <form key={`${tipo}|${de}|${ate}`} action="/app/financeiro/relatorios" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
+            <input type="hidden" name="r" value={tipo} />
+            <label className="text-sm">De<input type="date" name="de" defaultValue={de} max={hoje} className="input mt-1" /></label>
+            <label className="text-sm">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>
+            <button className="btn-primary">Ver</button>
+            <span className="ml-auto flex flex-wrap gap-2">
+              <a href={`/api/financeiro/export?r=${tipo}&de=${de}&ate=${ate}`} className="btn-ghost"><Download size={14} aria-hidden className="mr-1 inline" />Baixar CSV</a>
+              <PrintButton label="Imprimir ou salvar PDF" />
+            </span>
+            <div className="flex w-full flex-wrap gap-2 text-xs">
+              {atalhos.map(([l, d, a]) => <Link key={l} href={q(tipo, d, a)} className="badge border-line bg-sheet px-2 py-1 hover:text-ink">{l}</Link>)}
+            </div>
+          </form>
+          <p className="text-sm text-ink-2">Período: {dmy(de)} a {dmy(ate)}{aviso && <span className="text-warn"> ({aviso})</span>}</p>
+
+          {falha || !rel ? (
+            <Empty>Não foi possível gerar o relatório. Tente um período menor ou recarregue.</Empty>
+          ) : rel.linhas.length ? (
+            <div className="card relative max-w-full overflow-x-auto">
+              <table className="w-full text-sm">
+                <caption className="sr-only">{rel.titulo} de {dmy(de)} a {dmy(ate)}</caption>
+                <thead className="border-b border-line text-left text-xs text-muted">
+                  <tr>{rel.colunas.map((c) => <th key={c.key} scope="col" className={`p-3 ${c.money || c.align === "right" ? "text-right" : ""}`}>{c.label}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rel.linhas.map((l, i) => (
+                    <tr key={i}>
+                      {rel.colunas.map((c) => (
+                        <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "mono text-right" : ""} ${c.money && typeof l[c.key] === "number" && (l[c.key] as number) < 0 ? "text-danger" : ""}`}>
+                          {fmt(c.money, c.date, l[c.key])}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t-2 border-line font-semibold">
+                  <tr>
+                    {rel.colunas.map((c, i) => (
+                      <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "mono text-right" : ""}`}>
+                        {i === 0 ? `Total (${rel.linhas.length})` : c.key in rel.totais && (c.money || c.key === "pagamentos") ? fmt(c.money, false, rel.totais[c.key]) : ""}
+                      </td>
+                    ))}
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ) : (
+            <Empty>Nada no período. Tente outro intervalo nos atalhos acima.</Empty>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}

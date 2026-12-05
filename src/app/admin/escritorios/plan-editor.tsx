@@ -1,0 +1,54 @@
+"use client";
+import { useState, useTransition } from "react";
+import { setOfficePlan } from "../actions";
+
+type Plano = "mesa" | "sala" | "andar" | "sede";
+type Situacao = "trialing" | "active" | "past_due" | "expired" | "canceled";
+
+const PLANOS: [Plano, string][] = [["mesa", "Mesa"], ["sala", "Sala"], ["andar", "Andar"], ["sede", "Sede"]];
+const SITUACOES: [Situacao, string][] = [["trialing", "Em teste"], ["active", "Ativo"], ["past_due", "Inadimplente"], ["expired", "Expirado"], ["canceled", "Cancelado"]];
+const rotulo = (lista: [string, string][], v: string) => lista.find(([k]) => k === v)?.[1] ?? v;
+
+/** Ajuste manual de plano/situação (cortesia, correção). A cobrança continua no Pagar.me. */
+export function PlanEditor({ id, plan, status }: { id: string; plan: string; status: string }) {
+  const [p, setP] = useState(plan);
+  // Situação desconhecida fica como está (opção extra), nunca cai em "Em teste" sozinha.
+  const [s, setS] = useState(status);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  const [pending, start] = useTransition();
+  // Depois de salvar, o revalidatePath traz plano/situação novos nas props. A key é o id do escritório
+  // (não remonta), então os selects acompanham aqui e a mensagem "Salvo." continua na tela.
+  const [base, setBase] = useState({ plan, status });
+  if (base.plan !== plan || base.status !== status) {
+    setBase({ plan, status });
+    setP(plan);
+    setS(status);
+  }
+  const conhecida = SITUACOES.some(([k]) => k === status);
+  return (
+    <details className="text-xs">
+      <summary className="cursor-pointer text-muted">ajustar</summary>
+      <div className="mt-1 space-y-1">
+        <select aria-label="Plano" className="input py-1 text-xs" value={p} onChange={(e) => setP(e.target.value)}>
+          {PLANOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <select aria-label="Situação" className="input py-1 text-xs" value={s} onChange={(e) => setS(e.target.value)}>
+          {!conhecida && <option value={status}>{status}</option>}
+          {SITUACOES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        <button type="button" className="btn-ghost w-full px-2 py-1 text-xs" disabled={pending} onClick={() => {
+          if (p === plan && s === status) { setMsg({ ok: true, t: "Nada mudou." }); return; }
+          if (!SITUACOES.some(([k]) => k === s)) { setMsg({ ok: false, t: "Escolha uma situação válida." }); return; }
+          if (!confirm(`Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?`)) return;
+          setMsg(null);
+          start(async () => {
+            try { const r = await setOfficePlan(id, p as Plano, s as Situacao); setMsg(r.ok ? { ok: true, t: "Salvo." } : { ok: false, t: r.error }); }
+            catch { setMsg({ ok: false, t: "Não foi possível salvar. Tente de novo." }); }
+          });
+        }}>{pending ? "Salvando…" : "Salvar"}</button>
+        {/* Região viva sempre presente: o leitor de tela anuncia o "Salvo." que entra nela. */}
+        <p role="status" className={msg?.ok === false ? "text-danger" : "text-brand"}>{msg?.t ?? ""}</p>
+      </div>
+    </details>
+  );
+}

@@ -1,0 +1,143 @@
+import { NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/security";
+import { createAdminClient } from "@/lib/supabase/server";
+import { createPixOrder, cancelPendingPixPayments } from "@/lib/pagarme";
+import { revokeUnpaidOffices } from "@/lib/auth";
+import { referralCredits, consumeCredit, cycleKeyOf, notifyCreditUsed, applyCardReferralCredits } from "@/lib/indicacao-credito";
+import { sendPush } from "@/lib/push";
+import { planTotalCents, CARD_RENEWAL_TOLERANCE_DAYS, BILLING_GRACE_DAYS, type PlanCode } from "@/lib/plans";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+
+const DAY = 86_400_000;
+/** Pix da primeira assinatura expira em 3 dias; depois disso a tentativa pendente é descartada. */
+const PIX_PENDING_MAX_DAYS = 4;
+
+/**
+ * Rotina diária de cobrança:
+ *  1) Teste vencido sem assinatura → "expired" (fica só leitura).
+ *  2) Pix da primeira assinatura não pago (pendente há mais de 4 dias) → assinatura cancelada (não dá acesso).
+ *  3) Pix: gera o Pix do próximo ciclo 3 dias antes do vencimento e avisa o escritório (com crédito de indicação, usa 1 mês em vez de gerar o Pix).
+ *  3b) Cartão com crédito de indicação: usa 1 mês e adia a próxima cobrança no Pagar.me.
+ *  4) Período pago vencido sem pagamento (Pix não pago; cartão sem renovação confirmada) → past_due.
+ *  5) Acesso: escritório active/past_due sem assinatura que cubra hoje (fim do período pago, + carência curta
+ *     se pendente; cancelada só até o fim do período) → "expired" ou "canceled". Regra em billingRevocation (src/lib/auth.ts), que requireOffice também aplica na hora.
+ * Todas as checagens de acesso do app (officeHasAccess, office_has_access no banco, hasAccess dos crons)
+ * usam offices.status; o acesso é tirado aqui (diário) e em requireOffice (na hora, ao abrir o app).
+ */
+export async function GET(req: Request) {
+  if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const sb = createAdminClient();
+  const now = new Date();
+  const errors: string[] = [];
+
+  // 1) Testes vencidos
+  const { data: expiredTrials, error: e1 } = await sb.from("offices").update({ status: "expired" })
+    .eq("status", "trialing").lt("trial_ends_at", now.toISOString()).select("id");
+  if (e1) errors.push(`trials: ${e1.message}`);
+
+  // 2) Primeiro Pix nunca pago
+  const { data: stale, error: e2 } = await sb.from("subscriptions").select("id")
+    .eq("payment_method", "pix").eq("status", "pending").is("pagarme_subscription_id", null)
+    .lt("created_at", new Date(now.getTime() - PIX_PENDING_MAX_DAYS * DAY).toISOString());
+  if (e2) errors.push(`pix pendente: ${e2.message}`);
+  for (const s of (stale ?? []) as { id: string }[]) {
+    await cancelPendingPixPayments(sb, s.id);
+    const t = new Date().toISOString();
+    await sb.from("subscriptions").update({ status: "canceled", canceled_at: t, updated_at: t }).eq("id", s.id).eq("status", "pending");
+  }
+
+  // 3) Pix do próximo ciclo
+  const in3days = new Date(now.getTime() + 3 * DAY).toISOString();
+  const { data: pixSubs, error: e3 } = await sb.from("subscriptions")
+    .select("id, office_id, status, plan, extra_oabs, pagarme_customer_id, current_period_end, offices(status)")
+    .eq("payment_method", "pix").in("status", ["active", "past_due"]).lt("current_period_end", in3days)
+    .gt("current_period_end", new Date(now.getTime() - BILLING_GRACE_DAYS * DAY).toISOString());
+  if (e3) errors.push(`pix ciclo: ${e3.message}`);
+  let pixCreated = 0, creditUsed = 0;
+  const creditos = await referralCredits(sb, [...new Set(((pixSubs ?? []) as { office_id: string }[]).map((s) => s.office_id))]);
+  for (const s of (pixSubs ?? []) as unknown as { id: string; office_id: string; status: string; plan: PlanCode; extra_oabs: number; pagarme_customer_id: string | null; current_period_end: string | null; offices: { status: string } | null }[]) {
+    if (!s.pagarme_customer_id || !s.current_period_end) continue;
+    if (s.offices && !["active", "past_due"].includes(s.offices.status)) continue;
+    const cycleKey = s.current_period_end.slice(0, 10);
+    // Já existe Pix deste ciclo pago ou ainda pagável? Se o anterior expirou sem pagamento (past_due), gera outro.
+    // (limit(1): com mais de uma linha, maybeSingle() devolveria erro e duplicaria a cobrança)
+    const { data: exists, error: exErr } = await sb.from("payments").select("id").eq("subscription_id", s.id).eq("method", "pix")
+      .gte("created_at", new Date(now.getTime() - 9 * DAY).toISOString())
+      .or(`status.eq.paid,pix_expires_at.gt.${now.toISOString()}`).limit(1).maybeSingle();
+    if (exErr || exists) continue;
+    // Indique um colega: com crédito, o ciclo não gera Pix; o período anda 1 mês (consumo atômico e idempotente no banco).
+    if (s.status === "active" && (creditos.get(s.office_id) ?? 0) > 0) {
+      const use = await consumeCredit(sb, s.id, cycleKeyOf(s.current_period_end), "pix");
+      if (use) {
+        creditos.set(s.office_id, (creditos.get(s.office_id) ?? 1) - 1);
+        creditUsed++;
+        await notifyCreditUsed(sb, s.office_id, use.new_end);
+        continue;
+      }
+    }
+    try {
+      const order = await createPixOrder({
+        customerId: s.pagarme_customer_id, plan: s.plan, extraOabs: s.extra_oabs, officeId: s.office_id, cycleKey,
+        idempotencyKey: `pix-${s.office_id}-${cycleKey}-${now.toISOString().slice(0, 10)}`,
+      });
+      const ch = order.charges?.[0];
+      const { error: insErr } = await sb.from("payments").insert({
+        office_id: s.office_id, subscription_id: s.id, pagarme_order_id: order.id, pagarme_charge_id: ch?.id,
+        amount_cents: planTotalCents(s.plan, s.extra_oabs), method: "pix", status: ch?.status ?? "pending",
+        pix_qr_code: ch?.last_transaction?.qr_code, pix_qr_code_url: ch?.last_transaction?.qr_code_url,
+        pix_expires_at: ch?.last_transaction?.expires_at,
+      });
+      if (insErr) { errors.push(`pix ${s.id}: ${insErr.message}`); continue; }
+      const { data: owners } = await sb.from("office_members").select("user_id").eq("office_id", s.office_id).in("role", ["owner", "admin"]);
+      await sb.from("notifications").insert((owners ?? []).map((o) => ({
+        user_id: o.user_id, office_id: s.office_id, title: "Pix da mensalidade disponível", body: "Pague em Escritório › Plano para não interromper a captura.", link: "/app/escritorio?parte=plano",
+      })));
+      await sendPush((owners ?? []).map((o) => o.user_id), { title: "Pix da mensalidade disponível", body: "Pague para não interromper a captura.", url: "/app/escritorio?parte=plano" });
+      pixCreated++;
+    } catch (e) { errors.push(`pix ${s.id}: ${(e as Error).message.slice(0, 120)}`); /* tenta de novo amanhã */ }
+  }
+
+  // 3b) Cartão: crédito de indicação adia a próxima cobrança em 1 mês (ver src/lib/indicacao-credito.ts)
+  let cardCredit = { usados: 0, adiados: 0, devolvidos: 0 };
+  try {
+    const r = await applyCardReferralCredits(sb, now);
+    cardCredit = { usados: r.usados, adiados: r.adiados, devolvidos: r.devolvidos };
+    errors.push(...r.erros);
+  } catch (e) { errors.push(`crédito cartão: ${(e as Error).message.slice(0, 120)}`); }
+
+  // 4) Período pago vencido sem pagamento → past_due (o aviso aparece no app; a carência começa a contar)
+  const t4 = now.toISOString();
+  const { data: lapsedPix, error: e4a } = await sb.from("subscriptions").update({ status: "past_due", updated_at: t4 })
+    .eq("payment_method", "pix").eq("status", "active").lt("current_period_end", t4).select("office_id");
+  const { data: lapsedCard, error: e4b } = await sb.from("subscriptions").update({ status: "past_due", updated_at: t4 })
+    .eq("payment_method", "credit_card").eq("status", "active")
+    .lt("current_period_end", new Date(now.getTime() - CARD_RENEWAL_TOLERANCE_DAYS * DAY).toISOString()).select("office_id");
+  if (e4a || e4b) errors.push(`past_due: ${(e4a ?? e4b)?.message}`);
+  const lapsedOffices = [...new Set([...(lapsedPix ?? []), ...(lapsedCard ?? [])].map((r) => r.office_id as string))];
+  if (lapsedOffices.length) {
+    const { error } = await sb.from("offices").update({ status: "past_due" }).in("id", lapsedOffices).eq("status", "active");
+    if (error) errors.push(`offices past_due: ${error.message}`);
+  }
+
+  // 5) Tira o acesso de quem não tem mais período pago (cancelados após o fim do período; inadimplentes após a carência)
+  let revoked: string[] = [];
+  try {
+    const ids: string[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from("offices").select("id").in("status", ["active", "past_due"]).order("id").range(from, from + 999);
+      if (error) throw new Error(error.message);
+      ids.push(...((data ?? []) as { id: string }[]).map((o) => o.id));
+      if (!data || data.length < 1000) break;
+    }
+    revoked = (await revokeUnpaidOffices(sb, ids, now.getTime())).map((r) => r.id);
+  } catch (e) { errors.push(`acesso: ${(e as Error).message}`); }
+
+  if (errors.length) console.error("cron billing", errors);
+  return NextResponse.json({
+    expiredTrials: expiredTrials?.length ?? 0, stalePixCanceled: stale?.length ?? 0, pixCreated, referralPix: creditUsed, referralCard: cardCredit,
+    pastDue: lapsedOffices.length, revoked: revoked.length, errors: errors.length,
+  }, { status: errors.length ? 500 : 200 });
+}

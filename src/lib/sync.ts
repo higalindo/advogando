@@ -1,0 +1,1189 @@
+import "server-only";
+import { createAdminClient } from "@/lib/supabase/server";
+import {
+  fetchDjenAll, fetchDjenPage, cleanDjenText, repararTextoAntigo, maskCNJ, isValidCNJ, isCancelada,
+  RetryLater, DJEN_MAX_RESULTS, DJEN_PAGE_SIZE, type DjenItem,
+} from "@/lib/djen";
+import { analisarPublicacao } from "@/lib/ai-publicacao";
+import { cortarNaPalavra } from "@/lib/ai-guard";
+import {
+  calcularPrazo, dataPublicacaoDJEN, fromISO, toISO, preClassificarPublicacao, categoriaPelaLeitura,
+  isParaQuem, regraDobro, ehJuizado, type Holiday,
+} from "@/lib/prazos";
+import { sendPush } from "@/lib/push";
+import { buscarProcessoDatajud, datajudDisponivel, normalizarAndamentos, resumoDatajud } from "@/lib/datajud";
+import { tribunalFromCNJ } from "@/lib/cnj";
+import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
+import { consolidarPolo, inferirPoloRepresentado, normalizarNome, poloDeCodigo } from "@/lib/djen-regras";
+
+type SB = ReturnType<typeof createAdminClient>;
+
+const DAY = 86_400_000;
+export const addDaysISO = (s: string, n: number) => toISO(new Date(fromISO(s).getTime() + n * DAY));
+const minISO = (a: string, b: string) => (a < b ? a : b);
+const maxISO = (a: string, b: string) => (a > b ? a : b);
+export const chunk = <T,>(arr: T[], n: number) => {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += n) out.push(arr.slice(i, i + n));
+  return out;
+};
+
+/** Data de hoje no fuso de Brasília. */
+export function hojeBR() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+/** Data (YYYY-MM-DD) de um timestamp no fuso de Brasília. */
+const dataBR = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ts));
+
+// ---------------------------------------------------------------------
+// Parâmetros da captura
+// ---------------------------------------------------------------------
+const INCREMENTAL_MIN_DIAS = 3;   // janela mínima (cobre fim de semana e itens que chegam atrasados)
+const INCREMENTAL_MAX_DIAS = 60;  // teto quando o cron ficou parado
+const TRECHO_MAX_DIAS = 31;       // cada consulta cobre no máximo ~1 mês
+const DIVIDIR_ACIMA_DE = 1000;    // mais que isso numa consulta: divide o período ao meio (até 1 dia)
+const PRESA_MAX_RODADAS = 3;      // rodadas interrompidas no mesmo dia antes de pular o dia (com aviso)
+const PRESA_MIN_PAGINAS = 10;     // páginas lidas na rodada para ela contar como "presa" no dia
+
+const dmyBR = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
+/** Chave da OAB como o DJEN enxerga: UF + dígitos sem zeros à esquerda. */
+const chaveOab = (uf?: string | null, numero?: string | null) =>
+  `${(uf ?? "").trim().toUpperCase()}:${(numero ?? "").replace(/\D/g, "").replace(/^0+/, "")}`;
+
+export type SyncTrigger = "cron" | "manual" | "admin" | "onboarding";
+export type SyncOpts = { oabId?: string; officeId?: string; budgetMs?: number };
+
+type OabRow = {
+  id: string;
+  office_id: string;
+  uf: string;
+  number: string;
+  first_backfill_done: boolean;
+  last_synced_at: string | null;
+  synced_until: string | null;
+  djen_stuck_day: string | null;
+  djen_stuck_runs: number | null;
+  djen_stuck_page: number | null;
+  djen_dias_pulados: string[] | null;
+  offices: unknown;
+};
+
+/** OABs de cada escritório (chave do DJEN → id), para preencher publication_oabs. */
+export type MapaOabs = Map<string, string>;
+export function cacheMapaOabs(sb: SB) {
+  const cache = new Map<string, Promise<MapaOabs>>();
+  return (officeId: string) => {
+    let p = cache.get(officeId);
+    if (!p) {
+      p = (async () => {
+        const { data } = await sb.from("oabs").select("id, uf, number").eq("office_id", officeId);
+        return new Map((data ?? []).map((o: { id: string; uf: string; number: string }) => [chaveOab(o.uf, o.number), o.id] as [string, string]));
+      })();
+      cache.set(officeId, p);
+    }
+    return p;
+  };
+}
+
+export type PubInserida = {
+  id: string;
+  hash?: string;
+  numero_processo: string | null;
+  numero_processo_mask: string | null;
+  tribunal: string | null;
+  classe: string | null;
+  orgao: string | null;
+};
+
+/** Primeiro dia que precisa ser (re)consultado para esta OAB. */
+function inicioDaJanela(o: OabRow, hoje: string, backfillDias: number) {
+  if (!o.first_backfill_done) {
+    const piso = addDaysISO(hoje, -backfillDias);
+    return o.synced_until ? maxISO(addDaysISO(o.synced_until, -1), piso) : piso;
+  }
+  let ini = o.synced_until
+    ? addDaysISO(o.synced_until, -1)
+    : o.last_synced_at ? addDaysISO(dataBR(o.last_synced_at), -1) : addDaysISO(hoje, -INCREMENTAL_MIN_DIAS);
+  ini = minISO(ini, addDaysISO(hoje, -(INCREMENTAL_MIN_DIAS - 1)));
+  ini = maxISO(ini, addDaysISO(hoje, -INCREMENTAL_MAX_DIAS));
+  return ini;
+}
+
+/**
+ * Sincroniza as OABs ativas de escritórios com acesso.
+ * Consulta UMA vez cada par (UF, número) e distribui para todos os escritórios que monitoram aquela OAB.
+ * - Janela: do último dia conferido (`synced_until` − 1) até hoje (mín. 3, teto 60 dias); 1ª vez, `backfill_days`.
+ * - Períodos grandes viram trechos; trecho com mais de 1.000 itens é dividido até 1 dia; nada é truncado.
+ * - `synced_until` avança a cada trecho gravado; se o tempo ou o limite do DJEN acabar, a próxima rodada continua dali.
+ * - Comunicações canceladas no DJEN atualizam a publicação, cancelam prazos e apagam eventos e tarefas abertas.
+ * - Dia gigante (mais páginas do que cabe numa rodada): grava página a página e retoma da página em que parou.
+ *   Se 3 rodadas seguidas pararem no mesmo dia, o dia é pulado com aviso (`last_sync_error`) para a OAB não travar.
+ * - Cada publicação fica ligada (publication_oabs) a todas as OABs do escritório que aparecem nela.
+ *
+ * Compatível com a chamada antiga `syncDjen(trigger, oabId)`.
+ */
+export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
+  const o: SyncOpts = typeof opts === "string" ? { oabId: opts } : (opts ?? {});
+  const sb = createAdminClient();
+  const startedAt = Date.now();
+  const budget = o.budgetMs ?? (trigger === "cron" || trigger === "admin" ? 250_000 : 45_000);
+  const deadline = startedAt + budget; // a função de cron tem até 300s; o restante fica para a próxima rodada
+
+  const { data: run } = await sb.from("djen_sync_runs").insert({ trigger }).select("id").single();
+  const finish = async (patch: Record<string, unknown>) => {
+    if (run) await sb.from("djen_sync_runs").update({ finished_at: new Date().toISOString(), ...patch }).eq("id", run.id);
+  };
+
+  const { data: cfg } = await sb.from("site_settings").select("value").eq("key", "djen").maybeSingle();
+  const settings = (cfg?.value ?? {}) as { enabled?: boolean; backfill_days?: number };
+  if (settings.enabled === false && !o.oabId && !o.officeId) {
+    await finish({});
+    return { skipped: true as const };
+  }
+  const backfillDias = Math.max(1, Math.min(365, Number(settings.backfill_days ?? 30) || 30));
+
+  // OABs ativas (paginando: PostgREST devolve no máximo 1000 linhas)
+  const oabs: OabRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    let q = sb.from("oabs")
+      .select("id, office_id, uf, number, first_backfill_done, last_synced_at, synced_until, djen_stuck_day, djen_stuck_runs, djen_stuck_page, djen_dias_pulados, offices!inner(status, trial_ends_at)")
+      .eq("active", true);
+    if (o.oabId) q = q.eq("id", o.oabId);
+    if (o.officeId) q = q.eq("office_id", o.officeId);
+    const { data, error } = await q.order("id").range(from, from + 999);
+    if (error) {
+      await finish({ errors: [{ oab: "*", error: error.message.slice(0, 300) }] });
+      return { oabs: 0, pending: 0, created: 0, canceled: 0, errors: 1 };
+    }
+    oabs.push(...((data ?? []) as OabRow[]));
+    if (!data || data.length < 1000) break;
+  }
+
+  const now = Date.now();
+  const valid = oabs.filter((x) => {
+    const f = x.offices as { status: string; trial_ends_at: string | null };
+    return f.status === "active" || f.status === "past_due" ||
+      (f.status === "trialing" && !!f.trial_ends_at && new Date(f.trial_ends_at).getTime() > now);
+  });
+
+  // Agrupa por OAB (UF + dígitos sem zeros à esquerda: o DJEN ignora os zeros)
+  const groups = new Map<string, OabRow[]>();
+  for (const x of valid) {
+    const k = chaveOab(x.uf, x.number);
+    groups.set(k, [...(groups.get(k) ?? []), x]);
+  }
+  const mapaOabs = cacheMapaOabs(sb);
+
+  // As OABs há mais tempo sem conferência vão primeiro
+  const lastOf = (l: OabRow[]) => Math.min(...l.map((x) => (x.last_synced_at ? Date.parse(x.last_synced_at) : 0)));
+  const ordered = [...groups.entries()].sort((a, b) => lastOf(a[1]) - lastOf(b[1]));
+
+  const hoje = hojeBR();
+  const errors: { oab: string; error: string }[] = [];
+  const novasPorEscritorio = new Map<string, PubInserida[]>();
+  let created = 0, canceled = 0, checked = 0, completed = 0;
+  let pausa = false;
+
+  for (const [key, list] of ordered) {
+    if (pausa || Date.now() > deadline - 5_000) break;
+    checked++;
+    const [uf, numero] = key.split(":");
+    const ids = list.map((x) => x.id);
+    let inicio = hoje;
+    for (const x of list) inicio = minISO(inicio, inicioDaJanela(x, hoje, backfillDias));
+
+    // Estado de "presa num dia" (igual para o grupo; usa o registro que tiver)
+    const pulados = new Set<string>(list.flatMap((x) => (x.djen_dias_pulados ?? []).map((d) => String(d).slice(0, 10))));
+    const presa = list.find((x) => x.djen_stuck_day) ?? null;
+    let stuckDay: string | null = presa?.djen_stuck_day ? String(presa.djen_stuck_day).slice(0, 10) : null;
+    const stuckRuns = Number(presa?.djen_stuck_runs ?? 0) || 0;
+    const stuckPage = Number(presa?.djen_stuck_page ?? 0) || 0;
+
+    // Escape: 3 rodadas paradas no mesmo dia → pula o dia (o que já foi lido fica gravado) e avisa
+    if (stuckDay && stuckRuns >= PRESA_MAX_RODADAS) {
+      const aviso = `Dia ${dmyBR(stuckDay)} com volume muito grande no DJEN: após ${stuckRuns} rodadas sem concluir, seguimos para os dias seguintes. Parte das comunicações desse dia pode faltar; confira no tribunal.`;
+      errors.push({ oab: key, error: aviso });
+      pulados.add(stuckDay);
+      await sb.from("oabs").update({
+        djen_dias_pulados: [...pulados].sort().slice(-30), djen_stuck_day: null, djen_stuck_runs: 0, djen_stuck_page: null, last_sync_error: aviso,
+      }).in("id", ids);
+      await sb.from("oabs").update({ synced_until: stuckDay }).in("id", ids).or(`synced_until.is.null,synced_until.lt.${stuckDay}`);
+      stuckDay = null;
+    }
+
+    // Trechos do mais antigo para o mais novo
+    const fila: [string, string][] = [];
+    for (let a = inicio; a <= hoje; a = addDaysISO(a, TRECHO_MAX_DIAS)) {
+      fila.push([a, minISO(addDaysISO(a, TRECHO_MAX_DIAS - 1), hoje)]);
+    }
+
+    const gravarParaTodos = async (items: DjenItem[]) => {
+      if (!items.length) return;
+      for (const x of list) {
+        const r = await gravarItens(sb, x.office_id, x.id, items, await mapaOabs(x.office_id));
+        created += r.inseridas.length;
+        canceled += r.canceladas;
+        if (r.inseridas.length && x.first_backfill_done) {
+          novasPorEscritorio.set(x.office_id, [...(novasPorEscritorio.get(x.office_id) ?? []), ...r.inseridas]);
+        }
+      }
+    };
+
+    // Onde a leitura está (para retomar se a rodada acabar no meio)
+    let atual = null as { a: string; b: string; pagina: number; paginasLidas: number } | null;
+
+    try {
+      while (fila.length) {
+        const [a, b] = fila.shift()!;
+        if (a === b && pulados.has(a)) {
+          await sb.from("oabs").update({ synced_until: b }).in("id", ids).or(`synced_until.is.null,synced_until.lt.${b}`);
+          continue;
+        }
+        const dividir = () => {
+          const meio = addDaysISO(a, Math.floor((fromISO(b).getTime() - fromISO(a).getTime()) / DAY / 2));
+          fila.unshift([a, meio], [addDaysISO(meio, 1), b]);
+        };
+        // Trecho de vários dias que já parou antes neste ponto: divide logo, até isolar o dia problemático
+        if (a < b && stuckDay === a) { dividir(); continue; }
+        atual = { a, b, pagina: 1, paginasLidas: 0 };
+        const q = { numeroOab: numero, ufOab: uf, dataInicio: a, dataFim: b };
+        const p1 = await fetchDjenPage({ ...q, pagina: 1, itensPorPagina: DJEN_PAGE_SIZE }, { deadline });
+        atual.paginasLidas++;
+        if (p1.count > DIVIDIR_ACIMA_DE && a < b) { dividir(); continue; }
+        if (p1.count >= DJEN_MAX_RESULTS) {
+          errors.push({ oab: key, error: `Mais de ${DJEN_MAX_RESULTS} comunicações em ${dmyBR(a)}: o DJEN não devolve além disso.` });
+        }
+        await gravarParaTodos(p1.items);
+
+        // Demais páginas, gravando cada uma (o DJEN ordena do mais novo para o mais antigo).
+        // Dia gigante interrompido antes: retoma da página em que parou.
+        const alvo = Math.min(p1.count, DJEN_MAX_RESULTS);
+        let pagina = a === b && stuckDay === a && stuckPage > 2 ? stuckPage : 2;
+        let continuar = p1.rawLength >= DJEN_PAGE_SIZE;
+        while (continuar && (pagina - 1) * DJEN_PAGE_SIZE < alvo) {
+          atual.pagina = pagina;
+          const r = await fetchDjenPage({ ...q, pagina, itensPorPagina: DJEN_PAGE_SIZE }, { deadline });
+          atual.paginasLidas++;
+          await gravarParaTodos(r.items);
+          continuar = r.rawLength >= DJEN_PAGE_SIZE;
+          pagina++;
+        }
+
+        // Avança o marco só para quem estava atrás
+        await sb.from("oabs").update({ synced_until: b })
+          .in("id", ids).or(`synced_until.is.null,synced_until.lt.${b}`);
+        if (stuckDay && stuckDay <= b) {
+          await sb.from("oabs").update({ djen_stuck_day: null, djen_stuck_runs: 0, djen_stuck_page: null }).in("id", ids);
+          stuckDay = null;
+        }
+        atual = null;
+      }
+
+      const agora = new Date().toISOString();
+      await sb.from("oabs").update({
+        last_synced_at: agora, last_sync_ok_at: agora, last_sync_error: truncWarn(errors, key),
+        last_sync_trigger: trigger, first_backfill_done: true,
+      }).in("id", ids);
+      completed++;
+    } catch (e) {
+      const msg = (e as Error).message.slice(0, 300);
+      errors.push({ oab: key, error: msg });
+      // Rodada parou no meio de um trecho em que já havia lido algo. Trecho de 1 dia: conta a rodada
+      // para o escape e guarda a página para retomar. Vários dias: marca para dividir na próxima rodada.
+      // Só conta como rodada "presa" quando leu bastante (PRESA_MIN_PAGINAS): parar logo no começo porque
+      // outras OABs gastaram o tempo, ou por 429, não é culpa do dia e não deve levar ao escape.
+      // Trecho de vários dias não conta rodada: ele só marca o ponto para dividir; quem conta é o dia isolado.
+      if (atual && atual.paginasLidas > 0) {
+        const umDia = atual.a === atual.b;
+        const anteriores = stuckDay === atual.a ? stuckRuns : 0;
+        const runs = umDia ? anteriores + (atual.paginasLidas >= PRESA_MIN_PAGINAS ? 1 : 0) : 0;
+        await sb.from("oabs").update({
+          djen_stuck_day: atual.a, djen_stuck_runs: runs, djen_stuck_page: umDia ? atual.pagina : null,
+        }).in("id", ids);
+      }
+      if (e instanceof RetryLater) {
+        // Limite por IP: as outras OABs também levariam 429. Continua na próxima rodada.
+        await sb.from("oabs").update({ last_sync_trigger: trigger }).in("id", ids);
+        pausa = true;
+      } else {
+        await sb.from("oabs").update({ last_sync_error: msg, last_sync_trigger: trigger }).in("id", ids);
+      }
+    }
+  }
+
+  // Avisos de publicações novas (não avisa durante a carga inicial do histórico)
+  for (const [officeId, pubs] of novasPorEscritorio) {
+    const title = pubs.length === 1
+      ? `Nova publicação · ${pubs[0].numero_processo_mask ?? pubs[0].tribunal ?? "DJEN"}`
+      : `${pubs.length} novas publicações`;
+    await notificarEscritorio(sb, officeId, title, "Abra o Advogando para ver o resumo e o prazo sugerido.", "/app/publicacoes", "publicacao", true);
+  }
+
+  await finish({ oabs_checked: checked, new_publications: created, errors });
+  return { oabs: checked, pending: groups.size - completed, created, canceled, errors: errors.length };
+}
+
+function truncWarn(errors: { oab: string; error: string }[], key: string) {
+  const w = errors.find((e) => e.oab === key && (e.error.startsWith("Mais de") || e.error.startsWith("Dia ")));
+  return w ? w.error : null;
+}
+
+/**
+ * Traz do DJEN as publicações de um processo (por número, últimos `dias` dias) e grava
+ * para o escritório, com o mesmo pipeline (vínculo ao processo, cancelamentos e fila de IA).
+ * Não lança: devolve { ok:false, error } em falha.
+ */
+export async function syncProcessoPorNumero(officeId: string, numero: string, dias = 30): Promise<{ ok: boolean; inseridas: number; error?: string }> {
+  const digits = (numero ?? "").replace(/\D/g, "");
+  if (digits.length !== 20 || !isValidCNJ(digits)) return { ok: false, inseridas: 0, error: "Número do processo inválido." };
+  try {
+    const sb = createAdminClient();
+    const hoje = hojeBR();
+    const janela = Math.max(1, Math.min(365, Math.trunc(dias) || 30));
+    const { items } = await fetchDjenAll(
+      { numeroProcesso: digits, dataInicio: addDaysISO(hoje, -janela), dataFim: hoje },
+      { deadline: Date.now() + 40_000 },
+    );
+    if (!items.length) return { ok: true, inseridas: 0 };
+
+    // Atribui a publicação à OAB do escritório que aparece entre os advogados intimados, se houver
+    const mapa = await cacheMapaOabs(sb)(officeId);
+    const oabDe = (it: DjenItem) => oabsDoEscritorioNoItem(it, mapa)[0] ?? null;
+
+    const r = await gravarItens(sb, officeId, oabDe, items, mapa);
+    return { ok: true, inseridas: r.inseridas.length };
+  } catch (e) {
+    if (e instanceof RetryLater) return { ok: false, inseridas: 0, error: "O DJEN pediu uma pausa. Tente de novo em 1 minuto." };
+    return { ok: false, inseridas: 0, error: "Não foi possível consultar o DJEN agora. Tente de novo mais tarde." };
+  }
+}
+
+// ---------------------------------------------------------------------
+// Gravação
+// ---------------------------------------------------------------------
+
+/** OABs do escritório (ids) que aparecem entre os advogados intimados na comunicação. */
+export function oabsDoEscritorioNoItem(it: DjenItem, mapa?: MapaOabs): string[] {
+  if (!mapa?.size) return [];
+  const out = new Set<string>();
+  for (const a of it.destinatarioadvogados ?? []) {
+    const id = mapa.get(chaveOab(a?.advogado?.uf_oab, a?.advogado?.numero_oab));
+    if (id) out.add(id);
+  }
+  return [...out];
+}
+
+function paraLinha(it: DjenItem, officeId: string, oabId: string | null) {
+  const numero = (it.numero_processo ?? "").replace(/\D/g, "");
+  // Pauta e lista de distribuição já nascem classificadas (dispensam a IA)
+  const pre = preClassificarPublicacao({ tipoComunicacao: it.tipoComunicacao, tipoDocumento: it.tipoDocumento });
+  return {
+    categoria: pre?.pularIA ? pre.categoria : null,
+    office_id: officeId,
+    oab_id: oabId,
+    djen_id: it.id,
+    hash: it.hash ?? String(it.id),
+    tribunal: it.siglaTribunal ?? null,
+    orgao: it.nomeOrgao ?? null,
+    id_orgao: it.idOrgao ?? null,
+    tipo_comunicacao: it.tipoComunicacao ?? null,
+    tipo_documento: it.tipoDocumento ?? null,
+    classe: it.nomeClasse ?? null,
+    codigo_classe: it.codigoClasse != null && it.codigoClasse !== "" ? String(it.codigoClasse) : null,
+    numero_comunicacao: it.numeroComunicacao != null && it.numeroComunicacao !== "" ? String(it.numeroComunicacao) : null,
+    numero_processo: numero || null,
+    numero_processo_mask: it.numeroprocessocommascara || (numero ? maskCNJ(numero) : null),
+    data_disponibilizacao: String(it.data_disponibilizacao).slice(0, 10),
+    texto: cleanDjenText(it.texto),
+    link: it.link || null,
+    meio: it.meio || "D",
+    meio_completo: it.meiocompleto ?? null,
+    ativo: true,
+    djen_status: it.status ?? null,
+    destinatarios: it.destinatarios ?? [],
+    advogados: (it.destinatarioadvogados ?? []).map((a) => a.advogado),
+  };
+}
+
+/**
+ * Insere as comunicações novas (ignora as já gravadas), liga cada uma às OABs do escritório
+ * (publication_oabs), vincula processos e aplica cancelamentos.
+ */
+export async function gravarItens(
+  sb: SB,
+  officeId: string,
+  oab: string | null | ((it: DjenItem) => string | null),
+  items: DjenItem[],
+  oabsDoEscritorio?: MapaOabs,
+): Promise<{ inseridas: PubInserida[]; canceladas: number }> {
+  const oabDe = typeof oab === "function" ? oab : () => oab;
+  const ativos = items.filter((i) => !isCancelada(i));
+  const cancelados = items.filter((i) => isCancelada(i));
+  const hashDe = (it: DjenItem) => it.hash ?? String(it.id);
+
+  const inseridas: PubInserida[] = [];
+  const idPorHash = new Map<string, string>();
+  for (const parte of chunk(ativos, 500)) {
+    const { data, error } = await sb.from("publications")
+      .upsert(parte.map((it) => paraLinha(it, officeId, oabDe(it))), { onConflict: "office_id,hash", ignoreDuplicates: true })
+      .select("id, hash, numero_processo, numero_processo_mask, tribunal, classe, orgao");
+    if (error) throw new Error(`Falha ao gravar publicações: ${error.message}`);
+    for (const row of (data ?? []) as (PubInserida & { hash: string })[]) {
+      idPorHash.set(row.hash, row.id);
+      inseridas.push({
+        id: row.id, hash: row.hash, numero_processo: row.numero_processo, numero_processo_mask: row.numero_processo_mask,
+        tribunal: row.tribunal, classe: row.classe, orgao: row.orgao,
+      });
+    }
+  }
+
+  // publication_oabs: a OAB consultada + todas as OABs do escritório que aparecem na comunicação
+  const ligacoes: { hash: string; oab_id: string }[] = [];
+  for (const it of ativos) {
+    const set = new Set<string>(oabsDoEscritorioNoItem(it, oabsDoEscritorio));
+    const principal = oabDe(it);
+    if (principal) set.add(principal);
+    for (const oab_id of set) ligacoes.push({ hash: hashDe(it), oab_id });
+  }
+  if (ligacoes.length) {
+    try {
+      const faltam = [...new Set(ligacoes.map((l) => l.hash).filter((h) => !idPorHash.has(h)))];
+      for (const parte of chunk(faltam, 100)) {
+        const { data } = await sb.from("publications").select("id, hash").eq("office_id", officeId).in("hash", parte);
+        for (const row of (data ?? []) as { id: string; hash: string }[]) idPorHash.set(row.hash, row.id);
+      }
+      const linhas = ligacoes
+        .filter((l) => idPorHash.has(l.hash))
+        .map((l) => ({ publication_id: idPorHash.get(l.hash)!, oab_id: l.oab_id, office_id: officeId }));
+      for (const parte of chunk(linhas, 500)) {
+        const { error } = await sb.from("publication_oabs")
+          .upsert(parte, { onConflict: "publication_id,oab_id", ignoreDuplicates: true });
+        if (error) { console.error("publication_oabs", error.message); break; }
+      }
+    } catch (e) {
+      console.error("publication_oabs", (e as Error).message); // não derruba a captura
+    }
+  }
+
+  if (inseridas.length) {
+    // Polo que o escritório representa (OAB do escritório entre os advogados + destinatários num só polo)
+    const chaves = new Set(oabsDoEscritorio?.keys() ?? []);
+    const itemPorHash = new Map(ativos.map((it) => [hashDe(it), it] as [string, DjenItem]));
+    await vincularProcessos(sb, officeId, inseridas, itemPorHash, chaves);
+  }
+  const canceladas = await aplicarCancelamentos(sb, officeId, cancelados);
+  return { inseridas, canceladas };
+}
+
+/**
+ * Cria/associa o processo pelo número CNJ. Nunca sobrescreve o que já está no processo:
+ * só preenche máscara, tribunal, classe e órgão que estiverem vazios.
+ */
+async function vincularProcessos(
+  sb: SB, officeId: string, pubs: PubInserida[],
+  itemPorHash: Map<string, DjenItem> = new Map(), chavesOab: Set<string> = new Set(),
+) {
+  const porNumero = new Map<string, PubInserida[]>();
+  for (const p of pubs) if (p.numero_processo) porNumero.set(p.numero_processo, [...(porNumero.get(p.numero_processo) ?? []), p]);
+  if (!porNumero.size) return;
+
+  type Proc = { id: string; numero: string; numero_mask: string | null; tribunal: string | null; classe: string | null; orgao: string | null; polo?: string | null };
+  const existentes = new Map<string, Proc>();
+  for (const parte of chunk([...porNumero.keys()], 150)) {
+    const { data } = await sb.from("processes").select("id, numero, numero_mask, tribunal, classe, orgao, polo")
+      .eq("office_id", officeId).in("numero", parte);
+    for (const p of (data ?? []) as Proc[]) existentes.set(p.numero, p);
+  }
+
+  for (const [numero, lista] of porNumero) {
+    const p0 = lista[0];
+    let proc = existentes.get(numero) ?? null;
+    if (!proc) {
+      const { data: novo } = await sb.from("processes")
+        .upsert({ office_id: officeId, numero, numero_mask: p0.numero_processo_mask, tribunal: p0.tribunal, classe: p0.classe, orgao: p0.orgao },
+          { onConflict: "office_id,numero", ignoreDuplicates: true })
+        .select("id, numero, numero_mask, tribunal, classe, orgao").maybeSingle();
+      proc = (novo as Proc | null) ?? null;
+      if (!proc) {
+        const { data: ex } = await sb.from("processes").select("id, numero, numero_mask, tribunal, classe, orgao")
+          .eq("office_id", officeId).eq("numero", numero).maybeSingle();
+        proc = (ex as Proc | null) ?? null;
+      }
+    } else {
+      const vazios: [keyof Proc, string | null][] = [
+        ["numero_mask", p0.numero_processo_mask], ["tribunal", p0.tribunal], ["classe", p0.classe], ["orgao", p0.orgao],
+      ];
+      for (const [col, val] of vazios) {
+        if (val && !proc[col]) {
+          await sb.from("processes").update({ [col]: val }).eq("id", proc.id).eq("office_id", officeId).is(col, null);
+        }
+      }
+    }
+    if (proc) {
+      await sb.from("publications").update({ process_id: proc.id })
+        .eq("office_id", officeId).in("id", lista.map((p) => p.id)).is("process_id", null);
+      const itens = lista.map((p) => (p.hash ? itemPorHash.get(p.hash) : undefined)).filter((x): x is DjenItem => !!x);
+      if (itens.length) await partesEPolo(sb, officeId, proc.id, proc.polo ?? null, itens, chavesOab);
+    }
+  }
+}
+
+/**
+ * Partes do processo a partir dos destinatários (com polo) e o polo que o escritório representa.
+ * O gatilho publications_to_parties já faz as partes quando a migração 20261206000006 está aplicada;
+ * aqui é o reforço (on conflict do nothing). O polo só é preenchido se estiver vazio (nunca sobrescreve
+ * o que o advogado escolheu). Nunca lança: é complemento da captura.
+ */
+async function partesEPolo(sb: SB, officeId: string, processId: string, poloAtual: string | null, itens: DjenItem[], chavesOab: Set<string>) {
+  try {
+    const vistos = new Set<string>();
+    const linhas: { office_id: string; process_id: string; nome: string; polo: string; origem: string }[] = [];
+    for (const it of itens) {
+      for (const d of it.destinatarios ?? []) {
+        const nome = String(d?.nome ?? "").replace(/\s+/g, " ").trim().slice(0, 200);
+        if (nome.length < 2) continue;
+        const polo = poloDeCodigo(d?.polo) ?? "outro";
+        const k = `${polo}|${normalizarNome(nome)}`;
+        if (vistos.has(k)) continue;
+        vistos.add(k);
+        linhas.push({ office_id: officeId, process_id: processId, nome, polo, origem: "djen" });
+      }
+    }
+    if (linhas.length) {
+      const { error } = await sb.from("process_parties")
+        .upsert(linhas.slice(0, 60), { onConflict: "process_id,polo,nome_norm", ignoreDuplicates: true });
+      if (error && !/does not exist|could not find/i.test(error.message)) console.error("process_parties", error.message);
+    }
+    if (!poloAtual && chavesOab.size) {
+      const polo = consolidarPolo(itens.map((it) => inferirPoloRepresentado(it, chavesOab)));
+      if (polo) {
+        const { data } = await sb.from("processes").update({ polo })
+          .eq("id", processId).eq("office_id", officeId).is("polo", null).select("id");
+        // Origem do polo (coluna da migração 20261208000700_1; sem ela, segue sem marcar)
+        if (data?.length) await sb.from("processes").update({ polo_origem: "djen" }).eq("id", processId).eq("office_id", officeId);
+      }
+    }
+  } catch (e) {
+    console.error("partesEPolo", (e as Error).message);
+  }
+}
+
+/** Converte a data de cancelamento do DJEN (ISO ou DD/MM/AAAA) em timestamp aceito pelo banco. */
+function paraTimestamp(s?: string | null) {
+  if (!s) return new Date().toISOString();
+  const br = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}:\d{2}(?::\d{2})?))?/.exec(s);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}T${br[4] ?? "00:00:00"}-03:00`;
+  const t = Date.parse(s.replace(" ", "T"));
+  return Number.isFinite(t) ? new Date(t).toISOString() : new Date().toISOString();
+}
+
+/**
+ * Comunicação cancelada no DJEN: marca a publicação, tira da fila de IA, muda prazos
+ * sugeridos/confirmados para 'cancelado', apaga os eventos desses prazos e avisa a equipe.
+ */
+async function aplicarCancelamentos(sb: SB, officeId: string, itens: DjenItem[]) {
+  let total = 0;
+  for (const it of itens) {
+    const hash = it.hash ?? String(it.id);
+    const { data: pubs } = await sb.from("publications").update({
+      ativo: false,
+      djen_status: it.status || "cancelada",
+      motivo_cancelamento: it.motivo_cancelamento ?? null,
+      data_cancelamento: paraTimestamp(it.data_cancelamento),
+    }).eq("office_id", officeId).eq("hash", hash).eq("ativo", true)
+      .select("id, numero_processo_mask, tribunal");
+    if (!pubs?.length) continue;
+    total += pubs.length;
+    const ids = pubs.map((p: { id: string }) => p.id);
+
+    await sb.from("publications").update({ ai_status: "skipped" }).in("id", ids).in("ai_status", ["pending", "error", "processing"]);
+
+    const { data: dls } = await sb.from("deadlines").select("id, status")
+      .eq("office_id", officeId).in("publication_id", ids).in("status", ["sugerido", "confirmado"]);
+    const dlIds = (dls ?? []).map((d: { id: string }) => d.id);
+    const confirmados = (dls ?? []).filter((d: { status: string }) => d.status === "confirmado").length;
+    let tarefasRemovidas = 0;
+    if (dlIds.length) {
+      await sb.from("deadlines").update({ status: "cancelado" }).eq("office_id", officeId).in("id", dlIds);
+      // Prazo cancelado sai da agenda (provisório ou não), como em discardDeadline.
+      await sb.from("events").delete().eq("office_id", officeId).in("deadline_id", dlIds);
+      // Tarefas ainda abertas desses prazos saem do Board; as concluídas ficam como registro do trabalho feito.
+      const { data: tDel } = await sb.from("tasks").delete()
+        .eq("office_id", officeId).in("deadline_id", dlIds).neq("col", "feito").select("id");
+      tarefasRemovidas = tDel?.length ?? 0;
+    }
+
+    const p0 = pubs[0] as { id: string; numero_processo_mask: string | null; tribunal: string | null };
+    const partes = [
+      it.motivo_cancelamento ? `Motivo: ${it.motivo_cancelamento.slice(0, 200)}.` : "O tribunal cancelou esta comunicação.",
+      dlIds.length ? `${dlIds.length === 1 ? "1 prazo ligado foi marcado" : `${dlIds.length} prazos ligados foram marcados`} como cancelado e saiu da agenda.` : "",
+      tarefasRemovidas ? `${tarefasRemovidas === 1 ? "1 tarefa em aberto foi removida" : `${tarefasRemovidas} tarefas em aberto foram removidas`} do Board.` : "",
+      confirmados ? "Havia prazo confirmado: confira se algum trabalho já feito precisa de outro destino." : "",
+    ].filter(Boolean);
+    await notificarEscritorio(sb, officeId, `Publicação cancelada no DJEN · ${p0.numero_processo_mask ?? p0.tribunal ?? ""}`.trim(),
+      partes.join(" "), `/app/publicacoes/${p0.id}`, "prazo");
+  }
+  return total;
+}
+
+/**
+ * Sino + push para todos do escritório. `kind` vira a categoria do aviso (notifications.kind, 20261206000007).
+ * `opcional`: aviso que a pessoa pode desligar em Avisos › Preferências ("Publicação nova" → profiles.notify_publications).
+ */
+export async function notificarEscritorio(sb: SB, officeId: string, title: string, body: string, link: string, kind?: string, opcional = false) {
+  const { data: members } = await sb.from("office_members").select("user_id").eq("office_id", officeId);
+  let userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+  if (!userIds.length) return;
+  if (opcional) {
+    // Sem a coluna (migração do shell pendente), avisa todos.
+    const { data: prefs, error } = await sb.from("profiles").select("id, notify_publications").in("id", userIds);
+    if (!error) {
+      const desligou = new Set((prefs ?? []).filter((p: { notify_publications?: boolean | null }) => p.notify_publications === false).map((p: { id: string }) => p.id));
+      userIds = userIds.filter((u) => !desligou.has(u));
+    }
+    if (!userIds.length) return;
+  }
+  const rows = userIds.map((user_id) => ({ user_id, office_id: officeId, title, body, link, ...(kind ? { kind } : {}) }));
+  const ins = await sb.from("notifications").insert(rows);
+  if (ins.error && kind) await sb.from("notifications").insert(userIds.map((user_id) => ({ user_id, office_id: officeId, title, body, link })));
+  try {
+    await sendPush(userIds, { title, body, url: link });
+  } catch { /* push é melhor esforço */ }
+}
+
+// ---------------------------------------------------------------------
+// Reprocessamento de textos gravados por versões antigas
+// ---------------------------------------------------------------------
+
+/**
+ * Reprocessa textos gravados antes da limpeza nova (linhas com `meio` nulo).
+ * Tenta buscar o HTML original no DJEN (por processo + dia) e limpar de novo; se não achar,
+ * decodifica as entidades do texto gravado e tira CSS do início. Chame várias vezes até `restantes = 0`.
+ */
+export async function limparTextosAntigos(limit = 100, opts?: { buscarOriginal?: boolean; budgetMs?: number }) {
+  const sb = createAdminClient();
+  const deadline = Date.now() + (opts?.budgetMs ?? 200_000);
+  const buscar = opts?.buscarOriginal !== false;
+  const { data: rows, error } = await sb.from("publications")
+    .select("id, office_id, hash, texto, numero_processo, data_disponibilizacao")
+    .is("meio", null).order("created_at", { ascending: true }).limit(Math.max(1, Math.min(limit, 1000)));
+  if (error) return { verificadas: 0, pelo_original: 0, reparadas: 0, restantes: -1, error: error.message };
+
+  type Row = { id: string; office_id: string; hash: string; texto: string | null; numero_processo: string | null; data_disponibilizacao: string };
+  const lista = (rows ?? []) as Row[];
+  let pelo_original = 0, reparadas = 0, verificadas = 0;
+
+  const reparar = async (r: Row) => {
+    await sb.from("publications").update({ texto: repararTextoAntigo(r.texto), meio: "D" }).eq("id", r.id);
+    reparadas++;
+  };
+
+  const grupos = new Map<string, Row[]>();
+  for (const r of lista) {
+    const k = buscar && r.numero_processo ? `${r.numero_processo}|${r.data_disponibilizacao}` : `-|${r.id}`;
+    grupos.set(k, [...(grupos.get(k) ?? []), r]);
+  }
+
+  let parar = false;
+  for (const [k, grupo] of grupos) {
+    if (parar || Date.now() > deadline) break;
+    if (k.startsWith("-|")) {
+      for (const r of grupo) { await reparar(r); verificadas++; }
+      continue;
+    }
+    const [numero, dia] = k.split("|");
+    try {
+      const { items } = await fetchDjenAll({ numeroProcesso: numero, dataInicio: dia, dataFim: dia }, { deadline });
+      const porHash = new Map<string, DjenItem>(items.map((i) => [i.hash ?? String(i.id), i] as [string, DjenItem]));
+      for (const r of grupo) {
+        const it = porHash.get(r.hash);
+        if (it?.texto) {
+          await sb.from("publications").update({
+            texto: cleanDjenText(it.texto), meio: it.meio || "D", meio_completo: it.meiocompleto ?? null,
+            id_orgao: it.idOrgao ?? null,
+            codigo_classe: it.codigoClasse != null && it.codigoClasse !== "" ? String(it.codigoClasse) : null,
+            numero_comunicacao: it.numeroComunicacao != null && it.numeroComunicacao !== "" ? String(it.numeroComunicacao) : null,
+          }).eq("id", r.id);
+          pelo_original++;
+          if (isCancelada(it)) await aplicarCancelamentos(sb, r.office_id, [it]);
+        } else {
+          await reparar(r);
+        }
+        verificadas++;
+      }
+    } catch (e) {
+      if (e instanceof RetryLater) { parar = true; break; }
+      for (const r of grupo) { await reparar(r); verificadas++; }
+    }
+  }
+
+  const { count } = await sb.from("publications").select("id", { count: "exact", head: true }).is("meio", null);
+  return { verificadas, pelo_original, reparadas, restantes: count ?? 0 };
+}
+
+/**
+ * Dá categoria às publicações já lidas que ficaram sem (gravadas antes da triagem ou por caminhos antigos).
+ * Prazo ligado → "prazo"; senão regras do tipo; senão a leitura gravada (ai_json); senão "leia_decida".
+ * Chame até `restantes = 0`. Não lança.
+ */
+export async function classificarSemCategoria(limit = 500): Promise<{ classificadas: number; restantes: number; error?: string }> {
+  const sb = createAdminClient();
+  try {
+    const { data: rows, error } = await sb.from("publications")
+      .select("id, tipo_comunicacao, tipo_documento, ai_json")
+      .is("categoria", null).eq("ativo", true).not("ai_status", "in", "(pending,processing)")
+      .order("created_at", { ascending: true }).limit(Math.max(1, Math.min(limit, 1000)));
+    if (error) return { classificadas: 0, restantes: -1, error: error.message.slice(0, 300) };
+    type Row = { id: string; tipo_comunicacao: string | null; tipo_documento: string | null; ai_json: Record<string, unknown> | null };
+    const lista = (rows ?? []) as Row[];
+
+    const comPrazo = new Set<string>();
+    for (const parte of chunk(lista.map((r) => r.id), 200)) {
+      const { data } = await sb.from("deadlines").select("publication_id")
+        .in("publication_id", parte).in("status", ["sugerido", "confirmado", "cumprido"]);
+      for (const d of (data ?? []) as { publication_id: string }[]) comPrazo.add(d.publication_id);
+    }
+
+    const porCategoria = new Map<string, string[]>();
+    for (const r of lista) {
+      let cat: string;
+      if (comPrazo.has(r.id)) cat = "prazo";
+      else {
+        const pre = preClassificarPublicacao({ tipoComunicacao: r.tipo_comunicacao, tipoDocumento: r.tipo_documento });
+        if (pre) cat = pre.categoria;
+        else if (r.ai_json && typeof r.ai_json === "object") {
+          cat = categoriaPelaLeitura({
+            temPrazo: false, exigeProvidencia: r.ai_json.exige_providencia !== false,
+            tipoComunicacao: r.tipo_comunicacao, sugerida: typeof r.ai_json.categoria === "string" ? r.ai_json.categoria : null,
+          });
+        } else cat = "leia_decida";
+      }
+      porCategoria.set(cat, [...(porCategoria.get(cat) ?? []), r.id]);
+    }
+    let classificadas = 0;
+    for (const [categoria, ids] of porCategoria) {
+      for (const parte of chunk(ids, 200)) {
+        const { data } = await sb.from("publications").update({ categoria }).in("id", parte).is("categoria", null).select("id");
+        classificadas += data?.length ?? 0;
+      }
+    }
+    const { count } = await sb.from("publications").select("id", { count: "exact", head: true })
+      .is("categoria", null).eq("ativo", true).not("ai_status", "in", "(pending,processing)");
+    return { classificadas, restantes: count ?? 0 };
+  } catch (e) {
+    return { classificadas: 0, restantes: -1, error: (e as Error).message.slice(0, 300) };
+  }
+}
+
+// ---------------------------------------------------------------------
+// Fila de IA
+// ---------------------------------------------------------------------
+
+/** Processa a fila de IA: resume, extrai prazo e cria prazo sugerido + pré-agendamento. */
+export async function processAiQueue(limit = 25) {
+  const sb = createAdminClient();
+  const { data: pending } = await sb.from("publications")
+    .select("id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo_mask, ai_attempts, destinatarios")
+    .in("ai_status", ["pending", "error"]).lt("ai_attempts", 3).eq("ativo", true)
+    .order("created_at", { ascending: true }).limit(limit);
+  if (!pending?.length) return { processed: 0 };
+
+  // Escritórios que desligaram a IA e meta interna (offices.meta_dias, padrão 2)
+  const officeIds = [...new Set(pending.map((p) => p.office_id as string))];
+  type Off = { id: string; onboarding: unknown; meta_dias?: number | null };
+  let offices: Off[] = [];
+  const r1 = await sb.from("offices").select("id, onboarding, meta_dias").in("id", officeIds);
+  if (r1.error) {
+    const r2 = await sb.from("offices").select("id, onboarding").in("id", officeIds); // coluna ainda não migrada
+    offices = (r2.data ?? []) as Off[];
+  } else offices = (r1.data ?? []) as Off[];
+  const aiOff = new Set(offices.filter((o) => (o.onboarding as { ai_disabled?: boolean } | null)?.ai_disabled).map((o) => o.id));
+  const metaDias = new Map(offices.map((o) => {
+    const n = Number(o.meta_dias);
+    return [o.id, Number.isFinite(n) && o.meta_dias != null ? Math.max(0, Math.min(10, Math.trunc(n))) : 2] as const;
+  }));
+
+  const feriadosCache = new Map<string, Holiday[]>();
+  const feriados = async (tribunal: string | null) => {
+    const k = (tribunal ?? "").toUpperCase();
+    if (!feriadosCache.has(k)) feriadosCache.set(k, await holidaysFor(tribunal));
+    return feriadosCache.get(k)!;
+  };
+
+  let processed = 0;
+  for (const p of pending) {
+    // Data de publicação = 1º dia útil após a disponibilização (Lei 11.419/06, art. 4º, §3º)
+    const holidays = await feriados(p.tribunal);
+    const dataPublicacao = dataPublicacaoDJEN(String(p.data_disponibilizacao).slice(0, 10), holidays);
+
+    // Pré-classificador: pauta e lista de distribuição dispensam a IA (economia e resposta imediata)
+    const pre = preClassificarPublicacao({
+      tipoComunicacao: p.tipo_comunicacao, tipoDocumento: p.tipo_documento,
+      texto: p.texto, dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10),
+    });
+    if (pre?.pularIA) {
+      const partes = (Array.isArray(p.destinatarios) ? p.destinatarios as { nome?: string }[] : [])
+        .map((d) => (d?.nome ?? "").trim()).filter(Boolean).slice(0, 10);
+      await sb.from("publications").update({
+        ai_status: "done", ai_title: pre.titulo, ai_summary: pre.resumo, ai_ato: pre.ato, ai_providencia: null,
+        ai_urgencia: pre.urgencia, data_publicacao: dataPublicacao, categoria: pre.categoria,
+        ai_json: {
+          origem: "regras", regra: pre.regra,
+          titulo: pre.titulo, resumo: pre.resumo, ato: pre.ato, exige_providencia: false, providencia: null,
+          prazo_dias: null, contagem: null, em_dobro: false, fundamento: null, trecho_prazo: null,
+          urgencia: pre.urgencia, area: null, partes, valores: [], datas_citadas: pre.datas,
+        },
+      }).eq("id", p.id).eq("ativo", true);
+      processed++;
+      continue;
+    }
+
+    if (aiOff.has(p.office_id) || !p.texto) {
+      // Sem leitura automática: fica para o advogado ler e decidir
+      await sb.from("publications").update({
+        ai_status: "skipped", data_publicacao: dataPublicacao, categoria: pre?.categoria ?? "leia_decida",
+      }).eq("id", p.id);
+      continue;
+    }
+    await sb.from("publications").update({ ai_status: "processing", ai_attempts: p.ai_attempts + 1 }).eq("id", p.id);
+    try {
+      const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, officeId: p.office_id });
+      // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
+      const vaiTerPrazo = !!(ai.exige_providencia && ai.prazo_dias && ai.prazo_confianca !== "baixa");
+      // Título do prazo: providência já validada (sem palavra cortada) ou o ato, sempre cortado no fim de palavra
+      const tituloPrazo = cortarNaPalavra(ai.providencia ?? ai.ato ?? "Prazo", 160);
+      const { data: aindaAtiva } = await sb.from("publications").update({
+        ai_status: "done", ai_title: cortarNaPalavra(ai.titulo || ai.ato || "Publicação", 120), ai_summary: ai.resumo, ai_ato: ai.ato, ai_providencia: ai.providencia,
+        ai_urgencia: ai.urgencia, ai_json: { ...ai, origem: "ia" }, data_publicacao: dataPublicacao,
+        categoria: categoriaPelaLeitura({
+          temPrazo: vaiTerPrazo, exigeProvidencia: !!ai.exige_providencia, tipoComunicacao: p.tipo_comunicacao, sugerida: ai.categoria,
+        }),
+      }).eq("id", p.id).eq("ativo", true).select("id");
+
+      // Cancelada no DJEN enquanto a IA rodava: não cria prazo
+      if (aindaAtiva?.length && vaiTerPrazo && ai.prazo_dias) {
+        // Dobro decidido pelo motor a partir de "para quem corre" (a publicação veio do DJEN: autos eletrônicos).
+        // Sem motivo conhecido, vale o que a IA leu.
+        const motivo = ai.em_dobro && isParaQuem(ai.dobro_motivo) && ai.dobro_motivo !== "comum" ? ai.dobro_motivo : null;
+        const regra = motivo ? regraDobro(motivo, { autosEletronicos: true, juizado: ehJuizado(p.classe, p.orgao) }) : null;
+        const emDobro = regra ? regra.emDobro : !!ai.em_dobro;
+        // calcularPrazo recebe a DISPONIBILIZAÇÃO e deriva publicação (dia útil seguinte) e início (dia útil após a publicação)
+        const calc = calcularPrazo({
+          dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10), dias: ai.prazo_dias,
+          contagem: ai.contagem ?? "uteis", emDobro, holidays,
+          metaDiasUteis: metaDias.get(p.office_id) ?? 2,
+        });
+        const avisos = regra?.aviso ? [regra.aviso, ...calc.avisos] : calc.avisos;
+        const { data: dl } = await sb.from("deadlines").insert({
+          office_id: p.office_id, publication_id: p.id, process_id: p.process_id,
+          title: tituloPrazo, prazo_dias: ai.prazo_dias, contagem: ai.contagem ?? "uteis",
+          em_dobro: emDobro, data_inicio: calc.dataInicio, data_fim: calc.dataFim, meta_interna: calc.metaInterna,
+          explanation: {
+            steps: calc.steps, resumo: calc.resumo, avisos, trecho: ai.trecho_prazo,
+            // mesma versão das regras que "Ajustar o prazo" grava (publicacoes/_lib/dobro.ts), para "Como contamos"
+            versao: MOTOR_VERSAO, calculado_em: new Date().toISOString(),
+            ...(motivo ? { dobro_motivo: motivo, dobro_fundamento: regra?.fundamento ?? null, dobro_afastado: !emDobro } : {}),
+          },
+          fundamento: ai.fundamento, status: "sugerido",
+          // Para quem corre fica gravado mesmo quando a regra afasta o dobro (Juizado, litisconsortes em autos eletrônicos);
+          // sem motivo conhecido, o gatilho do banco grava "comum".
+          ...(motivo ? { dobro_motivo: motivo } : {}),
+        }).select("id").single();
+        if (dl) {
+          await sb.from("events").insert({
+            office_id: p.office_id, title: `Prazo: ${tituloPrazo}`, kind: "prazo",
+            starts_at: `${calc.dataFim}T12:00:00-03:00`, all_day: true, provisional: true,
+            deadline_id: dl.id, process_id: p.process_id,
+          });
+        } else {
+          // Não conseguiu gravar o prazo: fica para leitura humana, não some da triagem
+          await sb.from("publications").update({ categoria: "leia_decida" }).eq("id", p.id);
+        }
+      }
+      processed++;
+    } catch (e) {
+      // Última tentativa falhou: a publicação vai para "Leia e decida" em vez de ficar sem categoria
+      console.error("[ai-queue] falha ao ler publicação", p.id, (e as Error).message);
+      const ultima = Number(p.ai_attempts) + 1 >= 3;
+      await sb.from("publications").update(ultima ? { ai_status: "error", categoria: "leia_decida" } : { ai_status: "error" }).eq("id", p.id);
+      if ((e as Error).message.includes("Orçamento")) break;
+    }
+  }
+  return { processed };
+}
+
+/** Tribunais em que valem os feriados da Lei 5.010/66 (Justiça Federal e superiores da União). */
+export function isJusticaFederal(tribunal?: string | null) {
+  return !!tribunal && /^(TRF\d|STJ|STF|CJF|STM)$/i.test(tribunal.trim());
+}
+
+export async function holidaysFor(tribunal?: string | null): Promise<Holiday[]> {
+  const sb = createAdminClient();
+  const scopes = ["NACIONAL", ...(tribunal ? [tribunal.toUpperCase()] : []), ...(isJusticaFederal(tribunal) ? ["JF"] : [])];
+  const { data } = await sb.from("holidays").select("day, name, scope").in("scope", scopes);
+  return (data ?? []) as Holiday[];
+}
+
+// ---------------------------------------------------------------------
+// Rechecagem diária de cancelamentos
+// ---------------------------------------------------------------------
+
+const RECHECK_KEY = "djen_recheck";
+const RECHECK_JANELA_DIAS = 30;
+
+export type EstadoRechecagem = {
+  dia: string;            // YYYY-MM-DD (Brasília) da última rodada
+  inicio: string;         // YYYY-MM-DD em que o ciclo atual começou
+  cursor: string;         // último número de processo conferido
+  concluido: boolean;
+  verificados: number;
+  cancelados: number;
+  atualizado_em: string;
+  erro?: string | null;
+};
+
+/**
+ * Uma vez por dia, reconsulta no DJEN (por número, últimos 30 dias) os processos com publicação
+ * ativa nos últimos 30 dias e aplica os cancelamentos que o tribunal fez depois da captura.
+ * Retoma de onde parou (cursor em site_settings.djen_recheck), inclusive no dia seguinte se o ciclo
+ * não terminou; depois de concluir, não roda de novo no mesmo dia (salvo `forcar`). Não lança.
+ */
+export async function rechecarCancelamentos(opts?: { budgetMs?: number; forcar?: boolean }) {
+  const sb = createAdminClient();
+  const deadline = Date.now() + (opts?.budgetMs ?? 200_000);
+  const hoje = hojeBR();
+  try {
+    const { data: cfg } = await sb.from("site_settings").select("value").eq("key", RECHECK_KEY).maybeSingle();
+    const antes = (cfg?.value ?? null) as Partial<EstadoRechecagem> | null;
+    if (antes?.dia === hoje && antes?.concluido && !opts?.forcar) return { skipped: true as const, estado: antes };
+
+    // Ciclo inacabado (mesmo de ontem, com muitos processos) continua do cursor: assim todos os
+    // números são conferidos, e não só os primeiros da lista. Ciclo concluído num dia anterior recomeça do zero.
+    const continua = !!antes && !antes.concluido && !opts?.forcar;
+    const estado: EstadoRechecagem = {
+      dia: hoje,
+      inicio: continua ? String(antes?.inicio ?? antes?.dia ?? hoje) : hoje,
+      cursor: continua ? String(antes?.cursor ?? "") : "",
+      concluido: false,
+      verificados: continua ? Number(antes?.verificados ?? 0) : 0,
+      cancelados: continua ? Number(antes?.cancelados ?? 0) : 0,
+      atualizado_em: new Date().toISOString(),
+      erro: null,
+    };
+    const salvar = async () => {
+      estado.atualizado_em = new Date().toISOString();
+      await sb.from("site_settings").upsert({ key: RECHECK_KEY, value: estado, is_public: false, updated_at: estado.atualizado_em });
+    };
+
+    const desde = addDaysISO(hoje, -RECHECK_JANELA_DIAS);
+    let desdeSalvo = 0;
+    for (;;) {
+      if (Date.now() > deadline - 5_000) break;
+      const { data: lote, error } = await sb.rpc("djen_recheck_numeros", { p_desde: desde, p_depois: estado.cursor, p_limite: 200 });
+      if (error) { estado.erro = error.message.slice(0, 300); break; }
+      const numeros = ((lote ?? []) as { numero: string }[]).map((r) => r.numero).filter(Boolean);
+      if (!numeros.length) { estado.concluido = true; break; }
+
+      let parar = false;
+      for (const numero of numeros) {
+        if (Date.now() > deadline - 5_000) { parar = true; break; }
+        try {
+          const { items } = await fetchDjenAll({ numeroProcesso: numero, dataInicio: desde, dataFim: hoje }, { deadline });
+          const cancelados = items.filter((i) => isCancelada(i));
+          if (cancelados.length) estado.cancelados += await aplicarCancelamentosEmTodos(sb, cancelados);
+        } catch (e) {
+          if (e instanceof RetryLater) { parar = true; break; }
+          // Erro pontual num processo: segue para o próximo
+          estado.erro = `${numero}: ${(e as Error).message.slice(0, 200)}`;
+        }
+        estado.cursor = numero;
+        estado.verificados++;
+        if (++desdeSalvo >= 10) { desdeSalvo = 0; await salvar(); }
+      }
+      if (parar) break;
+      if (numeros.length < 200) { estado.concluido = true; break; }
+    }
+    await salvar();
+    return { skipped: false as const, estado };
+  } catch (e) {
+    return { skipped: false as const, error: (e as Error).message.slice(0, 300) };
+  }
+}
+
+/** Aplica cancelamentos a todos os escritórios que têm a comunicação ativa. */
+async function aplicarCancelamentosEmTodos(sb: SB, cancelados: DjenItem[]) {
+  const porHash = new Map<string, DjenItem>(cancelados.map((i) => [i.hash ?? String(i.id), i] as [string, DjenItem]));
+  const porEscritorio = new Map<string, DjenItem[]>();
+  for (const parte of chunk([...porHash.keys()], 100)) {
+    const { data } = await sb.from("publications").select("office_id, hash").in("hash", parte).eq("ativo", true);
+    for (const r of (data ?? []) as { office_id: string; hash: string }[]) {
+      const it = porHash.get(r.hash);
+      if (it) porEscritorio.set(r.office_id, [...(porEscritorio.get(r.office_id) ?? []), it]);
+    }
+  }
+  let total = 0;
+  for (const [officeId, itens] of porEscritorio) total += await aplicarCancelamentos(sb, officeId, itens);
+  return total;
+}
+
+// ---------------------------------------------------------------------
+// Andamentos pelo DataJud (CNJ)
+// ---------------------------------------------------------------------
+
+const ANDAMENTOS_INTERVALO_H = 20;     // não reconsulta o mesmo processo antes disso
+const ANDAMENTOS_CONCORRENCIA = 3;
+
+type ProcRow = {
+  id: string; office_id: string; numero: string; tribunal: string | null; classe: string | null; orgao: string | null;
+  datajud_checked_at: string | null; ultimo_andamento_at: string | null; offices: unknown;
+};
+
+/**
+ * Lê no DataJud os andamentos dos processos ativos (os há mais tempo sem leitura primeiro),
+ * grava em process_movements e avisa o escritório quando há andamento novo.
+ * Sem DATAJUD_API_KEY, não faz nada e devolve { skipped: true }. Não lança.
+ */
+export async function syncAndamentos(opts?: { officeId?: string; processId?: string; budgetMs?: number; limite?: number }) {
+  if (!datajudDisponivel()) return { skipped: true as const, motivo: "DATAJUD_API_KEY não configurada." };
+  const sb = createAdminClient();
+  const deadline = Date.now() + (opts?.budgetMs ?? 250_000);
+  const limite = Math.max(1, Math.min(opts?.limite ?? 3000, 10_000));
+  try {
+    const corte = new Date(Date.now() - ANDAMENTOS_INTERVALO_H * 3_600_000).toISOString();
+    const procs: ProcRow[] = [];
+    for (let from = 0; from < limite; from += 1000) {
+      let q = sb.from("processes")
+        .select("id, office_id, numero, tribunal, classe, orgao, datajud_checked_at, ultimo_andamento_at, offices!inner(status, trial_ends_at)")
+        .not("status", "in", "(encerrado,arquivado,baixado)");
+      if (opts?.officeId) q = q.eq("office_id", opts.officeId);
+      if (opts?.processId) q = q.eq("id", opts.processId);
+      else q = q.or(`datajud_checked_at.is.null,datajud_checked_at.lt.${corte}`);
+      const { data, error } = await q
+        .order("datajud_checked_at", { ascending: true, nullsFirst: true })
+        .order("id")
+        .range(from, Math.min(from + 999, limite - 1));
+      if (error) return { skipped: false as const, processos: 0, novos: 0, erros: 1, error: error.message.slice(0, 300) };
+      procs.push(...((data ?? []) as ProcRow[]));
+      if (!data || data.length < 1000) break;
+    }
+    const agoraMs = Date.now();
+    const fila = procs.filter((p) => {
+      const f = p.offices as { status: string; trial_ends_at: string | null };
+      return f.status === "active" || f.status === "past_due" ||
+        (f.status === "trialing" && !!f.trial_ends_at && new Date(f.trial_ends_at).getTime() > agoraMs);
+    });
+
+    type Stat = { ok: number; erros: number; ultimoErro: string | null };
+    const porTribunal = new Map<string, Stat>();
+    const stat = (t: string) => {
+      let s = porTribunal.get(t);
+      if (!s) { s = { ok: 0, erros: 0, ultimoErro: null }; porTribunal.set(t, s); }
+      return s;
+    };
+    const novidades = new Map<string, string[]>(); // office_id -> process_ids com andamento novo
+    let verificados = 0, novos = 0, erros = 0;
+    // (atribuída dentro de closures: o "as" evita que o TS estreite para null)
+    let parada = null as string | null;
+    let idx = 0;
+
+    const processar = async (p: ProcRow) => {
+      const trib = (p.tribunal?.trim() || tribunalFromCNJ(p.numero) || "?").toUpperCase();
+      const agora = new Date().toISOString();
+      const r = await buscarProcessoDatajud(p.numero, p.tribunal);
+      if (!r.ok) {
+        if (r.parar) { parada = r.error; return; }
+        erros++;
+        const s = stat(trib); s.erros++; s.ultimoErro = r.error;
+        await sb.from("processes").update({ datajud_checked_at: agora, datajud_erro: r.error.slice(0, 300) }).eq("id", p.id).eq("office_id", p.office_id);
+        return;
+      }
+      verificados++;
+      stat(trib).ok++;
+      if (!r.processos.length) {
+        await sb.from("processes").update({
+          datajud_checked_at: agora,
+          datajud_erro: "Não encontrado no DataJud (processo sigiloso, recente ou ainda não enviado pelo tribunal).",
+        }).eq("id", p.id).eq("office_id", p.office_id);
+        return;
+      }
+      const movs = normalizarAndamentos(r.processos);
+      let inseridos = 0;
+      for (const parte of chunk(movs, 500)) {
+        const { data, error } = await sb.from("process_movements")
+          .upsert(parte.map((m) => ({
+            office_id: p.office_id, process_id: p.id, fonte: "datajud", chave: m.chave, codigo: m.codigo, nome: m.nome,
+            descricao: m.descricao, data_hora: m.data_hora, grau: m.grau, orgao: m.orgao, complementos: m.complementos,
+          })), { onConflict: "process_id,chave", ignoreDuplicates: true })
+          .select("id");
+        if (error) throw new Error(`Falha ao gravar andamentos: ${error.message}`);
+        inseridos += data?.length ?? 0;
+      }
+      novos += inseridos;
+
+      const res = resumoDatajud(r.processos);
+      const patch: Record<string, unknown> = { datajud_checked_at: agora, datajud_erro: null, datajud_atualizado_em: res.atualizadoEm };
+      if (movs[0]) { patch.ultimo_andamento_at = movs[0].data_hora; patch.ultimo_andamento = movs[0].descricao.slice(0, 300); }
+      await sb.from("processes").update(patch).eq("id", p.id).eq("office_id", p.office_id);
+      // Completa só o que está vazio (nunca sobrescreve o que o advogado editou)
+      const vazios: ["classe" | "orgao" | "tribunal", string | null][] = [["classe", res.classe], ["orgao", res.orgao], ["tribunal", res.tribunal]];
+      for (const [col, val] of vazios) {
+        if (val && !p[col]) await sb.from("processes").update({ [col]: val }).eq("id", p.id).eq("office_id", p.office_id).is(col, null);
+      }
+      // Primeira leitura com andamentos traz o histórico: não é "novidade". Também não avisa
+      // de andamento antigo que só agora chegou (mais velho que o último já conhecido).
+      const temNovo = !!p.ultimo_andamento_at && movs.some((m) => m.data_hora > new Date(p.ultimo_andamento_at as string).toISOString());
+      if (inseridos > 0 && temNovo) {
+        novidades.set(p.office_id, [...(novidades.get(p.office_id) ?? []), p.id]);
+      }
+    };
+
+    const worker = async () => {
+      while (idx < fila.length && !parada && Date.now() < deadline - 5_000) {
+        const p = fila[idx++];
+        try {
+          await processar(p);
+        } catch (e) {
+          erros++;
+          console.error("andamentos", p.id, (e as Error).message);
+        }
+        await new Promise((res) => setTimeout(res, 250)); // ritmo gentil com a API pública
+      }
+    };
+    await Promise.all(Array.from({ length: ANDAMENTOS_CONCORRENCIA }, worker));
+
+    // Situação por tribunal
+    const agora = new Date().toISOString();
+    for (const [tribunal, s] of porTribunal) {
+      const row: Record<string, unknown> = {
+        fonte: "datajud", tribunal, lidos_ultima_rodada: s.ok, erros_ultima_rodada: s.erros, updated_at: agora,
+      };
+      if (s.ok) row.last_ok_at = agora;
+      if (s.ultimoErro) { row.last_error = s.ultimoErro.slice(0, 300); row.last_error_at = agora; }
+      await sb.from("tribunal_reads").upsert(row, { onConflict: "fonte,tribunal" });
+    }
+    if (parada) {
+      await sb.from("tribunal_reads").upsert({
+        fonte: "datajud", tribunal: "*", last_error: String(parada).slice(0, 300), last_error_at: agora, updated_at: agora,
+      }, { onConflict: "fonte,tribunal" });
+    } else if (verificados > 0) {
+      // Rodada sem interrupção geral: limpa o aviso "Geral" de uma parada antiga (chave recusada, 429)
+      await sb.from("tribunal_reads").update({ last_ok_at: agora, last_error: null, last_error_at: null, updated_at: agora })
+        .eq("fonte", "datajud").eq("tribunal", "*");
+    }
+
+    // Avisos
+    for (const [officeId, ids] of novidades) {
+      const unicos = [...new Set(ids)];
+      const title = unicos.length === 1 ? "Andamento novo em 1 processo" : `Andamentos novos em ${unicos.length} processos`;
+      await notificarEscritorio(sb, officeId, title, "Veja o que mudou na ficha do processo.",
+        unicos.length === 1 ? `/app/processos/${unicos[0]}` : "/app/processos", "andamento");
+    }
+
+    return {
+      skipped: false as const, processos: verificados, novos, erros,
+      pendentes: Math.max(0, fila.length - idx), parada,
+    };
+  } catch (e) {
+    return { skipped: false as const, processos: 0, novos: 0, erros: 1, error: (e as Error).message.slice(0, 300) };
+  }
+}

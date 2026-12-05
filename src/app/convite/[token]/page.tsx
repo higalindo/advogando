@@ -1,0 +1,95 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { isUserBlocked, sha256 } from "@/lib/security";
+import { logActivity } from "@/lib/auth";
+import { funcoesDoEscritorio, resolvePerms, type CustomRoleRow } from "@/lib/permissions";
+
+export const metadata: Metadata = { title: "Convite", robots: { index: false, follow: false } };
+export const dynamic = "force-dynamic";
+
+type Invite = {
+  id: string; office_id: string; email: string; role: string; accepted_at: string | null; expires_at: string;
+  revoked_at?: string | null; full_name?: string | null; invited_by?: string | null; function_key?: string | null; oab_uf?: string | null; oab_number?: string | null;
+  offices: { name: string } | null;
+};
+
+/**
+ * Aceite de convite. Regras: token válido (hash confere), não expirado, não cancelado, não usado,
+ * e a pessoa precisa estar logada com o MESMO e-mail convidado.
+ * Ao aceitar: entra com a função do convite, OAB informada e nome (se o perfil ainda não tiver).
+ */
+export default async function Convite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string }> }) {
+  const { token } = await params;
+  const { ok } = await searchParams;
+  if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return <Msg title="Convite inválido" text="O link está incompleto. Peça um novo convite a quem convidou você." />;
+
+  const sb = await createClient();
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) redirect(`/entrar?next=${encodeURIComponent(`/convite/${token}`)}`);
+  // E2E-06: conta bloqueada pelo admin não aceita convite (as gravações abaixo usam o service role).
+  if (await isUserBlocked(user.id)) redirect("/entrar?bloqueado=1");
+
+  const admin = createAdminClient();
+  const { data } = await admin.from("office_invites").select("*, offices(name)").eq("token_hash", sha256(token)).maybeSingle();
+  const inv = data as unknown as Invite | null;
+  if (!inv) return <Msg title="Convite não encontrado" text="Este link pode ter sido trocado por um novo. Peça a quem convidou você para reenviar." />;
+  const officeName = inv.offices?.name ?? "o escritório";
+  if (inv.accepted_at || ok) return <Msg title="Convite aceito" text={`Você já faz parte de ${officeName}.`} cta />;
+  if (inv.revoked_at) return <Msg title="Convite cancelado" text={`O convite para ${officeName} foi cancelado. Se foi engano, peça um novo.`} />;
+  if (new Date(inv.expires_at) < new Date()) return <Msg title="Convite expirado" text="Convites valem 7 dias. Peça a quem convidou você para reenviar." />;
+  if ((user.email ?? "").toLowerCase() !== inv.email.toLowerCase()) {
+    return <Msg title="E-mail diferente" text="Este convite foi enviado para outro e-mail. Saia e entre com o e-mail convidado para aceitar." />;
+  }
+
+  // Marca como aceito antes de vincular (evita uso duplo em requisições simultâneas)
+  const { data: claimed } = await admin.from("office_invites").update({ accepted_at: new Date().toISOString() }).eq("id", inv.id).is("accepted_at", null).select("id");
+  if (claimed?.length) {
+    const role = inv.role === "admin" ? "admin" : "member";
+    const uf = inv.oab_uf?.trim() || null, num = inv.oab_number?.trim() || null;
+    const full = { office_id: inv.office_id, user_id: user.id, role, function_key: inv.function_key ?? (role === "admin" ? "socio" : "advogado"), oab_uf: uf, oab_number: num };
+    const r = await admin.from("office_members").upsert(full, { onConflict: "office_id,user_id", ignoreDuplicates: true });
+    if (r.error) await admin.from("office_members").upsert({ office_id: inv.office_id, user_id: user.id, role }, { onConflict: "office_id,user_id", ignoreDuplicates: true });
+    else {
+      // financeiro (RLS por office_members.can_finance) acompanha a permissão "fin.ver" da função
+      const { data: roles } = await admin.from("office_roles").select("key, name, description, base_role, perms").eq("office_id", inv.office_id);
+      const fn = funcoesDoEscritorio((roles ?? []) as CustomRoleRow[]).find((f) => f.key === full.function_key);
+      const finVer = resolvePerms({ role, functionPerms: fn ? fn.perms : null }).has("fin.ver");
+      await admin.from("office_members").update({ can_finance: finVer }).eq("office_id", inv.office_id).eq("user_id", user.id).neq("role", "owner");
+    }
+
+    if (inv.full_name) await admin.from("profiles").update({ full_name: inv.full_name.slice(0, 120) }).eq("id", user.id).is("full_name", null);
+    // OAB monitorada de mesmo número e sem dono passa a ser desta pessoa
+    if (uf && num) {
+      const { data: oabs } = await admin.from("oabs").select("id, number, owner_id").eq("office_id", inv.office_id).eq("uf", uf);
+      const alvo = (oabs ?? []).find((o) => String(o.number).replace(/^0+(?=\d)/, "").toUpperCase() === num.replace(/^0+(?=\d)/, "").toUpperCase() && !o.owner_id);
+      if (alvo) await admin.from("oabs").update({ owner_id: user.id }).eq("id", alvo.id).eq("office_id", inv.office_id);
+    }
+    await logActivity(inv.office_id, user.id, "member.joined", "user", user.id, { role, function_key: inv.function_key ?? null });
+    // avisa quem convidou (se ainda é da equipe)
+    const { data: convidante } = inv.invited_by && inv.invited_by !== user.id
+      ? await admin.from("office_members").select("user_id").eq("office_id", inv.office_id).eq("user_id", inv.invited_by).maybeSingle()
+      : { data: null };
+    if (convidante && inv.invited_by) {
+      const nome = inv.full_name?.trim() || user.email || "A pessoa convidada";
+      await admin.from("notifications").insert({
+        user_id: inv.invited_by, office_id: inv.office_id, title: "Convite aceito",
+        body: `${nome} entrou na equipe.`, link: "/app/escritorio?parte=equipe",
+      }).then(() => {}, () => {});
+    }
+  }
+  redirect("/app/hoje");
+}
+
+function Msg({ title, text, cta }: { title: string; text: string; cta?: boolean }) {
+  return (
+    <main className="grid min-h-dvh place-items-center bg-canvas px-4">
+      <div className="card max-w-md p-8 text-center">
+        <h1 className="font-display text-3xl">{title}</h1>
+        <p className="mt-2 text-ink-2">{text}</p>
+        <Link href={cta ? "/app/hoje" : "/"} className="btn-primary mt-6">{cta ? "Abrir o app" : "Voltar"}</Link>
+      </div>
+    </main>
+  );
+}

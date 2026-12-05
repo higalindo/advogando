@@ -1,0 +1,85 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
+import Link from "next/link";
+import { Inbox, UserSearch } from "lucide-react";
+import { requireOffice } from "@/lib/auth";
+import { hojeBR } from "@/lib/sync";
+import { PageHeader } from "@/components/app/bits";
+import { carregarLista, lerFiltros, qsDe } from "./_lib/lista";
+import { PubList } from "./_components/pub-list";
+import { PubDetalhe } from "./_components/pub-detail";
+import { PubHotkeys } from "./_components/pub-hotkeys";
+import { SemAcesso } from "./_components/sem-acesso";
+import { can } from "@/lib/permissions";
+import { tribunaisDoEscritorio, tribunaisSemPublicar, avisoSemPublicar, type TribunalSemPublicar } from "@/lib/djen-monitor";
+
+export const metadata: Metadata = { title: "Publicações" };
+
+/** Celular: o detalhe ao lado da lista só aparece em telas largas, então nem buscamos os dados dele. */
+async function ehCelular() {
+  const h = await headers();
+  if (h.get("sec-ch-ua-mobile") === "?1") return true;
+  return /Mobi|Android|iPhone|iPod/i.test(h.get("user-agent") ?? "");
+}
+
+/**
+ * Caixa de publicações. Em telas largas vira mestre-detalhe: a lista à esquerda e a primeira
+ * publicação aberta à direita (item 111), Em telas menores, só a lista.
+ * Sem <Suspense> de propósito: no build de produção, a resposta em duas partes travava a troca de aba e filtro
+ * (a URL não mudava). Pelo mesmo motivo as telas do app não têm loading.tsx; a barra do topo (NavProgress) mostra o carregamento.
+ */
+export default async function Publicacoes({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const sp = await searchParams;
+  const filtros = lerFiltros(sp);
+  const ctx = await requireOffice();
+  if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
+  const [lista, celular, podeTriar, possiveis, semPublicar] = await Promise.all([
+    carregarLista(ctx, filtros), ehCelular(), can(ctx, "pub.triar"),
+    // Possíveis publicações pendentes (tabela da migração 20261208000700_1; sem ela, 0)
+    (async () => {
+      const r = await ctx.supabase.from("possible_publications").select("id", { count: "exact", head: true })
+        .eq("office_id", ctx.office.id).eq("status", "pendente");
+      return r.error ? 0 : (r.count ?? 0);
+    })().catch(() => 0),
+    // "TJxx não publica desde dd/mm": tribunais do escritório parados no DJEN (nunca lança)
+    tribunaisDoEscritorio(ctx.office.id).then((s) => tribunaisSemPublicar(s)).catch((): TribunalSemPublicar[] => []),
+  ]);
+  // Escritório › Preferências › "Atalhos de uma letra" (mesma leitura do layout): desligado = j/k/a/u/c e / não agem
+  const atalhos = (ctx.profile?.prefs && typeof ctx.profile.prefs === "object" ? (ctx.profile.prefs as { atalhos?: boolean }).atalhos : undefined) !== false;
+  const qs = qsDe({ ...filtros, p: lista.pagina });
+  const ids = lista.itens.map((i) => i.id);
+  const primeiro = ids[0] ?? null;
+
+  return (
+    <>
+      <PageHeader title="Publicações" sub="Comunicações do DJEN para as OABs do escritório, com resumo, categoria e prazo sugerido.">
+        <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={15} aria-hidden />Possíveis publicações por nome
+          {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 text-ink">{possiveis}<span className="sr-only"> a revisar</span></span>}
+        </Link>
+      </PageHeader>
+      {semPublicar.length > 0 && (
+        <p role="note" className="mb-4 rounded-xl border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-ink">
+          {semPublicar.map(avisoSemPublicar).join(" · ")}. Pode ser feriado local ou falha do tribunal; confira no site do tribunal se esperava algo.
+        </p>
+      )}
+      <div className="xl:grid xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start xl:gap-6">
+        <div className="xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pr-1">
+          <PubList lista={lista} filtros={filtros} hoje={hojeBR()} selecionado={celular ? null : primeiro} selecionadoSoXl podeTriar={podeTriar} eu={ctx.user.id} atalhos={atalhos} />
+        </div>
+        {!celular && (
+          <div className="hidden min-w-0 xl:block">
+            {primeiro ? (
+              <PubDetalhe ctx={ctx} id={primeiro} qs={qs} proximoId={ids[1] ?? null} embutido />
+            ) : (
+              <div className="card border-dashed px-6 py-16 text-center text-sm text-muted">
+                <Inbox size={28} aria-hidden className="mx-auto" />
+                <p className="mt-2">Nenhuma publicação nesta lista. Troque de aba ou limpe os filtros para ver outras.</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <PubHotkeys ids={ids} atual={celular ? null : primeiro} detalhe={false} qs={qs} letras={atalhos} />
+    </>
+  );
+}

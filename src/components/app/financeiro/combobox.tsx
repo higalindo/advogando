@@ -1,0 +1,128 @@
+"use client";
+import { useEffect, useId, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { searchFinTargets, type FinOption } from "@/app/app/_actions/financeiro";
+
+/**
+ * Campo de busca de cliente ou processo (padrão ARIA combobox + listbox).
+ * Envia o id escolhido num input oculto `name`. Setas navegam, Enter escolhe, Esc fecha.
+ */
+export function FinCombobox({ name, kind, label, defaultValue, required = false, placeholder, onPick, hint }: {
+  name: string;
+  kind: "clients" | "processes";
+  label: string;
+  defaultValue?: FinOption | null;
+  required?: boolean;
+  placeholder?: string;
+  onPick?: (opt: FinOption | null) => void;
+  hint?: string;
+}) {
+  const uid = useId();
+  const inputId = `${uid}-input`, listId = `${uid}-list`, hintId = `${uid}-hint`;
+  const [picked, setPicked] = useState<FinOption | null>(defaultValue ?? null);
+  const [q, setQ] = useState(defaultValue?.label ?? "");
+  const [open, setOpen] = useState(false);
+  const [opts, setOpts] = useState<FinOption[]>([]);
+  const [active, setActive] = useState(-1);
+  const [loading, setLoading] = useState(false);
+  const seq = useRef(0);
+  const box = useRef<HTMLDivElement>(null);
+  const hidden = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const my = ++seq.current;
+    setLoading(true);
+    const t = setTimeout(async () => {
+      const r = await searchFinTargets(kind, picked && q === picked.label ? "" : q);
+      if (my !== seq.current) return;
+      setOpts(r);
+      setActive(r.length ? 0 : -1);
+      setLoading(false);
+    }, 200);
+    return () => clearTimeout(t);
+  }, [q, open, kind, picked]);
+
+  useEffect(() => {
+    const onDoc = (e: MouseEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, []);
+
+  // Limpa junto com o formulário
+  useEffect(() => {
+    const form = hidden.current?.form;
+    if (!form) return;
+    const onReset = () => { setPicked(defaultValue ?? null); setQ(defaultValue?.label ?? ""); };
+    form.addEventListener("reset", onReset);
+    return () => form.removeEventListener("reset", onReset);
+  }, [defaultValue]);
+
+  const choose = (o: FinOption | null) => {
+    setPicked(o);
+    setQ(o?.label ?? "");
+    setOpen(false);
+    onPick?.(o);
+  };
+
+  return (
+    <div ref={box} className="relative">
+      <label htmlFor={inputId} className="text-sm">{label}{required && <span className="text-danger"> *</span>}</label>
+      <input ref={hidden} type="hidden" name={name} value={picked?.id ?? ""} />
+      <div className="relative mt-1">
+        <input
+          id={inputId}
+          data-field={name}
+          className="input pr-8"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={open && active >= 0 ? `${listId}-${active}` : undefined}
+          aria-describedby={hint ? hintId : undefined}
+          aria-required={required || undefined}
+          placeholder={placeholder ?? (kind === "clients" ? "Digite o nome ou CPF/CNPJ" : "Digite o número ou a classe")}
+          autoComplete="off"
+          value={q}
+          // Abre só por ação da pessoa (clique, digitação, seta). Foco programático (ex.: campo com erro) não abre a lista.
+          onClick={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setOpen(true);
+            if (picked) { setPicked(null); onPick?.(null); }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, opts.length - 1)); }
+            else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+            else if (e.key === "Enter" && open && active >= 0 && opts[active]) { e.preventDefault(); choose(opts[active]); }
+            else if (e.key === "Escape") setOpen(false);
+          }}
+        />
+        {(picked || q) && (
+          <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 text-muted hover:text-ink" aria-label={`Limpar ${label.toLowerCase()}`}
+            onClick={() => choose(null)}>
+            <X size={14} />
+          </button>
+        )}
+      </div>
+      {hint && <p id={hintId} className="hint mt-1">{hint}</p>}
+      {open && (
+        <ul id={listId} role="listbox" aria-label={label} className="card absolute z-30 mt-1 max-h-64 w-full overflow-auto p-1 shadow-lg"
+          onMouseDown={(e) => e.preventDefault() /* rolar a lista não tira o foco do campo */}>
+          {loading && !opts.length && <li className="px-3 py-2 text-sm text-muted">Buscando…</li>}
+          {!loading && !opts.length && <li className="px-3 py-2 text-sm text-muted">Nada encontrado.</li>}
+          {opts.map((o, i) => (
+            <li key={o.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
+              className={`cursor-pointer rounded px-3 py-2 text-sm ${i === active ? "bg-sunken" : ""}`}
+              onMouseEnter={() => setActive(i)}
+              onMouseDown={(e) => { e.preventDefault(); choose(o); }}>
+              <span className={kind === "processes" ? "mono" : ""}>{o.label}</span>
+              {o.sub && <span className="block text-xs text-muted">{o.sub}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

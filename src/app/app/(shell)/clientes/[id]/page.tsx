@@ -1,0 +1,302 @@
+import Link from "next/link";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Mail, MessageCircle, Phone } from "lucide-react";
+import { requireOffice } from "@/lib/auth";
+import { hojeBR } from "@/lib/sync";
+import { brl } from "@/lib/plans";
+import { formatDoc, maskPhone, onlyDigits } from "@/lib/doc";
+import { Empty, VenceEm, dmy, diaBR, addDiasISO, IconeEvento, TIPO_EVENTO } from "@/components/app/bits";
+import { CopiarQualificacao } from "./copiar-qualificacao";
+import { CAMPOS_QUALIFICACAO, enderecoTexto, estadoCivilLabel, tipoDe, type Qualificacao } from "../qualificacao";
+import { ClientForm, DeleteClientButton } from "./editor";
+import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
+import { can } from "@/lib/permissions";
+import { SemAcesso } from "../../publicacoes/_components/sem-acesso";
+
+export const metadata: Metadata = { title: "Cliente" };
+
+type Cliente = {
+  id: string; name: string; document: string | null; email: string | null; phone: string | null; notes: string | null;
+  created_at: string; preferred_channel?: string | null;
+} & Qualificacao;
+type Ev = { id: string; title: string; kind: string; starts_at: string; all_day: boolean; process_id: string | null };
+type Tarefa = { id: string; title: string; col: string; due_date: string | null; process_id: string | null };
+const CANAL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", ligacao: "ligação", email: "e-mail", nenhum: "não contatar" };
+
+type Proc = { id: string; numero_mask: string | null; tribunal: string | null; classe: string | null; status: string };
+type Fin = { id: string; kind: string; description: string; amount_cents: number; due_date: string | null; paid_at: string | null; open_cents?: number | null; canceled_at?: string | null };
+/** Saldo em aberto do título: open_cents (20261206000001) ou, sem a migração, o valor cheio se não pago. */
+const saldo = (f: Fin) => (f.canceled_at ? 0 : f.open_cents != null ? Number(f.open_cents) : f.paid_at ? 0 : Number(f.amount_cents || 0));
+type Dl = { id: string; title: string; data_fim: string | null; status: string; process_id: string | null; publication_id: string | null };
+
+export default async function ClienteDetalhe({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  // Inexistente ou de outro escritório: 404 de verdade (app/not-found.tsx), como em processos/[id].
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const ctx = await requireOffice();
+  // cliente.ver: sem a permissão, nem consulta (documento, e-mail e telefone são dados pessoais).
+  if (!(await can(ctx, "cliente.ver"))) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um sócio." />;
+  const { supabase, office, role } = ctx;
+  const base = "id, name, document, email, phone, notes, created_at";
+  // Com a qualificação (20261208000500_1); sem ela, só com o canal preferido; sem ele, o básico.
+  const r0 = await supabase.from("clients").select(`${base}, preferred_channel, ${CAMPOS_QUALIFICACAO.join(", ")}`).eq("id", id).eq("office_id", office.id).maybeSingle();
+  const r1 = r0.error ? await supabase.from("clients").select(`${base}, preferred_channel`).eq("id", id).eq("office_id", office.id).maybeSingle() : null;
+  const r2 = r1?.error ? await supabase.from("clients").select(base).eq("id", id).eq("office_id", office.id).maybeSingle() : null;
+  const c = ((r2 ? r2.data : r1 ? r1.data : r0.data) ?? null) as Cliente | null;
+  const qualifDisponivel = !r0.error;
+  if (!c) notFound();
+  // "Vigiar o nome no DJEN" (clients.vigiar_nome, 20261208000700_1); sem a coluna, o interruptor não aparece.
+  const rv = await supabase.from("clients").select("vigiar_nome").eq("id", id).eq("office_id", office.id).maybeSingle();
+  const vigiarNome = rv.error ? null : !!(rv.data as { vigiar_nome?: boolean | null } | null)?.vigiar_nome;
+  const canal = c.preferred_channel ?? null;
+  const fone = onlyDigits(c.phone);
+  const foneIntl = fone.length >= 10 && !fone.startsWith("55") ? `55${fone}` : fone;
+  type Contato = { key: string; label: string; href: string; icon: typeof Mail; externo: boolean };
+  const contatos: Contato[] = [];
+  if (fone.length >= 10) contatos.push({ key: "whatsapp", label: "WhatsApp", href: `https://wa.me/${foneIntl}`, icon: MessageCircle, externo: true });
+  if (fone.length >= 8) contatos.push({ key: "ligacao", label: "Ligar", href: foneIntl.length >= 12 ? `tel:+${foneIntl}` : `tel:${fone}`, icon: Phone, externo: false });
+  if (c.email) contatos.push({ key: "email", label: "E-mail", href: `mailto:${c.email}`, icon: Mail, externo: false });
+  const hoje = hojeBR();
+
+  // Títulos em aberto: com o financeiro novo, open_cents > 0 (desconta parciais, ignora cancelados); sem ele, paid_at nulo.
+  const finsQ = async (): Promise<Fin[]> => {
+    const fb = () => supabase.from("financial_entries").select("id, kind, description, amount_cents, due_date, paid_at")
+      .eq("office_id", office.id).eq("client_id", id).eq("kind", "receita").is("paid_at", null).order("due_date", { ascending: true, nullsFirst: false }).limit(200);
+    const r = await supabase.from("financial_entries").select("id, kind, description, amount_cents, due_date, paid_at, open_cents, canceled_at")
+      .eq("office_id", office.id).eq("client_id", id).eq("kind", "receita").gt("open_cents", 0).is("canceled_at", null)
+      .order("due_date", { ascending: true, nullsFirst: false }).limit(200);
+    if (!r.error) return (r.data ?? []) as Fin[];
+    const r2 = await fb();
+    return (r2.data ?? []) as Fin[];
+  };
+  const [{ data: procsRaw }, fins, verFin, podeExcluir] = await Promise.all([
+    supabase.from("processes").select("id, numero_mask, tribunal, classe, status").eq("office_id", office.id).eq("client_id", id).order("created_at", { ascending: false }).limit(200),
+    finsQ(),
+    podeVerFinanceiro(ctx).catch(() => true),
+    role === "owner" || role === "admin" ? Promise.resolve(true) : can(ctx, "cliente.excluir"),
+  ]);
+  const procs = (procsRaw ?? []) as Proc[];
+
+  // Próximos prazos dos processos do cliente (abertos: sugerido ou confirmado)
+  let dls: Dl[] = [];
+  if (procs.length) {
+    const { data } = await supabase.from("deadlines").select("id, title, data_fim, status, process_id, publication_id")
+      .eq("office_id", office.id).in("process_id", procs.map((p) => p.id)).in("status", ["sugerido", "confirmado"]).is("done_at", null)
+      .order("data_fim", { ascending: true, nullsFirst: false }).limit(50);
+    dls = (data ?? []) as Dl[];
+  }
+  // Agenda (atendimentos, audiências) e tarefas: ligados ao cliente ou a um processo dele.
+  const procIds = procs.map((p) => p.id);
+  const nomeProc = new Map(procs.map((p) => [p.id, p.numero_mask ?? "processo"]));
+  const desde = `${addDiasISO(hoje, -180)}T00:00:00-03:00`;
+  const evCols = "id, title, kind, starts_at, all_day, process_id";
+  const inicioHoje = Date.parse(`${hoje}T00:00:00-03:00`);
+  const inicioHojeISO = `${hoje}T00:00:00-03:00`;
+  // Próximos e passados em consultas separadas: com muitos eventos, os próximos não podem ficar de fora do limite.
+  const semEv = Promise.resolve({ data: [] as Ev[], error: null });
+  const [evCliProx, evCliPass, evProcProx, evProcPass, tkCli, tkProc] = await Promise.all([
+    supabase.from("events").select(evCols).eq("office_id", office.id).eq("client_id", id).gte("starts_at", inicioHojeISO).order("starts_at").limit(50),
+    supabase.from("events").select(evCols).eq("office_id", office.id).eq("client_id", id).gte("starts_at", desde).lt("starts_at", inicioHojeISO).order("starts_at", { ascending: false }).limit(10),
+    procIds.length ? supabase.from("events").select(evCols).eq("office_id", office.id).in("process_id", procIds).gte("starts_at", inicioHojeISO).order("starts_at").limit(50) : semEv,
+    procIds.length ? supabase.from("events").select(evCols).eq("office_id", office.id).in("process_id", procIds).gte("starts_at", desde).lt("starts_at", inicioHojeISO).order("starts_at", { ascending: false }).limit(10) : semEv,
+    supabase.from("tasks").select("id, title, col, due_date, process_id").eq("office_id", office.id).eq("client_id", id).neq("col", "feito").is("archived_at", null).limit(100),
+    procIds.length ? supabase.from("tasks").select("id, title, col, due_date, process_id").eq("office_id", office.id).in("process_id", procIds).neq("col", "feito").is("archived_at", null).limit(100)
+      : Promise.resolve({ data: [] as Tarefa[], error: null }),
+  ]);
+  const unicos = <T extends { id: string }>(...ls: (T[] | null | undefined)[]) => { const m = new Map<string, T>(); for (const l of ls) for (const x of l ?? []) m.set(x.id, x); return [...m.values()]; };
+  // events.client_id só existe depois da migração; sem ela, ficam os eventos dos processos.
+  const eventos = unicos<Ev>(
+    evCliProx.error ? [] : (evCliProx.data as Ev[]), evCliPass.error ? [] : (evCliPass.data as Ev[]),
+    evProcProx.data as Ev[], evProcPass.data as Ev[],
+  ).sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const proximos = eventos.filter((e) => Date.parse(e.starts_at) >= inicioHoje);
+  const passados = eventos.filter((e) => !proximos.includes(e)).reverse().slice(0, 10);
+  const tarefas = unicos<Tarefa>(tkCli.error ? [] : (tkCli.data as Tarefa[]), tkProc.data as Tarefa[])
+    .sort((a, b) => (a.due_date ?? "9999").localeCompare(b.due_date ?? "9999"));
+  const horaBR = (ts: string) => new Date(ts).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+  const tipo = tipoDe(c);
+  const endereco = enderecoTexto(c);
+
+  const proxPorProc = new Map<string, Dl>();
+  for (const d of dls) if (d.process_id && !proxPorProc.has(d.process_id)) proxPorProc.set(d.process_id, d);
+
+  const vencidos = fins.filter((f) => f.due_date && f.due_date < hoje);
+  const aVencer = fins.filter((f) => !f.due_date || f.due_date >= hoje);
+  const soma = (xs: Fin[]) => xs.reduce((s, f) => s + saldo(f), 0);
+
+  return (
+    <div className="space-y-6">
+      <Link href="/app/clientes" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} />Clientes</Link>
+      <header className="flex flex-wrap items-end gap-3">
+        <div>
+          <p className="eyebrow">Cliente</p>
+          <h1 className="font-display mt-1 text-3xl">{c.name}</h1>
+          <p className="mt-1 text-sm text-ink-2">
+            {[c.document ? formatDoc(c.document) : "", c.phone ? maskPhone(c.phone) : "", c.email].filter(Boolean).join(" · ") || <span className="text-muted">Sem contato cadastrado</span>}
+          </p>
+          <p className="mt-1 text-xs text-muted">
+            {tipo === "pj" ? "Pessoa jurídica" : "Pessoa física"}
+            {tipo === "pj" && c.razao_social && c.razao_social !== c.name ? ` · ${c.razao_social}` : ""}
+            {tipo === "pf" && [c.nacionalidade, estadoCivilLabel(c.estado_civil)?.toLowerCase(), c.profissao].filter(Boolean).length
+              ? ` · ${[c.nacionalidade, estadoCivilLabel(c.estado_civil)?.toLowerCase(), c.profissao].filter(Boolean).join(", ")}` : ""}
+          </p>
+          {endereco && <p className="mt-0.5 text-xs text-muted">{endereco}</p>}
+          {canal && (
+            <p className={`mt-1 text-xs ${canal === "nenhum" ? "font-semibold text-warn" : "text-muted"}`}>
+              {canal === "nenhum" ? "O cliente pediu para não ser contatado." : `Prefere ${CANAL_LABEL[canal] ?? canal}.`}
+            </p>
+          )}
+        </div>
+        <div className="ml-auto flex flex-wrap gap-2">
+          {canal !== "nenhum" && contatos.map(({ key, label, href, icon: Icon, externo }) => (
+            <a key={key} href={href} className={canal === key ? "btn-brand" : "btn-ghost"}
+              {...(externo ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+              aria-label={`${label}${canal === key ? " (canal preferido)" : ""}${externo ? " (abre em nova aba)" : ""}`}>
+              <Icon size={15} aria-hidden />{label}
+            </a>
+          ))}
+          <Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost">Cadastrar processo</Link>
+        </div>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="space-y-6">
+          <section>
+            <h2 className="mb-3 text-lg font-bold">Processos <span className="text-sm font-normal text-muted">({procs.length})</span></h2>
+            {procs.length ? (
+              <ul className="card divide-y divide-line">
+                {procs.map((p) => {
+                  const d = proxPorProc.get(p.id);
+                  return (
+                    <li key={p.id} className="flex flex-wrap items-center gap-3 p-4">
+                      <div className="min-w-0 flex-1">
+                        <Link href={`/app/processos/${p.id}`} className="mono font-semibold hover:underline">{p.numero_mask}</Link>
+                        <span className="block text-xs text-muted">{[p.tribunal, p.classe].filter(Boolean).join(" · ")}{p.status !== "ativo" ? ` · ${p.status}` : ""}</span>
+                      </div>
+                      <span className="text-xs">
+                        {d ? <>{d.title}: <VenceEm iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-muted"> · a confirmar</span>}</> : <span className="text-muted">sem prazo aberto</span>}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <Empty>Nenhum processo ligado a este cliente. Escolha o cliente na ficha do processo.</Empty>}
+          </section>
+
+          <section aria-labelledby="cli-prazos">
+            <h2 id="cli-prazos" className="mb-3 text-lg font-bold">Prazos em aberto <span className="text-sm font-normal text-muted">({dls.length})</span></h2>
+            {dls.length ? (
+              <ul className="card divide-y divide-line text-sm">
+                {dls.slice(0, 20).map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-3 p-3">
+                    <span className="min-w-0 flex-1">
+                      {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="hover:underline">{d.title}</Link> : d.title}
+                      {d.process_id && <span className="mono block text-xs text-muted">{nomeProc.get(d.process_id)}</span>}
+                    </span>
+                    <span className="text-xs"><VenceEm iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-muted"> · a confirmar</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">Nenhum prazo em aberto nos processos deste cliente.</p>}
+          </section>
+
+          <section aria-labelledby="cli-agenda">
+            <h2 id="cli-agenda" className="mb-1 text-lg font-bold">Atendimentos e agenda</h2>
+            <p className="hint mb-3">Compromissos ligados ao cliente ou aos processos dele (últimos 6 meses e próximos).</p>
+            {eventos.length ? (
+              <div className="card divide-y divide-line text-sm">
+                {[["Próximos", proximos], ["Anteriores", passados]].map(([rot, lista]) => (lista as Ev[]).length > 0 && (
+                  <div key={rot as string} className="p-3">
+                    <h3 className="eyebrow mb-2">{rot as string}</h3>
+                    <ul className="space-y-2">
+                      {(lista as Ev[]).map((e) => (
+                        <li key={e.id} className="flex items-start gap-2">
+                          <IconeEvento kind={e.kind} className="mt-1 text-muted" />
+                          <span className="min-w-0">
+                            <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
+                            <span className="block text-xs text-muted">
+                              {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · {dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` às ${horaBR(e.starts_at)}`}
+                              {e.process_id && nomeProc.get(e.process_id) ? <> · <span className="mono">{nomeProc.get(e.process_id)}</span></> : null}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            ) : <p className="text-sm text-muted">Nada marcado com este cliente.</p>}
+          </section>
+
+          <section aria-labelledby="cli-tarefas">
+            <h2 id="cli-tarefas" className="mb-3 text-lg font-bold">Tarefas em aberto <span className="text-sm font-normal text-muted">({tarefas.length})</span></h2>
+            {tarefas.length ? (
+              <ul className="card divide-y divide-line text-sm">
+                {tarefas.slice(0, 20).map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center gap-3 p-3">
+                    <span className="min-w-0 flex-1">
+                      <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="hover:underline">{t.title}</Link>
+                      {t.process_id && nomeProc.get(t.process_id) && <span className="mono block text-xs text-muted">{nomeProc.get(t.process_id)}</span>}
+                    </span>
+                    <span className="text-xs">{t.due_date ? <VenceEm iso={t.due_date} hoje={hoje} /> : <span className="text-muted">sem data</span>}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="text-sm text-muted">Nenhuma tarefa em aberto para este cliente.</p>}
+          </section>
+
+          {verFin && <section>
+            <h2 className="mb-3 text-lg font-bold">A receber</h2>
+            <div className="mb-3 grid gap-3 sm:grid-cols-2">
+              <div className={`card p-4 ${vencidos.length ? "border-danger/40 bg-danger-50" : ""}`}>
+                <p className="eyebrow">Vencido</p>
+                <p className={`mt-1 text-xl font-bold ${vencidos.length ? "text-danger" : ""}`}>{brl(soma(vencidos))}</p>
+                <p className="hint">{vencidos.length} lançamento{vencidos.length === 1 ? "" : "s"}</p>
+              </div>
+              <div className="card p-4">
+                <p className="eyebrow">A vencer</p>
+                <p className="mt-1 text-xl font-bold">{brl(soma(aVencer))}</p>
+                <p className="hint">{aVencer.length} lançamento{aVencer.length === 1 ? "" : "s"}</p>
+              </div>
+            </div>
+            {fins.length > 0 && (
+              <ul className="card divide-y divide-line text-sm">
+                {fins.map((f) => {
+                  const venc = !!f.due_date && f.due_date < hoje;
+                  return (
+                    <li key={f.id} className="flex items-center gap-3 p-3">
+                      <span className="min-w-0 flex-1 truncate">{f.description}</span>
+                      <span className={`text-xs ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? `${venc ? "venceu" : "vence"} ${dmy(f.due_date)}` : "sem vencimento"}</span>
+                      <strong>{brl(saldo(f))}</strong>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="hint mt-2"><Link href={`/app/financeiro?tab=receber&cliente=${c.id}`} className="btn-link">Abrir financeiro</Link></p>
+          </section>}
+        </div>
+
+        <aside className="space-y-4">
+          <section className="card p-5">
+            <h2 className="eyebrow mb-3">Qualificação para petição</h2>
+            <CopiarQualificacao cliente={c} />
+            {!qualifDisponivel && <p className="hint mt-2">RG, endereço e PF/PJ ficam disponíveis depois da atualização do banco.</p>}
+          </section>
+          <section className="card p-5">
+            <h2 className="eyebrow mb-3">Dados do cliente</h2>
+            <ClientForm id={c.id} initial={c} vigiarNome={vigiarNome} />
+          </section>
+          {podeExcluir && (
+            <section className="card p-5">
+              <h2 className="eyebrow mb-2">Excluir</h2>
+              <p className="mb-3 text-sm text-ink-2">Processos e lançamentos deste cliente continuam no sistema, sem cliente.</p>
+              <DeleteClientButton id={c.id} name={c.name} />
+            </section>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}

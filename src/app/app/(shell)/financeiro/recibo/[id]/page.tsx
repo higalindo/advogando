@@ -1,0 +1,110 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
+import { formatDoc } from "@/lib/doc";
+import { finContext } from "@/components/app/financeiro/guard";
+import { SemAcesso } from "@/components/app/financeiro/fin-nav";
+import { PrintButton } from "@/components/app/financeiro/print-button";
+import { METODO, brl, dataExtenso, valorExtenso } from "@/components/app/financeiro/money";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Título "Não encontrado" quando o recibo não existe (ou é de outro escritório), igual à 404 do app. */
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const robots = { index: false, follow: false };
+  const { id } = await params;
+  if (!UUID.test(id)) return { title: "Não encontrado", robots };
+  const ctx = await finContext();
+  if (!ctx.canFinance) return { title: "Recibo", robots };
+  const { data } = await ctx.supabase.from("fin_payments").select("id, financial_entries(kind)")
+    .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  const e = one((data as { financial_entries: { kind: string } | { kind: string }[] | null } | null)?.financial_entries);
+  return { title: e?.kind === "receita" ? "Recibo" : "Não encontrado", robots };
+}
+
+const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
+
+type Pay = {
+  id: string; amount_cents: number; paid_on: string; method: string; notes: string | null; receipt_seq: number | null; receipt_no: number | null;
+  financial_entries: Entry | Entry[] | null;
+};
+type Entry = {
+  id: string; kind: string; description: string; amount_cents: number; paid_cents: number; open_cents: number; installment_no: number | null; installments_total: number | null;
+  clients: { name: string; document: string | null } | { name: string; document: string | null }[] | null;
+  processes: { numero_mask: string | null; numero: string } | { numero_mask: string | null; numero: string }[] | null;
+};
+
+/** Recibo de pagamento para imprimir ou salvar em PDF. */
+export default async function Recibo({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  if (!UUID.test(id)) notFound();
+  const ctx = await finContext();
+  if (!ctx.canFinance) return <SemAcesso />;
+  const { supabase, office } = ctx;
+  const [{ data }, { data: st }] = await Promise.all([
+    supabase.from("fin_payments")
+      .select("id, amount_cents, paid_on, method, notes, receipt_seq, receipt_no, financial_entries(id, kind, description, amount_cents, paid_cents, open_cents, installment_no, installments_total, clients(name, document), processes(numero_mask, numero))")
+      .eq("id", id).eq("office_id", office.id).maybeSingle(),
+    supabase.from("fin_settings").select("receipt_header, receipt_signature, pix_city").eq("office_id", office.id).maybeSingle(),
+  ]);
+  const pay = data as Pay | null;
+  const e = one(pay?.financial_entries);
+  if (!pay || !e || e.kind !== "receita") notFound();
+  const cl = one(e.clients), pr = one(e.processes);
+  const s = st as { receipt_header: string | null; receipt_signature: string | null; pix_city: string | null } | null;
+  const cidade = office.city ?? s?.pix_city ?? "";
+  // Saldo no momento DESTE pagamento (não o de hoje): o texto do recibo não muda depois da quitação.
+  // Ordem dos pagamentos: receipt_no (identidade, ordem de registro).
+  const { data: anteriores } = await supabase.from("fin_payments").select("amount_cents, receipt_no")
+    .eq("office_id", office.id).eq("entry_id", e.id);
+  const meuNo = pay.receipt_no;
+  const pagoAteAqui = ((anteriores ?? []) as { amount_cents: number; receipt_no: number | null }[])
+    .filter((x) => meuNo == null || x.receipt_no == null || Number(x.receipt_no) <= Number(meuNo))
+    .reduce((soma, x) => soma + Number(x.amount_cents), 0);
+  const saldoNaEpoca = Math.max(0, e.amount_cents - pagoAteAqui);
+  const parcial = saldoNaEpoca > 0;
+  const signature = s?.receipt_signature?.trim() || office.name;
+  const numero = pay.receipt_seq ?? pay.receipt_no;
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      {/* Na impressão, só o recibo aparece (sem menu nem cabeçalho do app) */}
+      <style>{`@media print { body * { visibility: hidden !important; } #recibo, #recibo * { visibility: visible !important; } #recibo { position: absolute; left: 0; top: 0; width: 100%; border: 0 !important; box-shadow: none !important; } @page { margin: 18mm; } }`}</style>
+      <div className="mb-4 flex flex-wrap items-center gap-2 print:hidden">
+        <Link href="/app/financeiro?tab=mes" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Financeiro</Link>
+        <span className="ml-auto"><PrintButton /></span>
+      </div>
+      <article id="recibo" className="card bg-sheet p-8 text-ink" aria-label={numero != null ? `Recibo nº ${numero}` : "Recibo"}>
+        <header className="mb-6 border-b border-line pb-4">
+          {s?.receipt_header ? (
+            <p className="whitespace-pre-line text-sm">{s.receipt_header}</p>
+          ) : (
+            <p className="text-lg font-semibold">{office.name}{office.city ? <span className="block text-sm font-normal text-muted">{office.city}</span> : null}</p>
+          )}
+        </header>
+        <div className="mb-6 flex items-baseline gap-4">
+          <h1 className="text-2xl font-bold tracking-wide">RECIBO</h1>
+          {numero != null && <span className="mono text-sm text-muted">Nº {String(numero).padStart(6, "0")}</span>}
+          <span className="mono ml-auto rounded border border-line px-3 py-1 text-lg font-bold">{brl(pay.amount_cents)}</span>
+        </div>
+        <p className="leading-relaxed">
+          Recebi{cl ? <> de <strong>{cl.name}</strong>{cl.document ? <>, {cl.document.length === 11 ? "CPF" : "CNPJ"} {formatDoc(cl.document)}</> : null},</> : null} a importância de{" "}
+          <strong>{brl(pay.amount_cents)}</strong> ({valorExtenso(pay.amount_cents)}), referente a <strong>{e.description}</strong>
+          {e.installment_no && e.installments_total ? ` (parcela ${e.installment_no} de ${e.installments_total})` : ""}
+          {pr ? <>, processo nº <span className="mono">{pr.numero_mask ?? pr.numero}</span></> : null}.
+        </p>
+        <p className="mt-3 text-sm text-ink-2">
+          Forma de pagamento: {METODO[pay.method] ?? pay.method}.
+          {parcial && <> Pagamento parcial; saldo em aberto na data deste recibo: {brl(saldoNaEpoca)}.</>}
+          {pay.notes ? <> {pay.notes}</> : null}
+        </p>
+        <p className="mt-3 text-sm text-ink-2">Para clareza, firmo o presente recibo, dando plena quitação do valor recebido.</p>
+        <p className="mt-10 text-right">{cidade ? `${cidade}, ` : ""}{dataExtenso(pay.paid_on)}.</p>
+        <div className="mx-auto mt-16 w-72 border-t border-ink pt-2 text-center text-sm">
+          <p className="whitespace-pre-line">{signature}</p>
+        </div>
+      </article>
+    </div>
+  );
+}

@@ -1,0 +1,501 @@
+"use server";
+/**
+ * Ações da caixa de Publicações: lida / não lida / sem providência / descartada (com Desfazer),
+ * categoria, recálculo com "para quem corre", conferência no tribunal com autor e hora,
+ * tarefa a partir da publicação e cadastro do processo com formulário completo.
+ * Todas devolvem { ok } e nunca lançam.
+ */
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
+import { calcularPrazo, ehJuizado, fromISO, regraDobro, toISO } from "@/lib/prazos";
+import { holidaysFor } from "@/lib/sync";
+import { maskCNJ } from "@/lib/cnj";
+import { setOnboardingStep } from "@/lib/onboarding";
+import { MOTOR_VERSAO, isDobroMotivo, normalizarDobro, type DobroMotivo } from "@/app/app/(shell)/publicacoes/_lib/dobro";
+import { isCategoria, type Categoria } from "@/app/app/(shell)/publicacoes/_lib/categorias";
+import { confirmDeadline } from "../actions";
+import { can, type Perm } from "@/lib/permissions";
+import { AREA_KEYS } from "@/app/app/(shell)/processos/dados";
+
+type Fail = { ok: false; error: string; field?: string };
+type R = { ok: true } | Fail;
+const fail = (error: string, field?: string): Fail => (field ? { ok: false, error, field } : { ok: false, error });
+const uuid = z.string().uuid();
+
+const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+async function ctxWithAccess() {
+  const ctx = await requireOffice();
+  return { ...ctx, blocked: !officeHasAccess(ctx.office) };
+}
+type Ctx = Awaited<ReturnType<typeof requireOffice>>;
+
+const isSocio = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
+
+/** Permissão da função (src/lib/permissions.ts); sócio sempre pode. */
+async function pode(ctx: Ctx, perm: Perm) {
+  return isSocio(ctx) || (await can(ctx, perm));
+}
+const SEM_PERMISSAO = "Sua função não permite isso. Peça a um sócio.";
+/** pub.ver vale também nas ações: quem não vê publicações não mexe nelas. */
+const SEM_VER = "Sua função não permite ver publicações. Peça acesso a um sócio.";
+
+function metaDias(ctx: Ctx) {
+  const n = (ctx.office as unknown as { meta_dias?: number | null }).meta_dias;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 10 ? n : 2;
+}
+
+/** redirect()/notFound() do Next lançam erros com digest "NEXT_...": não podem ser engolidos. */
+function rethrowNext(e: unknown) {
+  const digest = (e as { digest?: unknown } | null)?.digest;
+  if (typeof digest === "string" && digest.startsWith("NEXT_")) throw e;
+}
+
+/** Executa a ação devolvendo { ok:false } em vez de lançar. */
+async function safe<T>(nome: string, fn: () => Promise<T | Fail>): Promise<T | Fail> {
+  try {
+    return await fn();
+  } catch (e) {
+    rethrowNext(e);
+    console.error(`publicacoes.${nome}`, (e as Error)?.message);
+    return fail("Algo deu errado. Tente de novo em instantes.");
+  }
+}
+
+/** Coluna inexistente (migração ainda não aplicada). */
+const missingColumn = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column .* does not exist|could not find .* column/i.test(e.message ?? ""));
+
+const isISODate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(fromISO(s)) === s;
+
+async function belongs(ctx: Ctx, table: "clients" | "publications" | "processes" | "deadlines", id: string) {
+  if (!uuid.safeParse(id).success) return false;
+  const { data } = await ctx.supabase.from(table).select("id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  return !!data;
+}
+async function isMember(ctx: Ctx, userId: string) {
+  if (!uuid.safeParse(userId).success) return false;
+  const { data } = await ctx.supabase.from("office_members").select("user_id").eq("office_id", ctx.office.id).eq("user_id", userId).maybeSingle();
+  return !!data;
+}
+
+/** Liga ao processo todas as publicações/prazos/eventos do escritório com o mesmo número. */
+async function linkProcess(ctx: Ctx, processId: string, numero: string) {
+  const { data: pubs } = await ctx.supabase.from("publications").update({ process_id: processId })
+    .eq("office_id", ctx.office.id).eq("numero_processo", numero).select("id");
+  const ids = (pubs ?? []).map((p) => p.id);
+  if (ids.length) {
+    await ctx.supabase.from("deadlines").update({ process_id: processId }).eq("office_id", ctx.office.id).in("publication_id", ids);
+    const { data: dls } = await ctx.supabase.from("deadlines").select("id").eq("office_id", ctx.office.id).in("publication_id", ids);
+    const dlIds = (dls ?? []).map((d) => d.id);
+    if (dlIds.length) await ctx.supabase.from("events").update({ process_id: processId }).eq("office_id", ctx.office.id).in("deadline_id", dlIds);
+  }
+}
+
+/* ---------- Situação da publicação ---------- */
+
+export type PubStatus = "nova" | "lida" | "arquivada" | "descartada";
+const STATUS: PubStatus[] = ["nova", "lida", "arquivada", "descartada"];
+const LOG: Record<PubStatus, string> = { nova: "publication.unread", lida: "publication.read", arquivada: "publication.dismissed", descartada: "publication.discarded" };
+
+/**
+ * Muda a situação da publicação. "arquivada" (lida, sem providência) e "descartada" descartam os
+ * prazos ainda a confirmar e tiram os eventos provisórios da Agenda — devolvidos para o Desfazer.
+ */
+export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ ok: true; anterior: PubStatus; prazosDescartados: string[] } | Fail> {
+  return safe("marcarPublicacao", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
+    if (!uuid.safeParse(id).success || !STATUS.includes(para)) return fail("Publicação não encontrada.");
+    const { data: cur } = await ctx.supabase.from("publications").select("id, status").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!cur) return fail("Publicação não encontrada.");
+    const anterior = (STATUS.includes(cur.status as PubStatus) ? cur.status : "nova") as PubStatus;
+    const lida = para !== "nova";
+    const { error } = await ctx.supabase.from("publications")
+      .update({ status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null })
+      .eq("id", id).eq("office_id", ctx.office.id);
+    if (error) return fail(para === "descartada" ? "Não foi possível descartar agora. Tente de novo mais tarde." : "Não foi possível marcar.");
+    let prazosDescartados: string[] = [];
+    if (para === "arquivada" || para === "descartada") {
+      const { data: disc } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
+        .eq("publication_id", id).eq("office_id", ctx.office.id).eq("status", "sugerido").select("id");
+      prazosDescartados = (disc ?? []).map((d) => String(d.id));
+      // prazo descartado não pode continuar na Agenda
+      if (prazosDescartados.length) await ctx.supabase.from("events").delete().in("deadline_id", prazosDescartados).eq("office_id", ctx.office.id);
+    }
+    await logActivity(ctx.office.id, ctx.user.id, LOG[para], "publication", id, { de: anterior, prazos_descartados: prazosDescartados.length });
+    revalidatePath("/app", "layout");
+    return { ok: true as const, anterior, prazosDescartados };
+  });
+}
+
+/** Desfaz `marcarPublicacao`: volta a situação anterior e reabre os prazos que ela descartou (com o evento provisório). */
+export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: string[] = []): Promise<R> {
+  return safe("desfazerMarcacao", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
+    if (!uuid.safeParse(id).success || !STATUS.includes(anterior)) return fail("Não foi possível desfazer.");
+    const lida = anterior !== "nova";
+    const { data: upd, error } = await ctx.supabase.from("publications")
+      .update({ status: anterior, ...(lida ? {} : { read_at: null, read_by: null }) })
+      .eq("id", id).eq("office_id", ctx.office.id).select("id");
+    if (error || !upd?.length) return fail("Não foi possível desfazer.");
+    const ids = (Array.isArray(prazos) ? prazos : []).filter((p) => uuid.safeParse(p).success).slice(0, 20);
+    if (ids.length) {
+      const { data: reabertos } = await ctx.supabase.from("deadlines").update({ status: "sugerido" })
+        .in("id", ids).eq("publication_id", id).eq("office_id", ctx.office.id).eq("status", "descartado")
+        .select("id, title, data_fim, process_id");
+      const evs = (reabertos ?? []).filter((d) => d.data_fim).map((d) => ({
+        office_id: ctx.office.id, title: `Prazo: ${d.title}`, kind: "prazo", starts_at: `${String(d.data_fim).slice(0, 10)}T12:00:00-03:00`,
+        all_day: true, provisional: true, deadline_id: d.id, process_id: d.process_id, created_by: ctx.user.id,
+      }));
+      if (evs.length) await ctx.supabase.from("events").insert(evs);
+    }
+    await logActivity(ctx.office.id, ctx.user.id, "publication.undo", "publication", id, { para: anterior, prazos_reabertos: ids.length });
+    revalidatePath("/app", "layout");
+    return { ok: true as const };
+  });
+}
+
+/** Muda a categoria (Leia e decida, Só ciência…). `null` limpa. */
+export async function definirCategoria(id: string, categoria: Categoria | null): Promise<R> {
+  return safe("definirCategoria", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(id).success) return fail("Publicação não encontrada.");
+    if (categoria !== null && !isCategoria(categoria)) return fail("Categoria inválida.", "categoria");
+    if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
+    const { data: upd, error } = await ctx.supabase.from("publications").update({ categoria })
+      .eq("id", id).eq("office_id", ctx.office.id).select("id");
+    // 23514: categoria nova (sentença, despacho…) antes da migração 20261208000300_1 ampliar o check
+    if (error) return fail(missingColumn(error) ? "Categorias ainda não estão disponíveis. Tente mais tarde."
+      : error.code === "23514" ? "Esta categoria ainda não está disponível. Escolha outra por enquanto." : "Não foi possível salvar.");
+    if (!upd?.length) return fail("Publicação não encontrada.");
+    await logActivity(ctx.office.id, ctx.user.id, "publication.categoria", "publication", id, { categoria });
+    revalidatePath("/app/publicacoes", "layout");
+    return { ok: true as const };
+  });
+}
+
+/* ---------- Prazo ---------- */
+
+/**
+ * Recalcula o prazo com nº de dias, contagem e "para quem corre" (item 35).
+ * `dobro: null` mantém o em_dobro atual (prazo marcado em dobro sem motivo).
+ * A data sai sempre do motor determinístico (calcularPrazo). Mudou a data → desfaz o "conferido no tribunal".
+ */
+export async function recalcularPrazo(id: string, input: { dias: number; contagem: "uteis" | "corridos"; dobro: DobroMotivo | null }): Promise<{ ok: true; dataFim: string } | Fail> {
+  return safe("recalcularPrazo", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
+    const p = z.object({
+      dias: z.number().int().min(1).max(365),
+      contagem: z.enum(["uteis", "corridos"]),
+      dobro: z.string().nullable(),
+    }).safeParse(input);
+    if (!p.success) return fail("Informe de 1 a 365 dias e a forma de contagem.", "dias");
+    if (p.data.dobro !== null && !isDobroMotivo(p.data.dobro)) return fail("Escolha para quem o prazo corre.", "dobro");
+    const dobro = p.data.dobro as DobroMotivo | null;
+
+    const { data: d } = await ctx.supabase.from("deadlines")
+      .select("id, status, data_fim, em_dobro, explanation, publications(data_disponibilizacao, tribunal, classe, orgao)")
+      .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!d) return fail("Prazo não encontrado.");
+    const status = String(d.status);
+    if (status === "cancelado") return fail("Este prazo foi cancelado no DJEN e não pode ser recalculado.");
+    if (status === "descartado") return fail("Este prazo foi descartado. Não dá para recalcular.");
+    if (status === "cumprido") return fail("Este prazo já foi cumprido. Reabra a tarefa antes de recalcular.");
+    if (status !== "sugerido" && status !== "confirmado") return fail("Este prazo não pode ser recalculado.");
+    if (status === "confirmado" && !(await pode(ctx, "prazo.ajustar"))) return fail("Sua função não altera prazo já confirmado.");
+    const pub = d.publications as unknown as { data_disponibilizacao: string; tribunal: string | null; classe: string | null; orgao: string | null } | null;
+    if (!pub?.data_disponibilizacao) return fail("Prazo sem publicação de origem. Ajuste a data pela Agenda.");
+
+    const exp = (d.explanation && typeof d.explanation === "object" && !Array.isArray(d.explanation) ? d.explanation : {}) as Record<string, unknown>;
+    // Mesma regra do sync: processo eletrônico (DJEN) e exceção dos Juizados
+    const regra = dobro ? regraDobro(dobro, { autosEletronicos: true, juizado: ehJuizado(pub.classe, pub.orgao) }) : null;
+    const emDobro = regra ? regra.emDobro : !!d.em_dobro;
+    const calc = calcularPrazo({
+      dataDisponibilizacao: String(pub.data_disponibilizacao).slice(0, 10), dias: p.data.dias, contagem: p.data.contagem,
+      emDobro, holidays: await holidaysFor(pub.tribunal), metaDiasUteis: metaDias(ctx),
+    });
+    const mudouData = String(d.data_fim ?? "").slice(0, 10) !== calc.dataFim;
+    const motivo = dobro ?? normalizarDobro(exp.dobro_motivo) ?? null;
+    const base = {
+      prazo_dias: p.data.dias, contagem: p.data.contagem, em_dobro: emDobro,
+      data_inicio: calc.dataInicio, data_fim: calc.dataFim, meta_interna: calc.metaInterna,
+      explanation: {
+        ...exp, steps: calc.steps, resumo: calc.resumo, avisos: regra?.aviso ? [regra.aviso, ...calc.avisos] : calc.avisos,
+        trecho: typeof exp.trecho === "string" ? exp.trecho : null,
+        publicacao: calc.dataPublicacao, versao: MOTOR_VERSAO, calculado_em: new Date().toISOString(),
+        dobro_motivo: motivo, dobro_fundamento: regra ? regra.fundamento : (exp.dobro_fundamento ?? null),
+        tribunal: pub.tribunal ?? null, meta_dias: metaDias(ctx),
+      },
+      ...(mudouData ? { conferido_tribunal: false } : {}),
+    };
+    // conferido_tribunal = false: o gatilho da migração limpa também quem conferiu e quando
+    let res = await ctx.supabase.from("deadlines").update({ ...base, ...(dobro ? { dobro_motivo: dobro } : {}) })
+      .eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
+    if (res.error && missingColumn(res.error)) {
+      res = await ctx.supabase.from("deadlines").update(base).eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
+    }
+    if (res.error) return fail("Não foi possível recalcular.");
+    if (!res.data?.length) return fail("O prazo mudou de situação enquanto você editava. Atualize a página.");
+    await ctx.supabase.from("events").update({ starts_at: `${calc.dataFim}T12:00:00-03:00` }).eq("deadline_id", id).eq("office_id", ctx.office.id);
+    await ctx.supabase.from("tasks").update({ due_date: calc.dataFim }).eq("deadline_id", id).eq("office_id", ctx.office.id).neq("col", "feito");
+    await logActivity(ctx.office.id, ctx.user.id, "deadline.recalculated", "deadline", id, { dias: p.data.dias, contagem: p.data.contagem, dobro: motivo, em_dobro: emDobro, de: d.data_fim ?? null, para: calc.dataFim });
+    revalidatePath("/app", "layout");
+    return { ok: true as const, dataFim: calc.dataFim };
+  });
+}
+
+/**
+ * "Conferi no sistema do tribunal". Quem e quando ficam em conferido_tribunal_por/_em,
+ * preenchidos pelo gatilho do banco com o usuário logado (migração 20261206000003).
+ */
+export async function marcarConferido(id: string, value: boolean): Promise<{ ok: true; em: string | null } | Fail> {
+  return safe("marcarConferido", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
+    const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
+      .eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
+    if (error) return fail("Não foi possível salvar.");
+    if (!upd?.length) return fail("Prazo não encontrado ou já encerrado.");
+    let em: string | null = null;
+    if (value) {
+      const r = await ctx.supabase.from("deadlines").select("conferido_tribunal_em").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+      em = !r.error && typeof r.data?.conferido_tribunal_em === "string" ? r.data.conferido_tribunal_em : new Date().toISOString();
+    }
+    await logActivity(ctx.office.id, ctx.user.id, value ? "deadline.conferido" : "deadline.conferido_desfeito", "deadline", id);
+    revalidatePath("/app", "layout");
+    return { ok: true as const, em };
+  });
+}
+
+/**
+ * Segunda conferência no tribunal (por outra pessoa). Quem marca precisa de "prazo.confirmar" e não pode ser
+ * quem confirmou o prazo nem quem fez a 1ª conferência. Autor e hora: gatilho do banco (20261208000300_1),
+ * que também desfaz a 2ª conferência quando a 1ª cai ou a data fatal muda.
+ */
+export async function marcarSegundaConferencia(id: string, value: boolean): Promise<{ ok: true; em: string | null } | Fail> {
+  return safe("marcarSegundaConferencia", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(id).success || typeof value !== "boolean") return fail("Prazo não encontrado.");
+    if (!(await pode(ctx, "prazo.confirmar"))) return fail("Sua função não confere prazos. Quem tem a permissão \"Confirmar prazo\" faz a segunda conferência.");
+    const { data: d, error: e1 } = await ctx.supabase.from("deadlines")
+      .select("id, status, confirmed_by, conferido_tribunal, conferido_tribunal_por, segunda_conferencia_por")
+      .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (e1) return fail(missingColumn(e1) ? "A segunda conferência ainda não está disponível. Tente mais tarde." : "Não foi possível salvar.");
+    if (!d) return fail("Prazo não encontrado.");
+    if (d.status !== "sugerido" && d.status !== "confirmado") return fail("Este prazo já foi encerrado.");
+    if (value) {
+      if (!d.conferido_tribunal) return fail("Falta a primeira conferência no tribunal.");
+      if (d.confirmed_by === ctx.user.id || d.conferido_tribunal_por === ctx.user.id) return fail("A segunda conferência precisa ser de outra pessoa da equipe.");
+      if (d.segunda_conferencia_por) {
+        if (d.segunda_conferencia_por !== ctx.user.id) return fail("Outra pessoa já fez a segunda conferência. Atualize a página.");
+        return { ok: true as const, em: null };
+      }
+    } else if (d.segunda_conferencia_por && d.segunda_conferencia_por !== ctx.user.id && !isSocio(ctx)) {
+      return fail("Só quem fez a segunda conferência (ou um sócio) pode desfazê-la.");
+    }
+    const { data: upd, error } = await ctx.supabase.from("deadlines")
+      .update(value ? { segunda_conferencia_por: ctx.user.id } : { segunda_conferencia_por: null, segunda_conferencia_em: null })
+      .eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("segunda_conferencia_em");
+    if (error) {
+      if (missingColumn(error)) return fail("A segunda conferência ainda não está disponível. Tente mais tarde.");
+      if (error.code === "23514" || error.code === "42501") return fail(error.message.slice(0, 200));
+      return fail("Não foi possível salvar.");
+    }
+    if (!upd?.length) return fail("Prazo não encontrado ou já encerrado.");
+    const em = value ? ((upd[0] as { segunda_conferencia_em?: string | null }).segunda_conferencia_em ?? new Date().toISOString()) : null;
+    await logActivity(ctx.office.id, ctx.user.id, value ? "deadline.segunda_conferencia" : "deadline.segunda_conferencia_desfeita", "deadline", id);
+    revalidatePath("/app", "layout");
+    return { ok: true as const, em };
+  });
+}
+
+/* ---------- Ações em lote na caixa ---------- */
+
+const LOTE_MAX = 100;
+
+/**
+ * Muda a situação de várias publicações de uma vez (lida, não lida, sem providência, descartada).
+ * Mesmas regras de `marcarPublicacao`: sem providência e descartada tiram da Agenda os prazos ainda a confirmar.
+ * Devolve quantas mudaram. Um registro no histórico por lote, com os ids.
+ */
+export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): Promise<{ ok: true; alteradas: number; prazosDescartados: number } | Fail> {
+  return safe("marcarPublicacoesEmLote", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
+    const p = z.object({
+      ids: z.array(uuid).min(1, "Selecione ao menos uma publicação.").max(LOTE_MAX, `Selecione até ${LOTE_MAX} publicações por vez.`),
+      para: z.enum(["nova", "lida", "arquivada", "descartada"]),
+    }).safeParse({ ids: Array.isArray(ids) ? [...new Set(ids)] : ids, para });
+    if (!p.success) return fail(p.error.issues[0]?.message ?? "Seleção inválida.");
+    const lista = p.data.ids;
+    const lida = para !== "nova";
+    // Só as que mudam de situação (o resto já está como pedido)
+    const { data: upd, error } = await ctx.supabase.from("publications")
+      .update({ status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null })
+      .eq("office_id", ctx.office.id).in("id", lista).neq("status", para).select("id");
+    if (error) return fail("Não foi possível alterar as publicações agora.");
+    const alteradas = (upd ?? []).map((r) => String(r.id));
+    let prazosDescartados = 0;
+    if ((para === "arquivada" || para === "descartada") && alteradas.length) {
+      const { data: disc } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
+        .eq("office_id", ctx.office.id).in("publication_id", alteradas).eq("status", "sugerido").select("id");
+      const dls = (disc ?? []).map((d) => String(d.id));
+      prazosDescartados = dls.length;
+      if (dls.length) await ctx.supabase.from("events").delete().in("deadline_id", dls).eq("office_id", ctx.office.id);
+    }
+    await logActivity(ctx.office.id, ctx.user.id, `${LOG[para]}.lote`, "publication", undefined, {
+      para, pedidas: lista.length, alteradas: alteradas.length, prazos_descartados: prazosDescartados, ids: alteradas,
+    });
+    revalidatePath("/app", "layout");
+    return { ok: true as const, alteradas: alteradas.length, prazosDescartados };
+  });
+}
+
+/* ---------- Tarefa a partir da publicação ---------- */
+
+export async function criarTarefaDaPublicacao(pubId: string, input: { title: string; due_date?: string | null; assigned_to?: string | null }): Promise<{ ok: true; id: string } | Fail> {
+  return safe("criarTarefaDaPublicacao", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
+    if (!(await pode(ctx, "tarefa.editar"))) return fail(SEM_PERMISSAO);
+    const title = String(input?.title ?? "").trim();
+    if (title.length < 2) return fail("Diga o que precisa ser feito.", "title");
+    if (title.length > 200) return fail("Título muito longo (até 200 letras).", "title");
+    const due = String(input?.due_date ?? "").trim();
+    if (due && !isISODate(due)) return fail("Data inválida.", "due_date");
+    const who = input?.assigned_to && (await isMember(ctx, input.assigned_to)) ? input.assigned_to : ctx.user.id;
+    const { data: pub } = await ctx.supabase.from("publications").select("id, process_id, numero_processo_mask")
+      .eq("id", pubId).eq("office_id", ctx.office.id).maybeSingle();
+    if (!pub) return fail("Publicação não encontrada.");
+    const { data: t, error } = await ctx.supabase.from("tasks").insert({
+      office_id: ctx.office.id, title, due_date: due || null, priority: "normal", col: "a_fazer",
+      description: `Criada a partir da publicação${pub.numero_processo_mask ? ` do processo ${pub.numero_processo_mask}` : ""}: /app/publicacoes/${pubId}`,
+      process_id: pub.process_id ?? null, created_by: ctx.user.id, assigned_to: who, position: Date.now(),
+    }).select("id").single();
+    if (error || !t) return fail("Não foi possível criar a tarefa.");
+    await logActivity(ctx.office.id, ctx.user.id, "task.created", "task", t.id, { from: "publication", publication_id: pubId });
+    revalidatePath("/app/board");
+    return { ok: true as const, id: String(t.id) };
+  });
+}
+
+/* ---------- Cadastro do processo pela publicação (item 94) ---------- */
+
+/**
+ * Cadastra o processo da publicação com o formulário completo (tribunal, classe, órgão, área,
+ * cliente existente ou novo, polo, responsável, observações). Se já existir processo com o número,
+ * só liga as publicações a ele. Com `confirmar=1` e `deadline_id`, confirma o prazo na mesma ação (só sócio).
+ */
+export async function cadastrarProcessoDaPublicacao(pubId: string, form: FormData): Promise<{ ok: true; processId: string; jaExistia: boolean; confirmado: boolean; aviso?: string } | Fail> {
+  return safe("cadastrarProcessoDaPublicacao", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
+    if (!(await pode(ctx, "processo.criar"))) return fail(SEM_PERMISSAO);
+    const g = (k: string) => { const v = form.get(k); return typeof v === "string" ? v.trim() : ""; };
+    const p = z.object({
+      tribunal: z.string().max(20, "Sigla muito longa."),
+      classe: z.string().max(120, "Classe muito longa."),
+      orgao: z.string().max(200, "Órgão muito longo."),
+      // Só as chaves de processos/dados.ts AREAS (processes_area_check); vazio = escolher depois.
+      area: z.string().refine((a) => a === "" || (AREA_KEYS as readonly string[]).includes(a), { message: "Escolha uma área da lista." }),
+      client_id: z.string(),
+      client_name: z.string().max(160, "Nome muito longo."),
+      polo: z.enum(["", "ativo", "passivo", "terceiro"], { errorMap: () => ({ message: "Escolha o polo." }) }),
+      responsible_id: z.string(),
+      notes: z.string().max(4000, "Observações muito longas."),
+      deadline_id: z.string(),
+      confirmar: z.string(),
+    }).safeParse({
+      tribunal: g("tribunal"), classe: g("classe"), orgao: g("orgao"), area: g("area"), client_id: g("client_id"),
+      client_name: g("client_name"), polo: g("polo"), responsible_id: g("responsible_id"), notes: g("notes"),
+      deadline_id: g("deadline_id"), confirmar: g("confirmar"),
+    });
+    if (!p.success) {
+      const i = p.error.issues[0];
+      return fail(i?.message ?? "Confira os dados.", i?.path?.[0] != null ? String(i.path[0]) : undefined);
+    }
+    const v = p.data;
+    if (v.tribunal && !/^[A-Za-z0-9-]{2,20}$/.test(v.tribunal)) return fail("Use a sigla do tribunal (ex.: TJSP).", "tribunal");
+
+    const { data: pub } = await ctx.supabase.from("publications").select("numero_processo, numero_processo_mask, tribunal, classe, orgao")
+      .eq("id", pubId).eq("office_id", ctx.office.id).maybeSingle();
+    if (!pub) return fail("Publicação não encontrada.");
+    const numero = String(pub.numero_processo ?? "").replace(/\D/g, "");
+    if (!numero) return fail("Publicação sem número de processo.");
+
+    // Já cadastrado (por outra pessoa, ou em outra aba): só liga.
+    const { data: existente } = await ctx.supabase.from("processes").select("id").eq("office_id", ctx.office.id).eq("numero", numero).maybeSingle();
+    let processId: string;
+    let jaExistia = false;
+    if (existente) {
+      processId = String(existente.id);
+      jaExistia = true;
+    } else {
+      // Cliente: existente (do escritório) ou novo, só com o nome
+      let clientId: string | null = null;
+      if (v.client_id) {
+        if (!(await belongs(ctx, "clients", v.client_id))) return fail("Cliente inválido.", "client_id");
+        clientId = v.client_id;
+      } else if (v.client_name) {
+        if (v.client_name.length < 2) return fail("Informe o nome do cliente (mínimo 2 letras).", "client_name");
+        if (!(await pode(ctx, "cliente.editar"))) return fail("Sua função não cadastra clientes. Escolha um cliente existente ou deixe para depois.", "client_name");
+        const { data: c, error: cErr } = await ctx.supabase.from("clients").insert({ office_id: ctx.office.id, name: v.client_name, created_by: ctx.user.id }).select("id").single();
+        if (cErr || !c) return fail("Não foi possível cadastrar o cliente.", "client_name");
+        clientId = String(c.id);
+        await logActivity(ctx.office.id, ctx.user.id, "client.created", "client", clientId, { from: "publication" });
+      }
+      const responsible = v.responsible_id && (await isMember(ctx, v.responsible_id)) ? v.responsible_id : ctx.user.id;
+      const row = {
+        office_id: ctx.office.id, numero, numero_mask: pub.numero_processo_mask || maskCNJ(numero),
+        tribunal: (v.tribunal || pub.tribunal || "").toUpperCase() || null,
+        classe: v.classe || pub.classe || null, orgao: v.orgao || pub.orgao || null,
+        client_id: clientId, polo: v.polo || null, notes: v.notes || null, responsible_id: responsible,
+      };
+      let ins = await ctx.supabase.from("processes").insert({ ...row, area: v.area || null }).select("id").single();
+      // Sem a coluna area, ou área nova ("imobiliario") recusada pelo check antigo (migração 20261208000500_1 pendente): cadastra sem a área.
+      if (ins.error && (missingColumn(ins.error) || (ins.error.code === "23514" && /area/i.test(ins.error.message ?? "")))) {
+        ins = await ctx.supabase.from("processes").insert(row).select("id").single();
+      }
+      if (ins.error?.code === "23505") {
+        const { data: again } = await ctx.supabase.from("processes").select("id").eq("office_id", ctx.office.id).eq("numero", numero).maybeSingle();
+        if (!again) return fail("Não foi possível cadastrar o processo.");
+        processId = String(again.id);
+        jaExistia = true;
+      } else if (ins.error || !ins.data) {
+        return fail("Não foi possível cadastrar o processo.");
+      } else {
+        processId = String(ins.data.id);
+        await logActivity(ctx.office.id, ctx.user.id, "process.created", "process", processId, { from: "publication", publication_id: pubId });
+        await setOnboardingStep(ctx.office.id, "processos");
+      }
+    }
+    await linkProcess(ctx, processId, numero);
+
+    let confirmado = false;
+    let aviso: string | undefined;
+    if (v.confirmar === "1" && v.deadline_id) {
+      if (!(await pode(ctx, "prazo.confirmar"))) aviso = "Processo cadastrado. Sua função não confirma prazos: o prazo fica aguardando confirmação de quem tem essa permissão.";
+      else if (!(await belongs(ctx, "deadlines", v.deadline_id))) aviso = "Processo cadastrado, mas o prazo não foi encontrado.";
+      else {
+        const who = v.responsible_id && (await isMember(ctx, v.responsible_id)) ? v.responsible_id : undefined;
+        const r = await confirmDeadline(v.deadline_id, who);
+        if (r.ok) confirmado = true;
+        else aviso = `Processo cadastrado, mas o prazo não foi confirmado: ${r.error}`;
+      }
+    }
+    revalidatePath("/app", "layout");
+    return { ok: true as const, processId, jaExistia, confirmado, ...(aviso ? { aviso } : {}) };
+  });
+}

@@ -1,0 +1,63 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+
+/** Aviso curto no rodapé com "Desfazer" (no lugar de confirm()). */
+export type ToastMsg = { texto: string; tom?: "ok" | "erro"; desfazer?: () => Promise<void> | void };
+
+const EVT = "advogando:pub-toast";
+
+export function mostrarToast(m: ToastMsg) {
+  window.dispatchEvent(new CustomEvent<ToastMsg>(EVT, { detail: m }));
+}
+
+export function Toaster() {
+  const [msg, setMsg] = useState<(ToastMsg & { k: number }) | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seq = useRef(0);
+
+  useEffect(() => {
+    const on = (e: Event) => {
+      const m = (e as CustomEvent<ToastMsg>).detail;
+      if (!m?.texto) return;
+      setDesfazendo(false);
+      seq.current += 1;
+      setMsg({ ...m, k: seq.current });
+    };
+    window.addEventListener(EVT, on);
+    return () => window.removeEventListener(EVT, on);
+  }, []);
+
+  useEffect(() => {
+    if (!msg) return;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setMsg(null), msg.desfazer ? 8000 : 5000);
+    return () => { if (timer.current) clearTimeout(timer.current); };
+  }, [msg]);
+
+  return (
+    <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
+      {msg && (
+        <div key={msg.k} className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ${msg.tom === "erro" ? "bg-danger text-white" : "bg-ink text-sheet"}`}>
+          <span>{msg.texto}</span>
+          {msg.desfazer && (
+            <button type="button" className="font-bold underline underline-offset-4 disabled:opacity-60" disabled={desfazendo}
+              onClick={async () => {
+                const k = msg.k;
+                setDesfazendo(true);
+                // desfazer() mostra o próprio aviso ("Desfeito." ou o erro): só some com este se nada novo chegou
+                try { await msg.desfazer?.(); } catch { mostrarToast({ texto: "Não foi possível desfazer.", tom: "erro" }); } finally {
+                  setDesfazendo(false);
+                  setMsg((cur) => (cur && cur.k === k ? null : cur));
+                }
+              }}>
+              {desfazendo ? "Desfazendo…" : "Desfazer"}
+            </button>
+          )}
+          <button type="button" aria-label="Fechar aviso" className="opacity-70 hover:opacity-100" onClick={() => setMsg(null)}><X size={14} /></button>
+        </div>
+      )}
+    </div>
+  );
+}

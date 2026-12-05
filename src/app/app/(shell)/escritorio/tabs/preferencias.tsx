@@ -1,0 +1,69 @@
+import Link from "next/link";
+import { MetaDiasForm, ThemePicker, PushToggle, PersonalPrefsForm, ResumoHoraForm } from "../client";
+import { readProfilePrefs } from "../lib";
+import { horaDoEscritorio } from "@/lib/lembretes";
+import type { EscCtx } from "./types";
+
+export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
+  const { office, perms, profile, role } = ctx;
+  const canEdit = perms.has("preferencias.editar");
+  // offices.meta_dias (migração 20261205000002); padrão 2 enquanto a coluna não existir.
+  const rawMeta = (office as unknown as { meta_dias?: number | null }).meta_dias;
+  const metaDias = typeof rawMeta === "number" && Number.isFinite(rawMeta) ? Math.max(0, Math.min(10, Math.trunc(rawMeta))) : 2;
+  const prefs = readProfilePrefs(profile);
+  const temPrefs = !!profile && "prefs" in (profile as object);
+  const socio = role === "owner" || role === "admin";
+  // offices.settings.avisos.resumo_hora; sem a coluna settings, o formulário avisa ao salvar
+  const resumoHora = horaDoEscritorio(office.settings);
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-2">
+      <section aria-labelledby="h-esc" className="space-y-4">
+        <h2 id="h-esc" className="eyebrow">Do escritório{canEdit ? "" : " (só leitura)"}</h2>
+        <div className="card p-5">
+          <h3 className="font-bold">Prazos</h3>
+          <p className="mt-1 text-sm text-muted">A meta interna é a data em que o escritório quer a peça pronta, antes do vencimento. Aparece nos prazos e na agenda.</p>
+          {/* updateMetaDias (actions.ts) ainda só aceita sócio: sem isso, quem tem a permissão por função veria erro ao salvar */}
+          {canEdit && socio
+            ? <MetaDiasForm value={metaDias} />
+            : <p className="mt-3 text-sm">Meta interna: <strong>{metaDias === 0 ? "no dia do vencimento" : `${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes`}</strong>.</p>}
+        </div>
+        <div className="card p-5">
+          <h3 className="font-bold">Resumo da manhã</h3>
+          <p className="mt-1 text-sm text-muted">Um aviso por pessoa com os prazos do dia, o que falta confirmar e as publicações novas.</p>
+          {canEdit
+            ? <ResumoHoraForm value={resumoHora} />
+            : <p className="mt-3 text-sm">Horário do escritório: <strong>{resumoHora ?? 7}h</strong> (Brasília).</p>}
+        </div>
+        <div className="card p-5">
+          <h3 className="font-bold">Board</h3>
+          <p className="mt-1 text-sm text-muted">Colunas, nomes das etapas, dias no quadro, conferência por outra pessoa, etiquetas e modelos de checklist.</p>
+          {socio
+            ? <Link href="/app/board?config=1" className="btn-ghost mt-3">Configurar o Board</Link>
+            : <p className="mt-3 text-sm text-muted">Só sócios configuram o Board.</p>}
+        </div>
+        <div className="card p-5">
+          <h3 className="font-bold">IA</h3>
+          <p className="mt-1 text-sm text-muted">Resumo da publicação e resumo do processo ligam e desligam separadamente.</p>
+          <Link href="/app/escritorio?parte=ia" className="btn-ghost mt-3">Abrir IA</Link>
+        </div>
+      </section>
+
+      <section aria-labelledby="h-voce" className="space-y-4">
+        <h2 id="h-voce" className="eyebrow">Só para você</h2>
+        <div className="card p-5"><h3 className="font-bold">Aparência</h3><ThemePicker /></div>
+        <div className="card p-5">
+          <h3 className="font-bold">Leitura e teclado</h3>
+          {temPrefs ? <PersonalPrefsForm value={prefs} /> : <p className="mt-1 text-sm text-muted">Disponível após a atualização do banco.</p>}
+        </div>
+        <div className="card p-5">
+          <h3 className="font-bold">Avisos no celular</h3>
+          <p className="mt-1 text-sm text-muted">Receba aviso de publicação nova e de prazo. No iPhone, instale o app na tela inicial antes (veja em Ajuda).</p>
+          <PushToggle vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+          <p className="mt-3 text-sm text-muted">Quais avisos receber, horários e lembretes de prazo: <Link className="underline" href="/app/notificacoes?aba=preferencias">preferências de avisos</Link>.</p>
+        </div>
+        <form action="/auth/sair" method="post"><button className="btn-ghost">Sair da conta</button></form>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,180 @@
+import Link from "next/link";
+import { Clock } from "lucide-react";
+import { planOabLimit, UFS } from "@/lib/plans";
+import { hojeBR } from "@/lib/sync";
+import { dmy, addDiasISO } from "@/components/app/bits";
+import { ActionButton, ActionForm } from "@/components/app/action";
+import { addOabWithOwner, setOabActive } from "../../../_actions/escritorio";
+import { SyncNowButton, OabOwnerSelect, FocoInicial } from "../client";
+import { proximaConferencia, haQuanto } from "../lib";
+import { quando, type EscCtx } from "./types";
+import { CapturaFontes } from "./captura-fontes";
+
+type OabRow = {
+  id: string; uf: string; number: string; holder_name: string | null; verified: boolean; verified_source: string | null;
+  active: boolean; last_synced_at: string | null; first_backfill_done: boolean; owner_id?: string | null;
+  // colunas das migrações 20261205000001/2; ausentes se ainda não aplicadas
+  synced_until?: string | null; last_sync_trigger?: string | null; last_sync_error?: string | null;
+  last_sync_ok_at?: string | null; last_manual_sync_at?: string | null;
+};
+
+const GATILHO: Record<string, string> = { cron: "automática", manual: "manual", admin: "pelo suporte", onboarding: "no cadastro" };
+
+export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
+  const { supabase, office, perms } = ctx;
+  const canManage = perms.has("oab.gerenciar");
+  // item 15: qualquer função padrão busca (limite de 4/h no escritório); o escritório pode tirar de uma função
+  const canBuscar = perms.has("captura.buscar");
+  const [oabsRes, membersRes] = await Promise.all([
+    supabase.from("oabs").select("*").eq("office_id", office.id).order("created_at"),
+    supabase.from("office_members").select("user_id, profiles(full_name, email)").eq("office_id", office.id),
+  ]);
+  const oabs = (oabsRes.data ?? []) as unknown as OabRow[];
+  const people = ((membersRes.data ?? []) as unknown as { user_id: string; profiles: { full_name: string | null; email: string } | null }[])
+    .map((m) => ({ id: m.user_id, name: m.profiles?.full_name || m.profiles?.email || "Pessoa" }));
+  const nome = (id?: string | null) => people.find((p) => p.id === id)?.name ?? null;
+
+  const limit = planOabLimit(office.plan, office.extra_oabs);
+  const activeCount = oabs.filter((o) => o.active).length;
+  const ultimaManual = oabs.map((o) => o.last_manual_sync_at).filter((x): x is string => !!x).sort().pop() ?? null;
+  const prox = proximaConferencia();
+
+  // Volume em 30 dias por OAB (item 103). Ordem de preferência:
+  //  1. RPC oab_volume (migração 20261206000008): uma consulta, conta pela publication_oabs (publicação que cita várias OABs conta em cada uma);
+  //  2. sem a RPC: contagem por OAB na publication_oabs;
+  //  3. sem a tabela: publications.oab_id.
+  const since = addDiasISO(hojeBR(), -30);
+  const volume = new Map<string, number>();
+  const ultimaPub = new Map<string, string>();
+  if (oabs.length) {
+    const rpc = await supabase.rpc("oab_volume", { p_office: office.id, p_desde: since });
+    if (!rpc.error && Array.isArray(rpc.data)) {
+      for (const r of rpc.data as { oab_id: string; recentes: number | string; ultima: string | null }[]) {
+        volume.set(r.oab_id, Number(r.recentes) || 0);
+        if (r.ultima) ultimaPub.set(r.oab_id, r.ultima);
+      }
+      oabs.forEach((o) => { if (!volume.has(o.id)) volume.set(o.id, 0); });
+    } else {
+      const viaPivot = async (id: string) => {
+        const r = await supabase.from("publication_oabs").select("publication_id, publications!inner(data_disponibilizacao)", { count: "exact", head: true })
+          .eq("oab_id", id).gte("publications.data_disponibilizacao", since);
+        return r.error ? null : r.count ?? 0;
+      };
+      const viaOabId = async (id: string) => {
+        const f = await supabase.from("publications").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("oab_id", id).gte("data_disponibilizacao", since);
+        return f.count ?? 0;
+      };
+      const first = await viaPivot(oabs[0].id); // descobre se a tabela publication_oabs já existe
+      const fn = first === null ? viaOabId : async (id: string) => (await viaPivot(id)) ?? 0;
+      const counts = await Promise.all(oabs.map((o, i) => (i === 0 && first !== null ? Promise.resolve(first) : fn(o.id))));
+      oabs.forEach((o, i) => volume.set(o.id, counts[i]));
+    }
+  }
+  const { count: naCaixa } = await supabase.from("publications").select("id", { count: "exact", head: true }).eq("office_id", office.id).gte("data_disponibilizacao", since);
+  const somaOabs = [...volume.values()].reduce((s, n) => s + n, 0);
+
+  return (
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="space-y-3">
+        <div className="card grid gap-3 p-4 text-sm sm:grid-cols-3">
+          <div>
+            <p className="eyebrow">OABs</p>
+            <p className="mt-1 text-lg font-bold">{activeCount} de {limit}</p>
+            <p className="text-xs text-muted">monitoradas no plano</p>
+          </div>
+          <div>
+            <p className="eyebrow">Próxima conferência</p>
+            <p className="mt-1 flex items-center gap-1.5 text-lg font-bold"><Clock size={16} aria-hidden />{activeCount ? prox.texto : "—"}</p>
+            <p className="text-xs text-muted">Dias úteis de hora em hora (6h–20h); fins de semana às 9h.</p>
+          </div>
+          <div>
+            <p className="eyebrow">Últimos 30 dias</p>
+            <p className="mt-1 text-lg font-bold">{(naCaixa ?? 0).toLocaleString("pt-BR")} na caixa</p>
+            <p className="text-xs text-muted">
+              {somaOabs > (naCaixa ?? 0) ? `Somando as OABs dá ${somaOabs}: publicação que cita mais de uma OAB do escritório entra uma vez só.` : "Publicação que cita mais de uma OAB entra uma vez só."}
+            </p>
+          </div>
+        </div>
+
+        {activeCount > 0 && canBuscar && (
+          <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold">Buscar publicações agora</p>
+              <p className="text-xs text-muted">Consulta o DJEN na hora para todas as OABs ativas. Qualquer pessoa da equipe pode usar; até 4 buscas por hora no escritório.{ultimaManual ? ` Última busca manual: ${quando(ultimaManual)}.` : ""}</p>
+            </div>
+            <SyncNowButton label="Buscar agora" />
+          </div>
+        )}
+
+        {oabs.length ? (
+          <ul className="card divide-y divide-line">
+            {oabs.map((o) => {
+              const gatilho = o.last_sync_trigger ? GATILHO[o.last_sync_trigger] ?? o.last_sync_trigger : null;
+              const erro = o.last_sync_error?.trim() || null;
+              const v = volume.get(o.id) ?? 0;
+              return (
+                <li key={o.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className="mono font-semibold">OAB/{o.uf} {o.number}</span>
+                      {!o.active && <span className="badge border-line text-muted">pausada</span>}
+                      {o.active && !o.first_backfill_done && <span className="badge border-info/30 bg-info-50 text-info">carga inicial em andamento</span>}
+                      {erro && <span className="badge border-danger/30 bg-danger-50 text-danger">erro na última busca</span>}
+                    </p>
+                    <p className="text-xs text-muted">{o.holder_name ?? "Titular não identificado"} · {o.verified ? `conferida (${o.verified_source})` : "conferência pendente"}</p>
+                    <dl className="mt-2 grid gap-x-4 gap-y-0.5 text-xs sm:grid-cols-2">
+                      <div className="flex gap-1"><dt className="text-muted">Última busca:</dt><dd>{o.last_synced_at ? `${haQuanto(o.last_synced_at)}` : "nenhuma ainda"}{gatilho ? ` (${gatilho})` : ""}</dd></div>
+                      {o.last_sync_ok_at !== undefined && <div className="flex gap-1"><dt className="text-muted">Última sem erro:</dt><dd>{quando(o.last_sync_ok_at) ?? "—"}</dd></div>}
+                      {o.synced_until && <div className="flex gap-1"><dt className="text-muted">Coberto até:</dt><dd>{dmy(o.synced_until)}</dd></div>}
+                      {o.last_manual_sync_at && <div className="flex gap-1"><dt className="text-muted">Última busca manual:</dt><dd>{quando(o.last_manual_sync_at)}</dd></div>}
+                      <div className="flex gap-1"><dt className="text-muted">Em 30 dias:</dt><dd>{v === 1 ? "1 publicação" : `${v.toLocaleString("pt-BR")} publicações`}</dd></div>
+                      {ultimaPub.get(o.id) && <div className="flex gap-1"><dt className="text-muted">Última publicação:</dt><dd>{dmy(ultimaPub.get(o.id))}</dd></div>}
+                      <div className="flex gap-1"><dt className="text-muted">Pessoa:</dt><dd>{nome(o.owner_id) ?? "não definida"}</dd></div>
+                    </dl>
+                    {erro && <p role="status" className="mt-2 rounded-lg bg-danger-50 px-2 py-1 text-xs text-danger">{erro.slice(0, 300)}</p>}
+                  </div>
+                  <div className="flex flex-col items-end gap-2">
+                    {canManage && o.owner_id !== undefined && <OabOwnerSelect oabId={o.id} value={o.owner_id ?? null} people={people} />}
+                    <div className="flex flex-wrap items-start gap-2">
+                      {o.active && canBuscar && <SyncNowButton oabId={o.id} label="Buscar esta" small />}
+                      {canManage && <ActionButton action={setOabActive.bind(null, o.id, !o.active)} confirm={o.active ? `Pausar a OAB/${o.uf} ${o.number}? Publicações dela deixam de chegar até você reativar.` : undefined} className="btn-ghost px-3 py-1.5 text-xs">{o.active ? "Pausar" : "Reativar"}</ActionButton>}
+                    </div>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="card border-dashed px-6 py-10 text-center text-sm text-muted">
+            Nenhuma OAB monitorada ainda. {canManage ? "Inclua a primeira ao lado para começar a receber publicações." : "Peça a um sócio para incluir a OAB do escritório."}
+          </div>
+        )}
+        <p className="text-xs text-muted">Com a pessoa definida, os prazos sugeridos das publicações desta OAB já nascem com ela como responsável.</p>
+        <CapturaFontes ctx={ctx} oabs={oabs} />
+      </div>
+      {canManage && (
+        <div className="card h-fit p-5">
+          <h2 className="font-bold">Incluir OAB</h2>
+          <p className="mt-1 text-sm text-muted">
+            Conferimos a inscrição antes de monitorar. Na primeira busca trazemos os últimos 30 dias.
+            {activeCount >= limit && office.plan !== "sede" ? <> Seu plano chegou ao limite de OABs. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?parte=plano#trocar-plano">Troque de plano</Link> para incluir mais.</> : "Peça a quem gerencia o plano para trocá-lo."}</> : ""}
+          </p>
+          <FocoInicial id="oab-uf" />
+          <ActionForm action={addOabWithOwner} submitLabel="Conferir e incluir" className="mt-3 space-y-2">
+            <div className="grid grid-cols-[90px_1fr] gap-2">
+              <select id="oab-uf" name="uf" required className="input" aria-label="UF"><option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select>
+              <input name="number" required className="input mono" placeholder="Número" aria-label="Número da OAB" inputMode="numeric" maxLength={14} />
+            </div>
+            <label className="block text-sm">
+              <span className="label">De quem é</span>
+              <select name="owner_id" className="input" defaultValue="">
+                <option value="">Definir depois</option>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          </ActionForm>
+        </div>
+      )}
+    </div>
+  );
+}

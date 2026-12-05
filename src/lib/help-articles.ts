@@ -1,0 +1,264 @@
+/**
+ * Base de conhecimento do app (Ajuda e Ctrl K). Um lugar só: cada artigo tem âncora (#id) em /app/ajuda.
+ * Sem dependências de servidor — pode ser importado por componentes do cliente.
+ */
+import { normalizeBusca } from "@/lib/doc";
+
+export type HelpCategory = "Começo" | "Publicações e prazos" | "Agenda e Board" | "Clientes e processos" | "Avisos" | "Conta e dados";
+
+export type HelpArticle = {
+  id: string;
+  title: string;
+  category: HelpCategory;
+  /** Uma frase: aparece na busca e no Ctrl K. */
+  summary: string;
+  /** Parágrafos curtos. */
+  body: string[];
+  /** Fundamento legal citado, quando houver. */
+  refs?: string[];
+  keywords: string[];
+};
+
+export const HELP_CATEGORIES: HelpCategory[] = ["Começo", "Publicações e prazos", "Agenda e Board", "Clientes e processos", "Avisos", "Conta e dados"];
+
+export const HELP_ARTICLES: HelpArticle[] = [
+  {
+    id: "de-onde-vem",
+    title: "De onde vêm as publicações",
+    category: "Começo",
+    summary: "Do DJEN do CNJ, pesquisado pelas OABs cadastradas.",
+    body: [
+      "Consultamos o Diário de Justiça Eletrônico Nacional (DJEN) pelas OABs cadastradas em Escritório › Captura.",
+      "Nos dias úteis, a consulta roda de hora em hora, das 6h às 20h. Aos sábados e domingos, uma vez, às 9h.",
+      "Ao cadastrar uma OAB, trazemos também as publicações dos últimos 30 dias.",
+    ],
+    keywords: ["djen", "captura", "oab", "horario", "busca", "cnj"],
+  },
+  {
+    id: "o-que-nao-entra",
+    title: "O que não é capturado",
+    category: "Começo",
+    summary: "Domicílio Judicial Eletrônico, intimações só no portal do tribunal e STF.",
+    body: [
+      "Intimações feitas apenas pelo Domicílio Judicial Eletrônico ou abertas direto nos sistemas dos tribunais (PJe, eproc, e-SAJ) não passam pelo DJEN.",
+      "Publicações do STF também não estão no DJEN.",
+      "Continue conferindo esses canais. O Advogando não substitui a leitura do processo.",
+    ],
+    keywords: ["domicilio", "pje", "eproc", "esaj", "stf", "portal", "limite"],
+  },
+  {
+    id: "como-contamos",
+    title: "Como o prazo é contado",
+    category: "Publicações e prazos",
+    summary: "A IA sugere os dias; a data sai de regras fixas, com a conta dia a dia.",
+    body: [
+      "A IA só lê o texto e sugere quantos dias o ato concede e se a contagem é em dias úteis ou corridos.",
+      "A data é calculada por regras fixas: considera-se publicada no 1º dia útil após a disponibilização, e o prazo começa no dia útil seguinte.",
+      "Em dias úteis, pulamos sábados, domingos, feriados nacionais, feriados do tribunal cadastrados e o recesso de 20/12 a 20/01.",
+      "Abra “Como contamos” em cada prazo para ver o calendário dia a dia.",
+    ],
+    refs: ["Lei 11.419/2006, art. 4º, §§ 3º e 4º", "CPC, art. 219", "CPC, art. 220"],
+    keywords: ["contagem", "dias uteis", "corridos", "recesso", "disponibilizacao", "calculo", "data"],
+  },
+  {
+    id: "confirmar-prazo",
+    title: "Por que confirmar o prazo",
+    category: "Publicações e prazos",
+    summary: "A contagem final é do advogado. Confirmado, o prazo vira compromisso e cartão.",
+    body: [
+      "Prazos sugeridos aparecem tracejados na Agenda até alguém confirmar.",
+      "Só sócios confirmam e dão baixa. Os demais podem ajustar a contagem e avisar.",
+      "Ao confirmar, o prazo vira compromisso firme na Agenda e cartão no Board, e passa a gerar lembretes.",
+      "Cadastre o processo antes: as próximas publicações dele chegam ligadas.",
+    ],
+    keywords: ["confirmar", "sugerido", "socio", "baixa", "tracejado"],
+  },
+  {
+    id: "meta-interna",
+    title: "Meta interna",
+    category: "Publicações e prazos",
+    summary: "Uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga.",
+    body: [
+      "Por padrão, a meta fica 2 dias úteis antes do vencimento.",
+      "O sócio muda o número em Escritório (de 0 a 10 dias úteis). Prazos em aberto são recalculados.",
+    ],
+    keywords: ["meta", "folga", "antecedencia", "revisao"],
+  },
+  {
+    id: "prazo-em-dobro",
+    title: "Prazo em dobro e ajuste manual",
+    category: "Publicações e prazos",
+    summary: "Use “Ajustar o prazo” para mudar dias, tipo de contagem ou marcar em dobro.",
+    body: [
+      "Quando o prazo corre em dobro (por exemplo, Fazenda Pública, Ministério Público, Defensoria ou litisconsortes com advogados diferentes em autos físicos), marque “em dobro” em “Ajustar o prazo”.",
+      "A data é recalculada na hora e o ajuste aparece também na Agenda e no Board.",
+    ],
+    refs: ["CPC, arts. 180, 183, 186 e 229"],
+    keywords: ["dobro", "fazenda", "defensoria", "ajustar", "recalcular"],
+  },
+  {
+    id: "feriado-local",
+    title: "Feriado municipal ou suspensão que não apareceu",
+    category: "Publicações e prazos",
+    summary: "Abra um chamado com o ato do tribunal; enquanto isso, ajuste o prazo.",
+    body: [
+      "Feriados municipais e suspensões de uma vara só podem prorrogar a data. Por isso o prazo mostra um aviso para conferir no tribunal.",
+      "Abra um chamado em Ajuda › Suporte com o ato do tribunal e incluímos no calendário.",
+      "Enquanto isso, use “Ajustar o prazo” ou marque “Conferi no sistema do tribunal”.",
+    ],
+    keywords: ["feriado", "municipal", "suspensao", "portaria", "comarca"],
+  },
+  {
+    id: "agenda-board",
+    title: "Agenda e Board",
+    category: "Agenda e Board",
+    summary: "Agenda mostra datas; Board mostra quem está fazendo o quê.",
+    body: [
+      "Na Agenda ficam prazos (sugeridos tracejados, confirmados firmes), audiências e compromissos.",
+      "No Board, cada prazo confirmado vira um cartão. Arraste entre as colunas para mostrar o andamento.",
+      "Levar o cartão do prazo para “Feito” registra a baixa, e só sócios fazem isso. Quem preparou a peça move para “Revisão”.",
+    ],
+    keywords: ["agenda", "board", "kanban", "tarefa", "compromisso", "audiencia"],
+  },
+  {
+    id: "clientes",
+    title: "Clientes: cadastro, busca e contato",
+    category: "Clientes e processos",
+    summary: "Nome basta para cadastrar. CPF e CNPJ (inclusive o alfanumérico) são conferidos.",
+    body: [
+      "Só o nome é obrigatório. CPF e CNPJ são validados pelos dígitos verificadores, inclusive o CNPJ com letras.",
+      "Não é possível cadastrar dois clientes com o mesmo CPF ou CNPJ no escritório.",
+      "A busca aceita parte do nome (com ou sem acento), do documento ou do telefone.",
+      "Na ficha, os botões de WhatsApp, ligação e e-mail destacam o canal preferido do cliente.",
+    ],
+    keywords: ["cliente", "cpf", "cnpj", "whatsapp", "telefone", "duplicado", "busca"],
+  },
+  {
+    id: "processos",
+    title: "Processos criados sozinhos",
+    category: "Clientes e processos",
+    summary: "Publicação de processo novo cria o processo; você completa cliente e dados.",
+    body: [
+      "Quando chega publicação de um processo que ainda não está cadastrado, ele é criado a partir do número.",
+      "Abra a ficha para ligar o cliente, escrever observações e ver todas as publicações e prazos dele.",
+    ],
+    keywords: ["processo", "cnj", "cadastro", "ficha", "numero"],
+  },
+  {
+    id: "lembretes",
+    title: "Lembretes de prazo e resumo da manhã",
+    category: "Avisos",
+    summary: "Meta interna, véspera, dia fatal e vencido sem baixa, no sino e no celular.",
+    body: [
+      "Prazos confirmados geram avisos na meta interna, na véspera, no dia fatal (de manhã e à tarde) e se vencerem sem baixa.",
+      "Recebe o responsável. Sem responsável, quem confirmou; sem ninguém, os sócios.",
+      "De manhã chega um resumo por escritório com o que vence, o que falta confirmar e as publicações novas.",
+      "Em Avisos › Preferências você liga ou desliga os lembretes, o resumo da manhã (e escolhe o horário), os avisos de publicação nova e os de tarefa.",
+      "O aviso do dia fatal e o de vencido sem baixa não podem ser desligados.",
+    ],
+    keywords: ["lembrete", "aviso", "resumo", "manha", "fatal", "vespera", "push", "sino"],
+  },
+  {
+    id: "celular",
+    title: "Instalar no celular e ativar avisos",
+    category: "Avisos",
+    summary: "Adicione à tela inicial e ative os avisos em Avisos › Preferências.",
+    body: [
+      "iPhone (Safari): toque em Compartilhar e em “Adicionar à Tela de Início”. Abra pelo ícone antes de ativar os avisos.",
+      "Android (Chrome): toque nos três pontos e em “Instalar app”.",
+      "Depois, em Avisos › Preferências (menu da conta, no canto de cima), toque em “Ativar avisos neste aparelho”. A lista mostra cada aparelho ativo, e “Enviar aviso de teste” confere se está chegando.",
+    ],
+    keywords: ["celular", "pwa", "instalar", "iphone", "android", "push", "aparelho"],
+  },
+  {
+    id: "equipe-plano",
+    title: "Equipe, OABs e plano",
+    category: "Conta e dados",
+    summary: "Usuários são ilimitados; o plano muda pelo número de OABs monitoradas.",
+    body: [
+      "Convide quantas pessoas precisar em Escritório › Equipe, inclusive quem não tem OAB.",
+      "Cada OAB monitorada na captura conta no plano.",
+      "Cartão ou Pix, mensal, sem fidelidade. Cancele em Escritório › Plano.",
+    ],
+    keywords: ["equipe", "convite", "plano", "pagamento", "pix", "cartao", "cancelar"],
+  },
+  {
+    id: "dados",
+    title: "Seus dados e a LGPD",
+    category: "Conta e dados",
+    summary: "Cada escritório só vê os próprios dados. Exporte tudo quando quiser.",
+    body: [
+      "O isolamento entre escritórios é feito no banco de dados. As ações ficam numa trilha de auditoria que os sócios consultam.",
+      "Exporte os dados em Escritório › Exportar.",
+      "Nos chamados de suporte, não envie dados sensíveis de clientes além do necessário.",
+    ],
+    keywords: ["lgpd", "privacidade", "exportar", "seguranca", "auditoria", "dados"],
+  },
+  {
+    id: "falar-com-suporte",
+    title: "Falar com o suporte",
+    category: "Conta e dados",
+    summary: "Abra um chamado, anexe um print e acompanhe a resposta no app.",
+    body: [
+      "Em Ajuda › Falar com o suporte, abra um chamado com assunto, categoria e mensagem. Dá para anexar até 3 prints ou PDFs de 4 MB.",
+      "Quando o chamado nasce de uma publicação ou de um prazo, o item vai junto; o suporte não precisa pedir o número.",
+      "A resposta chega no sino e no celular. Responda no próprio chamado; quando resolver, marque como resolvido.",
+      "Sócios veem os chamados de todo o escritório. Antes de anexar, cubra dados de clientes que não forem necessários.",
+    ],
+    keywords: ["suporte", "chamado", "ticket", "ajuda", "contato", "anexo", "print", "erro"],
+  },
+];
+
+/** Palavras comuns que não ajudam a achar o artigo (perguntas em linguagem natural). */
+const VAZIAS = new Set([
+  "como", "que", "qual", "quais", "quando", "onde", "porque", "por", "para", "pra", "com", "sem", "uma", "um", "uns", "umas",
+  "the", "dos", "das", "nos", "nas", "num", "numa", "pelo", "pela", "isso", "esse", "essa", "este", "esta", "aqui", "ali",
+  "meu", "minha", "meus", "minhas", "seu", "sua", "voce", "voces", "eu", "ele", "ela", "tem", "ter", "faz", "fazer", "fiz",
+  "posso", "pode", "consigo", "existe", "ha", "mais", "menos", "muito", "ja", "ainda", "nao", "sim", "advogando", "sistema", "app",
+]);
+
+/**
+ * Ranking tolerante para perguntas em frase ("como faço para ver o prazo contado?"):
+ * conta quantos termos aparecem (título vale mais), sem exigir todos. Usado pelo assistente da Ajuda.
+ */
+export function rankArticles(q: string, limit = 4): HelpArticle[] {
+  const terms = [...new Set(normalizeBusca(q).split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !VAZIAS.has(t)))];
+  if (!terms.length) return [];
+  // Raiz simples: "prazos" casa "prazo", "contado" casa "contagem" pelos 5 primeiros caracteres
+  const raiz = (t: string) => (t.length > 5 ? t.slice(0, 5) : t.replace(/s$/, ""));
+  const scored = HELP_ARTICLES.map((a) => {
+    const title = normalizeBusca(a.title);
+    const meta = normalizeBusca(`${a.summary} ${a.keywords.join(" ")}`);
+    const body = normalizeBusca(a.body.join(" "));
+    let score = 0, hits = 0;
+    for (const t of terms) {
+      const r = raiz(t);
+      if (title.includes(r)) { score += 4; hits++; }
+      else if (meta.includes(r)) { score += 3; hits++; }
+      else if (body.includes(r)) { score += 1; hits++; }
+    }
+    // Precisa casar pelo menos um terço dos termos (ou 1, em pergunta curta)
+    return { a, score: hits >= Math.max(1, Math.ceil(terms.length / 3)) ? score : 0 };
+  }).filter((x) => x.score > 0);
+  return scored.sort((x, y) => y.score - x.score).slice(0, limit).map((x) => x.a);
+}
+
+/** Busca simples por título, resumo, palavras-chave e texto (sem acento). */
+export function searchArticles(q: string, limit = 8): HelpArticle[] {
+  const terms = normalizeBusca(q).split(/\s+/).filter((t) => t.length >= 2);
+  if (!terms.length) return [];
+  const scored = HELP_ARTICLES.map((a) => {
+    const title = normalizeBusca(a.title);
+    const meta = normalizeBusca(`${a.summary} ${a.keywords.join(" ")}`);
+    const body = normalizeBusca(a.body.join(" "));
+    let score = 0;
+    for (const t of terms) {
+      if (title.includes(t)) score += 5;
+      else if (meta.includes(t)) score += 3;
+      else if (body.includes(t)) score += 1;
+      else return { a, score: 0 };
+    }
+    return { a, score };
+  }).filter((x) => x.score > 0);
+  return scored.sort((x, y) => y.score - x.score).slice(0, limit).map((x) => x.a);
+}

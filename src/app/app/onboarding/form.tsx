@@ -1,0 +1,124 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { UFS } from "@/lib/plans";
+import { track } from "@/components/tracking";
+
+export function OnboardingForm({ defaults, needName = false }: { defaults: { officeName: string; oabUf: string; oabNumber: string }; needName?: boolean }) {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [officeName, setOfficeName] = useState(defaults.officeName);
+  const [city, setCity] = useState("");
+  const [askName, setAskName] = useState(needName);
+  const [fullName, setFullName] = useState("");
+  const [worksAlone, setWorksAlone] = useState<boolean | null>(null);
+  const [oabUf, setOabUf] = useState(defaults.oabUf);
+  const [oabNumber, setOabNumber] = useState(defaults.oabNumber);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  function step1(e: React.FormEvent) {
+    e.preventDefault();
+    const n = officeName.trim(), c = city.trim();
+    if (n.length < 2) return setErr("Informe o nome do escritório (pelo menos 2 letras).");
+    if (c.length < 2) return setErr("Informe a cidade (pelo menos 2 letras).");
+    const f = fullName.replace(/\s+/g, " ").trim();
+    if (askName && (f.length < 5 || !f.includes(" "))) return setErr("Informe o nome completo do titular da OAB.");
+    setOfficeName(n); setCity(c); setFullName(f); setErr(null); setStep(2);
+  }
+
+  async function submit() {
+    if (busy) return;
+    if (!oabUf) return setErr("Escolha a UF da OAB.");
+    if (!oabNumber.trim()) return setErr("Informe o número da OAB.");
+    setBusy(true); setErr(null);
+    let ok = false;
+    try {
+      const r = await fetch("/api/onboarding", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ officeName: officeName.trim(), city: city.trim(), worksAlone: worksAlone ?? true, oabUf, oabNumber: oabNumber.trim(), ...(askName ? { fullName: fullName.trim() } : {}) }),
+      });
+      const j = await r.json().catch(() => ({})) as { error?: string; field?: string; trialEligible?: boolean; blocked?: boolean; needName?: boolean };
+      if (r.status === 401) { setErr("Sua sessão expirou. Entre novamente."); router.replace("/entrar?next=/app/onboarding"); return; }
+      if (j.blocked) { router.replace("/entrar?bloqueado=1"); return; }
+      if (!r.ok) {
+        if (j.needName) setAskName(true);
+        setErr(j.error ?? "Não foi possível concluir. Tente de novo.");
+        if (j.field === "office") setStep(1); else if (j.field === "oab") setStep(3);
+        return;
+      }
+      ok = true;
+      track("CompleteRegistration", { trial: j.trialEligible });
+      router.replace(j.trialEligible === false ? "/app/escritorio?parte=plano&semteste=1" : "/app/hoje?bemvindo=1");
+    } catch {
+      setErr("Sem conexão. Confira sua internet e tente de novo.");
+    } finally {
+      if (!ok) setBusy(false); // em caso de sucesso, mantém o botão travado até a próxima tela abrir
+    }
+  }
+
+  return (
+    <div className="card mt-6 p-6">
+      <ol className="mb-6 flex gap-2" aria-label="Progresso">
+        {[1, 2, 3].map((n) => <li key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-brand" : "bg-line"}`} aria-current={n === step ? "step" : undefined} />)}
+      </ol>
+
+      {step === 1 && (
+        <form onSubmit={step1} noValidate className="space-y-4">
+          <div>
+            <label className="label" htmlFor="office">Nome do escritório</label>
+            <input id="office" className="input" required minLength={2} maxLength={120} value={officeName} onChange={(e) => setOfficeName(e.target.value)} placeholder="Ex.: Souza Advocacia" />
+            <p className="hint">Se atua sozinho, pode usar o seu nome.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="city">Cidade</label>
+            <input id="city" className="input" required minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Curitiba/PR" />
+          </div>
+          {askName && (
+            <div>
+              <label className="label" htmlFor="fullName">Nome completo do titular da OAB</label>
+              <input id="fullName" className="input" required autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Como aparece na carteira da OAB" />
+              <p className="hint">Usamos para conferir a inscrição.</p>
+            </div>
+          )}
+          {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
+          <button className="btn-primary w-full">Continuar</button>
+        </form>
+      )}
+
+      {step === 2 && (
+        <fieldset className="space-y-3">
+          <legend className="label">Como você trabalha?</legend>
+          {[{ v: true, t: "Sozinho", d: "Só eu uso o sistema." }, { v: false, t: "Com equipe", d: "Sócios, associados, estagiários ou secretária." }].map((o) => (
+            <button key={o.t} type="button" onClick={() => { setWorksAlone(o.v); setStep(3); }}
+              className={`card w-full p-4 text-left transition hover:border-brand ${worksAlone === o.v ? "border-brand ring-4 ring-brand/15" : ""}`}>
+              <span className="font-semibold">{o.t}</span><span className="block text-sm text-muted">{o.d}</span>
+            </button>
+          ))}
+          <button type="button" className="btn-link" onClick={() => setStep(1)}>Voltar</button>
+        </fieldset>
+      )}
+
+      {step === 3 && (
+        <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
+          <p className="text-sm text-ink-2">Qual OAB vamos monitorar no DJEN? Conferimos a inscrição antes de começar.</p>
+          <div className="grid grid-cols-[110px_1fr] gap-3">
+            <div>
+              <label className="label" htmlFor="uf">UF</label>
+              <select id="uf" className="input" required value={oabUf} onChange={(e) => setOabUf(e.target.value)}>
+                <option value="">—</option>{UFS.map((u) => <option key={u}>{u}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="label" htmlFor="num">Número da OAB</label>
+              <input id="num" className="input mono" required inputMode="numeric" maxLength={10} value={oabNumber} onChange={(e) => setOabNumber(e.target.value.replace(/[^0-9a-zA-Z]/g, ""))} placeholder="123456" />
+            </div>
+          </div>
+          {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
+          <button className="btn-brand w-full" disabled={busy} aria-busy={busy}>{busy ? "Conferindo a OAB…" : "Começar a monitorar"}</button>
+          <button type="button" className="btn-link" disabled={busy} onClick={() => { setErr(null); setStep(2); }}>Voltar</button>
+        </form>
+      )}
+    </div>
+  );
+}
