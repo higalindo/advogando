@@ -1,28 +1,44 @@
 import type { Metadata, Viewport } from "next";
-import { Plus_Jakarta_Sans, Instrument_Serif } from "next/font/google";
+import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
 import { SITE } from "@/lib/site";
+import { OG_IMAGE } from "@/lib/seo";
 import { PwaRegister } from "@/components/pwa-register";
 import "./globals.css";
 
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
-const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", style: ["normal", "italic"], variable: "--font-serif", display: "swap" });
+/*
+ * Tipografia (ver docs/design-system.md):
+ * - Inter: interface e texto corrido (variável, latin + latin-ext; números tabulares via tabular-nums).
+ * - Source Serif 4: títulos e leitura longa (variável, com eixo de tamanho óptico "opsz").
+ * - JetBrains Mono: CNJ, números, datas e valores alinhados em coluna.
+ */
+const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
+const serif = Source_Serif_4({ subsets: ["latin", "latin-ext"], axes: ["opsz"], style: ["normal", "italic"], variable: "--font-source-serif", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
 
+/*
+ * Metadados padrão. Sem canonical aqui: um canonical "/" no layout raiz seria herdado por páginas
+ * sem metadados próprios e apontaria todas para a home. Cada página pública define o seu via pageMeta().
+ */
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
-  title: { default: `${SITE.name}: software jurídico com IA para publicações e prazos`, template: `%s | ${SITE.name}` },
+  title: { default: `${SITE.name}: software jurídico com IA para DJEN e prazos`, template: `%s | ${SITE.name}` },
   description: SITE.description,
   applicationName: SITE.name,
+  authors: [{ name: `Equipe ${SITE.name}`, url: SITE.url }],
+  creator: SITE.name,
+  publisher: SITE.name,
+  category: "software jurídico",
   keywords: ["software jurídico", "DJEN", "publicações", "intimações", "controle de prazos", "prazo processual", "sistema para advogados", "IA jurídica"],
-  alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: SITE.locale, siteName: SITE.name, url: SITE.url, title: SITE.name, description: SITE.description },
-  twitter: { card: "summary_large_image", title: SITE.name, description: SITE.description },
+  // Sem url/title aqui: seriam herdados por páginas sem pageMeta (404, erros) com og:url da home.
+  openGraph: { type: "website", locale: SITE.locale, siteName: SITE.name, description: SITE.description, images: [OG_IMAGE] },
+  twitter: { card: "summary_large_image", title: SITE.name, description: SITE.description, images: [OG_IMAGE.url] },
   robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } },
   appleWebApp: { capable: true, title: SITE.name, statusBarStyle: "default" },
   formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f6f8fb" }, { media: "(prefers-color-scheme: dark)", color: "#0a1426" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f7f4" }, { media: "(prefers-color-scheme: dark)", color: "#0b1322" }],
   width: "device-width",
   initialScale: 1,
 };
@@ -35,7 +51,7 @@ export const viewport: Viewport = {
  */
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" className={`${jakarta.variable} ${serif.variable}`} suppressHydrationWarning>
+    <html lang="pt-BR" className={`${inter.variable} ${serif.variable} ${mono.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh font-sans">
         {children}
         <PwaRegister />

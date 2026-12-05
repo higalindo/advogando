@@ -4,6 +4,7 @@
  * processo/término/local/link/responsável/repetição, assinatura ICS e preferências do onboarding.
  * Todas devolvem { ok } e nunca lançam.
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -27,6 +28,7 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 const uuid = z.string().uuid();
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -199,7 +201,7 @@ export async function previewPrazoManualAction(input: PrazoManualPreviewInput): 
  */
 export async function createPrazoManualAction(form: FormData): Promise<{ ok: true; id: string; status: "confirmado" | "sugerido" } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const negado = await semPermissao(ctx, "prazo.lancar", "lançar prazo");
     if (negado) return negado;
     const g = (k: string) => { const v = form.get(k); return typeof v === "string" ? v : ""; };
@@ -313,7 +315,7 @@ const missingColumn = (e: { code?: string; message?: string } | null) =>
 /** Cria ou edita um compromisso (não prazo). Com repetição, cria todas as ocorrências de uma vez. */
 export async function saveEventAction(form: FormData): Promise<{ ok: true; id: string; criados: number } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const negado = await semPermissao(ctx, "agenda.editar", "criar ou editar compromissos");
     if (negado) return negado;
     const raw = Object.fromEntries([...form.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
@@ -391,7 +393,7 @@ export async function saveEventAction(form: FormData): Promise<{ ok: true; id: s
 /** Exclui um compromisso. `serie`: esta e as próximas ocorrências da repetição. Prazo não se exclui por aqui. */
 export async function deleteEventAction(id: string, serie = false): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const negado = await semPermissao(ctx, "agenda.editar", "excluir compromissos");
     if (negado) return negado;
     if (!uuid.safeParse(id).success) return fail("Compromisso inválido.");
@@ -425,7 +427,7 @@ const hmDe = (ts: string) => new Intl.DateTimeFormat("en-GB", { hour: "2-digit",
  */
 export async function moveEventAction(id: string, date: string, hora?: number | null): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const negado = await semPermissao(ctx, "agenda.editar", "remarcar compromissos");
     if (negado) return negado;
     if (!uuid.safeParse(id).success) return fail("Compromisso inválido.");
@@ -463,7 +465,7 @@ export async function moveEventAction(id: string, date: string, hora?: number | 
  */
 export async function linkDeadlineProcessAction(deadlineId: string, processId: string): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const negado = await semPermissao(ctx, "prazo.lancar", "alterar prazo");
     if (negado) return negado;
     if (!(await belongs(ctx, "deadlines", deadlineId))) return fail("Prazo não encontrado.");
@@ -491,7 +493,7 @@ export async function linkDeadlineProcessAction(deadlineId: string, processId: s
 /** Gera um link novo (o anterior do mesmo tipo é revogado). O link só aparece agora; guardamos o hash. */
 export async function createCalendarFeedAction(scope: "meus" | "escritorio"): Promise<{ ok: true; url: string; webcal: string } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (scope !== "meus" && scope !== "escritorio") return fail("Tipo de agenda inválido.");
     if (scope === "escritorio" && !isSocio(ctx)) return fail("Só sócios assinam a agenda do escritório inteiro.");
     const token = randomBytes(24).toString("base64url");

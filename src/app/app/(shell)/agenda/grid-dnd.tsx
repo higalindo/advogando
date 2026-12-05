@@ -74,7 +74,7 @@ export function GridDnd({ children, className = "" }: { children: ReactNode; cla
         });
       }}>
       {children}
-      <p role="status" aria-live="polite" className={`px-4 text-xs ${msg ? "py-2" : ""} ${msg?.ok ? "text-brand-700" : "text-danger"}`}>
+      <p role="status" aria-live="polite" className={`px-4 text-small ${msg ? "py-2" : ""} ${msg?.ok ? "text-brand-700" : "text-danger"}`}>
         {pending ? "Remarcando…" : msg?.text}
       </p>
     </div>

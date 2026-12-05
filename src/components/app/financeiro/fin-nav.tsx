@@ -19,9 +19,9 @@ export function FinNav({ current, badges = {} }: { current: string; badges?: Rec
     <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-line print:hidden" aria-label="Seções do financeiro">
       {ITENS.map(([key, label, href]) => (
         <Link key={key} href={href} aria-current={current === key ? "page" : undefined}
-          className={`inline-flex items-center gap-1 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${current === key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+          className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${current === key ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>
           {label}
-          {!!badges[key] && <span className="badge border-danger/30 bg-danger-50 px-1.5 text-[11px] text-danger" aria-label={badges[key] === 1 ? "1 pendente" : `${badges[key]} pendentes`}>{badges[key]}</span>}
+          {!!badges[key] && <span className="badge border-danger/30 bg-danger-50 px-1.5 text-danger tabular" aria-label={badges[key] === 1 ? "1 pendente" : `${badges[key]} pendentes`}>{badges[key]}</span>}
         </Link>
       ))}
     </nav>
@@ -32,10 +32,10 @@ export function FinNav({ current, badges = {} }: { current: string; badges?: Rec
 export function SemAcesso() {
   return (
     <div className="card mx-auto max-w-lg px-6 py-10 text-center">
-      <Lock className="mx-auto text-muted" size={28} aria-hidden />
-      <h1 className="mt-3 text-xl font-semibold">Financeiro restrito</h1>
-      <p className="mt-2 text-sm text-ink-2">Seu acesso ao financeiro está desligado. Se precisar, peça a um sócio para liberar em Financeiro › Configurações.</p>
-      <Link href="/app/hoje" className="btn-primary mt-5 inline-block">Voltar para Hoje</Link>
+      <Lock className="mx-auto text-muted" size={24} aria-hidden />
+      <h1 className="mt-3 text-heading text-ink">Financeiro restrito</h1>
+      <p className="mt-2 text-body text-ink-2">Seu acesso ao financeiro está desligado. Se precisar, peça a um sócio para liberar em Financeiro › Configurações.</p>
+      <Link href="/app/hoje" className="btn-primary mt-5">Voltar para Hoje</Link>
     </div>
   );
 }
@@ -47,8 +47,8 @@ export function MiniGrafico({ serie, atual }: { serie: { mes: string; entradas: 
   const width = serie.length * (W * 2 + GAP);
   return (
     <figure className="card p-4">
-      <figcaption className="mb-2 flex items-center gap-3 text-xs text-muted">
-        <span className="font-semibold text-ink">Últimos {serie.length} meses</span>
+      <figcaption className="mb-2 flex flex-wrap items-center gap-3 text-caption text-muted">
+        <span className="text-ui text-ink">Últimos {serie.length} meses</span>
         <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block h-2 w-2 rounded-sm bg-brand" />Entradas</span>
         <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block h-2 w-2 rounded-sm bg-danger/70" />Saídas</span>
       </figcaption>
@@ -60,7 +60,7 @@ export function MiniGrafico({ serie, atual }: { serie: { mes: string; entradas: 
             <g key={s.mes}>
               <rect x={x} y={H - he} width={W} height={Math.max(he, 1)} rx={3} className="fill-brand" opacity={s.mes === atual ? 1 : 0.55} />
               <rect x={x + W} y={H - hs} width={W} height={Math.max(hs, 1)} rx={3} className="fill-danger" opacity={s.mes === atual ? 0.8 : 0.4} />
-              <text x={x + W} y={H + 14} textAnchor="middle" className="fill-muted" fontSize={11} fontWeight={s.mes === atual ? 700 : 400}>{mesCurto(s.mes)}</text>
+              <text x={x + W} y={H + 14} textAnchor="middle" className="fill-muted" fontSize={12} fontWeight={s.mes === atual ? 600 : 400}>{mesCurto(s.mes)}</text>
             </g>
           );
         })}

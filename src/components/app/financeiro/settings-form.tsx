@@ -29,7 +29,7 @@ export function SettingsForm({ s, officeName, officeCity }: { s: FinSettingsData
   return (
     <FinForm action={saveFinSettingsAction} reset={false} okText="Configurações salvas." submitLabel="Salvar configurações" className="space-y-6">
       <fieldset className="card grid min-w-0 gap-3 p-5 sm:grid-cols-6 [&>*]:min-w-0">
-        <legend className="px-1 font-semibold">Pix para cobrança</legend>
+        <legend className="px-1 text-heading text-ink">Pix para cobrança</legend>
         <p className="hint sm:col-span-6">Geramos o Pix copia e cola com o valor de cada título. O dinheiro cai direto na sua conta; o Advogando não intermedeia.</p>
         <label className="text-sm sm:col-span-2">Tipo da chave
           <select name="pix_key_type" className="input mt-1" value={type} onChange={(e) => setType(e.target.value)}>
@@ -40,7 +40,7 @@ export function SettingsForm({ s, officeName, officeCity }: { s: FinSettingsData
         <label className="text-sm sm:col-span-4">Chave Pix
           <input name="pix_key" className="input mt-1" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off"
             aria-describedby="pix-key-status" aria-invalid={check && !check.ok ? true : undefined} placeholder="CPF, CNPJ, e-mail, celular ou chave aleatória" />
-          <span id="pix-key-status" className={`mt-1 block text-xs ${check && !check.ok ? "text-danger" : "text-muted"}`}>
+          <span id="pix-key-status" className={`mt-1 block text-caption ${check && !check.ok ? "text-danger" : "text-muted"}`}>
             {!check ? "Deixe em branco para não usar Pix." : check.ok ? `${PIX_KEY_LABEL[check.type]}: ${check.key}` : check.error}
           </span>
         </label>
@@ -52,28 +52,28 @@ export function SettingsForm({ s, officeName, officeCity }: { s: FinSettingsData
         </label>
         {pix && (
           <div className="sm:col-span-6">
-            <p className="text-xs text-muted">Exemplo (R$ 1.500,00):</p>
-            <code className="mono mt-1 block break-all rounded bg-sunken p-2 text-xs">{pix}</code>
+            <p className="text-caption text-muted">Exemplo (R$ 1.500,00):</p>
+            <code className="mono mt-1 block break-all rounded bg-sunken p-2 text-caption">{pix}</code>
             <p className="hint mt-1">Antes de enviar a clientes, faça um teste: lance um título de R$ 1,00 e pague o Pix dele pelo seu banco.</p>
           </div>
         )}
       </fieldset>
 
       <fieldset className="card grid min-w-0 gap-3 p-5 [&>*]:min-w-0">
-        <legend className="px-1 font-semibold">Mensagem de cobrança</legend>
+        <legend className="px-1 text-heading text-ink">Mensagem de cobrança</legend>
         <label className="text-sm">Texto
           <textarea name="charge_message" maxLength={1000} className="input mt-1 min-h-32 font-sans" value={msg} placeholder={MENSAGEM_PADRAO}
             onChange={(e) => setMsg(e.target.value)} aria-describedby="msg-vars" />
           <span id="msg-vars" className="hint mt-1 block">Use {"{cliente}"}, {"{valor}"}, {"{vencimento}"}, {"{descricao}"}, {"{pix}"} e {"{escritorio}"}. Em branco, usamos o texto padrão.</span>
         </label>
         <div>
-          <p className="text-xs text-muted">Prévia</p>
+          <p className="text-caption text-muted">Prévia</p>
           <pre className="mt-1 max-w-full whitespace-pre-wrap break-words rounded bg-sunken p-3 font-sans text-sm [overflow-wrap:anywhere]">{preview}</pre>
         </div>
       </fieldset>
 
       <fieldset className="card grid min-w-0 gap-3 p-5 sm:grid-cols-2 [&>*]:min-w-0">
-        <legend className="px-1 font-semibold">Recibo</legend>
+        <legend className="px-1 text-heading text-ink">Recibo</legend>
         <label className="text-sm sm:col-span-2">Cabeçalho (nome, CNPJ/OAB, endereço, contato)
           <textarea name="receipt_header" maxLength={500} defaultValue={s.receipt_header ?? ""} className="input mt-1 min-h-20 font-sans" placeholder={`${officeName}\nOAB/UF 000.000 · CNPJ 00.000.000/0001-00\nRua…, nº … · Cidade/UF · (00) 00000-0000`} />
         </label>
@@ -83,7 +83,7 @@ export function SettingsForm({ s, officeName, officeCity }: { s: FinSettingsData
       </fieldset>
 
       <fieldset className="card grid min-w-0 gap-3 p-5 sm:grid-cols-3 [&>*]:min-w-0">
-        <legend className="px-1 font-semibold">Avisos internos de cobrança</legend>
+        <legend className="px-1 text-heading text-ink">Avisos internos de cobrança</legend>
         <p className="hint sm:col-span-3">Todo dia, por volta das 7h30, quem cuida do financeiro recebe no sino (e no celular, se ativou) um resumo do que vence e do que atrasou. Nada é enviado ao cliente.</p>
         <label className="inline-flex items-center gap-2 text-sm sm:col-span-3">
           <input type="checkbox" name="reminders_enabled" checked={lembretes} onChange={(e) => setLembretes(e.target.checked)} />Enviar resumo diário

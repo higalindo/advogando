@@ -36,13 +36,13 @@ export function DeadlineCard(p: {
       <Link href={p.openHref} scroll={false} className={`block font-semibold hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
         {p.title}
       </Link>
-      <p className="mono truncate text-xs text-muted">{p.processo ?? "sem processo"}</p>
-      <p className="mt-1 text-xs">
+      <p className="truncate text-data text-muted">{p.processo ?? "sem processo"}</p>
+      <p className="mt-1 text-caption tabular">
         {mostraMeta && <span className="text-ink-2">Meta {dm(p.meta)} · </span>}
         <span className="text-ink-2">Fatal {dm(p.fatal)}</span>
       </p>
-      {p.etapa !== "concluido" && <p className={`text-xs ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {p.etapa !== "concluido" && <p className={`text-caption ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
+      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
         {p.conferidoPor && <span className="text-brand-700"><CheckCircle2 size={12} className="mr-0.5 inline" aria-hidden />conferido por {p.conferidoPor}</span>}
         {p.conferidoTribunal && <span className="text-brand-700">✓ no tribunal</span>}
         {p.parado >= 3 && p.etapa !== "concluido" && !p.sugerido && <span className="text-muted">parado há {p.parado}d</span>}
@@ -53,26 +53,26 @@ export function DeadlineCard(p: {
       {p.sugerido ? (
         p.confirmar ? (
           <div className="mt-2 flex flex-wrap items-start gap-1">
-            <ConfirmarPrazoButton id={p.id} fatal={p.fatal} modo={p.confirmar} className="btn-primary px-2 py-1 text-xs">
+            <ConfirmarPrazoButton id={p.id} fatal={p.fatal} modo={p.confirmar} className="btn-primary px-2 py-1 text-small">
               {p.confirmar === "cadastrar" ? "Cadastrar e confirmar" : "Confirmar"}
             </ConfirmarPrazoButton>
-            {p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost px-2 py-1 text-xs">Conferir antes</Link>}
+            {p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost px-2 py-1 text-small">Conferir antes</Link>}
           </div>
         ) : (
-          p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost mt-2 w-full px-2 py-1 text-xs">Conferir e confirmar</Link>
+          p.publicacaoHref && <Link href={p.publicacaoHref} className="btn-ghost mt-2 w-full px-2 py-1 text-small">Conferir e confirmar</Link>
         )
       ) : (
         <>
           {p.podeConferirAgora && (
             <div className="mt-2 flex gap-1">
-              <button type="button" className="btn-primary flex-1 px-2 py-1 text-xs" disabled={pending}
+              <button type="button" className="btn-primary flex-1 px-2 py-1 text-small" disabled={pending}
                 onClick={() => start(async () => { setErr(null); const r = await conferirPrazo(p.id, true); if (!r.ok) setErr(r.error); })}>
                 {pending ? "Registrando…" : "Conferi, está certo"}
               </button>
-              <Link href={p.openHref} scroll={false} className="btn-ghost px-2 py-1 text-xs">Devolver</Link>
+              <Link href={p.openHref} scroll={false} className="btn-ghost px-2 py-1 text-small">Devolver</Link>
             </div>
           )}
-          {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}
+          {err && <p role="alert" className="mt-1 text-small text-danger">{err}</p>}
           <MoveButtons idBase={`d-${p.id}`} cols={p.cols} current={p.etapa} mover={(k) => moveDeadlineEtapa(p.id, k)} bloqueios={p.bloqueios} semVoltar={p.semVoltar} />
         </>
       )}

@@ -10,11 +10,11 @@ declare global {
 const KEY = "adv-consent";
 
 /** Dispara evento nos dois pixels (quando houver consentimento). */
-export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout" | "Purchase" | "Contact", params: Record<string, unknown> = {}) {
+export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout" | "StartTrial" | "Purchase" | "Contact", params: Record<string, unknown> = {}) {
   try {
     const eventId = crypto.randomUUID();
     window.fbq?.("track", event, params, { eventID: eventId });
-    const gaName: Record<string, string> = { Lead: "generate_lead", CompleteRegistration: "sign_up", InitiateCheckout: "begin_checkout", Purchase: "purchase", Contact: "contact" };
+    const gaName: Record<string, string> = { Lead: "generate_lead", CompleteRegistration: "sign_up", InitiateCheckout: "begin_checkout", StartTrial: "start_trial", Purchase: "purchase", Contact: "contact" };
     window.gtag?.("event", gaName[event], params);
     // Conversão do Google Ads (configurada no admin) no cadastro concluído
     if (event === "CompleteRegistration" && window.__advAdsConversion) window.gtag?.("event", "conversion", { send_to: window.__advAdsConversion });

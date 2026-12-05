@@ -85,7 +85,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
           <PrefsForm initial={initial} completo={completo} extraInicial={extra} extraDisponivel={temPrefsJson} horaEscritorio={horaEscritorio} />
           <section className="card space-y-4 p-5" aria-labelledby="aparelhos-titulo">
             <div>
-              <h2 id="aparelhos-titulo" className="font-bold">Aparelhos</h2>
+              <h2 id="aparelhos-titulo" className="text-heading text-ink">Aparelhos</h2>
               <p className="hint">Avisos no celular ou no computador, mesmo com o app fechado.</p>
             </div>
             <EnablePush vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
@@ -97,8 +97,8 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                     return (
                       <li key={d.id} className="flex items-center gap-3 p-3">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold">{label}</p>
-                          <p className="text-xs text-muted">Ativado {relTime(d.created_at)}{d.last_seen_at && d.last_seen_at !== d.created_at ? ` · renovado ${relTime(d.last_seen_at)}` : ""}</p>
+                          <p className="truncate text-sm font-semibold text-ink">{label}</p>
+                          <p className="text-small text-muted">Ativado {relTime(d.created_at)}{d.last_seen_at && d.last_seen_at !== d.created_at ? ` · renovado ${relTime(d.last_seen_at)}` : ""}</p>
                         </div>
                         <RemoveDevice id={d.id} label={label} endpoint={d.endpoint ?? null} />
                       </li>
@@ -108,7 +108,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                 <TestPushButton />
               </>
             ) : (
-              <p className="text-sm text-muted">Nenhum aparelho recebe avisos ainda.</p>
+              <p className="rounded-lg border border-dashed border-line px-4 py-5 text-center text-sm text-muted">Nenhum aparelho recebe avisos ainda. Ative acima neste aparelho.</p>
             )}
           </section>
         </div>
@@ -140,7 +140,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
       <nav className="mb-4 flex gap-2" aria-label="Filtro">
         {([["todos", "Todos", "/app/notificacoes"], ["nao_lidos", `Não lidos · ${naoLidos ?? 0}`, "/app/notificacoes?f=nao_lidos"]] as const).map(([k, l, h]) => {
           const on = (k === "nao_lidos") === soNaoLidos;
-          return <Link key={k} href={h} aria-current={on ? "page" : undefined} className={`badge px-3 py-1 text-sm ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>;
+          return <Link key={k} href={h} aria-current={on ? "page" : undefined} className={`badge tabular px-3 py-1 text-ui ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>;
         })}
       </nav>
       {notifs.length ? (
@@ -154,12 +154,12 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`badge ${cat.cls}`}>{cat.label}</span>
-                    <span className={`text-sm ${unread ? "font-semibold" : "text-ink-2"}`}>{n.title}</span>
+                    <span className={`text-[0.9375rem] ${unread ? "font-semibold text-ink" : "text-ink-2"}`}>{n.title}</span>
                     {unread && <span className="sr-only">(não lido)</span>}
                   </div>
-                  {n.body && <p className="mt-1 text-sm text-muted">{n.body}</p>}
+                  {n.body && <p className="mt-1 text-sm text-ink-2">{n.body}</p>}
                 </div>
-                <time dateTime={n.created_at} className="shrink-0 text-xs text-muted" title={new Date(n.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}>
+                <time dateTime={n.created_at} className="shrink-0 text-caption text-muted" title={new Date(n.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}>
                   {relTime(n.created_at, now)}
                 </time>
               </div>
@@ -167,15 +167,16 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
             return (
               <li key={n.id}>
                 {n.link && n.link.startsWith("/")
-                  ? <NotifOpen id={n.id} href={n.link} unread={unread} className="block p-4 hover:bg-sunken">{content}</NotifOpen>
-                  : <div className="p-4">{content}</div>}
+                  ? <NotifOpen id={n.id} href={n.link} unread={unread} className="block px-5 py-4 hover:bg-sunken">{content}</NotifOpen>
+                  : <div className="px-5 py-4">{content}</div>}
               </li>
             );
           })}
         </ul>
       ) : (
         <Empty action={<Link href="/app/notificacoes?aba=preferencias" className="btn-ghost">Ativar avisos no celular</Link>}>
-          {soNaoLidos ? "Nenhum aviso por ler." : "Nenhum aviso ainda. Lembretes de prazo, publicações novas e respostas do suporte aparecem aqui."}
+          <p className="font-semibold text-ink">{soNaoLidos ? "Nenhum aviso por ler." : "Nenhum aviso ainda."}</p>
+          <p className="mt-1">{soNaoLidos ? "Tudo em dia. Os avisos já lidos continuam em Todos." : "Lembretes de prazo, publicações novas e respostas do suporte aparecem aqui."}</p>
         </Empty>
       )}
       {notifs.length === 100 && <p className="hint mt-3">Mostrando os 100 avisos mais recentes.</p>}

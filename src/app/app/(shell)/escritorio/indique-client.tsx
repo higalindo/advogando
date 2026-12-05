@@ -23,7 +23,7 @@ export function ReferralLink({ link }: { link: string }) {
           <MessageCircle size={15} aria-hidden /> Enviar por WhatsApp
         </a>
       </div>
-      {err && <p role="alert" className="text-xs text-danger">Não deu para copiar. Selecione o link acima e copie.</p>}
+      {err && <p role="alert" className="text-small text-danger">Não deu para copiar. Selecione o link acima e copie.</p>}
       {copied && <p role="status" className="sr-only">Link copiado.</p>}
     </div>
   );
@@ -50,7 +50,7 @@ export function AceiteRegras({ podeAceitar }: { podeAceitar: boolean }) {
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" className="mt-0.5 size-4" checked={ok} onChange={(e) => setOk(e.target.checked)} aria-describedby="ind-regras-h" />
         <span>Li e aceito as regras do programa de indicação (ao lado).
-          <span id="ind-regras-h" className="block text-xs text-muted">O aceite vale para o escritório e fica registrado com data, hora e quem aceitou.</span></span>
+          <span id="ind-regras-h" className="block text-small font-normal text-muted">O aceite vale para o escritório e fica registrado com data, hora e quem aceitou.</span></span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending || !ok}>{pending ? "Registrando…" : "Aceitar e ver meu link"}</button>

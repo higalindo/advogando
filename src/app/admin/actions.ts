@@ -2,6 +2,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/auth";
+import { PLAN_CODES, parsePlan, normalizePlan, allowsExtraOabs, addDaysYmd, brDay, brMidnight, type PlanCode } from "@/lib/plans";
+import { createCardSubscription, cancelSubscription, getSubscription, isPagarmeConfigured, PagarmeError } from "@/lib/pagarme";
 import { adminGuard, SEM_PERMISSAO } from "./guard";
 
 type R = { ok: true } | { ok: false; error: string };
@@ -228,24 +230,84 @@ export async function extendTrial(officeId: string, days: number): Promise<R> {
   const agora = Date.now();
   const fimAtual = o.trial_ends_at ? new Date(o.trial_ends_at).getTime() : NaN;
   const base = o.status === "trialing" && Number.isFinite(fimAtual) && fimAtual > agora ? fimAtual : agora;
-  const until = new Date(base + days * 86_400_000).toISOString();
+  // Fim alinhado a 00:00 (Brasília) do dia da cobrança, como no início do teste (trialEndsAtFrom).
+  const until = brMidnight(addDaysYmd(brDay(base), days)).toISOString();
+
+  // Teste com cartão: a 1ª cobrança está agendada no Pagar.me para o fim ANTIGO. Só mudar offices.trial_ends_at
+  // cobraria no meio do teste estendido. A assinatura é refeita no mesmo cartão com a cobrança no fim novo.
+  let movida: { de: string; para: string } | null = null;
+  if (o.status === "trialing") {
+    const { data: ts, error: tsErr } = await sb.from("subscriptions")
+      .select("id, plan, extra_oabs, amount_cents, pagarme_subscription_id, pagarme_customer_id, pagarme_card_id, card_brand, card_last4")
+      .eq("office_id", officeId).eq("status", "trialing").order("created_at", { ascending: false }).limit(1).maybeSingle();
+    if (tsErr) return fail("Não foi possível ler a assinatura do teste.");
+    if (ts?.pagarme_subscription_id) {
+      if (!ts.pagarme_card_id || !ts.pagarme_customer_id) {
+        return fail("Teste com cartão sem cartão salvo: não dá para adiar a cobrança daqui. Peça ao cliente para cadastrar o cartão de novo em Escritório › Plano.");
+      }
+      if (!isPagarmeConfigured()) return fail("Pagar.me não configurado neste ambiente: a cobrança do teste não pode ser adiada.");
+      const plan = normalizePlan(ts.plan);
+      let nova: Awaited<ReturnType<typeof createCardSubscription>>;
+      try {
+        nova = await createCardSubscription({
+          customerId: ts.pagarme_customer_id, cardId: ts.pagarme_card_id, plan, extraOabs: allowsExtraOabs(plan) ? ts.extra_oabs : 0,
+          officeId, startAt: until, idempotencyKey: `ext-${ts.id}-${until.slice(0, 10)}`,
+        });
+      } catch (e) {
+        console.error("extendTrial: nova assinatura", (e as Error).message);
+        return fail("O Pagar.me não aceitou adiar a cobrança agora. Nada foi alterado. Tente de novo.");
+      }
+      if (nova.status === "failed" || nova.status === "canceled") return fail("O Pagar.me recusou o cartão salvo. Nada foi alterado.");
+      const desfazer = async () => { try { await cancelSubscription(nova.id); } catch (e) { console.error("extendTrial: desfazer", nova.id, (e as Error).message); } };
+      try { await cancelSubscription(ts.pagarme_subscription_id); }
+      catch (e) {
+        const gone = await getSubscription(ts.pagarme_subscription_id)
+          .then((r) => r.status === "canceled", (err) => err instanceof PagarmeError && err.status === 404);
+        if (!gone) {
+          console.error("extendTrial: cancelar assinatura antiga", ts.id, (e as Error).message);
+          await desfazer();
+          return fail("O Pagar.me não cancelou a cobrança antiga. Nada foi alterado. Tente de novo.");
+        }
+      }
+      const t = new Date().toISOString();
+      // Uma assinatura "trialing" por escritório: a antiga sai antes de gravar a nova.
+      const { error: cErr } = await sb.from("subscriptions").update({ status: "canceled", canceled_at: t, updated_at: t, current_period_end: null }).eq("id", ts.id).eq("status", "trialing");
+      const { error: iErr } = cErr ? { error: cErr } : await sb.from("subscriptions").insert({
+        office_id: officeId, pagarme_customer_id: ts.pagarme_customer_id, pagarme_subscription_id: nova.id, pagarme_card_id: ts.pagarme_card_id,
+        card_brand: ts.card_brand, card_last4: ts.card_last4, plan, extra_oabs: allowsExtraOabs(plan) ? ts.extra_oabs : 0, amount_cents: ts.amount_cents,
+        payment_method: "credit_card", status: "trialing", trial_ends_at: until, current_period_end: null,
+      });
+      if (iErr) {
+        console.error("extendTrial: gravar assinatura nova", iErr.message);
+        await desfazer();
+        return fail("A cobrança antiga foi cancelada, mas a nova não foi registrada. O escritório ficou sem cobrança agendada: peça ao cliente para cadastrar o cartão de novo em Escritório › Plano.");
+      }
+      movida = { de: ts.pagarme_subscription_id, para: nova.id };
+    }
+  }
+
   // .eq("status") evita sobrescrever uma mudança feita entre a leitura e a gravação (ex.: webhook de pagamento).
   const { data, error } = await sb.from("offices").update({ status: "trialing", trial_ends_at: until }).eq("id", officeId).eq("status", o.status).select("id");
-  if (error) return fail("Não foi possível estender o teste.");
-  if (!data?.length) return fail("A situação do escritório mudou. Atualize a página e tente de novo.");
-  await log(officeId, ctx.user.id, "admin.trial.extended", "office", officeId, { days, status_antes: o.status, fim_antes: o.trial_ends_at, fim_novo: until });
+  if (error) return fail(movida ? "A 1ª cobrança foi adiada no Pagar.me, mas o novo fim do teste não foi gravado. Tente de novo." : "Não foi possível estender o teste.");
+  if (!data?.length) {
+    return fail(movida
+      ? "A 1ª cobrança foi adiada no Pagar.me, mas a situação do escritório mudou antes de gravar o novo fim do teste. Atualize a página e confira."
+      : "A situação do escritório mudou. Atualize a página e tente de novo.");
+  }
+  await log(officeId, ctx.user.id, "admin.trial.extended", "office", officeId, { days, status_antes: o.status, fim_antes: o.trial_ends_at, fim_novo: until, assinatura: movida });
   revalidatePath("/admin/escritorios");
   return { ok: true };
 }
 
-const PLANOS = ["mesa", "sala", "andar", "sede"] as const;
+const PLANOS = PLAN_CODES;
 const SITUACOES = ["trialing", "active", "past_due", "expired", "canceled"] as const;
 
-export async function setOfficePlan(officeId: string, plan: (typeof PLANOS)[number], status: (typeof SITUACOES)[number]): Promise<R> {
+export async function setOfficePlan(officeId: string, planIn: PlanCode, status: (typeof SITUACOES)[number]): Promise<R> {
+  const plan = parsePlan(planIn); // aceita os códigos antigos (mesa, sala, andar, sede)
   const g = await adminGuard();
   if (!g) return fail(SEM_PERMISSAO);
   const { ctx, sb } = g;
-  if (typeof officeId !== "string" || !idRe.test(officeId) || !PLANOS.includes(plan) || !SITUACOES.includes(status)) return fail("Valores inválidos.");
+  if (typeof officeId !== "string" || !idRe.test(officeId) || !plan || !PLANOS.includes(plan) || !SITUACOES.includes(status)) return fail("Valores inválidos.");
   const { data: o, error: e1 } = await sb.from("offices").select("id, plan, status, trial_ends_at").eq("id", officeId).maybeSingle();
   if (e1) return fail("Não foi possível ler o escritório.");
   if (!o) return fail("Escritório não encontrado.");

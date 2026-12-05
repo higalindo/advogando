@@ -88,27 +88,27 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
       <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filtros">
         {FILTROS.filter(([k]) => verFin || k !== "vencido").map(([k, label]) => (
           <Link key={k} href={href(k)} aria-current={filtro === k ? "page" : undefined}
-            className={`badge px-3 py-1 text-sm ${filtro === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
-            {label}<span className={filtro === k ? "opacity-80" : "text-muted"}>{contagem[k]}</span>
+            className={`badge px-3 py-1 text-ui ${filtro === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
+            {label}<span className={`tabular ${filtro === k ? "" : "text-muted"}`}>{contagem[k]}</span>
           </Link>
         ))}
       </nav>
       {rows.length ? (
         <ul className="grid gap-3 md:grid-cols-2">
           {rows.slice(0, 300).map((c) => (
-            <li key={c.id} className="card relative p-4 hover:bg-sunken">
-              <Link href={`/app/clientes/${c.id}`} className="font-semibold after:absolute after:inset-0 hover:underline">{c.name}</Link>
-              <p className="text-xs text-muted">{[c.document ? formatDoc(c.document) : "", c.phone ? maskPhone(c.phone) : "", c.email].filter(Boolean).join(" · ") || "sem contato"}</p>
+            <li key={c.id} className="card relative p-5 hover:bg-sunken">
+              <Link href={`/app/clientes/${c.id}`} className="text-[1.0625rem] font-semibold text-ink after:absolute after:inset-0 hover:underline">{c.name}</Link>
+              <p className="mt-0.5 text-small tabular text-muted">{[c.document ? formatDoc(c.document) : "", c.phone ? maskPhone(c.phone) : "", c.email].filter(Boolean).join(" · ") || "sem contato"}</p>
               {c.procs.length > 0 && (
-                <ul className="relative z-10 mt-2 flex flex-wrap gap-1.5">
-                  {c.procs.slice(0, 4).map((p) => <li key={p.id}><Link href={`/app/processos/${p.id}`} className="badge mono border-line bg-sheet hover:bg-sunken">{p.numero_mask}</Link></li>)}
-                  {c.procs.length > 4 && <li className="text-xs text-muted">+{c.procs.length - 4}</li>}
+                <ul className="relative z-10 mt-3 flex flex-wrap gap-1.5">
+                  {c.procs.slice(0, 4).map((p) => <li key={p.id}><Link href={`/app/processos/${p.id}`} className="badge mono border-line bg-sheet text-ink-2 hover:bg-sunken">{p.numero_mask}</Link></li>)}
+                  {c.procs.length > 4 && <li className="self-center text-caption tabular text-muted">+{c.procs.length - 4}</li>}
                 </ul>
               )}
-              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {c.prazo && <span className="text-danger">Prazo {dm(c.prazo)}</span>}
-                {c.vencido > 0 && <span className="text-danger">Vencido: <strong>{brl(c.vencido)}</strong></span>}
-                {c.aVencer > 0 && <span>A vencer: <strong>{brl(c.aVencer)}</strong></span>}
+              <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {c.prazo && <span className="text-danger">Prazo <span className="mono">{dm(c.prazo)}</span></span>}
+                {c.vencido > 0 && <span className="text-danger">Vencido: <strong className="mono font-semibold">{brl(c.vencido)}</strong></span>}
+                {c.aVencer > 0 && <span className="text-ink-2">A vencer: <strong className="mono font-semibold text-ink">{brl(c.aVencer)}</strong></span>}
               </div>
               {c.notes && <p className="mt-2 line-clamp-2 text-sm text-ink-2">{c.notes}</p>}
             </li>
@@ -116,12 +116,12 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         </ul>
       ) : (
         <Empty>
-          {q ? <>Nenhum cliente encontrado para “{q}”. <Link href={href(filtro, false)} className="btn-link">Limpar busca</Link></>
-            : filtro === "todos" ? <>{VAZIO.todos} <Link href="/app/clientes?novo=1" className="btn-link">Cadastrar o primeiro cliente</Link></>
-            : <>{VAZIO[filtro]} <Link href={href("todos")} className="btn-link">Ver todos</Link></>}
+          {q ? <><p className="font-semibold text-ink">Nenhum cliente encontrado para “{q}”.</p><p className="mt-1">Busque por parte do nome, CPF/CNPJ, telefone ou e-mail.</p><p className="mt-3"><Link href={href(filtro, false)} className="btn-ghost">Limpar busca</Link></p></>
+            : filtro === "todos" ? <><p className="font-semibold text-ink">{VAZIO.todos}</p><p className="mt-3"><Link href="/app/clientes?novo=1" className="btn-brand">Cadastrar o primeiro cliente</Link></p></>
+            : <><p>{VAZIO[filtro]}</p><p className="mt-3"><Link href={href("todos")} className="btn-ghost">Ver todos</Link></p></>}
         </Empty>
       )}
-      {rows.length > 300 && <p className="hint mt-3">Mostrando 300 de {rows.length}. Refine a busca.</p>}
+      {rows.length > 300 && <p className="hint mt-3 tabular">Mostrando 300 de {rows.length}. Refine a busca.</p>}
     </>
   );
 }

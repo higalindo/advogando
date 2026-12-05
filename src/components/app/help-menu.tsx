@@ -14,7 +14,7 @@ export function HelpMenu() {
   const panelRef = useRef<HTMLDivElement>(null);
   useFitDetails(ref, panelRef);
   const close = () => { if (ref.current) ref.current.open = false; };
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-sunken focus:bg-sunken focus:outline-none";
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   const onKey = (e: KeyboardEvent<HTMLDetailsElement>) => {
     if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); return; }
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -36,12 +36,12 @@ export function HelpMenu() {
       <summary className="btn-ghost list-none px-2.5" aria-label="Ajuda" title="Ajuda (?)">
         <CircleHelp size={17} aria-hidden />
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto p-1.5 shadow-lg" role="menu" aria-label="Ajuda">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto p-1.5 shadow-[var(--shadow-pop)]" role="menu" aria-label="Ajuda">
         <button type="button" role="menuitem" data-menu-item onClick={act(openSteps)} className={item}><ListChecks size={15} aria-hidden />Primeiros passos</button>
         <button type="button" role="menuitem" data-menu-item onClick={act(startTour)} className={item}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
         <button type="button" role="menuitem" data-menu-item onClick={act(openShortcuts)} className={item}>
           <Keyboard size={15} aria-hidden />Atalhos de teclado
-          <kbd className="mono ml-auto rounded border border-line px-1.5 text-[10px]">?</kbd>
+          <kbd className="mono ml-auto rounded-sm border border-line bg-sunken px-1.5 text-[11px] text-muted">?</kbd>
         </button>
         <button type="button" role="menuitem" data-menu-item onClick={act(resetTips)} className={item}><Lightbulb size={15} aria-hidden />Mostrar dicas de novo</button>
         <div className="my-1 border-t border-line" />

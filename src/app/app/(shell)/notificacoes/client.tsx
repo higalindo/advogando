@@ -31,12 +31,12 @@ function Switch({ id, label, hint, checked, onChange, disabled }: {
   return (
     <div className="flex items-start justify-between gap-4 py-3">
       <div>
-        <label htmlFor={id} className="text-sm font-semibold">{label}</label>
+        <label htmlFor={id} className="text-sm font-semibold text-ink">{label}</label>
         {hint && <p id={`${id}-hint`} className="hint">{hint}</p>}
       </div>
       <button id={id} type="button" role="switch" aria-checked={checked} aria-label={label} aria-describedby={hint ? `${id}-hint` : undefined} disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${checked ? "bg-brand" : "bg-line"}`}>
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${checked ? "bg-brand" : "bg-line-strong"}`}>
         <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`} />
       </button>
     </div>
@@ -101,7 +101,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
         setMsg({ ok: true, text: r.parcial ? "Salvo em parte: só a opção de lembretes está disponível por enquanto." : "Preferências salvas." });
       });
     }}>
-      <h2 className="font-bold">O que você quer receber</h2>
+      <h2 className="text-heading text-ink">O que você quer receber</h2>
       <p className="hint">Vale para o sino e para os aparelhos com avisos ativados.</p>
       <div className="mt-2 divide-y divide-line">
         <Switch id="pref-lembretes" label="Lembretes de prazo" checked={v.reminders_enabled} onChange={(x) => set("reminders_enabled", x)}
@@ -111,7 +111,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
             hint="Uma mensagem por escritório com o que vence, o que falta confirmar e as publicações novas." />
           {v.digest_enabled && (
             <div className="flex items-center gap-3 pb-3">
-              <label htmlFor="pref-hora" className="text-sm">Horário</label>
+              <label htmlFor="pref-hora" className="text-sm font-medium text-ink">Horário</label>
               <select id="pref-hora" className={`input ${horaEscritorio !== null ? "w-auto" : "w-28"}`} value={segue ? "esc" : v.digest_hour} disabled={!completo}
                 onChange={(e) => {
                   if (e.target.value === "esc") { setE("segue_escritorio", true); return; }
@@ -131,7 +131,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
           {x.lembrete_agenda && (
             <div className="space-y-3 pb-3">
               <div className="flex flex-wrap items-center gap-3">
-                <label htmlFor="pref-antecedencia" className="text-sm">Avisar</label>
+                <label htmlFor="pref-antecedencia" className="text-sm font-medium text-ink">Avisar</label>
                 <select id="pref-antecedencia" className="input w-auto" value={x.lembrete_agenda_min} disabled={!extraDisponivel}
                   aria-describedby="pref-antecedencia-hint"
                   onChange={(e) => setE("lembrete_agenda_min", Number(e.target.value))}>
@@ -159,7 +159,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
           <span className="badge border-line bg-sunken text-muted">Sempre</span>
         </div>
       </div>
-      {!completo && <p className="mt-2 text-xs text-warn">Algumas opções ainda não estão disponíveis nesta conta. Por enquanto, só os lembretes de prazo podem ser alterados.</p>}
+      {!completo && <p className="mt-2 text-small text-warn">Algumas opções ainda não estão disponíveis nesta conta. Por enquanto, só os lembretes de prazo podem ser alterados.</p>}
       {dirty && muda.length > 0 && <p className="mt-3 text-sm text-ink-2"><strong>O que muda:</strong> {muda.join("; ")}.</p>}
       <div className="mt-4 flex items-center gap-3">
         <button className="btn-primary" disabled={pending || !dirty}>{pending ? "Salvando…" : "Salvar preferências"}</button>
@@ -304,7 +304,7 @@ export function RemoveDevice({ id, label, endpoint }: { id: string; label: strin
   const [err, setErr] = useState<string | null>(null);
   return (
     <span className="inline-flex flex-col items-end">
-      <button type="button" className="btn-ghost px-2.5 py-1.5 text-xs" disabled={pending} aria-label={`Remover ${label}`}
+      <button type="button" className="btn-ghost px-2.5 py-1.5 text-small" disabled={pending} aria-label={`Remover ${label}`}
         onClick={() => {
           if (!window.confirm(`Parar de enviar avisos para ${label}?`)) return;
           start(async () => {
@@ -325,7 +325,7 @@ export function RemoveDevice({ id, label, endpoint }: { id: string; label: strin
         }}>
         <Trash2 size={14} aria-hidden />{pending ? "Removendo…" : "Remover"}
       </button>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
     </span>
   );
 }

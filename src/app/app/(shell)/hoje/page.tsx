@@ -226,31 +226,31 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   return (
     <>
       {/* ---------- Cabeçalho (item 59) ---------- */}
-      <header className="mb-6">
-        <p className="eyebrow">{dataExtenso}</p>
-        <h1 className="mt-1 font-display text-4xl">{saudacao()}{firstName ? `, ${firstName}` : ""}</h1>
-        <p className="mt-2 text-sm text-ink-2">
+      <header className="mb-8 border-b border-line pb-6">
+        <p className="eyebrow first-letter:uppercase">{dataExtenso}</p>
+        <h1 className="mt-2 text-display text-ink">{saudacao()}{firstName ? `, ${firstName}` : ""}</h1>
+        <p className="mt-3 max-w-[65ch] text-body text-ink-2">
           {prazosSemana
-            ? <><strong className="text-ink">{prazosSemana}</strong> {prazosSemana === 1 ? "prazo vence" : "prazos vencem"} nesta semana. </>
+            ? <><strong className="font-semibold tabular-nums text-ink">{prazosSemana}</strong> {prazosSemana === 1 ? "prazo vence" : "prazos vencem"} nesta semana. </>
             : "Nenhum prazo vence nesta semana. "}
           {nLer
-            ? <><strong className="text-ink">{nLer}{filaCheia ? "+" : ""}</strong> {nLer === 1 ? "publicação espera" : "publicações esperam"} você ler e decidir.</>
+            ? <><strong className="font-semibold tabular-nums text-ink">{nLer}{filaCheia ? "+" : ""}</strong> {nLer === 1 ? "publicação espera" : "publicações esperam"} você ler e decidir.</>
             : "Nenhuma publicação esperando leitura."}
         </p>
       </header>
 
       {bemvindo && (
         <div role="status" className="card mb-6 border-brand bg-brand-50 p-5">
-          <p className="font-semibold">Seu escritório está pronto.</p>
-          <p className="mt-1 text-sm text-ink-2">Estamos buscando no DJEN as publicações dos últimos 30 dias da sua OAB e resumindo cada uma. Isso leva alguns minutos. Recarregue a página em seguida.</p>
+          <p className="text-heading text-ink">Seu escritório está pronto.</p>
+          <p className="mt-1.5 text-body text-ink-2">Estamos buscando no DJEN as publicações dos últimos 30 dias da sua OAB e resumindo cada uma. Isso leva alguns minutos. Recarregue a página em seguida.</p>
         </div>
       )}
 
       {/* ---------- Onboarding progressivo (item 63) ---------- */}
       {!bemvindo && mostrarBoasVindas ? (
         <section aria-labelledby="h-boas-vindas" className="card mb-6 border-brand/40 p-5">
-          <h2 id="h-boas-vindas" className="text-lg font-bold">Como o Advogando trabalha para você</h2>
-          <ul className="mt-3 space-y-2 text-sm text-ink-2">
+          <h2 id="h-boas-vindas" className="text-heading text-ink">Como o Advogando trabalha para você</h2>
+          <ul className="mt-4 space-y-2.5 text-body text-ink-2">
             <li className="flex gap-2"><RefreshCw size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-700" />Buscamos suas publicações no DJEN pela OAB, todo dia útil, e resumimos cada uma.</li>
             <li className="flex gap-2"><Hourglass size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-700" />Quando há prazo, ele chega contado, com feriados e a conta explicada dia a dia.</li>
             <li className="flex gap-2"><CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0 text-brand-700" />Você confere e confirma. Daí ele vai para a Agenda e o Board, com responsável e lembretes.</li>
@@ -264,9 +264,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           </div>
         </section>
       ) : !bemvindo && proximoPasso && mostrarPassos ? (
-        <div className="card mb-6 flex flex-wrap items-center gap-3 border-brand/30 bg-brand-50 p-3 text-sm">
+        <div className="card mb-6 flex flex-wrap items-center gap-3 border-brand/30 bg-brand-50 px-4 py-3 text-small">
           <span className="eyebrow text-brand-700">Próximo passo</span>
-          <span className="min-w-0 flex-1"><strong>{proximoPasso.label}.</strong> <span className="text-ink-2">{proximoPasso.detalhe}</span></span>
+          <span className="min-w-0 flex-1"><strong className="font-semibold text-ink">{proximoPasso.label}.</strong> <span className="text-ink-2">{proximoPasso.detalhe}</span></span>
           <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(base) ? false : undefined} className="btn-ghost">Fazer agora <ArrowRight size={14} aria-hidden /></Link>
         </div>
       ) : null}
@@ -274,8 +274,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       {(comFalha.length > 0 || atrasadas.length > 0) && (
         <div role="alert" className={`card mb-6 flex flex-wrap items-start gap-3 p-4 ${comFalha.length ? "border-danger/40 bg-danger-50" : "border-warn/40 bg-warn-50"}`}>
           <AlertTriangle size={18} aria-hidden className={`mt-0.5 shrink-0 ${comFalha.length ? "text-danger" : "text-warn"}`} />
-          <div className="min-w-0 flex-1 text-sm">
-            <p className="font-semibold">
+          <div className="min-w-0 flex-1 text-small">
+            <p className="text-ui text-ink">
               {comFalha.length
                 ? `A busca no DJEN falhou para ${comFalha.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.`
                 : `A busca no DJEN está atrasada para ${atrasadas.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.`}
@@ -294,8 +294,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
         <div className="min-w-0 space-y-6">
           {atencaoList.length > 0 && (
             <section aria-labelledby="h-atencao" className="card border-danger/40 p-0">
-              <div className="flex items-baseline justify-between border-b border-line px-4 py-3">
-                <h2 id="h-atencao" className="flex items-center gap-2 text-lg font-bold text-danger"><AlertTriangle size={18} aria-hidden />Atenção agora · {atencaoTotal}</h2>
+              <div className="flex items-baseline justify-between rounded-t-[13px] border-b border-danger/20 bg-danger-50 px-5 py-3.5">
+                <h2 id="h-atencao" className="flex items-center gap-2 text-heading text-danger"><AlertTriangle size={20} aria-hidden className="self-center" />Atenção agora<span className="font-sans text-base font-medium tabular-nums text-muted"> · {atencaoTotal}</span></h2>
                 <Link href="/app/board?tab=prazos" className="btn-link">ver no board</Link>
               </div>
               <ul className="divide-y divide-line">
@@ -305,25 +305,25 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   const venc = d.data_fim && d.data_fim < hoje, hojeFatal = d.data_fim === hoje;
                   const rotulo = venc ? "Vencido sem baixa" : hojeFatal ? "Vence hoje" : d.meta_interna === hoje ? "Meta interna hoje" : "Meta interna vencida";
                   return (
-                    <li key={d.id} className="flex flex-wrap items-center gap-3 p-4 text-sm">
-                      <span className={`badge ${venc || hojeFatal ? "border-danger/30 bg-danger-50 text-danger" : "border-warn/40 bg-warn-50 text-ink"}`}>{rotulo}</span>
+                    <li key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-4 text-small">
+                      <span className={`badge ${venc || hojeFatal ? "border-danger/30 bg-danger-50 text-danger" : "border-warn/40 bg-warn-50 text-warn"}`}>{rotulo}</span>
                       <div className="min-w-0 flex-1">
-                        <Link href={qv(`prazo:${d.id}`)} scroll={false} className="block truncate font-semibold hover:underline">{d.title}</Link>
-                        <p className="mono truncate text-xs text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem processo"} · fatal {dmy(d.data_fim)}{d.meta_interna && d.meta_interna !== d.data_fim ? ` · meta ${dm(d.meta_interna)}` : ""}</p>
+                        <Link href={qv(`prazo:${d.id}`)} scroll={false} className="block truncate text-ui text-ink hover:underline">{d.title}</Link>
+                        <p className="mt-0.5 truncate text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem processo"} · fatal {dmy(d.data_fim)}{d.meta_interna && d.meta_interna !== d.data_fim ? ` · meta ${dm(d.meta_interna)}` : ""}</p>
                       </div>
-                      <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="text-xs" />
+                      <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="text-small" />
                       {podeBaixar && <ActionButton action={markDeadlineDone.bind(null, d.id)} confirm={`Dar baixa em "${d.title}"? O prazo sai das listas e a tarefa vai para Feito.`}>Já foi cumprido</ActionButton>}
                     </li>
                   );
                 })}
               </ul>
-              {atencaoTotal > atencaoList.length && <p className="border-t border-line px-4 py-2 text-xs text-muted">e mais {atencaoTotal - atencaoList.length} no board.</p>}
+              {atencaoTotal > atencaoList.length && <p className="border-t border-line px-5 py-2.5 text-small text-muted">e mais {atencaoTotal - atencaoList.length} no board.</p>}
             </section>
           )}
 
           <section aria-labelledby="h-confirmar">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 id="h-confirmar" className="scroll-mt-24 text-lg font-bold">Prazos para confirmar{totalSugeridos ? ` · ${totalSugeridos}` : ""}</h2>
+              <h2 id="h-confirmar" className="scroll-mt-24 text-heading text-ink">Prazos para confirmar{totalSugeridos ? <span className="font-sans text-base font-medium tabular-nums text-muted">{` · ${totalSugeridos}`}</span> : ""}</h2>
               {/* Board: a coluna "A confirmar" traz também os prazos lançados à mão (Publicações só mostra os do DJEN) */}
               <Link href="/app/board?tab=prazos&meus=0" className="btn-link">ver todos</Link>
             </div>
@@ -340,33 +340,33 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   const anterior = !!(criada && pub?.data_disponibilizacao && pub.data_disponibilizacao < criada);
                   const abrirEste = qv(`prazo:${d.id}`);
                   return (
-                    <li key={d.id} className="card dashed-pending p-4">
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
+                    <li key={d.id} className="card dashed-pending p-5">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
                         <SelecionarPrazo id={d.id} titulo={d.title} />
-                        <span className="mono">{pub?.tribunal ?? proc?.tribunal ?? "—"}</span>
+                        <span className="font-mono font-medium text-ink-2">{pub?.tribunal ?? proc?.tribunal ?? "—"}</span>
                         {pub?.data_disponibilizacao ? <span>· disponibilizada em {dm(pub.data_disponibilizacao)}</span> : <span>· lançado à mão</span>}
-                        {!d.process_id && <span className="badge border-warn/40 bg-warn-50 text-ink">processo não cadastrado</span>}
+                        {!d.process_id && <span className="badge border-warn/40 bg-warn-50 text-warn">processo não cadastrado</span>}
                         {anterior && <span className="badge border-line bg-sunken text-muted" title="Saiu no DJEN antes de a OAB ser cadastrada aqui">anterior ao monitoramento</span>}
                         {d.em_dobro && <span className="badge border-info/30 bg-info-50 text-info">em dobro</span>}
                         {verPubs && <DobroDuvida destinatarios={pub?.destinatarios} partes={pub?.ai_json?.partes} emDobro={d.em_dobro} href={abrirEste} />}
                         {d.conferido_tribunal && <span className="badge border-brand/30 bg-brand-50 text-brand-700">conferido no tribunal</span>}
                       </div>
-                      <Link href={abrirEste} scroll={false} className="mt-1.5 block font-semibold hover:underline">{d.title}</Link>
-                      {partes && <p className="truncate text-sm text-ink-2">{partes}</p>}
-                      <p className="mono text-xs text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}</p>
+                      <Link href={abrirEste} scroll={false} className="mt-2 block font-display text-lg leading-snug text-ink hover:underline">{d.title}</Link>
+                      {partes && <p className="mt-0.5 truncate text-small text-ink-2">{partes}</p>}
+                      <p className="mt-0.5 text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}</p>
 
-                      <div className="mt-3 flex flex-wrap items-end gap-x-6 gap-y-2 rounded-xl bg-sunken p-3 text-sm">
+                      <div className="mt-4 flex flex-wrap items-end gap-x-8 gap-y-2 rounded-lg border border-line bg-sunken px-4 py-3 text-small">
                         <div>
-                          <p className="text-xs text-muted">Prazo sugerido</p>
-                          <p className="font-semibold">{dmy(d.data_fim)}{d.prazo_dias ? <span className="font-normal text-ink-2"> · {d.prazo_dias} dias {d.contagem === "corridos" ? "corridos" : "úteis"}</span> : null}</p>
+                          <p className="eyebrow">Prazo sugerido</p>
+                          <p className="mt-0.5 text-ink"><span className="font-mono text-[0.9375rem] font-semibold tabular-nums">{dmy(d.data_fim)}</span>{d.prazo_dias ? <span className="font-normal text-ink-2"> · {d.prazo_dias} dias {d.contagem === "corridos" ? "corridos" : "úteis"}</span> : null}</p>
                         </div>
                         {d.meta_interna && d.meta_interna !== d.data_fim && (
                           <div title={`Meta interna: ${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes do fatal, para revisar com folga.`}>
-                            <p className="text-xs text-muted">Meta interna</p>
-                            <p className="font-semibold">{dmy(d.meta_interna)}</p>
+                            <p className="eyebrow">Meta interna</p>
+                            <p className="mt-0.5 font-mono text-[0.9375rem] font-semibold tabular-nums text-ink">{dmy(d.meta_interna)}</p>
                           </div>
                         )}
-                        <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="ml-auto" />
+                        <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="ml-auto text-ui" />
                       </div>
 
                       <div className="mt-3 flex flex-wrap items-start gap-2">
@@ -381,8 +381,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         ) : null}
                         <Link href={abrirEste} scroll={false} className="btn-ghost">Conferir a contagem</Link>
                         {!podeConfirmar && (
-                          <p className="self-center text-xs">
-                            <span className="badge border-warn/40 bg-warn-50 text-ink">Aguardando confirmação</span>
+                          <p className="self-center text-small">
+                            <span className="badge border-warn/40 bg-warn-50 text-warn">Aguardando confirmação</span>
                             <span className="ml-1.5 text-muted">Quem tem a permissão &quot;Confirmar prazo&quot; confirma.</span>
                           </p>
                         )}
@@ -399,19 +399,19 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               </Empty>
             )}
             {totalSugeridos > (sugeridos.data?.length ?? 0) && (
-              <p className="mt-2 text-sm text-muted">Mostrando os {sugeridos.data?.length} mais próximos. <Link href="/app/board?tab=prazos&meus=0" className="btn-link">Ver os {totalSugeridos}</Link></p>
+              <p className="mt-3 text-small text-muted">Mostrando os {sugeridos.data?.length} mais próximos. <Link href="/app/board?tab=prazos&meus=0" className="btn-link">Ver os {totalSugeridos}</Link></p>
             )}
           </section>
 
           {/* ---------- Para ler e decidir (item 60) ---------- */}
           {verPubs && <section aria-labelledby="h-ler">
             <div className="mb-1 flex items-baseline justify-between">
-              <h2 id="h-ler" className="text-lg font-bold">Para ler e decidir{nLer ? ` · ${nLer}${filaCheia ? "+" : ""}` : ""}</h2>
+              <h2 id="h-ler" className="text-heading text-ink">Para ler e decidir{nLer ? <span className="font-sans text-base font-medium tabular-nums text-muted">{` · ${nLer}${filaCheia ? "+" : ""}`}</span> : ""}</h2>
               <Link href="/app/publicacoes" className="btn-link">abrir a caixa</Link>
             </div>
             {maisAntiga && (
-              <p className="mb-3 flex items-center gap-1.5 text-xs text-muted">
-                <Clock size={13} aria-hidden />
+              <p className="mb-3 flex items-start gap-1.5 text-small text-muted">
+                <Clock size={14} aria-hidden className="mt-0.5 shrink-0" />
                 A mais antiga saiu em {dmy(maisAntiga)} ({idade(diasAte(maisAntiga, hoje) * -1)}). Publicações sem prazo identificado: leia e decida o que fazer.
               </p>
             )}
@@ -421,48 +421,48 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   const dias = -diasAte(p.data_disponibilizacao, hoje);
                   return (
                     <li key={p.id}>
-                      <Link href={qv(`pub:${p.id}`)} scroll={false} className="block p-4 hover:bg-sunken">
+                      <Link href={qv(`pub:${p.id}`)} scroll={false} className="block px-5 py-4 transition-colors hover:bg-sunken">
                         <div className="flex flex-wrap items-center gap-2">
                           <Urgencia v={p.ai_urgencia} />
-                          <span className="mono text-xs text-muted">{p.tribunal} · {dm(p.data_disponibilizacao)}</span>
-                          <span className={`ml-auto text-xs ${dias >= 5 ? "font-semibold text-warn" : "text-muted"}`}>{idade(dias)}</span>
+                          <span className="text-data text-muted">{p.tribunal} · {dm(p.data_disponibilizacao)}</span>
+                          <span className={`ml-auto text-caption ${dias >= 5 ? "font-semibold text-warn" : "text-muted"}`}>{idade(dias)}</span>
                         </div>
-                        <p className="mt-1 font-semibold">{p.ai_title ?? p.numero_processo_mask ?? "Publicação"}</p>
-                        <p className="line-clamp-2 text-sm text-ink-2">{p.ai_status === "done" ? p.ai_summary : "Resumo em preparação…"}</p>
+                        <p className="mt-1.5 text-ui text-ink">{p.ai_title ?? p.numero_processo_mask ?? "Publicação"}</p>
+                        <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{p.ai_status === "done" ? p.ai_summary : "Resumo em preparação…"}</p>
                       </Link>
                     </li>
                   );
                 })}
               </ul>
             ) : <Empty>Tudo lido. Novas publicações aparecem aqui assim que saírem no DJEN. <Link href="/app/publicacoes" className="btn-link">Ver a caixa</Link></Empty>}
-            {nLer > paraLer.length && <p className="mt-2 text-sm text-muted">Mostrando {paraLer.length} de {nLer}{filaCheia ? "+" : ""}, as mais urgentes primeiro. <Link href="/app/publicacoes" className="btn-link">Ver todas</Link></p>}
+            {nLer > paraLer.length && <p className="mt-3 text-small text-muted">Mostrando {paraLer.length} de {nLer}{filaCheia ? "+" : ""}, as mais urgentes primeiro. <Link href="/app/publicacoes" className="btn-link">Ver todas</Link></p>}
           </section>}
 
           <section aria-labelledby="h-semana">
             <div className="mb-3 flex items-baseline justify-between">
-              <h2 id="h-semana" className="text-lg font-bold">Próximos 7 dias</h2>
+              <h2 id="h-semana" className="text-heading text-ink">Próximos 7 dias</h2>
               <Link href="/app/agenda" className="btn-link">abrir a agenda</Link>
             </div>
             {prox.length || eventos.data?.length ? (
               <ul className="card divide-y divide-line">
                 {prox.map((d) => (
                   <li key={d.id}>
-                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-center gap-3 p-3 text-sm hover:bg-sunken">
+                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-center gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                       <span className="badge border-danger/30 bg-danger-50 text-danger"><IconeTipo kind="prazo" />Prazo</span>
-                      <span className="min-w-0 flex-1 truncate">{d.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{d.title}</span>
                       <span className="shrink-0 text-right">
                         <VenceEm iso={d.data_fim} hoje={hoje} />
-                        <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="block text-xs" />
+                        <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="block text-caption" />
                       </span>
                     </Link>
                   </li>
                 ))}
                 {(eventos.data ?? []).map((e) => (
                   <li key={e.id}>
-                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-center gap-3 p-3 text-sm hover:bg-sunken">
+                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-center gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                       <span className={`badge ${tipo(e.kind).cls}`}><IconeTipo kind={e.kind} />{tipo(e.kind).label}</span>
-                      <span className="min-w-0 flex-1 truncate">{e.title}</span>
-                      <span className="shrink-0 text-ink-2">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{e.title}</span>
+                      <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
                     </Link>
                   </li>
                 ))}
@@ -474,14 +474,14 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
         <aside className="min-w-0 space-y-6">
           {/* ---------- Seu dia (item 61) ---------- */}
           <section className="card p-5" aria-labelledby="h-seu-dia">
-            <h2 id="h-seu-dia" className="font-bold">Seu dia</h2>
+            <h2 id="h-seu-dia" className="font-display text-lg leading-snug text-ink">Seu dia</h2>
             {meusEv.length || meusFatais.length || tarefas.length ? (
-              <ul className="mt-3 space-y-2.5 text-sm">
+              <ul className="mt-3 space-y-3 text-small">
                 {meusFatais.map((d) => (
                   <li key={d.id}>
                     <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
                       <IconeTipo kind="prazo" size={15} className="mt-0.5 text-danger" />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{d.title}</span><span className="text-xs text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink">{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -489,7 +489,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={e.id}>
                     <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
                       <IconeTipo kind={e.kind} size={15} className="mt-0.5 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{e.title}</span><span className="text-xs text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink">{e.title}</span><span className="text-caption tabular-nums text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -497,38 +497,38 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={t.id}>
                     <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="flex items-start gap-2 hover:underline">
                       <ListTodo size={15} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate">{t.title}</span><span className={`text-xs ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ink">{t.title}</span><span className={`text-caption tabular-nums ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
                     </Link>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="mt-2 text-sm text-muted">Nada com você hoje. <Link href="/app/agenda?novo=1#novo" className="btn-link text-sm">Marcar compromisso</Link></p>
+              <p className="mt-2 text-small text-muted">Nada com você hoje. <Link href="/app/agenda?novo=1#novo" className="btn-link text-small">Marcar compromisso</Link></p>
             )}
             {outrosFatais.length > 0 && (
               <div className="mt-4 border-t border-line pt-3">
                 <h3 className="eyebrow mb-2">No escritório: fatais hoje e amanhã</h3>
-                <ul className="space-y-1.5 text-sm">
+                <ul className="space-y-1.5 text-small">
                   {outrosFatais.slice(0, 8).map((d) => (
                     <li key={d.id}>
                       <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-baseline gap-2 hover:underline">
-                        <span className="min-w-0 flex-1 truncate">{d.title}</span>
-                        <span className="shrink-0 text-xs text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink">{d.title}</span>
+                        <span className="shrink-0 text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
-                {outrosFatais.length > 8 && <p className="mt-1 text-xs text-muted">e mais {outrosFatais.length - 8}.</p>}
+                {outrosFatais.length > 8 && <p className="mt-1 text-caption text-muted">e mais {outrosFatais.length - 8}.</p>}
               </div>
             )}
           </section>
 
           <section className="card p-5" aria-labelledby="h-djen">
-            <h2 id="h-djen" className="flex items-center gap-2 font-bold"><RefreshCw size={16} aria-hidden />Captura do DJEN</h2>
-            <p className="mt-2 text-sm text-ink-2">
+            <h2 id="h-djen" className="flex items-center gap-2 font-display text-lg leading-snug text-ink"><RefreshCw size={18} aria-hidden className="text-brand" />Captura do DJEN</h2>
+            <p className="mt-2 text-small tabular-nums text-ink-2">
               {syncAge === null ? "Primeira busca em andamento." : syncAge < 3 ? `Última busca há ${Math.max(1, Math.round(syncAge * 60))} min.` : `Última busca há ${Math.round(syncAge)} h.`}
             </p>
-            <ul className="mt-3 space-y-1 text-sm">
+            <ul className="mt-3 divide-y divide-line border-y border-line text-small">
               {oabs.map((o) => {
                 const st = o.active ? saude.get(o.uf + o.number) : undefined;
                 const [txt, cls] = !o.active ? ["pausada", "text-muted"]
@@ -537,49 +537,49 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   : st === "inicial" ? ["primeira busca", "text-muted"]
                   : o.verified ? ["em dia", "text-brand-700"] : ["em dia · a conferir", "text-warn"];
                 return (
-                  <li key={o.uf + o.number} className="flex items-center justify-between gap-2">
-                    <span className="mono">OAB/{o.uf} {o.number}</span>
-                    <span className={`text-xs ${cls}`} title={st === "falha" && o.last_sync_error ? o.last_sync_error : undefined}>{txt}</span>
+                  <li key={o.uf + o.number} className="flex items-center justify-between gap-2 py-2">
+                    <span className="text-data text-ink">OAB/{o.uf} {o.number}</span>
+                    <span className={`text-caption ${cls}`} title={st === "falha" && o.last_sync_error ? o.last_sync_error : undefined}>{txt}</span>
                   </li>
                 );
               })}
-              {!oabs.length && <li><Link href="/app/escritorio?parte=captura" className="btn-link">Cadastrar sua OAB</Link></li>}
+              {!oabs.length && <li className="py-2"><Link href="/app/escritorio?parte=captura" className="btn-link">Cadastrar sua OAB</Link></li>}
             </ul>
             {/* oabs.verified (gravado no onboarding / ao incluir a OAB): a inscrição ainda não foi conferida na fonte oficial. */}
             {oabsAtivas.some((o) => !o.verified) && (
-              <p role="note" className="mt-3 rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">
+              <p role="note" className="mt-3 rounded-lg border border-warn/30 bg-warn-50 px-3 py-2 text-small text-ink">
                 Conferência da OAB pendente: a captura já funciona, mas ainda não confirmamos a inscrição.{" "}
-                <Link href="/app/escritorio?parte=captura" className="font-semibold underline">Ver na Captura</Link>
+                <Link href="/app/escritorio?parte=captura" className="font-semibold underline underline-offset-2">Ver na Captura</Link>
               </p>
             )}
-            <p className="mt-3 text-xs text-muted">Dias úteis de hora em hora (6h–20h); sábado e domingo às 9h.</p>
+            <p className="mt-3 text-caption text-muted">Dias úteis de hora em hora (6h–20h); sábado e domingo às 9h.</p>
           </section>
 
           {/* ---------- Primeiros passos (item 62) ---------- */}
           {mostrarPassos && (
             <section className="card p-5" aria-labelledby="h-passos">
               <div className="flex items-baseline justify-between gap-2">
-                <h2 id="h-passos" className="font-bold">Primeiros passos</h2>
-                <span className="text-xs text-muted">{feitos} de {passos.length}</span>
+                <h2 id="h-passos" className="font-display text-lg leading-snug text-ink">Primeiros passos</h2>
+                <span className="text-data text-muted">{feitos} de {passos.length}</span>
               </div>
               <div className="mt-2 h-1.5 rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={passos.length} aria-valuenow={feitos} aria-label="Primeiros passos concluídos">
                 <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(feitos / passos.length) * 100}%` }} />
               </div>
-              <ul className="mt-3 space-y-2.5 text-sm">
+              <ul className="mt-3 space-y-3 text-small">
                 {passos.map((s) => (
                   <li key={s.key}>
                     <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className={`flex items-start gap-2 ${s.estado === "feito" ? "text-muted" : "hover:underline"}`}>
                       {s.estado === "feito" ? <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0 text-brand" /> : s.estado === "aguardando" ? <Clock size={16} aria-hidden className="mt-0.5 shrink-0 text-muted" /> : <Circle size={16} aria-hidden className="mt-0.5 shrink-0" />}
                       <span className="min-w-0">
-                        <span className={s.estado === "feito" ? "line-through" : "font-semibold"}>{s.label}</span>
+                        <span className={s.estado === "feito" ? "line-through" : "text-ui text-ink"}>{s.label}</span>
                         <span className="sr-only"> ({s.estado === "feito" ? "feito" : s.estado === "aguardando" ? "aguardando" : "a fazer"})</span>
-                        {s.estado !== "feito" && <span className="block text-xs text-muted">{s.estado === "aguardando" ? motivoAguardando(s.key) : s.detalhe}</span>}
+                        {s.estado !== "feito" && <span className="mt-0.5 block text-caption text-muted">{s.estado === "aguardando" ? motivoAguardando(s.key) : s.detalhe}</span>}
                       </span>
                     </Link>
                   </li>
                 ))}
               </ul>
-              <ActionButton action={setStepsHidden.bind(null, true)} className="btn-link mt-3 text-xs text-muted"
+              <ActionButton action={setStepsHidden.bind(null, true)} className="btn-link mt-3 text-small font-medium text-muted"
                 title="Some daqui e da barra lateral. Para ver de novo: menu ?, Primeiros passos.">Ocultar</ActionButton>
             </section>
           )}
@@ -587,15 +587,15 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           {/* ---------- Leve com você (item 63) ---------- */}
           {celularPendente && !mostrarBoasVindas && !passosOcultos && (
             <section className="card p-5" aria-labelledby="h-celular">
-              <h2 id="h-celular" className="flex items-center gap-2 font-bold"><Smartphone size={16} aria-hidden />Leve com você</h2>
-              <p className="mt-2 text-sm text-ink-2">Aponte a câmera do celular para o código ou envie o endereço para você. No celular, escolha &quot;Adicionar à tela de início&quot; e ative os avisos para receber o lembrete do prazo na véspera.</p>
+              <h2 id="h-celular" className="flex items-center gap-2 font-display text-lg leading-snug text-ink"><Smartphone size={18} aria-hidden className="text-brand" />Leve com você</h2>
+              <p className="mt-2 text-small text-ink-2">Aponte a câmera do celular para o código ou envie o endereço para você. No celular, escolha &quot;Adicionar à tela de início&quot; e ative os avisos para receber o lembrete do prazo na véspera.</p>
               <div className="mt-3 hidden justify-center sm:flex">
                 <QrCode text={`${SITE.url}/app/hoje`} label={`Código QR com o endereço ${SITE.url}/app/hoje`} className="size-36 rounded-lg border border-line" />
               </div>
               <div className="mt-3"><CopiarLink url={`${SITE.url}/app/hoje`} /></div>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
-                <Link href="/app/notificacoes?aba=preferencias" className="btn-link text-sm">Ativar avisos neste aparelho</Link>
-                <Link href="/app/ajuda#celular" className="btn-link text-sm">Passo a passo no iPhone e no Android</Link>
+                <Link href="/app/notificacoes?aba=preferencias" className="btn-link text-small">Ativar avisos neste aparelho</Link>
+                <Link href="/app/ajuda#celular" className="btn-link text-small">Passo a passo no iPhone e no Android</Link>
               </div>
             </section>
           )}

@@ -80,8 +80,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   // Defesa extra: as telas já barram, mas o detalhe também não carrega nada sem pub.ver.
   if (!podeVer) {
     return (
-      <div role="status" className="card border-dashed p-8 text-center text-sm">
-        <p className="font-semibold">Sem acesso às publicações.</p>
+      <div role="status" className="card border-dashed p-10 text-center text-body">
+        <p className="text-heading text-ink">Sem acesso às publicações.</p>
         <p className="mt-1 text-muted">Sua função não permite ver publicações. Peça acesso a um sócio.</p>
       </div>
     );
@@ -97,8 +97,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const p = res.data;
   if (!p) {
     return (
-      <div className="card border-dashed p-8 text-center text-sm">
-        <p className="font-semibold">Publicação não encontrada.</p>
+      <div className="card border-dashed p-10 text-center text-body">
+        <p className="text-heading text-ink">Publicação não encontrada.</p>
         <p className="mt-1 text-muted">Ela pode ter sido removida ou pertencer a outro escritório.</p>
         <Link href={`/app/publicacoes${suf}`} className="btn-ghost mt-3">Voltar para a lista</Link>
       </div>
@@ -194,33 +194,33 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   ].filter(Boolean).join(". ") + ".";
 
   return (
-    <article className="@container space-y-5" aria-labelledby="pub-titulo">
+    <article className="@container space-y-6" aria-labelledby="pub-titulo">
       <Link href={`/app/publicacoes${suf}`} className={`btn-link inline-flex items-center gap-1 ${embutido ? "hidden" : "xl:hidden"}`}><ArrowLeft size={14} aria-hidden />Publicações</Link>
 
       {cancelada && (
-        <div role="status" className="card flex gap-3 border-danger/40 bg-danger-50 p-4 text-sm">
+        <div role="status" className="card flex gap-3 border-danger/40 bg-danger-50 p-4 text-small">
           <TriangleAlert size={18} className="mt-0.5 shrink-0 text-danger" aria-hidden />
           <div>
-            <p className="font-semibold text-danger">Cancelada no DJEN{dataCancel ? ` em ${dataCancel}` : ""}</p>
+            <p className="text-ui text-danger">Cancelada no DJEN{dataCancel ? ` em ${dataCancel}` : ""}</p>
             <p className="mt-1 text-ink-2">{motivoCancel ? <>Motivo informado: {motivoCancel}</> : "O tribunal não informou o motivo."}</p>
             <p className="mt-1 text-ink-2">Os prazos ligados a ela foram marcados como cancelados. Confira no sistema do tribunal se houve nova intimação.</p>
           </div>
         </div>
       )}
 
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
+      <header className="space-y-3 border-b border-line pb-5">
+        <div className="flex flex-wrap items-center gap-2 text-small">
           <CategoriaSelect id={id} valor={typeof p.categoria === "string" ? p.categoria : null} />
           <Urgencia v={p.ai_urgencia} />
           {SITUACAO_PUB[status] && <span className="badge border-line bg-sunken text-muted">{SITUACAO_PUB[status]}</span>}
           {cancelada && <span className="badge border-danger/30 bg-danger-50 text-danger">Cancelada</span>}
           {edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
-          <span className="mono text-xs text-muted">{p.tribunal ?? "—"} · disponibilizada em {dmy(p.data_disponibilizacao)}</span>
+          <span className="text-caption text-muted"><span className="font-mono font-medium text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <Titulo id="pub-titulo" className="font-display text-2xl leading-tight @3xl:text-3xl">{titulo}</Titulo>
-            <p className="mt-1 text-sm text-ink-2">
+            <Titulo id="pub-titulo" className="text-title text-ink">{titulo}</Titulo>
+            <p className="mt-1.5 text-small text-ink-2">
               {[p.tipo_comunicacao, p.tipo_documento].filter(Boolean).join(" · ") || "Comunicação"}
               {p.ai_status === "done" && (
                 <span className={`badge ml-2 align-middle ${conferidas ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line text-muted"}`}>
@@ -243,7 +243,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             )}
           </div>
         </div>
-        <dl className="grid gap-x-6 gap-y-1 text-sm @2xl:grid-cols-2">
+        <dl className="grid gap-x-6 gap-y-1.5 text-small @2xl:grid-cols-2">
           {partes.length > 0 && <div><dt className="sr-only">Partes</dt><dd className="text-ink-2">{partes.slice(0, 4).join(" · ")}{partes.length > 4 ? ` e mais ${partes.length - 4}` : ""}</dd></div>}
           {p.numero_processo_mask && <div><dt className="sr-only">Número do processo</dt><dd><CopiarNumero numero={p.numero_processo_mask} />{p.classe ? <span className="text-muted"> · {p.classe}</span> : null}</dd></div>}
           {p.orgao && <div className="@2xl:col-span-2"><dt className="sr-only">Órgão</dt><dd className="text-muted">{p.orgao}</dd></div>}
@@ -256,22 +256,22 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           <section className={`card p-5 ${!proc && p.numero_processo ? "border-warn/50 bg-warn-50" : ""}`} aria-labelledby="h-proc">
             <h2 id="h-proc" className="eyebrow">Processo</h2>
             {proc ? (
-              <p className="mt-2 text-sm">
-                <Link href={`/app/processos/${proc.id}`} className="mono font-semibold hover:underline">{proc.numero_mask}</Link>
-                {proc.clients?.name ? <span className="block text-muted">Cliente: {normalizarNome(proc.clients.name)}</span>
+              <p className="mt-2 text-small">
+                <Link href={`/app/processos/${proc.id}`} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
+                {proc.clients?.name ? <span className="mt-1 block text-muted">Cliente: {normalizarNome(proc.clients.name)}</span>
                   : procRaw?.clients ? <span className="block text-muted">Cliente informado (sem acesso a clientes).</span>
                   : <span className="block text-muted">Sem cliente vinculado.</span>}
               </p>
             ) : p.numero_processo ? (
-              <div className="mt-2 space-y-3 text-sm">
+              <div className="mt-2 space-y-3 text-small">
                 <p className="flex gap-2 text-ink-2"><TriangleAlert size={16} className="mt-0.5 shrink-0 text-warn" aria-hidden />Este processo ainda não está cadastrado. Cadastre para confirmar o prazo e acompanhar as próximas publicações.</p>
                 <NovoProcessoDialog publicationId={id} numeroMask={p.numero_processo_mask ?? p.numero_processo} tribunal={p.tribunal} classe={p.classe} orgao={p.orgao}
                   area={ai.area ?? null} partes={partes} membros={membros} eu={user.id} socio={socio} iaLigada={iaProcessoLigada(office)}
                   prazo={primeiroSugerido ? { id: primeiroSugerido.id, titulo: primeiroSugerido.title, fim: primeiroSugerido.data_fim } : null}
                   className="btn-primary w-full" />
-                <ActionButton action={createProcessFromPublication.bind(null, id)} className="btn-link text-xs">Cadastrar só com o número</ActionButton>
+                <ActionButton action={createProcessFromPublication.bind(null, id)} className="btn-link text-small">Cadastrar só com o número</ActionButton>
               </div>
-            ) : <p className="mt-2 text-sm text-muted">Publicação sem número de processo.</p>}
+            ) : <p className="mt-2 text-small text-muted">Publicação sem número de processo.</p>}
           </section>
 
           {dls.map((d) => {
@@ -300,25 +300,25 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     </span>
                   </div>
                 </div>
-                <p className={`mt-2 font-semibold ${cancelado ? "line-through" : ""}`}>{d.title}</p>
+                <p className={`mt-2 font-display text-lg leading-snug text-ink ${cancelado ? "line-through" : ""}`}>{d.title}</p>
                 {d.data_fim && (
                   cancelado ? (
-                    <div className="mt-3 rounded-xl bg-sunken p-3">
-                      <p className="text-xs text-muted">Data fatal (sem efeito)</p>
-                      <p className="font-display text-2xl text-muted line-through"><span className="sr-only">Cancelado: </span>{dmy(d.data_fim)}</p>
+                    <div className="mt-3 rounded-lg border border-line bg-sunken p-4">
+                      <p className="eyebrow">Data fatal (sem efeito)</p>
+                      <p className="mt-1 text-title tabular-nums text-muted line-through"><span className="sr-only">Cancelado: </span>{dmy(d.data_fim)}</p>
                     </div>
                   ) : (
-                    <div className="mt-3 rounded-xl bg-sunken p-3">
-                      <p className="text-xs text-muted">Data fatal</p>
-                      <p className="font-display text-2xl">{fmtBR(String(d.data_fim).slice(0, 10))}</p>
-                      {d.status !== "cumprido" && <p className="text-sm"><SituacaoPrazo fim={d.data_fim} hoje={hoje} feriados={feriados} meta={d.meta_interna} /></p>}
-                      {d.meta_interna && <p className="mt-1 text-xs text-ink-2">Meta interna: {dmy(d.meta_interna)} ({metaTxt(String(d.meta_interna).slice(0, 10), String(d.data_fim).slice(0, 10))})</p>}
+                    <div className="mt-3 rounded-lg border border-line bg-sunken p-4">
+                      <p className="eyebrow">Data fatal</p>
+                      <p className="mt-1 text-title tabular-nums text-ink">{fmtBR(String(d.data_fim).slice(0, 10))}</p>
+                      {d.status !== "cumprido" && <p className="mt-1 text-ui"><SituacaoPrazo fim={d.data_fim} hoje={hoje} feriados={feriados} meta={d.meta_interna} /></p>}
+                      {d.meta_interna && <p className="mt-2 border-t border-line pt-2 text-small text-ink-2">Meta interna: <span className="font-mono font-medium tabular-nums text-ink">{dmy(d.meta_interna)}</span> ({metaTxt(String(d.meta_interna).slice(0, 10), String(d.data_fim).slice(0, 10))})</p>}
                     </div>
                   )
                 )}
                 {d.data_fim && !cancelado && (
-                  <details className="mt-3 rounded-xl border border-line p-3" open={d.status === "sugerido" || undefined}>
-                    <summary className="cursor-pointer text-sm font-semibold">Calendário do prazo</summary>
+                  <details className="mt-3 rounded-lg border border-line p-3" open={d.status === "sugerido" || undefined}>
+                    <summary className="cursor-pointer text-ui text-ink">Calendário do prazo</summary>
                     <div className="mt-3">
                       <MiniCalendario idBase={`cal-${d.id}`} steps={ex.steps ?? []}
                         disponibilizacao={p.data_disponibilizacao ? String(p.data_disponibilizacao).slice(0, 10) : null}
@@ -328,17 +328,17 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     </div>
                   </details>
                 )}
-                {d.prazo_dias && <p className="mt-3 text-sm">{d.prazo_dias} dias {d.contagem === "uteis" ? "úteis" : "corridos"}{d.fundamento ? ` · ${d.fundamento}` : ""}</p>}
+                {d.prazo_dias && <p className="mt-3 text-small text-ink-2"><span className="font-semibold tabular-nums text-ink">{d.prazo_dias}</span> dias {d.contagem === "uteis" ? "úteis" : "corridos"}{d.fundamento ? ` · ${d.fundamento}` : ""}</p>}
                 {ex.trecho && (
-                  <blockquote className="mt-2 border-l-2 border-warn pl-3 text-sm italic text-ink-2">
+                  <blockquote className="mt-2 border-l-2 border-warn pl-3 font-serif text-[0.9375rem] leading-relaxed italic text-ink-2">
                     “{ex.trecho}”
                     {trecho && <span className="mt-1 block not-italic"><VerNoTexto trecho={trecho} /></span>}
                   </blockquote>
                 )}
 
                 {!cancelado && (
-                  <details className="mt-3 rounded-xl border border-line p-3">
-                    <summary className="cursor-pointer text-sm font-semibold">Como contamos</summary>
+                  <details className="mt-3 rounded-lg border border-line p-3">
+                    <summary className="cursor-pointer text-ui text-ink">Como contamos</summary>
                     <div className="mt-3">
                       <ComoContamos ex={ex} idBase={`cc-${d.id}`} prazoDias={d.prazo_dias ?? null} contagem={d.contagem === "corridos" ? "corridos" : "uteis"}
                         emDobro={!!d.em_dobro} dobroMotivo={motivo} tribunal={p.tribunal} metaInterna={d.meta_interna} dataFim={d.data_fim} />
@@ -347,7 +347,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                 )}
 
                 {cancelado ? (
-                  <p className="mt-4 border-t border-line pt-4 text-sm text-ink-2">A publicação foi cancelada no DJEN, então este prazo não vale mais. Nada a fazer aqui.</p>
+                  <p className="mt-4 border-t border-line pt-4 text-small text-ink-2">A publicação foi cancelada no DJEN, então este prazo não vale mais. Nada a fazer aqui.</p>
                 ) : (
                   <div className="mt-4 space-y-3 border-t border-line pt-4">
                     {(d.status === "sugerido" || d.status === "confirmado") && (
@@ -370,10 +370,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                               <ActionButton action={confirmDeadline.bind(null, d.id, undefined)} className="btn-brand w-full"
                                 disabled={semProc} describedBy={semProc ? legendaId : `${legendaId}-nota`}>Confirmar prazo</ActionButton>
                             </div>
-                            {!semProc && <p id={`${legendaId}-nota`} className="text-xs text-muted">Ao confirmar, o prazo vai para a Agenda e vira tarefa no Board.</p>}
+                            {!semProc && <p id={`${legendaId}-nota`} className="text-caption text-muted">Ao confirmar, o prazo vai para a Agenda e vira tarefa no Board.</p>}
                             {semProc && (
                               <>
-                                <p id={legendaId} className="text-xs text-muted">
+                                <p id={legendaId} className="text-caption text-muted">
                                   {p.numero_processo ? "Confirmar fica disponível depois de cadastrar o processo. Faça os dois de uma vez:" : "Publicação sem número de processo: lance o prazo pela Agenda."}
                                 </p>
                                 {p.numero_processo && (
@@ -382,16 +382,16 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                                     <NovoProcessoDialog publicationId={id} numeroMask={p.numero_processo_mask ?? p.numero_processo} tribunal={p.tribunal} classe={p.classe} orgao={p.orgao}
                                       area={ai.area ?? null} partes={partes} membros={membros} eu={user.id} socio={socio} iaLigada={iaProcessoLigada(office)}
                                       prazo={{ id: d.id, titulo: d.title, fim: d.data_fim }} confirmarPadrao
-                                      label="Cadastrar com mais dados e confirmar" className="btn-link w-full text-xs" />
+                                      label="Cadastrar com mais dados e confirmar" className="btn-link w-full text-small" />
                                   </div>
                                 )}
                               </>
                             )}
                           </div>
                         ) : (
-                          <div role="status" className="rounded-xl border border-warn/30 bg-warn-50 p-3 text-sm">
-                            <p className="font-semibold">Aguardando confirmação</p>
-                            <p className="mt-1 text-xs text-ink-2">Sua função não confirma prazos. Quem tem a permissão &quot;Confirmar prazo&quot; (sócios sempre têm) confirma. Você pode conferir no tribunal e ajustar a contagem abaixo.</p>
+                          <div role="status" className="rounded-lg border border-warn/30 bg-warn-50 p-3 text-small">
+                            <p className="text-ui text-warn">Aguardando confirmação</p>
+                            <p className="mt-1 text-small text-ink">Sua função não confirma prazos. Quem tem a permissão &quot;Confirmar prazo&quot; (sócios sempre têm) confirma. Você pode conferir no tribunal e ajustar a contagem abaixo.</p>
                           </div>
                         )}
                         {ex.steps?.length ? (
@@ -411,7 +411,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                           <ActionButton action={markDeadlineDone.bind(null, d.id)} className="btn-primary w-full"
                             disabled={semProc} describedBy={semProc ? legendaId : undefined}>Já foi cumprido</ActionButton>
                         )}
-                        {podeBaixar && semProc && <p id={legendaId} className="text-xs text-muted">Cadastre o processo antes de dar baixa.</p>}
+                        {podeBaixar && semProc && <p id={legendaId} className="text-caption text-muted">Cadastre o processo antes de dar baixa.</p>}
                         {ex.steps?.length ? (
                           <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
                         ) : null}
@@ -421,12 +421,12 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                         )}
                       </div>
                     ) : (
-                      <p role="status" className="text-xs text-ink-2">Dar baixa no prazo depende de permissão. Quando terminar, mova a tarefa para Revisão.</p>
+                      <p role="status" className="text-small text-ink-2">Dar baixa no prazo depende de permissão. Quando terminar, mova a tarefa para Revisão.</p>
                     ))}
                   </div>
                 )}
-                <p className="mt-3 text-[11px] text-muted">Sugestão automática. A contagem final é responsabilidade do advogado. Confira feriados locais e suspensões do tribunal.</p>
-                <Link href={suporteHref(`Algo errado no prazo: ${d.title}`, `prazo:${d.id}`)} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:underline">
+                <p className="mt-4 text-caption text-muted">Sugestão automática. A contagem final é responsabilidade do advogado. Confira feriados locais e suspensões do tribunal.</p>
+                <Link href={suporteHref(`Algo errado no prazo: ${d.title}`, `prazo:${d.id}`)} className="mt-2 inline-flex items-center gap-1 text-caption font-semibold text-ink-2 hover:underline">
                   <LifeBuoy size={12} aria-hidden />Algo errado neste prazo?
                 </Link>
               </section>
@@ -436,9 +436,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {!dls.length && p.ai_status !== "pending" && p.ai_status !== "processing" && !cancelada && (
             <section className="card border-warn/40 p-5" aria-labelledby="h-semprazo">
               <h2 id="h-semprazo" className="eyebrow">Prazo</h2>
-              <p className="mt-2 text-sm text-ink-2">Não identificamos prazo nesta publicação. Se houver, informe a data fatal:</p>
+              <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Se houver, informe a data fatal:</p>
               <ManualDeadlineForm publicationId={id} podeConfirmar={podeConfirmar} />
-              <Link href={suporteHref(`Faltou prazo na publicação ${p.numero_processo_mask ?? ""}`.trim(), `publicacao:${id}`)} className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-ink-2 hover:underline">
+              <Link href={suporteHref(`Faltou prazo na publicação ${p.numero_processo_mask ?? ""}`.trim(), `publicacao:${id}`)} className="mt-3 inline-flex items-center gap-1 text-caption font-semibold text-ink-2 hover:underline">
                 <LifeBuoy size={12} aria-hidden />Acha que havia prazo aqui? Avise-nos
               </Link>
             </section>
@@ -447,58 +447,58 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {related?.length ? (
             <section className="card p-5" aria-labelledby="h-rel">
               <h2 id="h-rel" className="eyebrow">Outras publicações do processo</h2>
-              <ul className="mt-2 space-y-1.5 text-sm">
-                {related.map((r) => <li key={r.id}><Link href={`/app/publicacoes/${r.id}${suf}`} className="hover:underline"><span className="mono text-muted">{dmy(r.data_disponibilizacao)}</span> {r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}</Link></li>)}
+              <ul className="mt-3 space-y-2 text-small">
+                {related.map((r) => <li key={r.id}><Link href={`/app/publicacoes/${r.id}${suf}`} className="text-ink hover:underline"><span className="mr-1 font-mono text-xs tabular-nums text-muted">{dmy(r.data_disponibilizacao)}</span> {r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}</Link></li>)}
               </ul>
             </section>
           ) : null}
         </aside>
 
-        <div className="min-w-0 space-y-5 @4xl:order-1">
+        <div className="min-w-0 space-y-6 @4xl:order-1">
           <section className="card p-5" aria-labelledby="h-resumo">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="h-resumo" className="eyebrow">Resumo</h2>
+              <h2 id="h-resumo" className="font-display text-lg leading-snug text-ink">Resumo</h2>
               {p.ai_status === "done" && <span className="badge border-line text-muted"><Sparkles size={11} aria-hidden />Gerado por IA</span>}
             </div>
             {p.ai_status === "done" ? (
               <>
-                <p className="mt-2 leading-relaxed">{p.ai_summary}</p>
+                <p className="mt-3 text-body text-ink">{p.ai_summary}</p>
                 {pontos.length > 0 && (
-                  <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-ink-2" aria-label="Pontos-chave">
+                  <ul className="mt-3 list-disc space-y-1.5 pl-5 text-small text-ink-2 marker:text-muted" aria-label="Pontos-chave">
                     {pontos.map((x) => <li key={x}>{x}</li>)}
                   </ul>
                 )}
-                {p.ai_providencia && <p className="mt-3 rounded-lg bg-brand-50 px-3 py-2 text-sm"><strong>Providência:</strong> {p.ai_providencia}</p>}
+                {p.ai_providencia && <p className="mt-4 rounded-lg border border-brand/20 bg-brand-50 px-4 py-3 text-small text-ink"><strong className="font-semibold text-brand-700">Providência:</strong> {p.ai_providencia}</p>}
                 {(prazoIncerto || prazoAlertas.length > 0) && (
-                  <div role="note" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-ink">
-                    <p className="font-semibold">{prazoIncerto ? "Prazo com leitura incerta: confira no texto integral" : "Pontos de atenção no prazo"}</p>
-                    {prazoIncerto && <p className="mt-0.5 text-xs text-ink-2">A IA não teve segurança sobre o número de dias e não sugeriu prazo automático. Confira e, se houver, lance o prazo à mão.</p>}
-                    {prazoAlertas.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-2">{prazoAlertas.map((a, i) => <li key={i}>{a}</li>)}</ul>}
+                  <div role="note" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
+                    <p className="text-ui">{prazoIncerto ? "Prazo com leitura incerta: confira no texto integral" : "Pontos de atenção no prazo"}</p>
+                    {prazoIncerto && <p className="mt-0.5 text-small text-ink-2">A IA não teve segurança sobre o número de dias e não sugeriu prazo automático. Confira e, se houver, lance o prazo à mão.</p>}
+                    {prazoAlertas.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-small text-ink-2">{prazoAlertas.map((a, i) => <li key={i}>{a}</li>)}</ul>}
                   </div>
                 )}
-                {ai.area && <p className="mt-3 text-sm"><span className="text-muted">Área:</span> {ai.area}</p>}
-                <p className="mt-4 text-xs text-muted">
+                {ai.area && <p className="mt-3 text-small text-ink"><span className="text-muted">Área:</span> {ai.area}</p>}
+                <p className="mt-4 text-caption text-muted">
                   Resumo gerado por IA{aiQuando ? ` em ${aiQuando}` : ""}{ai._meta?.modelo ? ` (${ai._meta.modelo})` : ""}. Confira sempre o texto integral.
                 </p>
               </>
             ) : (
-              <p className="mt-2 text-sm text-muted">{p.ai_status === "skipped" ? "IA desligada para este escritório. Leia o texto integral abaixo." : p.ai_status === "error" ? "Não conseguimos resumir agora; tentaremos de novo. O texto integral está abaixo." : "Resumo em preparação…"}</p>
+              <p className="mt-2 text-small text-muted">{p.ai_status === "skipped" ? "IA desligada para este escritório. Leia o texto integral abaixo." : p.ai_status === "error" ? "Não conseguimos resumir agora; tentaremos de novo. O texto integral está abaixo." : "Resumo em preparação…"}</p>
             )}
           </section>
 
           {leituras.length > 0 && (
             <section className="card p-5" aria-labelledby="h-leitura">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="h-leitura" className="eyebrow">De onde saiu esta leitura</h2>
-                <span className="text-xs text-muted">{conferidas} de {leituras.length} conferidas no texto</span>
+                <h2 id="h-leitura" className="font-display text-lg leading-snug text-ink">De onde saiu esta leitura</h2>
+                <span className="text-caption tabular-nums text-muted">{conferidas} de {leituras.length} conferidas no texto</span>
               </div>
-              <dl className="mt-3 divide-y divide-line text-sm">
+              <dl className="mt-3 divide-y divide-line text-small">
                 {leituras.map((l, i) => (
                   <div key={`${l.rotulo}-${i}`} className="grid gap-1 py-2 @2xl:grid-cols-[120px_1fr_auto] @2xl:items-baseline @2xl:gap-3">
                     <dt className="text-muted">{l.rotulo}</dt>
-                    <dd className="min-w-0">{l.valor}</dd>
+                    <dd className="min-w-0 text-ink">{l.valor}</dd>
                     <dd className="shrink-0">
-                      {l.trecho ? <VerNoTexto trecho={l.trecho} /> : <span className="text-xs text-muted">Não achamos no texto · confira</span>}
+                      {l.trecho ? <VerNoTexto trecho={l.trecho} /> : <span className="text-caption text-warn">Não achamos no texto · confira</span>}
                     </dd>
                   </div>
                 ))}
@@ -507,20 +507,20 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           )}
 
           <section className="card p-5" aria-labelledby="h-texto">
-            <h2 id="h-texto" className="eyebrow">Texto integral</h2>
-            {texto ? <TextoIntegral texto={texto} tituloId="h-texto" /> : <p className="mt-2 text-sm text-muted">O DJEN não enviou o texto desta comunicação. Use a certidão ou abra no tribunal.</p>}
+            <h2 id="h-texto" className="font-display text-lg leading-snug text-ink">Texto integral</h2>
+            {texto ? <TextoIntegral texto={texto} tituloId="h-texto" /> : <p className="mt-2 text-small text-muted">O DJEN não enviou o texto desta comunicação. Use a certidão ou abra no tribunal.</p>}
           </section>
 
-          <section className="card p-5 text-sm" aria-labelledby="h-origem">
-            <h2 id="h-origem" className="eyebrow">De onde veio</h2>
-            <dl className="mt-3 grid gap-x-6 gap-y-2 @2xl:grid-cols-2">
+          <section className="card p-5 text-small" aria-labelledby="h-origem">
+            <h2 id="h-origem" className="font-display text-lg leading-snug text-ink">De onde veio</h2>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 text-ink @2xl:grid-cols-2 [&_dt]:text-caption [&_dt]:font-medium">
               <div><dt className="text-muted">Fonte</dt><dd>DJEN (Diário de Justiça Eletrônico Nacional){edital ? " · Plataforma de Editais" : ""}</dd></div>
-              <div><dt className="text-muted">Disponibilizada no DJEN</dt><dd>{fmtBR(String(p.data_disponibilizacao).slice(0, 10))}</dd></div>
-              <div><dt className="text-muted">Considerada publicada</dt><dd>{p.data_publicacao ? fmtBR(String(p.data_publicacao).slice(0, 10)) : "1º dia útil seguinte"}</dd></div>
-              <div><dt className="text-muted">Capturada pelo Advogando</dt><dd>{quandoBR(p.created_at, true) ?? "—"}</dd></div>
+              <div><dt className="text-muted">Disponibilizada no DJEN</dt><dd className="tabular-nums">{fmtBR(String(p.data_disponibilizacao).slice(0, 10))}</dd></div>
+              <div><dt className="text-muted">Considerada publicada</dt><dd className="tabular-nums">{p.data_publicacao ? fmtBR(String(p.data_publicacao).slice(0, 10)) : "1º dia útil seguinte"}</dd></div>
+              <div><dt className="text-muted">Capturada pelo Advogando</dt><dd className="tabular-nums">{quandoBR(p.created_at, true) ?? "—"}</dd></div>
               <div><dt className="text-muted">OAB que captou</dt><dd>{oab ? `OAB/${oab.uf} ${oab.number}${oab.holder_name ? ` · ${normalizarNome(oab.holder_name)}` : ""}` : "Busca pelo número do processo"}</dd></div>
               <div><dt className="text-muted">Tipo</dt><dd>{p.tipo_comunicacao ?? "—"}{p.tipo_documento ? ` · ${p.tipo_documento}` : ""}</dd></div>
-              {p.numero_comunicacao && <div><dt className="text-muted">Nº da comunicação</dt><dd className="mono">{p.numero_comunicacao}</dd></div>}
+              {p.numero_comunicacao && <div><dt className="text-muted">Nº da comunicação</dt><dd className="text-data">{p.numero_comunicacao}</dd></div>}
               <div className="@2xl:col-span-2">
                 <dt className="text-muted">Advogados intimados</dt>
                 <dd>{advs.map((a) => `${normalizarNome(a.nome)} (OAB/${a.uf_oab ?? "?"} ${a.numero_oab ?? "?"})`).join("; ") || "—"}</dd>
@@ -532,7 +532,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     {destNomes.slice(0, 3).join("; ")}
                     {destNomes.length > 3 && (
                       <details className="mt-1">
-                        <summary className="cursor-pointer text-xs font-semibold text-ink-2">e mais {destNomes.length - 3}</summary>
+                        <summary className="cursor-pointer text-small font-semibold text-ink-2">e mais {destNomes.length - 3}</summary>
                         <p className="mt-1 text-ink-2">{destNomes.slice(3).join("; ")}</p>
                       </details>
                     )}
@@ -541,11 +541,11 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               )}
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a className="btn-ghost" href={`/api/publicacoes/${p.id}/certidao`} target="_blank" rel="noopener noreferrer"><FileText size={15} aria-hidden />Certidão do DJEN</a>
-              {p.link && /^https:\/\//.test(p.link) && <a className="btn-ghost" href={p.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} aria-hidden />Abrir no tribunal</a>}
+              <a className="btn-ghost" href={`/api/publicacoes/${p.id}/certidao`} target="_blank" rel="noopener noreferrer"><FileText size={16} aria-hidden />Certidão do DJEN</a>
+              {p.link && /^https:\/\//.test(p.link) && <a className="btn-ghost" href={p.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden />Abrir no tribunal</a>}
               <CopiarCitacao texto={citacaoTxt} />
             </div>
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-muted"><ShieldCheck size={13} aria-hidden />O texto acima é o publicado no DJEN; o resumo e os destaques são auxílio de leitura.</p>
+            <p className="mt-4 flex items-start gap-1.5 text-caption text-muted"><ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />O texto acima é o publicado no DJEN; o resumo e os destaques são auxílio de leitura.</p>
           </section>
         </div>
       </div>

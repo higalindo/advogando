@@ -31,7 +31,7 @@ export function KbSearch() {
                   if (el instanceof HTMLDetailsElement) el.open = true;
                 }}>
                   <span className="text-sm font-semibold">{a.title}</span>
-                  <span className="block text-xs text-muted">{a.summary}</span>
+                  <span className="block text-small font-normal text-muted">{a.summary}</span>
                 </Link>
               </li>
             ))}

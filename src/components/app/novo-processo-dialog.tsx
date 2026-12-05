@@ -181,10 +181,10 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 sm:pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) fechar.current(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby={id("titulo")} aria-describedby={id("desc")} className="card w-full max-w-2xl p-5 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby={id("titulo")} aria-describedby={id("desc")} className="card w-full max-w-2xl p-5 shadow-[var(--shadow-pop)]">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 id={id("titulo")} className="text-lg font-bold">Cadastrar processo</h2>
+            <h2 id={id("titulo")} className="text-heading text-ink">Cadastrar processo</h2>
             <p id={id("desc")} className="hint">Os dados da publicação já vêm preenchidos. Confira e complete o que souber.</p>
           </div>
           <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => fechar.current()}><X size={16} /></button>
@@ -218,7 +218,7 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
           }}>
           <div className="sm:col-span-2">
             <span className="label">Número do processo</span>
-            <p className="mono rounded-xl bg-sunken px-3.5 py-2.5 text-sm">{numeroMask}</p>
+            <p className="text-data rounded-lg border border-line bg-sunken px-3.5 py-2.5 text-[0.875rem] text-ink">{numeroMask}</p>
             {digits.length === 20 && (
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={consultando} onClick={consultar}
@@ -276,8 +276,8 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
             {errMsg("orgao")}
           </div>
 
-          <fieldset className="rounded-xl border border-line p-3 sm:col-span-2">
-            <legend className="px-1 text-sm font-semibold">Cliente</legend>
+          <fieldset className="rounded-lg border border-line p-3 sm:col-span-2">
+            <legend className="px-1 text-ui text-ink">Cliente</legend>
             <div className="flex flex-wrap gap-3 text-sm" role="radiogroup" aria-label="Como informar o cliente">
               {([["depois", "Escolher depois"], ["buscar", "Já cadastrado"], ["novo", "Novo cliente"]] as const).map(([k, l]) => (
                 <label key={k} className="flex cursor-pointer items-center gap-1.5">
@@ -296,7 +296,7 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
                 {errMsg("client_id")}
                 {cliente && <p className="mt-2 text-sm">Selecionado: <strong>{cliente.name}</strong> <button type="button" className="btn-link text-xs" onClick={() => setCliente(null)}>trocar</button></p>}
                 {!cliente && (
-                  <ul className="mt-2 max-h-40 overflow-y-auto rounded-xl border border-line" aria-live="polite" aria-busy={buscando || undefined}>
+                  <ul className="mt-2 max-h-40 overflow-y-auto rounded-lg border border-line" aria-live="polite" aria-busy={buscando || undefined}>
                     {achados.map((c) => (
                       <li key={c.id}>
                         <button type="button" className="w-full px-3 py-2 text-left text-sm hover:bg-sunken focus:bg-sunken focus:outline-none" onClick={() => { setCliente(c); setSujo(true); }}>
@@ -351,12 +351,12 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
 
           {prazo && (
             socio ? (
-              <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-warn/40 bg-warn-50 p-3 text-sm sm:col-span-2">
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-warn/40 bg-warn-50 p-3 text-sm sm:col-span-2">
                 <input type="checkbox" name="confirmar" value="1" defaultChecked={confirmarPadrao} className="mt-0.5 size-4 accent-[var(--color-brand)]" />
                 <span>Confirmar também o prazo <strong>{prazo.titulo}</strong>{prazo.fim ? ` (vence ${prazo.fim.split("-").reverse().join("/")})` : ""}. Ele vai para a Agenda e o Board, com o responsável acima.</span>
               </label>
             ) : (
-              <p className="rounded-xl bg-sunken p-3 text-xs text-ink-2 sm:col-span-2">Depois do cadastro, o prazo fica aguardando confirmação de quem tem a permissão “Confirmar prazo” no escritório (titular, sócio ou função liberada).</p>
+              <p className="rounded-lg bg-sunken p-3 text-small text-ink-2 sm:col-span-2">Depois do cadastro, o prazo fica aguardando confirmação de quem tem a permissão “Confirmar prazo” no escritório (titular, sócio ou função liberada).</p>
             )
           )}
 

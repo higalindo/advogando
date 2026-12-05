@@ -37,7 +37,7 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {due && (
-          <span className={late ? "font-bold text-danger" : venceHoje ? "font-semibold text-warn" : "text-ink-2"}>
+          <span className={`tabular ${late ? "font-semibold text-danger" : venceHoje ? "font-semibold text-warn" : "text-ink-2"}`}>
             {due.split("-").reverse().slice(0, 2).join("/")}{late ? " · atrasada" : venceHoje ? " · hoje" : ""}
           </span>
         )}
@@ -66,12 +66,12 @@ export function ArchivedTask({ id, title, quando, openHref, podeExcluir = false 
     <li className="card flex flex-wrap items-center gap-3 p-3 text-sm">
       <Link href={openHref} scroll={false} className="min-w-0 flex-1 truncate font-semibold hover:underline">{title}</Link>
       <span className="text-xs text-muted">arquivada em {quando}</span>
-      <button type="button" className="btn-ghost px-3 py-1 text-xs" disabled={pending}
+      <button type="button" className="btn-ghost px-3 py-1 text-small" disabled={pending}
         onClick={() => start(async () => { setErr(null); const r = await archiveTask(id, false); if (!r.ok) setErr(r.error); })}>
         {pending ? "Restaurando…" : "Restaurar"}
       </button>
       {podeExcluir && <DeleteTaskButton id={id} title={title} compacto />}
-      {err && <span role="alert" className="w-full text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="w-full text-small text-danger">{err}</span>}
     </li>
   );
 }

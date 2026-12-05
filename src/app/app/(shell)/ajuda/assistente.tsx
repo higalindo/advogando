@@ -50,7 +50,7 @@ export function Assistente() {
 
   return (
     <section className="card p-5" aria-labelledby={`${id}-t`}>
-      <h2 id={`${id}-t`} className="flex items-center gap-2 font-bold"><Sparkles size={16} aria-hidden />Pergunte à Ajuda</h2>
+      <h2 id={`${id}-t`} className="flex items-center gap-2 text-heading text-ink"><Sparkles size={18} className="text-brand" aria-hidden />Pergunte à Ajuda</h2>
       <p className="mt-1 text-sm text-ink-2">Respondo só com o que está nos artigos desta página. Não dou orientação jurídica sobre casos.</p>
 
       {/* Sempre montado: o leitor de tela anuncia "Buscando resposta…" e a resposta, inclusive a primeira */}
@@ -66,18 +66,18 @@ export function Assistente() {
               <div className="max-w-[95%] rounded-2xl bg-sunken px-3 py-2 text-sm">
                 <p className="whitespace-pre-line text-ink"><span className="sr-only">Resposta: </span>{m.a}</p>
                 {m.sources.length > 0 && (
-                  <p className="mt-2 text-xs text-muted">
+                  <p className="mt-2 text-small text-muted">
                     {m.found ? "Fonte: " : "Veja também: "}
                     {m.sources.map((s, k) => (
-                      <span key={s.id}>{k > 0 && " · "}<a href={`#${s.id}`} onClick={abrirArtigo(s.id)} className="btn-link text-xs">{s.title}</a></span>
+                      <span key={s.id}>{k > 0 && " · "}<a href={`#${s.id}`} onClick={abrirArtigo(s.id)} className="btn-link text-small">{s.title}</a></span>
                     ))}
                   </p>
                 )}
                 {!m.found && (
-                  <Link href={chamadoHref(m.q)} className="btn-ghost mt-2 text-xs">Abrir chamado</Link>
+                  <Link href={chamadoHref(m.q)} className="btn-ghost mt-2 text-small">Abrir chamado</Link>
                 )}
                 {m.found && (
-                  <p className="mt-2 text-[11px] text-muted">Não resolveu? <Link href={chamadoHref(m.q)} className="btn-link text-[11px]">Abrir chamado</Link></p>
+                  <p className="mt-2 text-caption text-muted">Não resolveu? <Link href={chamadoHref(m.q)} className="btn-link text-caption">Abrir chamado</Link></p>
                 )}
               </div>
             </li>

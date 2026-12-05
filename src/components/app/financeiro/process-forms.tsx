@@ -65,7 +65,7 @@ export function ExpenseForm({ hoje, defaultProcess, reembolsoPadrao }: { hoje: s
             const f = e.target.files?.[0];
             if (f && f.size > MAX_COMPROVANTE) { setFileErr("Arquivo maior que 10 MB."); e.target.value = ""; } else setFileErr(null);
           }} />
-        {fileErr && <span id="fin-comprovante-erro" role="alert" className="mt-1 block text-xs text-danger">{fileErr}</span>}
+        {fileErr && <span id="fin-comprovante-erro" role="alert" className="mt-1 block text-caption text-danger">{fileErr}</span>}
       </label>
     </FinForm>
   );
@@ -147,7 +147,7 @@ export function LevantamentoForm({ hoje, defaultProcess }: { hoje: string; defau
                 <label className="inline-flex items-center gap-2">
                   <input type="checkbox" name="reembolso_ids" value={r.id} checked={sel.has(r.id)}
                     onChange={(e) => setSel((s) => { const n = new Set(s); if (e.target.checked) n.add(r.id); else n.delete(r.id); return n; })} />
-                  {r.description} <span className="mono text-muted">{brl(r.open_cents)}</span>
+                  {r.description} <span className="text-data text-muted">{brl(r.open_cents)}</span>
                 </label>
               </li>
             ))}
@@ -162,14 +162,14 @@ export function LevantamentoForm({ hoje, defaultProcess }: { hoje: string; defau
 
       <div className="card bg-sunken p-4 sm:col-span-6" aria-live="polite">
         <p className="eyebrow mb-2">Resumo</p>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:max-w-md">
-          <dt>Levantado</dt><dd className="mono text-right">{brl(gross)}</dd>
-          <dt>− Honorário</dt><dd className="mono text-right">{brl(fee)}</dd>
-          <dt>− Despesas</dt><dd className="mono text-right">{brl(despesas)}</dd>
-          <dt className="font-semibold">= Valor do cliente</dt>
-          <dd className={`mono text-right font-semibold ${cliente < 0 ? "text-danger" : ""}`}>{brl(cliente)}</dd>
+        <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm text-ink-2 sm:max-w-md">
+          <dt>Levantado</dt><dd className="text-data text-right">{brl(gross)}</dd>
+          <dt>− Honorário</dt><dd className="text-data text-right">{brl(fee)}</dd>
+          <dt>− Despesas</dt><dd className="text-data text-right">{brl(despesas)}</dd>
+          <dt className="font-semibold text-ink">= Valor do cliente</dt>
+          <dd className={`text-data text-right font-semibold ${cliente < 0 ? "text-danger" : ""}`}>{brl(cliente)}</dd>
         </dl>
-        {cliente < 0 && <p role="alert" className="mt-2 text-sm text-danger">Honorário e despesas passam do valor levantado.</p>}
+        {cliente < 0 && <p role="alert" className="mt-2 text-small text-danger">Honorário e despesas passam do valor levantado.</p>}
       </div>
     </FinForm>
   );
@@ -283,8 +283,8 @@ export function ContractForm({ hoje }: { hoje: string }) {
         <div className="sm:col-span-6" aria-live="polite">
           <p className="eyebrow mb-1">Prévia {kind === "mensal" ? "(próximos 12 meses; geramos 3 meses à frente e o resto mês a mês)" : ""}</p>
           {preview.length ? (
-            <ol className="flex flex-wrap gap-2 text-xs">
-              {preview.map((p, i) => <li key={i} className="badge border-line bg-sunken"><span className="mono">{dmy(p.due)}</span>&nbsp;·&nbsp;<span className="mono">{brl(p.v)}</span></li>)}
+            <ol className="flex flex-wrap gap-2 text-caption">
+              {preview.map((p, i) => <li key={i} className="badge border-line bg-sunken text-ink-2"><span className="font-mono tabular-nums">{dmy(p.due)}</span>&nbsp;·&nbsp;<span className="font-mono tabular-nums">{brl(p.v)}</span></li>)}
             </ol>
           ) : <p className="hint">Preencha valor e vencimento para ver as parcelas.</p>}
         </div>

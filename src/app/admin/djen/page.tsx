@@ -49,25 +49,25 @@ export default async function AdminDjen() {
 
   return (
     <>
-      <div className="flex items-end gap-3"><H1>Captura do DJEN</H1>
-        <div className="mb-5 ml-auto"><ActionButton action={runSyncNow} className="btn-primary" doneText="Feito." confirm="Rodar a captura agora? Pode levar alguns minutos (limite de 20 consultas por janela no DJEN).">Rodar agora</ActionButton></div>
+      <div className="flex flex-wrap items-end gap-3"><H1 desc="Busca automática das publicações por OAB, rechecagens e leitura de andamentos.">Captura do DJEN</H1>
+        <div className="mb-6 ml-auto"><ActionButton action={runSyncNow} className="btn-primary" doneText="Feito." confirm="Rodar a captura agora? Pode levar alguns minutos (limite de 20 consultas por janela no DJEN).">Rodar agora</ActionButton></div>
       </div>
-      <div className="mb-6 grid gap-3 sm:grid-cols-4">
+      <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="OABs ativas" value={oabsAtivas ?? 0} />
         <Stat label="Sem busca há 3h+" value={atrasadas ?? 0} sub="normal fora do horário (20h–6h) e no fim de semana" />
         <Stat label="Fila de IA" value={filaIa ?? 0} />
         <Stat label="Falhas de IA (3 tentativas)" value={errosIa ?? 0} />
       </div>
 
-      <section aria-labelledby="manutencao" className="mb-6 space-y-3">
-        <h2 id="manutencao" className="text-lg font-semibold">Manutenção</h2>
+      <section aria-labelledby="manutencao" className="mb-10 space-y-3">
+        <h2 id="manutencao" className="text-heading text-ink">Manutenção</h2>
         <RepararTextos pendentes={textosAntigos ?? 0} />
 
         <div className="card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">Categoria das publicações</p>
-              <p className="text-sm text-muted">
+              <p className="text-ui font-semibold text-ink">Categoria das publicações</p>
+              <p className="mt-0.5 text-small text-muted">
                 {(semCategoria ?? 0) > 0
                   ? `${semCategoria} publicação(ões) já lida(s) sem categoria (gravadas antes da triagem). Cada clique classifica até 1.000.`
                   : "Todas as publicações lidas têm categoria."}
@@ -80,17 +80,17 @@ export default async function AdminDjen() {
         <div className="card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">Rechecagem de cancelamentos</p>
-              <p className="text-sm text-muted">
+              <p className="text-ui font-semibold text-ink">Rechecagem de cancelamentos</p>
+              <p className="mt-0.5 text-small text-muted">
                 Uma vez por dia, reconsulta no DJEN os processos com publicação nos últimos 30 dias e aplica cancelamentos (prazo, agenda e tarefas abertas).
               </p>
-              <p className="mt-1 text-sm">
+              <p className="mt-2 text-small text-ink-2">
                 {recheck?.dia
                   ? <>Ciclo iniciado em {dmy(recheck.inicio ?? recheck.dia)}: {recheck.concluido ? <span className="text-brand">concluído em {dmy(recheck.dia)}</span> : <span className="text-warn">em andamento</span>} · {recheck.verificados ?? 0} processos · {recheck.cancelados ?? 0} cancelamentos aplicados · atualizado {dt(recheck.atualizado_em)}</>
                   : "Ainda não rodou."}
               </p>
-              {recheck?.erro && <p className="mt-1 text-xs text-danger">Último erro: {recheck.erro}</p>}
-              {recheckFeitoHoje && <p id="recheck-feito" className="mt-1 text-xs text-muted">O ciclo de hoje já terminou. Para rodar de novo, use &quot;Recomeçar o dia&quot;.</p>}
+              {recheck?.erro && <p className="mt-1 text-caption text-danger">Último erro: {recheck.erro}</p>}
+              {recheckFeitoHoje && <p id="recheck-feito" className="mt-1 text-caption text-muted">O ciclo de hoje já terminou. Para rodar de novo, use &quot;Recomeçar o dia&quot;.</p>}
             </div>
             <ActionButton action={rodarRechecagem.bind(null, false)} disabled={recheckFeitoHoje} describedBy={recheckFeitoHoje ? "recheck-feito" : undefined}
               confirm="Rodar a rechecagem agora? Usa o mesmo limite de consultas do DJEN que a captura.">Continuar agora</ActionButton>
@@ -100,12 +100,12 @@ export default async function AdminDjen() {
 
         {travadas.length > 0 && (
           <div className="card p-4">
-            <p className="font-semibold">OABs com dia de volume muito grande</p>
-            <p className="text-sm text-muted">A leitura retoma da página em que parou. Depois de 3 rodadas sem concluir, o dia é pulado e o escritório recebe o aviso na tela de Captura.</p>
-            <ul className="mt-2 space-y-1 text-sm">
+            <p className="text-ui font-semibold text-ink">OABs com dia de volume muito grande</p>
+            <p className="mt-0.5 text-small text-muted">A leitura retoma da página em que parou. Depois de 3 rodadas sem concluir, o dia é pulado e o escritório recebe o aviso na tela de Captura.</p>
+            <ul className="mt-3 space-y-1.5 text-small text-ink-2">
               {travadas.map((o) => (
                 <li key={o.id}>
-                  <span className="mono">OAB/{o.uf} {o.number}</span>
+                  <span className="text-data text-ink">OAB/{o.uf} {o.number}</span>
                   {o.djen_stuck_day && <> · parada em {dmy(o.djen_stuck_day)} ({o.djen_stuck_runs} rodada{o.djen_stuck_runs === 1 ? "" : "s"})</>}
                   {(o.djen_dias_pulados ?? []).length > 0 && <> · dias pulados: {(o.djen_dias_pulados ?? []).map((d) => dmy(d)).join(", ")}</>}
                 </li>
@@ -117,8 +117,8 @@ export default async function AdminDjen() {
         <div className="card p-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">Andamentos (DataJud/CNJ)</p>
-              <p className="text-sm text-muted">
+              <p className="text-ui font-semibold text-ink">Andamentos (DataJud/CNJ)</p>
+              <p className="mt-0.5 text-small text-muted">
                 {datajudOn
                   ? "Lê diariamente os andamentos dos processos ativos na API pública do DataJud."
                   : "Desligado: defina DATAJUD_API_KEY (chave pública divulgada pelo CNJ) no ambiente."}
@@ -127,19 +127,19 @@ export default async function AdminDjen() {
             <ActionButton action={rodarAndamentos} disabled={!datajudOn} confirm="Ler andamentos no DataJud agora? Pode levar alguns minutos.">Ler andamentos agora</ActionButton>
           </div>
           {reads.length > 0 && (
-            <div className="relative mt-3 overflow-x-auto">
-              <table className="w-full text-sm">
+            <div className="relative mt-4 overflow-x-auto rounded-lg border border-line">
+              <table className="data-table">
                 <caption className="sr-only">Situação da leitura por tribunal</caption>
-                <thead className="border-b border-line text-left text-xs text-muted">
-                  <tr><th className="p-2">Tribunal</th><th className="p-2">Última leitura ok</th><th className="p-2">Lidos / erros (última rodada)</th><th className="p-2">Último erro</th></tr>
+                <thead>
+                  <tr><th scope="col">Tribunal</th><th scope="col">Última leitura ok</th><th scope="col">Lidos / erros (última rodada)</th><th scope="col">Último erro</th></tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody>
                   {reads.map((r) => (
                     <tr key={r.tribunal}>
-                      <td className="p-2 mono">{r.tribunal === "*" ? "Geral" : r.tribunal}</td>
-                      <td className="p-2 text-xs">{dt(r.last_ok_at)}</td>
-                      <td className="p-2">{r.lidos_ultima_rodada} / <span className={r.erros_ultima_rodada ? "text-danger" : ""}>{r.erros_ultima_rodada}</span></td>
-                      <td className="p-2 text-xs">{r.last_error ? <span title={r.last_error}>{dt(r.last_error_at)} · {r.last_error.slice(0, 80)}</span> : "—"}</td>
+                      <td className="text-data">{r.tribunal === "*" ? "Geral" : r.tribunal}</td>
+                      <td className="whitespace-nowrap text-data text-ink-2">{dt(r.last_ok_at)}</td>
+                      <td className="tabular">{r.lidos_ultima_rodada} / <span className={r.erros_ultima_rodada ? "font-semibold text-danger" : ""}>{r.erros_ultima_rodada}</span></td>
+                      <td className="text-small text-ink-2">{r.last_error ? <span title={r.last_error}>{dt(r.last_error_at)} · {r.last_error.slice(0, 80)}</span> : "—"}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -149,20 +149,20 @@ export default async function AdminDjen() {
         </div>
       </section>
 
-      <h2 className="mb-3 text-lg font-semibold">Rodadas da captura</h2>
+      <h2 className="mb-3 text-heading text-ink">Rodadas da captura</h2>
       <Table head={["Início", "Fim", "Origem", "OABs", "Novas", "Erros"]}>
         {(runs ?? []).map((r) => {
           const errs = (r.errors ?? []) as { oab?: string; error?: string }[];
           return (
             <tr key={r.id} className="align-top">
-              <td className="p-3 text-xs">{dt(r.started_at)}</td><td className="p-3 text-xs">{r.finished_at ? dt(r.finished_at) : <span className="text-warn">em andamento / interrompida</span>}</td>
-              <td className="p-3">{r.trigger}</td><td className="p-3">{r.oabs_checked}</td><td className="p-3">{r.new_publications}</td>
-              <td className="p-3 text-xs">{errs.length ? <details><summary className="cursor-pointer text-danger">{errs.length}</summary><ul className="mt-1 space-y-0.5">{errs.slice(0, 20).map((e, i) => <li key={i}>{e.oab}: {e.error}</li>)}</ul></details> : "0"}</td>
+              <td className="whitespace-nowrap text-data text-ink-2">{dt(r.started_at)}</td><td className="whitespace-nowrap text-data text-ink-2">{r.finished_at ? dt(r.finished_at) : <span className="badge border-warn/30 bg-warn-50 font-sans text-warn">em andamento / interrompida</span>}</td>
+              <td>{r.trigger}</td><td className="text-data">{r.oabs_checked}</td><td className="text-data">{r.new_publications}</td>
+              <td className="text-small">{errs.length ? <details><summary className="cursor-pointer font-semibold text-danger">{errs.length}</summary><ul className="mt-1 space-y-0.5">{errs.slice(0, 20).map((e, i) => <li key={i}>{e.oab}: {e.error}</li>)}</ul></details> : "0"}</td>
             </tr>
           );
         })}
       </Table>
-      <p className="mt-3 text-xs text-muted">Se aparecer erro 403 em todas as OABs, o DJEN está bloqueando o IP do servidor (fora do Brasil). Confirme que as funções rodam na região gru1 (São Paulo).</p>
+      <p className="mt-4 text-caption text-muted">Se aparecer erro 403 em todas as OABs, o DJEN está bloqueando o IP do servidor (fora do Brasil). Confirme que as funções rodam na região gru1 (São Paulo).</p>
     </>
   );
 }

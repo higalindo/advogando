@@ -184,7 +184,7 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
                 <option value="corridos">Dias corridos (penal, CPP art. 798)</option>
               </select>
             </label>
-            <details className="rounded-xl border border-line px-3 py-2 sm:col-span-2" open={dobro !== "nao"}>
+            <details className="rounded-lg border border-line px-3 py-2 sm:col-span-2" open={dobro !== "nao"}>
               <summary className="cursor-pointer text-sm"><span className="font-semibold">Prazo em dobro?</span> <span className="text-ink-2">{dobro === "nao" ? "Não" : `Sim · ${dobroLabel}`}</span></summary>
               <fieldset className="mt-2 space-y-1.5">
                 <legend className="text-xs text-muted">Para quem corre o prazo</legend>
@@ -238,7 +238,7 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
       </div>
 
       {/* Prévia ao vivo */}
-      <aside aria-live="polite" aria-busy={calculando} className="rounded-xl bg-sunken p-4 text-sm lg:sticky lg:top-20 lg:self-start">
+      <aside aria-live="polite" aria-busy={calculando} className="rounded-2xl border border-line bg-sunken p-5 text-small lg:sticky lg:top-20 lg:self-start">
         <p className="eyebrow flex items-center gap-1.5"><CalendarCheck2 size={14} aria-hidden />Prévia</p>
         {!pronto ? (
           <p className="mt-2 text-muted">{motivo}</p>
@@ -249,13 +249,13 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
         ) : (
           <div className={`mt-2 space-y-3 ${calculando ? "opacity-60" : ""}`}>
             <div>
-              <p className="text-xs text-muted">Vence em</p>
-              <p className="text-xl font-bold">{fmtBR(preview.r.dataFim)}</p>
-              {preview.r.metaInterna !== preview.r.dataFim && <p className="text-ink-2">Meta interna: <strong>{fmtBR(preview.r.metaInterna)}</strong></p>}
-              <p className="mt-1 text-xs text-muted">{preview.tribunal ? `Feriados nacionais e do ${preview.tribunal}.` : "Só feriados nacionais (informe o tribunal)."}</p>
+              <p className="text-caption text-muted">Vence em</p>
+              <p className="mt-0.5 text-heading tabular-nums text-ink">{fmtBR(preview.r.dataFim)}</p>
+              {preview.r.metaInterna !== preview.r.dataFim && <p className="text-ink-2">Meta interna: <strong className="tabular-nums">{fmtBR(preview.r.metaInterna)}</strong></p>}
+              <p className="mt-1 text-caption text-muted">{preview.tribunal ? `Feriados nacionais e do ${preview.tribunal}.` : "Só feriados nacionais (informe o tribunal)."}</p>
             </div>
             <p className="text-ink-2">{preview.r.resumo}</p>
-            {modo === "calcular" ? <PrazoExplicacao steps={preview.r.steps} avisos={preview.r.avisos} compact /> : preview.r.avisos.map((a) => <p key={a} className="rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">{a}</p>)}
+            {modo === "calcular" ? <PrazoExplicacao steps={preview.r.steps} avisos={preview.r.avisos} compact /> : preview.r.avisos.map((a) => <p key={a} className="rounded-lg border border-warn/30 bg-warn-50 px-3 py-2 text-small text-ink">{a}</p>)}
           </div>
         )}
       </aside>

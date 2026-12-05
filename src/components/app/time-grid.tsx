@@ -110,7 +110,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
     <div className={`grid ${minW}`} style={cols}>
       <div aria-hidden className="relative border-r border-line">
         {hours.map((h) => (
-          <div key={h} style={{ height: HOUR_PX }} className="relative pr-1.5 text-right text-[11px] text-muted">
+          <div key={h} style={{ height: HOUR_PX }} className="relative pr-1.5 text-right font-mono text-[11px] tabular-nums text-muted">
             <span className="relative -top-2">{String(h).padStart(2, "0")}h</span>
           </div>
         ))}
@@ -124,7 +124,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
                 data-slot-date={d.iso} data-slot-hour={h}>
                 {slotHref && (
                   <Link href={slotHref(d.iso, h)} tabIndex={-1}
-                    className="group/slot absolute inset-0 flex items-start justify-end p-1 text-[11px] text-transparent outline-none hover:bg-brand-50/60 hover:text-brand focus-visible:bg-brand-50 focus-visible:text-brand focus-visible:ring-2 focus-visible:ring-brand/40"
+                    className="group/slot absolute inset-0 flex items-start justify-end p-1 text-[11px] text-transparent outline-none hover:bg-brand-50/60 hover:text-brand-700 focus-visible:bg-brand-50 focus-visible:text-brand-700 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand"
                     aria-label={`Novo compromisso em ${d.longLabel} às ${h}h`}>
                     + {String(h).padStart(2, "0")}h
                   </Link>
@@ -151,22 +151,22 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
       <div className={`grid border-b border-line bg-sunken ${minW}`} style={cols}>
         <div />
         {days.map((d) => (
-          <div key={d.iso} className={`border-r border-line px-1.5 py-1.5 text-center text-xs last:border-r-0 ${d.weekend ? "text-muted" : ""}`}>
+          <div key={d.iso} className={`border-r border-line px-1.5 py-2 text-center text-xs tabular-nums last:border-r-0 ${d.weekend ? "text-muted" : "text-ink"}`}>
             {d.dayHref ? (
-              <Link href={d.dayHref} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${d.today ? "bg-brand text-white" : "hover:bg-sheet"}`} aria-label={`${d.longLabel}${d.today ? " (hoje)" : ""}`} aria-current={d.today ? "date" : undefined}>
+              <Link href={d.dayHref} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold ${d.today ? "bg-brand text-on-brand" : "hover:bg-sheet"}`} aria-label={`${d.longLabel}${d.today ? " (hoje)" : ""}`} aria-current={d.today ? "date" : undefined}>
                 {d.label}
               </Link>
             ) : (
-              <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${d.today ? "bg-brand text-white" : ""}`} aria-current={d.today ? "date" : undefined}>{d.label}</span>
+              <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${d.today ? "bg-brand text-on-brand" : ""}`} aria-current={d.today ? "date" : undefined}>{d.label}</span>
             )}
-            {d.holiday && <span className="mt-0.5 block truncate text-[10px] font-semibold text-warn" title={d.holiday}>{d.holiday}</span>}
+            {d.holiday && <span className="mt-0.5 block truncate text-[11px] font-medium text-warn" title={d.holiday}>{d.holiday}</span>}
           </div>
         ))}
       </div>
 
       {/* Dia inteiro */}
       <div className={`grid border-b border-line ${minW}`} style={cols}>
-        <div className="flex items-start justify-end border-r border-line px-1.5 py-1.5 text-right text-[10px] font-semibold uppercase leading-tight text-muted">Dia inteiro</div>
+        <div className="flex items-start justify-end border-r border-line px-1.5 py-1.5 text-right text-[11px] font-semibold leading-tight text-muted">Dia inteiro</div>
         {days.map((d) => {
           const list = byDay.get(d.iso)?.allDay ?? [];
           return (
@@ -184,7 +184,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
 
       {hasTimed ? body : (
         <details className="group">
-          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm text-muted hover:bg-sunken">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-small text-muted hover:bg-sunken">
             <span>Nenhum horário marcado{days.length > 1 ? " nestes dias" : " neste dia"}. Abrir a grade das {startHour}h às {endHour}h para marcar.</span>
             <span aria-hidden className="transition group-open:rotate-45">+</span>
           </summary>

@@ -78,7 +78,7 @@ export function PubSearch({ inicial, params }: { inicial: string; params: Record
     </form>
     {/* Fora do form: dentro dele, o aviso tiraria os ícones (top-1/2) do centro do campo.
         A região role=status fica sempre no DOM (só o texto muda), para o leitor de tela anunciar o aviso. */}
-    <p id="pub-busca-aviso" role="status" className={semTermo ? "mt-1 text-xs text-muted" : "sr-only"}>{semTermo ? "Digite letras ou números para buscar." : ""}</p>
+    <p id="pub-busca-aviso" role="status" className={semTermo ? "mt-1 text-caption text-muted" : "sr-only"}>{semTermo ? "Digite letras ou números para buscar." : ""}</p>
     </>
   );
 }

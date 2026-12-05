@@ -1,10 +1,13 @@
 ---
 title: "Software jurídico: como escolher um sistema para advogados em 2027"
-description: "Os critérios que importam na hora de escolher um software jurídico: captura de publicações, controle de prazos, IA, preço por OAB, segurança e facilidade de começar."
+seoTitle: "Software jurídico: como escolher em 2027"
+description: "Critérios para escolher um software jurídico: captura de publicações, controle de prazos, IA, preço por OAB, segurança e facilidade de começar."
 date: "2026-12-04"
 order: 6
 category: "Gestão"
+tags: ["Gestão de prazos", "DJEN"]
 keywords: ["software jurídico", "sistema para advogados", "programa para advogado", "melhor software jurídico", "software para escritório de advocacia"]
+related: ["rotina-de-controle-de-prazos-no-escritorio", "oab-suplementar-e-homonimos-no-djen", "djen-o-que-e-e-como-consultar-publicacoes"]
 summary:
   - "Comece pelo que mais causa prejuízo: perder intimação ou prazo."
   - "Prefira sistemas que mostrem como o prazo foi contado, e não só a data."
@@ -64,7 +67,7 @@ Verifique se os dados ficam isolados por escritório, se há controle de acesso 
 - [ ] Agenda e quadro de tarefas da equipe
 - [ ] Aviso no celular
 - [ ] Usuários ilimitados
-- [ ] Teste grátis sem cartão
+- [ ] Teste grátis com as suas próprias publicações
 - [ ] Sem fidelidade
 
 > O Advogando foi feito em cima desse checklist. Teste 7 dias grátis com suas próprias publicações.

@@ -142,7 +142,7 @@ export function UltimoRecibo() {
   if (!p) return null;
   return (
     <div role="status" className="card flex flex-wrap items-center gap-3 border-brand/30 bg-brand-50 p-3 text-sm">
-      <span className="min-w-0 flex-1">{p.kind === "receita" ? "Recebimento" : "Pagamento"} de <strong className="mono">{p.valor}</strong> registrado: {p.description}.</span>
+      <span className="min-w-0 flex-1">{p.kind === "receita" ? "Recebimento" : "Pagamento"} de <strong className="text-data">{p.valor}</strong> registrado: {p.description}.</span>
       {p.kind === "receita" && <Link href={`/app/financeiro/recibo/${p.paymentId}`} target="_blank" className="btn-link">Abrir recibo</Link>}
       <button type="button" className="text-muted hover:text-ink" aria-label="Fechar aviso" onClick={() => setP(null)}><X size={16} aria-hidden /></button>
     </div>
@@ -179,7 +179,7 @@ function PaymentBody({ e, hoje, close }: { e: EntryRowData; hoje: string; close:
   }
   return (
         <div>
-          <p className="mb-3 text-sm text-ink-2">{e.description}<span className="block text-xs text-muted">Saldo em aberto: <strong className="mono">{brl(e.open_cents)}</strong>{e.paid_cents > 0 && ` · já pago ${brl(e.paid_cents)}`}</span></p>
+          <p className="mb-3 text-sm text-ink-2">{e.description}<span className="block text-caption text-muted">Saldo em aberto: <strong className="text-data">{brl(e.open_cents)}</strong>{e.paid_cents > 0 && ` · já pago ${brl(e.paid_cents)}`}</span></p>
           <FinForm action={registerPaymentAction.bind(null, e.id)} className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0" submitLabel="Registrar" okText="Pagamento registrado."
             reset={false} onOk={(r, fd) => {
               const pid = (r as { paymentId?: string }).paymentId ?? null;
@@ -243,7 +243,7 @@ function EntryDetail({ e, hoje, close, fin }: { e: EntryRowData; hoje: string; c
       ) : (
         <div className="text-sm text-ink-2">
           <p className="font-semibold text-ink">{e.description}</p>
-          <p className="mono">{brl(e.amount_cents)}{e.due_date ? ` · vence ${e.due_date.split("-").reverse().join("/")}` : ""}</p>
+          <p className="text-data">{brl(e.amount_cents)}{e.due_date ? ` · vence ${e.due_date.split("-").reverse().join("/")}` : ""}</p>
           <p className="mt-1">
             {e.fromLevantamento ? "Honorário gerado por um levantamento. Para mudar, exclua e refaça o levantamento."
               : e.status === "cancelado" ? "Título cancelado. Reabra para editar." : "Sua função não permite editar lançamentos."}
@@ -257,14 +257,14 @@ function EntryDetail({ e, hoje, close, fin }: { e: EntryRowData; hoje: string; c
           <ul className="divide-y divide-line text-sm">
             {e.payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
-                <span className="mono">{brl(p.amount_cents)}</span>
+                <span className="text-data">{brl(p.amount_cents)}</span>
                 <span className="text-muted">{p.paid_on.split("-").reverse().join("/")} · {METODO[p.method] ?? p.method}</span>
                 <span className="ml-auto flex items-center gap-2">
                   {e.kind === "receita" && <Link href={`/app/financeiro/recibo/${p.id}`} target="_blank" className="btn-link text-xs">Recibo{p.receipt_no ? ` nº ${p.receipt_no}` : ""}</Link>}
                   {!p.levantamento && fin.baixar && (
                     <ActionButton action={undoPaymentAction.bind(null, p.id)} className="btn-ghost px-2 py-1 text-xs"
                       confirm={`Desfazer o pagamento de ${brl(p.amount_cents)}? O título volta a ficar em aberto.`}>
-                      <RotateCcw size={12} aria-hidden className="mr-1 inline" />Desfazer
+                      <RotateCcw size={12} aria-hidden className="shrink-0" />Desfazer
                     </ActionButton>
                   )}
                 </span>
@@ -278,17 +278,17 @@ function EntryDetail({ e, hoje, close, fin }: { e: EntryRowData; hoje: string; c
       {!e.fromLevantamento && (fin.lancar || fin.excluir) && (
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
           {!fin.lancar ? null : e.status === "cancelado" ? (
-            <ActionButton action={reopenEntryAction.bind(null, e.id)} className="btn-ghost text-sm"><RotateCcw size={14} aria-hidden className="mr-1 inline" />Reabrir título</ActionButton>
+            <ActionButton action={reopenEntryAction.bind(null, e.id)} className="btn-ghost text-sm"><RotateCcw size={14} aria-hidden className="shrink-0" />Reabrir título</ActionButton>
           ) : e.status !== "pago" && (
             <ActionButton action={cancelEntryAction.bind(null, e.id, undefined)} className="btn-ghost text-sm"
               confirm={e.paid_cents > 0 ? `Cancelar o saldo de ${brl(e.open_cents)}? O que já foi pago continua registrado.` : "Cancelar este título? Ele fica no histórico como cancelado."}>
-              <Ban size={14} aria-hidden className="mr-1 inline" />Cancelar título
+              <Ban size={14} aria-hidden className="shrink-0" />Cancelar título
             </ActionButton>
           )}
           {fin.excluir && e.payments.length === 0 && (
             <ActionButton action={async () => { const r = await deleteEntryAction(e.id); if (r.ok) close(); return r; }} className="btn-ghost text-sm text-danger"
               confirm="Excluir este lançamento de vez? Não dá para desfazer.">
-              <Trash2 size={14} aria-hidden className="mr-1 inline" />Excluir
+              <Trash2 size={14} aria-hidden className="shrink-0" />Excluir
             </ActionButton>
           )}
         </div>

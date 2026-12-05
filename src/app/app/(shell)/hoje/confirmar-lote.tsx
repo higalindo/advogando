@@ -34,7 +34,7 @@ export function SelecionarPrazo({ id, titulo }: { id: string; titulo: string }) 
   // Mesmo limite da LoteBarra: com menos de 2 itens não há barra, então a caixa não teria efeito.
   if (!c || c.itens.size < 2 || !c.itens.has(id)) return null;
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs text-ink-2">
+    <label className="inline-flex items-center gap-1.5 text-small text-ink-2">
       <input type="checkbox" checked={c.sel.has(id)} onChange={(e) => c.toggle(id, e.target.checked)} aria-label={`Selecionar "${titulo}" para confirmar em lote`} />
       Selecionar
     </label>
@@ -77,7 +77,7 @@ export function LoteBarra() {
   });
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-line bg-sheet px-3 py-2 text-sm">
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-sheet px-4 py-2.5 text-small">
       <label className="inline-flex items-center gap-1.5">
         <input type="checkbox" checked={todos} onChange={(e) => c.setTodos(e.target.checked)} />
         Selecionar todos
@@ -93,16 +93,16 @@ export function LoteBarra() {
         {open && (
           <div className="p-5">
             <div className="mb-3 flex items-start gap-3">
-              <h2 id={titleId} className="text-lg font-semibold">Confirmar {selecionados.length === 1 ? "1 prazo" : `${selecionados.length} prazos`}</h2>
+              <h2 id={titleId} className="text-heading text-ink">Confirmar {selecionados.length === 1 ? "1 prazo" : `${selecionados.length} prazos`}</h2>
               <button type="button" className="ml-auto text-muted hover:text-ink" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
             </div>
-            <p className="text-sm text-ink-2">Marque &quot;Conferi&quot; em cada um depois de checar a data e a contagem. Confirmados, vão para a Agenda e o Board.</p>
-            <ul className="mt-3 max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-xl border border-line">
+            <p className="mt-1 text-body text-ink-2">Marque &quot;Conferi&quot; em cada um depois de checar a data e a contagem. Confirmados, vão para a Agenda e o Board.</p>
+            <ul className="mt-3 max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-lg border border-line">
               {selecionados.map((i) => (
-                <li key={i.id} className="flex items-start gap-3 p-3 text-sm">
+                <li key={i.id} className="flex items-start gap-3 p-3 text-small">
                   <div className="min-w-0 flex-1">
                     <p className="font-semibold">{i.titulo}</p>
-                    <p className="mono text-xs text-muted">{i.numero ?? "sem número"} · vence {i.fim}{i.semProcesso ? " · o processo será cadastrado" : ""}</p>
+                    <p className="mt-0.5 text-data text-muted">{i.numero ?? "sem número"} · vence {i.fim}{i.semProcesso ? " · o processo será cadastrado" : ""}</p>
                   </div>
                   <label className="inline-flex shrink-0 items-center gap-1.5">
                     <input type="checkbox" checked={conferi.has(i.id)} aria-label={`Conferi "${i.titulo}"`}
@@ -127,7 +127,7 @@ export function LoteBarra() {
                 {pending ? "Confirmando…" : `Confirmar ${selecionados.length === 1 ? "o prazo" : `os ${selecionados.length}`}`}
               </button>
               <button type="button" className="btn-link" onClick={fechar}>Cancelar</button>
-              {!tudoConferido && selecionados.length > 0 && <span className="text-xs text-muted">Falta marcar {selecionados.length - selecionados.filter((i) => conferi.has(i.id)).length} &quot;Conferi&quot;.</span>}
+              {!tudoConferido && selecionados.length > 0 && <span className="text-caption text-muted">Falta marcar {selecionados.length - selecionados.filter((i) => conferi.has(i.id)).length} &quot;Conferi&quot;.</span>}
             </div>
           </div>
         )}

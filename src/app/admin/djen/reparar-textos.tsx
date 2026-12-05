@@ -54,8 +54,8 @@ export function RepararTextos({ pendentes }: { pendentes: number }) {
     <div className="card p-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
-          <p className="font-semibold">Textos antigos</p>
-          <p className="text-sm text-muted">
+          <p className="text-ui font-semibold text-ink">Textos antigos</p>
+          <p className="mt-0.5 text-small text-muted">
             {pendentes === 0 && total.restantes === 0
               ? "Nenhum texto antigo para reparar."
               : `${total.restantes} publicação(ões) gravada(s) antes da limpeza nova (acentos como "&Atilde;", CSS no início).`}
@@ -63,18 +63,18 @@ export function RepararTextos({ pendentes }: { pendentes: number }) {
         </div>
         {rodando ? (
           <button type="button" className="btn-ghost" onClick={() => { parar.current = true; }}>
-            <Square size={15} aria-hidden />Parar após este lote
+            <Square className="size-4" aria-hidden />Parar após este lote
           </button>
         ) : (
           <button type="button" className="btn-primary" disabled={pendentes === 0} onClick={iniciar}>
-            <Wrench size={15} aria-hidden />Reparar textos antigos
+            <Wrench className="size-4" aria-hidden />Reparar textos antigos
           </button>
         )}
       </div>
-      <div role="status" aria-live="polite" className="mt-2 text-sm">
-        {msg && <p className={msg.tom === "erro" ? "text-danger" : msg.tom === "ok" ? "text-brand" : "text-ink-2"}>{msg.texto}</p>}
+      <div role="status" aria-live="polite" className="mt-2 text-small">
+        {msg && <p className={msg.tom === "erro" ? "text-danger" : msg.tom === "ok" ? "text-brand-700" : "text-ink-2"}>{msg.texto}</p>}
         {total.verificadas > 0 && (
-          <p className="text-xs text-muted">
+          <p className="mt-1 text-caption tabular text-muted">
             Verificadas: {total.verificadas} · pelo original do DJEN: {total.pelo_original} · reparadas no texto gravado: {total.reparadas}
           </p>
         )}

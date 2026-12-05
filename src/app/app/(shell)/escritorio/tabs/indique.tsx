@@ -44,11 +44,11 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
     return (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="card h-fit p-5">
-          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
+          <h2 className="flex items-center gap-2 text-heading text-ink"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
           <p className="mt-1 text-sm text-ink-2">Quem assinar pelo seu link ganha 1 mês de crédito, e o seu escritório também. Antes de ver o link, leia e aceite as regras.</p>
           <div className="mt-4"><AceiteRegras podeAceitar={podeAceitar} /></div>
         </div>
-        <div className="card h-fit p-5 text-sm"><h3 className="font-bold">Regras</h3><Regras /></div>
+        <div className="card h-fit p-5 text-sm"><h3 className="font-display text-[1.0625rem] text-ink">Regras</h3><Regras /></div>
       </div>
     );
   }
@@ -82,7 +82,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
         <div className="card p-5">
-          <h2 className="flex items-center gap-2 font-bold"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
+          <h2 className="flex items-center gap-2 text-heading text-ink"><Gift size={18} className="text-brand" aria-hidden /> Indique um colega</h2>
           <p className="mt-1 text-sm text-ink-2">Quem assinar pelo seu link ganha 1 mês de crédito. Você também ganha 1 mês. O crédito entra depois do primeiro pagamento de quem foi indicado e é usado sozinho nas próximas renovações.</p>
           <div className="mt-4"><ReferralLink link={link} /></div>
         </div>
@@ -90,18 +90,18 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
         <div className="card grid gap-3 p-4 text-sm sm:grid-cols-3">
           <div>
             <p className="eyebrow">Meses de crédito</p>
-            <p className="mt-1 text-lg font-bold">{credito}</p>
-            <p className="text-xs text-muted">{credito ? "Usados sozinhos, 1 por renovação da assinatura." : "Nenhum mês a usar ainda."}</p>
+            <p className="mt-1 text-xl font-semibold tabular text-ink">{credito}</p>
+            <p className="text-small text-muted">{credito ? "Usados sozinhos, 1 por renovação da assinatura." : "Nenhum mês a usar ainda."}</p>
           </div>
           <div>
             <p className="eyebrow">Indicações premiadas</p>
-            <p className="mt-1 text-lg font-bold">{liberadas}</p>
-            <p className="text-xs text-muted">Até {REFERRAL_MAX_POR_ANO} por ano.</p>
+            <p className="mt-1 text-xl font-semibold tabular text-ink">{liberadas}</p>
+            <p className="text-small text-muted">Até {REFERRAL_MAX_POR_ANO} por ano.</p>
           </div>
           <div>
             <p className="eyebrow">Aguardando pagamento</p>
-            <p className="mt-1 text-lg font-bold">{aguardando}</p>
-            <p className="text-xs text-muted">Cadastros pelo seu link que ainda não pagaram.</p>
+            <p className="mt-1 text-xl font-semibold tabular text-ink">{aguardando}</p>
+            <p className="text-small text-muted">Cadastros pelo seu link que ainda não pagaram.</p>
           </div>
         </div>
 
@@ -110,7 +110,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
         )}
 
         <section aria-labelledby="h-ind" className="card p-5 text-sm">
-          <h3 id="h-ind" className="font-bold">Suas indicações</h3>
+          <h3 id="h-ind" className="font-display text-[1.0625rem] text-ink">Suas indicações</h3>
           {minhas.length ? (
             <ul className="mt-2 divide-y divide-line">
               {minhas.map((r) => (
@@ -129,7 +129,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
 
         {usos && (
           <section aria-labelledby="h-usos" className="card p-5 text-sm">
-            <h3 id="h-usos" className="font-bold">Crédito usado</h3>
+            <h3 id="h-usos" className="font-display text-[1.0625rem] text-ink">Crédito usado</h3>
             {usos.length ? (
               <ul className="mt-2 divide-y divide-line">
                 {usos.map((u) => (
@@ -151,9 +151,9 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
       </div>
 
       <div className="card h-fit p-5 text-sm">
-        <h3 className="font-bold">Regras</h3>
+        <h3 className="font-display text-[1.0625rem] text-ink">Regras</h3>
         <Regras />
-        <p className="mt-3 text-xs text-muted">Aceitas em {quando(aceite.em)}{aceitouNome ? ` por ${aceitouNome.full_name || aceitouNome.email}` : ""}.</p>
+        <p className="mt-3 text-small text-muted">Aceitas em {quando(aceite.em)}{aceitouNome ? ` por ${aceitouNome.full_name || aceitouNome.email}` : ""}.</p>
       </div>
     </div>
   );

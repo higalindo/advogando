@@ -115,20 +115,20 @@ export function Tour() {
   const last = step === STOPS.length - 1;
   return (
     <div role="dialog" aria-modal="false" aria-labelledby={titleId}
-      className="card fixed bottom-4 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 border-brand/40 p-4 shadow-2xl">
+      className="card fixed bottom-4 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 border-brand/40 p-4 shadow-[var(--shadow-pop)]">
       <div className="flex items-start gap-3">
         <Compass size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="eyebrow">Parada {step + 1} de {STOPS.length}</p>
-          <h2 id={titleId} className="mt-1 font-semibold">{st.title}</h2>
-          <p className="mt-1 text-sm text-ink-2" aria-live="polite">{st.text}</p>
+          <h2 id={titleId} className="mt-1 text-heading text-ink">{st.title}</h2>
+          <p className="mt-1.5 text-body text-ink-2" aria-live="polite">{st.text}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {step > 0 && <button type="button" className="btn-ghost px-3 py-1.5 text-xs" onClick={() => go(step - 1)}>Voltar</button>}
-            <button ref={nextRef} type="button" className="btn-primary px-3 py-1.5 text-xs"
+            {step > 0 && <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => go(step - 1)}>Voltar</button>}
+            <button ref={nextRef} type="button" className="btn-primary px-3 py-1.5 text-small"
               onClick={() => (last ? end(true) : go(step + 1))}>
               {last ? "Concluir" : "Próxima"}
             </button>
-            <button type="button" className="btn-link ml-auto text-xs" onClick={() => end(false)}>Encerrar visita</button>
+            <button type="button" className="btn-link ml-auto text-small font-medium text-muted" onClick={() => end(false)}>Encerrar visita</button>
           </div>
         </div>
         <button type="button" className="btn-ghost px-1.5 py-1" aria-label="Encerrar visita" onClick={() => end(false)}><X size={14} /></button>

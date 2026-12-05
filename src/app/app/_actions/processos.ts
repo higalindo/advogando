@@ -4,6 +4,7 @@
  * Todas devolvem { ok:true, ... } | { ok:false, error, field? } e nunca lançam.
  * Toda consulta filtra office_id; ids vindos do navegador passam por belongs().
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
@@ -27,6 +28,7 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 const uuid = z.string().uuid();
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -161,7 +163,7 @@ function partesDosItens(items: DjenItem[]): ParteDjen[] {
  * Não grava nada. Limite: 30 consultas por hora por escritório.
  */
 export async function consultarDjenProcesso(numero: string): Promise<ConsultaDjen | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar", "processo.editar"))) return NEGADO("cadastrar ou editar processos");
   const d = cnjDigits(numero);
   if (!isValidCNJ(d)) return fail("Número CNJ inválido. Confira os 20 dígitos.", "numero");
@@ -215,7 +217,7 @@ export async function consultarDjenProcesso(numero: string): Promise<ConsultaDje
  * Só preenche tribunal, classe e vara que estiverem vazios e inclui as partes que faltam (origem "djen").
  */
 export async function completarDoDjen(processId: string): Promise<{ ok: true; encontrado: boolean; campos: string[]; partes: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
   const { data: proc } = await ctx.supabase.from("processes").select("id, numero, tribunal, classe, orgao, campos_origem")
@@ -292,7 +294,7 @@ const cadastroSchema = z.object({
  * cliente existente/novo/uma das partes, partes do processo e 30 dias de publicações do DJEN.
  */
 export async function cadastrarProcesso(form: FormData): Promise<{ ok: true; id: string; inseridas: number | null; buscou: boolean; clienteCriado: boolean } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar"))) return NEGADO("cadastrar processos");
   const raw: Record<string, string> = {};
   for (const [k, v] of form.entries()) if (typeof v === "string") raw[k] = v;
@@ -490,7 +492,7 @@ const updSchema = z.object({
 
 /** Atualiza os dados do processo. Campos omitidos ficam como estão; string vazia limpa o campo. */
 export async function updateProcess(id: string, input: DadosProcesso): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!(await belongs(ctx, "processes", id))) return fail("Processo não encontrado.");
   const limpo: Record<string, unknown> = {};
@@ -555,7 +557,7 @@ export async function updateProcess(id: string, input: DadosProcesso): Promise<R
  * ===================================================================== */
 
 export async function addParteAction(processId: string, input: { nome: string; polo: string; documento?: string | null }): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
   const p = z.object({
@@ -580,7 +582,7 @@ export async function addParteAction(processId: string, input: { nome: string; p
 }
 
 export async function removeParteAction(partyId: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!uuid.safeParse(partyId).success) return fail("Parte não encontrada.");
   const { data: pt } = await ctx.supabase.from("process_parties").select("id, process_id").eq("id", partyId).eq("office_id", ctx.office.id).maybeSingle();
@@ -597,7 +599,7 @@ export async function removeParteAction(partyId: string): Promise<R> {
  * O processo passa a ter esse cliente e o polo da parte.
  */
 export async function definirClienteDaParte(partyId: string, clientId?: string | null): Promise<{ ok: true; clientId: string; criado: boolean } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!clientId && !(await pode(ctx, "cliente.editar"))) return NEGADO("cadastrar clientes");
   if (!uuid.safeParse(partyId).success) return fail("Parte não encontrada.");
@@ -637,7 +639,7 @@ export async function definirClienteDaParte(partyId: string, clientId?: string |
 
 /** Traz 30 dias de publicações do processo no DJEN e liga ao processo. */
 export async function buscarPublicacoesProcesso(processId: string): Promise<{ ok: true; inseridas: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar", "processo.editar"))) return NEGADO("buscar publicações de processos");
   if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
   const { data: proc } = await ctx.supabase.from("processes").select("id, numero").eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
@@ -689,7 +691,7 @@ export async function cadastrarLote(input: {
 }): Promise<
   { ok: true; criados: { id: string; numero: string }[]; jaExistiam: number; invalidos: number } | Fail
 > {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar"))) return NEGADO("cadastrar processos");
   const areaOpc = z.enum(AREA_KEYS).nullable().optional().or(z.literal(""));
   const p = z.object({
@@ -841,7 +843,7 @@ Responda SOMENTE com JSON válido. Regras:
  * Nada é gravado aqui. Limite: 30 leituras por hora por escritório.
  */
 export async function completarComIA(input: { processId?: string; numero?: string }): Promise<{ ok: true; sugestoes: SugestaoIA[]; lidas: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (iaDesligada(ctx)) return fail("A IA está desligada nas preferências do escritório.");
   if (!(await pode(ctx, "processo.criar", "processo.editar"))) return NEGADO("cadastrar ou editar processos");
   // As sugestões citam trechos das publicações: sem pub.ver, não lê.
@@ -985,7 +987,7 @@ Devolva o JSON:
 
 /** Grava as sugestões escolhidas (origem "ia"). Valores são validados de novo aqui. */
 export async function aplicarSugestoesIA(processId: string, escolhidas: { campo: CampoIA; valor: string; polo?: Polo }[]): Promise<{ ok: true; aplicadas: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
   if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
   const p = z.array(z.object({

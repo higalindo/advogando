@@ -1,77 +1,150 @@
 import Link from "next/link";
-import { PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, type PlanCode } from "@/lib/plans";
+import {
+  PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, allowsExtraOabs, normalizePlan,
+  cancellationOutcome, cancellationMessage, canceledState, canceledStateText, reactivationStart, trialDates, brDay, ddmm,
+} from "@/lib/plans";
 import { dmy } from "@/components/app/bits";
-import { ActionButton } from "@/components/app/action";
-import { cancelSubscriptionAction } from "../../../actions";
 import { Checkout, PixBox } from "../client";
+import { CancelarAssinatura, ReativarAssinatura } from "../plano-client";
 import { NEGADO, type EscCtx } from "./types";
 
 const STATUS_PG: Record<string, string> = { paid: "pago", pending: "aguardando", failed: "recusado", canceled: "cancelado", refunded: "estornado", chargedback: "contestado", processing: "processando" };
 
-type SubView = { plan: string; extra_oabs: number; amount_cents: number; payment_method: string | null; status: string; current_period_end: string | null };
+type SubView = {
+  plan: string; extra_oabs: number; amount_cents: number; payment_method: string | null; status: string;
+  current_period_end: string | null; trial_ends_at: string | null; canceled_at: string | null;
+  card_brand: string | null; card_last4: string | null;
+};
+
+const cartao = (s: SubView | null | undefined) =>
+  s?.card_last4 ? `cartão ${s.card_brand ? `${s.card_brand[0].toUpperCase()}${s.card_brand.slice(1).toLowerCase()} ` : ""}final ${s.card_last4}` : "cartão";
 
 export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boolean }) {
   const { supabase, office, role, perms } = ctx;
   if (!perms.has("plano.ver")) return <p className="text-sm text-muted">{NEGADO}</p>;
   const [{ data: subsData }, { data: pays }, { count: ativas }] = await Promise.all([
-    supabase.from("subscriptions").select("plan, extra_oabs, amount_cents, payment_method, status, current_period_end").eq("office_id", office.id).order("created_at", { ascending: false }).limit(10),
+    supabase.from("subscriptions")
+      .select("plan, extra_oabs, amount_cents, payment_method, status, current_period_end, trial_ends_at, canceled_at, card_brand, card_last4")
+      .eq("office_id", office.id).order("created_at", { ascending: false }).limit(10),
     supabase.from("payments").select("id, amount_cents, method, status, paid_at, created_at, pix_qr_code, pix_qr_code_url, pix_expires_at").eq("office_id", office.id).order("created_at", { ascending: false }).limit(12),
     supabase.from("oabs").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("active", true),
   ]);
   const subs = (subsData ?? []) as SubView[];
   const live = subs.filter((s) => (LIVE_SUB_STATUSES as readonly string[]).includes(s.status));
+  const now = Date.now();
   // Assinatura que vale hoje: a paga/ativa; senão a em atraso; senão a última cancelada (acesso até o fim do período).
   const sub = live.find((s) => s.status === "active" || s.status === "paid") ?? live.find((s) => s.status === "past_due") ?? subs.find((s) => s.status === "canceled") ?? null;
+  const subTeste = live.find((s) => s.status === "trialing") ?? null;
   const cardPending = live.some((s) => s.status === "pending" && s.payment_method === "credit_card");
   const pendingPix = (pays ?? []).find((p) => p.method === "pix" && p.status !== "paid" && p.status !== "canceled" && p.pix_qr_code && p.pix_expires_at && new Date(p.pix_expires_at) > new Date());
   const limite = planOabLimit(office.plan, office.extra_oabs);
   const noLimite = office.status === "active" && (ativas ?? 0) >= limite;
-  const msLeft = office.trial_ends_at ? new Date(office.trial_ends_at).getTime() - Date.now() : 0;
-  const diasTeste = Math.max(0, Math.ceil(msLeft / 86_400_000));
-  const canceladaComAcesso = office.status === "active" && !live.some((s) => s.status === "active" || s.status === "paid" || s.status === "past_due") && sub?.status === "canceled";
-  const situacao = office.status === "trialing"
-    ? msLeft > 0 ? `Teste grátis: ${diasTeste === 1 ? "falta 1 dia" : `faltam ${diasTeste} dias`} (até ${dmy(office.trial_ends_at)})` : "Teste encerrado"
-    : canceladaComAcesso ? `Assinatura cancelada${sub?.current_period_end ? `: acesso até ${dmy(sub.current_period_end)}` : ""}`
+
+  // Teste grátis: reservado (sem cartão, ainda não começou), em andamento (com ou sem cartão) ou encerrado.
+  const fimTeste = office.trial_ends_at ? Date.parse(office.trial_ends_at) : NaN;
+  const testeReservado = office.status === "trialing" && !Number.isFinite(fimTeste);
+  const emTeste = office.status === "trialing" && Number.isFinite(fimTeste) && fimTeste > now;
+  const podeComecarTeste = testeReservado || (emTeste && !subTeste && !live.length);
+  const datas = emTeste ? trialDates(office.trial_ends_at!) : null;
+
+  const input = { officeStatus: office.status, trialEndsAt: office.trial_ends_at, subs };
+  const outcome = cancellationOutcome(input, now);
+  const cancelada = canceledState(input, now);
+  const reativa = cancelada ? reactivationStart(input, now) : null;
+
+  const situacao = testeReservado ? "Teste grátis reservado: cadastre o cartão para começar"
+    : cancelada ? canceledStateText(cancelada)
+    : emTeste ? `Teste grátis até ${ddmm(datas!.lastDay)}`
+    : office.status === "trialing" ? "Teste encerrado"
     : office.status === "active" ? `Plano ${PLANS[office.plan].name} ativo`
     : office.status === "past_due" ? "Pagamento pendente"
     : office.status === "canceled" ? "Assinatura cancelada" : subs.length ? "Acesso encerrado: pagamento não confirmado" : "Teste encerrado";
-  const periodo = !sub?.current_period_end ? ""
+  const periodo = !sub?.current_period_end || cancelada ? ""
     : sub.status === "active" || sub.status === "paid" ? ` · renova em ${dmy(sub.current_period_end)}`
     : sub.status === "past_due" ? ` · venceu em ${dmy(sub.current_period_end)}`
     : "";
-  // E2E-14: o botão só aparece quando existe assinatura que ainda pode cobrar.
-  const podeCancelar = role === "owner" && (office.status === "active" || office.status === "past_due") && live.length > 0;
+  // Cancelar: só sócios com "plano.gerenciar", e só quando existe assinatura que ainda pode cobrar.
   const gerencia = perms.has("plano.gerenciar");
-  const checkout = <Checkout publicKey={process.env.NEXT_PUBLIC_PAGARME_PUBLIC_KEY ?? ""} currentPlan={office.plan as PlanCode} />;
+  const socio = role === "owner" || role === "admin";
+  const podeCancelar = socio && gerencia && outcome.kind !== "none";
+  const publicKey = process.env.NEXT_PUBLIC_PAGARME_PUBLIC_KEY ?? "";
+  const preauth = (process.env.PAGARME_CARD_PREAUTH ?? "1").trim() !== "0";
+  const checkout = <Checkout publicKey={publicKey} currentPlan={office.plan} />;
+  const checkoutTeste = <Checkout publicKey={publicKey} currentPlan={office.plan} trial={{ endsAt: testeReservado ? null : office.trial_ends_at, preauth }} />;
+  const planoTeste = subTeste ? normalizePlan(subTeste.plan) : office.plan;
+
   return (
     <div className="space-y-6">
       {semTeste && <p className="card border-warn bg-warn-50 p-4 text-sm">Este e-mail ou OAB já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
       <div className="card flex flex-wrap items-center gap-4 p-5">
         <div className="flex-1">
           <p className="eyebrow">Situação</p>
-          <p className="mt-1 text-lg font-bold">{situacao}</p>
-          <p className="text-sm text-muted">
-            {(ativas ?? 0)} de {limite} OAB(s) em uso · {brl(planTotalCents(office.plan, office.extra_oabs))}/mês
-            {sub?.payment_method && sub.status !== "canceled" ? ` · ${sub.payment_method === "pix" ? "Pix" : "cartão"}` : ""}
-            {periodo}
-          </p>
-          {office.status === "past_due" && <p className="mt-1 text-sm text-danger">Regularize o pagamento em poucos dias para não perder o acesso.</p>}
+          <p className="mt-1 text-title text-ink">{situacao}</p>
+          {emTeste && subTeste && datas ? (
+            <p className="text-small text-muted">
+              Plano {PLANS[planoTeste].name} · primeira cobrança de <span className="text-data">{brl(subTeste.amount_cents)}</span> em <span className="text-data">{ddmm(datas.chargeDay)}</span> no {cartao(subTeste)}.
+              Cancele antes disso e nada é cobrado.
+            </p>
+          ) : (
+            <p className="text-small text-muted">
+              {(ativas ?? 0)} de {limite} OAB(s) em uso · {brl(planTotalCents(office.plan, office.extra_oabs))}/mês
+              {sub?.payment_method && sub.status !== "canceled" ? ` · ${sub.payment_method === "pix" ? "Pix" : cartao(sub)}` : ""}
+              {periodo}
+            </p>
+          )}
+          {office.status === "past_due" && <p className="mt-1 text-small text-danger">Regularize o pagamento em poucos dias para não perder o acesso.</p>}
         </div>
-        {podeCancelar && (
-          <ActionButton action={cancelSubscriptionAction}
-            confirm={office.status === "past_due" ? "Cancelar a assinatura? Como o pagamento está pendente, o escritório passa para modo leitura agora." : "Cancelar a assinatura? O acesso continua até o fim do período pago."}
-            className="btn-ghost text-danger">Cancelar assinatura</ActionButton>
+        {cancelada && reativa && reativa.kind !== "now" && socio && gerencia && (
+          <ReativarAssinatura detalhe={reativa.kind === "trial"
+            ? `Sem cobrança agora. A primeira será em ${ddmm(trialDates(reativa.startAt).chargeDay)}.`
+            : `Sem cobrança em dobro. A próxima será em ${ddmm(brDay(reativa.startAt))}, fim do período já pago.`} />
         )}
       </div>
+
+      {podeCancelar && (
+        <div id="cancelar" className="scroll-mt-24">
+          <CancelarAssinatura consequencia={cancellationMessage(outcome)} />
+        </div>
+      )}
+      {!podeCancelar && outcome.kind !== "none" && !(socio && gerencia) && (
+        <p id="cancelar" className="scroll-mt-24 text-small text-muted">Só sócios que gerenciam o plano podem cancelar a assinatura.</p>
+      )}
+
       {cardPending && <p className="card p-4 text-sm" role="status">Pagamento no cartão em processamento. A confirmação costuma chegar em alguns minutos.</p>}
       {pendingPix && (
         <div className="card p-5">
-          <h2 className="font-bold">Pix aguardando pagamento: {brl(pendingPix.amount_cents)}</h2>
+          <h2 className="text-heading text-ink">Pix aguardando pagamento: {brl(pendingPix.amount_cents)}</h2>
           <PixBox qrCode={pendingPix.pix_qr_code!} qrCodeUrl={pendingPix.pix_qr_code_url} />
         </div>
       )}
+
+      {/* Teste grátis com cartão: começar (reservado ou teste antigo sem cartão) ou trocar cartão/plano durante o teste. */}
+      {podeComecarTeste && (
+        <div id="trocar-plano" className="scroll-mt-24 space-y-3">
+          <div>
+            <h2 className="text-heading text-ink">{testeReservado ? "Comece seus 7 dias grátis" : "Cadastre o cartão para continuar depois do teste"}</h2>
+            <p className="mt-1 text-body text-ink-2">{testeReservado
+              ? "Cadastre o cartão para começar os 7 dias grátis; a primeira cobrança é só no 8º dia. Até lá o escritório fica em modo leitura, e você cancela em 1 clique antes da cobrança."
+              : "Nada é cobrado agora; a primeira cobrança é só no dia seguinte ao fim do teste, e você cancela em 1 clique antes disso."}</p>
+          </div>
+          {gerencia ? checkoutTeste : <p className="text-sm text-muted">Só quem gerencia o plano pode cadastrar o cartão. Avise um sócio.</p>}
+        </div>
+      )}
+      {emTeste && subTeste && gerencia && (
+        <details id="trocar-plano" className="card scroll-mt-24 p-5">
+          <summary className="cursor-pointer text-heading text-ink">Trocar cartão ou plano</summary>
+          <p className="mt-2 text-small text-muted">O teste continua até {ddmm(datas!.lastDay)}. A primeira cobrança passa a ser no novo cartão e no novo plano.</p>
+          <div className="mt-4">{checkoutTeste}</div>
+        </details>
+      )}
+
       {/* E2E-16: "Troque de plano" (Captura/Equipe) aponta para #trocar-plano; a âncora existe em todas as situações. */}
-      {office.status !== "active" && (
+      {office.status !== "active" && office.status !== "trialing" && (
+        <div id="trocar-plano" className="scroll-mt-24">
+          {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um sócio.</p>}
+        </div>
+      )}
+      {office.status === "trialing" && !emTeste && !testeReservado && (
         <div id="trocar-plano" className="scroll-mt-24">
           {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um sócio.</p>}
         </div>
@@ -83,32 +156,32 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
         <p id={!gerencia ? "trocar-plano" : undefined} className="card scroll-mt-24 p-4 text-sm">
           Todas as OABs do plano estão em uso.{" "}
           {gerencia
-            ? <>Para incluir mais, <a className="underline" href="#trocar-plano">{office.plan === "sede" ? "inclua OABs adicionais" : "troque de plano"}</a>.</>
+            ? <>Para incluir mais, <a className="underline" href="#trocar-plano">{allowsExtraOabs(office.plan) ? "inclua OABs adicionais" : "troque de plano"}</a>.</>
             : "Para incluir mais, peça a um sócio para trocar de plano."}
         </p>
       )}
       {/* E2E-16: troca de plano pelo próprio escritório ativo. */}
       {office.status === "active" && gerencia && (
         <details id="trocar-plano" className="card scroll-mt-24 p-5" open={noLimite}>
-          <summary className="cursor-pointer font-bold">Trocar de plano</summary>
+          <summary className="cursor-pointer text-heading text-ink">{cancelada ? "Assinar de novo, com outro plano ou forma de pagamento" : "Trocar de plano"}</summary>
           <p className="mt-2 text-sm text-muted">O novo plano começa quando o pagamento for confirmado. Nessa hora a assinatura atual é cancelada e os dias restantes dela não são devolvidos.</p>
           <div className="mt-4">{checkout}</div>
         </details>
       )}
       {pays?.length ? (
         <section aria-labelledby="h-pag">
-          <h2 id="h-pag" className="mb-2 font-bold">Pagamentos</h2>
+          <h2 id="h-pag" className="mb-2 text-heading text-ink">Pagamentos</h2>
           <ul className="card divide-y divide-line text-sm">
             {pays.map((p) => (
-              <li key={p.id} className="flex justify-between p-3">
-                <span>{dmy(p.paid_at ?? p.created_at)} · {p.method === "pix" ? "Pix" : "Cartão"}</span>
-                <span>{brl(p.amount_cents)} · <span className={p.status === "paid" ? "text-brand" : "text-muted"}>{STATUS_PG[p.status] ?? p.status}</span></span>
+              <li key={p.id} className="flex justify-between gap-3 px-4 py-3">
+                <span><span className="text-data">{dmy(p.paid_at ?? p.created_at)}</span> · {p.method === "pix" ? "Pix" : "Cartão"}</span>
+                <span><span className="text-data text-ink">{brl(p.amount_cents)}</span> · <span className={p.status === "paid" ? "text-brand" : "text-muted"}>{STATUS_PG[p.status] ?? p.status}</span></span>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
-      <p className="text-xs text-muted">Pagamentos processados pelo Pagar.me. Não guardamos o número do cartão. <Link className="underline" href="/termos">Termos</Link></p>
+      <p className="text-small text-muted">Pagamentos processados pelo Pagar.me. Não guardamos o número do cartão. Pediu o cancelamento até 7 dias depois da primeira cobrança? Fale com o suporte para o reembolso. <Link className="underline" href="/termos#assinatura">Termos</Link></p>
     </div>
   );
 }

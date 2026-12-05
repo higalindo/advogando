@@ -45,7 +45,7 @@ export function ClienteCombobox({ clients, value, onChange, name = "client_id", 
 
   return (
     <div className="relative">
-      <label className="text-sm" htmlFor={inputId}>{label}</label>
+      <label className="text-sm font-medium text-ink" htmlFor={inputId}>{label}</label>
       <input type="hidden" name={name} value={value} />
       <div className="relative mt-1">
         <input ref={inputRef} id={inputId} className={`input pr-8${error ? " border-danger" : ""}`} role="combobox" autoComplete="off"
@@ -71,7 +71,7 @@ export function ClienteCombobox({ clients, value, onChange, name = "client_id", 
         )}
       </div>
       {aberto && (
-        <ul id={listId} role="listbox" aria-label="Clientes" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-sheet py-1 text-sm shadow-lg">
+        <ul id={listId} role="listbox" aria-label="Clientes" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-sheet py-1 text-sm shadow-[var(--shadow-pop)]">
           {filtrados.map((c, i) => (
             <li key={c.id} id={optId(i)} role="option" aria-selected={c.id === value}
               className={`cursor-pointer px-3 py-1.5 ${i === ativo ? "bg-sunken" : ""} ${c.id === value ? "font-semibold" : ""}`}
@@ -82,7 +82,7 @@ export function ClienteCombobox({ clients, value, onChange, name = "client_id", 
           {!filtrados.length && <li className="px-3 py-1.5 text-muted">Nenhum cliente com esse nome.</li>}
         </ul>
       )}
-      {error && <span role="alert" className="mt-1 block text-xs text-danger">{error}</span>}
+      {error && <span role="alert" className="mt-1 block text-small text-danger">{error}</span>}
     </div>
   );
 }

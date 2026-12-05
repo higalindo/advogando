@@ -40,15 +40,15 @@ export function PreviewBanner({ name, expiresAt }: { name: string; expiresAt: st
   return (
     <>
       <div role="region" aria-label="Visualização como função"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-info/40 bg-info-50 px-4 py-2.5 text-sm text-ink shadow-lg">
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-info/40 bg-info-50 px-4 py-2.5 text-sm text-ink shadow-[var(--shadow-pop)]">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-1">
           <Eye size={16} className="shrink-0 text-info" aria-hidden />
           <p className="min-w-0 flex-1">
             <strong>Visualizando como {name}</strong>
             <span className="text-ink-2"> · nada é salvo enquanto isso · termina às {ate}</span>
           </p>
-          {erro && <span role="alert" className="text-xs text-danger">{erro}</span>}
-          <button type="button" className="btn-primary px-3 py-1.5 text-xs" onClick={sair} disabled={pending}>
+          {erro && <span role="alert" className="text-small text-danger">{erro}</span>}
+          <button type="button" className="btn-primary px-3 py-1.5 text-small" onClick={sair} disabled={pending}>
             {pending ? "Saindo…" : "Sair da visualização"}
           </button>
         </div>

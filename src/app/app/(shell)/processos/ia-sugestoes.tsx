@@ -18,7 +18,7 @@ const CAMPO_LABEL: Record<CampoIA, string> = {
 export function OrigemTag({ o }: { o?: Origem | string | null }) {
   if (o !== "djen" && o !== "ia") return null;
   return (
-    <span className={`badge px-1.5 py-0 text-[11px] font-normal ${o === "ia" ? "border-info/30 bg-info-50 text-ink" : "border-brand/30 bg-brand-50 text-ink"}`}
+    <span className={`badge px-1.5 py-0 text-caption font-normal ${o === "ia" ? "border-info/30 bg-info-50 text-ink" : "border-brand/30 bg-brand-50 text-ink"}`}
       title={o === "ia" ? "Sugerido pela IA a partir de uma publicação" : "Veio do DJEN"}>
       {ORIGEM_LABEL[o]}
     </span>
@@ -49,8 +49,8 @@ export function SugestoesIA({ sugestoes, onUsar, onIgnorar, vazio }: {
     <section className="rounded-xl border border-info/30 bg-info-50/40 px-3 py-3" aria-label="Sugestões da IA">
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles size={16} aria-hidden className="text-info" />
-        <h3 className="text-sm font-semibold">Sugestões da IA</h3>
-        <span className="text-xs text-muted">Cada uma cita o trecho da publicação. Confira antes de usar.</span>
+        <h3 className="text-sm font-semibold text-ink">Sugestões da IA</h3>
+        <span className="text-small text-muted">Cada uma cita o trecho da publicação. Confira antes de usar.</span>
         {conferidas.length > 1 && (
           <button type="button" className="btn-ghost ml-auto text-sm" disabled={pending} onClick={() => usar(conferidas)}
             title="Usa as sugestões cujo valor está escrito no trecho citado">
@@ -66,12 +66,12 @@ export function SugestoesIA({ sugestoes, onUsar, onIgnorar, vazio }: {
                 <div className="min-w-0 flex-1">
                   <p>
                     <span className="text-muted">{CAMPO_LABEL[s.campo]}:</span> <strong>{s.rotulo}</strong>
-                    <span className={`badge ml-2 px-1.5 py-0 align-middle text-[11px] font-normal ${s.literal ? "border-brand/30 bg-brand-50 text-ink" : "border-warn/40 bg-warn-50 text-ink"}`}
+                    <span className={`badge ml-2 px-1.5 py-0 align-middle text-caption font-normal ${s.literal ? "border-brand/30 bg-brand-50 text-ink" : "border-warn/40 bg-warn-50 text-ink"}`}
                       title={s.literal ? "O valor está escrito no trecho abaixo" : "A IA deduziu a partir do trecho abaixo; confira"}>
                       {s.literal ? "Escrito no trecho" : "Dedução da IA"}
                     </span>
                   </p>
-                  <blockquote className="mt-1 border-l-2 border-line pl-2 text-xs text-ink-2">
+                  <blockquote className="mt-1 border-l-2 border-line pl-3 font-serif text-sm text-ink-2">
                     &ldquo;{s.trecho}&rdquo;
                     <span className="mt-0.5 block text-muted">
                       Origem: {s.data ? `publicação do DJEN de ${s.data.split("-").reverse().join("/")}` : "publicação do DJEN"}

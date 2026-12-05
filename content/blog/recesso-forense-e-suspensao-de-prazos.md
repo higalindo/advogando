@@ -1,10 +1,13 @@
 ---
 title: "Recesso forense e suspensão de prazos: de 20/12 a 20/01"
+seoTitle: "Recesso forense e suspensão de prazos"
 description: "O que é o recesso forense, a diferença para a suspensão de prazos do art. 220 do CPC, como fica no trabalhista e no penal, e exemplos de contagem."
 date: "2026-12-04"
 order: 4
 category: "Prazos"
+tags: ["Feriados", "Dias úteis", "Processo penal", "Justiça do Trabalho"]
 keywords: ["recesso forense", "suspensão de prazos", "art. 220 CPC", "recesso 2026 2027", "prazos em janeiro"]
+related: ["feriado-local-como-comprovar-no-recurso", "prazos-penais-em-dias-corridos-cpp-798", "rotina-de-controle-de-prazos-no-escritorio"]
 summary:
   - "Entre 20/12 e 20/01 os prazos processuais ficam suspensos no cível (CPC, art. 220)."
   - "O recesso propriamente dito (sem expediente) costuma ir de 20/12 a 06/01."

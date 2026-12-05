@@ -127,7 +127,7 @@ export function LoteProcessos({ clients, membros, userId }: {
   return (
     <form className="grid gap-4" noValidate aria-label="Cadastrar vários processos" data-dirty={sujo ? "1" : undefined}
       onSubmit={(e) => e.preventDefault()} onReset={descartar}>
-      <label className="text-sm" htmlFor="lote-texto">Cole a lista de processos
+      <label className="text-sm font-medium text-ink" htmlFor="lote-texto">Cole a lista de processos
         <textarea id="lote-texto" className="input mono mt-1" rows={6} value={texto} onChange={(e) => setTexto(e.target.value)}
           placeholder={"Pode colar de planilha, e-mail ou PDF. Ex.:\n0001234-56.2024.8.26.0100\n5004321-11.2023.4.03.6100"} aria-describedby="lote-ajuda" />
         <span id="lote-ajuda" className="hint block">Pegamos só números CNJ válidos (com dígito verificador certo). Até {MAX} por vez.</span>
@@ -148,14 +148,14 @@ export function LoteProcessos({ clients, membros, userId }: {
           <div className="max-h-80 overflow-auto rounded-xl border border-line">
             <table className="w-full text-sm">
               <caption className="sr-only">Prévia dos processos encontrados no texto</caption>
-              <thead className="sticky top-0 border-b border-line bg-sheet text-left text-xs text-muted">
+              <thead className="sticky top-0 border-b border-line bg-sunken text-left text-overline text-muted">
                 <tr>
                   <th scope="col" className="p-2">
                     <input type="checkbox" aria-label="Marcar todos os novos"
                       checked={itens.filter((i) => !i.existeId).every((i) => i.marcado)}
                       onChange={(e) => setItens((a) => (a ?? []).map((i) => (i.existeId ? i : { ...i, marcado: e.target.checked })))} />
                   </th>
-                  <th scope="col" className="p-2">Número</th><th scope="col" className="p-2">Tribunal</th><th scope="col" className="p-2">Situação</th>
+                  <th scope="col" className="px-2 py-2.5">Número</th><th scope="col" className="px-2 py-2.5">Tribunal</th><th scope="col" className="px-2 py-2.5">Situação</th>
                   {porLinha && <><th scope="col" className="p-2">Cliente</th><th scope="col" className="p-2">Área</th></>}
                 </tr>
               </thead>
@@ -203,18 +203,18 @@ export function LoteProcessos({ clients, membros, userId }: {
           </label>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="text-sm" htmlFor="lote-resp">Responsável
+            <label className="text-sm font-medium text-ink" htmlFor="lote-resp">Responsável
               <select id="lote-resp" className="input mt-1" value={resp} onChange={(e) => setResp(e.target.value)}>
                 {membros.length ? membros.map((m) => <option key={m.id} value={m.id}>{m.id === userId ? `${m.nome} (você)` : m.nome}</option>) : <option value={userId}>Você</option>}
               </select>
             </label>
-            <label className="text-sm" htmlFor="lote-cliente">{porLinha ? "Cliente (linhas em branco)" : "Cliente"}
+            <label className="text-sm font-medium text-ink" htmlFor="lote-cliente">{porLinha ? "Cliente (linhas em branco)" : "Cliente"}
               <select id="lote-cliente" className="input mt-1" value={cliente} onChange={(e) => setCliente(e.target.value)}>
                 <option value="">Sem cliente (escolher depois)</option>
                 {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
               </select>
             </label>
-            <label className="text-sm" htmlFor="lote-area">{porLinha ? "Área (linhas em branco)" : "Área"}
+            <label className="text-sm font-medium text-ink" htmlFor="lote-area">{porLinha ? "Área (linhas em branco)" : "Área"}
               <select id="lote-area" className="input mt-1" value={area} onChange={(e) => setArea(e.target.value)}>
                 <option value="">Não informada</option>
                 {AREAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -248,10 +248,10 @@ export function LoteProcessos({ clients, membros, userId }: {
                   : `Buscando publicações: ${prog.feitos} de ${prog.total} · ${prog.achadas} encontrada${prog.achadas === 1 ? "" : "s"}`}
               </p>
               <progress className="mt-1 h-2 w-full" max={prog.total} value={prog.feitos} aria-label="Progresso da busca no DJEN" />
-              {prog.parado && <p className="mt-1 text-xs text-ink-2">{prog.parado}</p>}
+              {prog.parado && <p className="mt-1 text-small text-ink-2">{prog.parado}</p>}
             </>
           )}
-          <p className="mt-1 text-xs text-ink-2">As partes entram com as publicações. Para completar vara, classe e partes, abra o processo e use &quot;Consultar o DJEN&quot; ou &quot;Completar com IA&quot;.</p>
+          <p className="mt-1 text-small text-ink-2">As partes entram com as publicações. Para completar vara, classe e partes, abra o processo e use &quot;Consultar o DJEN&quot; ou &quot;Completar com IA&quot;.</p>
         </div>
       )}
     </form>

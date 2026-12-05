@@ -33,8 +33,8 @@ export function Modal({ dref, title, children, wide }: { dref: RefObject<HTMLDia
     <dialog ref={dref} aria-labelledby={id} className={`card m-auto max-h-[90dvh] overflow-y-auto p-0 text-ink backdrop:bg-ink/40 ${wide ? "w-[min(94vw,720px)]" : "w-[min(92vw,440px)]"}`}>
       <div className="p-5">
         <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 id={id} className="text-lg font-bold">{title}</h2>
-          <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={() => dref.current?.close()} aria-label="Fechar">Fechar</button>
+          <h2 id={id} className="text-heading text-ink">{title}</h2>
+          <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={() => dref.current?.close()} aria-label="Fechar">Fechar</button>
         </div>
         {children}
       </div>
@@ -92,7 +92,7 @@ export function InviteForm({ funcoes, canInviteAdmin }: { funcoes: FuncaoOpt[]; 
         <label className="label" htmlFor="cv-email">E-mail</label>
         <input id="cv-email" name="email" type="email" required className="input" placeholder="pessoa@escritorio.com.br" autoComplete="off"
           aria-invalid={!!err("email")} aria-describedby={err("email") ? "cv-email-e" : undefined} />
-        {err("email") && <p id="cv-email-e" className="mt-1 text-xs text-danger">{err("email")}</p>}
+        {err("email") && <p id="cv-email-e" className="mt-1 text-small text-danger">{err("email")}</p>}
       </div>
       <div>
         <label className="label" htmlFor="cv-funcao">Função</label>
@@ -125,16 +125,16 @@ export function InviteActions({ id, email }: { id: string; email: string }) {
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex gap-2">
-        <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={pending}
+        <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
           onClick={() => { setErr(null); start(async () => { const r = await resendInvite(id); if (r.ok) { setLink(r.link); router.refresh(); } else setErr(r.error); }); }}>
           Novo link
         </button>
-        <button type="button" className="btn-ghost px-3 py-1.5 text-xs text-danger" disabled={pending}
+        <button type="button" className="btn-ghost px-3 py-1.5 text-small text-danger" disabled={pending}
           onClick={() => { if (!window.confirm(`Cancelar o convite de ${email}? O link deixa de funcionar.`)) return; setErr(null); start(async () => { const r = await revokeInvite(id); if (r.ok) router.refresh(); else setErr(r.error); }); }}>
           Cancelar
         </button>
       </div>
-      {err && <span role="alert" className="text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="text-small text-danger">{err}</span>}
       {link && <div className="w-full max-w-sm"><CopyLink link={link} intro="Novo link gerado (o anterior não vale mais)." /></div>}
     </div>
   );
@@ -178,14 +178,14 @@ export function MemberMenu({ m, funcoes, people, canManage, actorIsAdmin }: {
     <>
       <details ref={menuRef} className="relative">
         <summary className="btn-ghost list-none px-2.5 py-1.5" aria-label={`Ações para ${m.name}`}><MoreHorizontal size={16} aria-hidden /></summary>
-        <div className="card absolute right-0 z-30 mt-1 w-60 p-1 shadow-lg">
+        <div className="card absolute right-0 z-30 mt-1 w-60 p-1 shadow-[var(--shadow-pop)]">
           <ul role="menu" aria-label={`Ações para ${m.name}`}>
             {item("Mudar função", () => open(fnRef), bloqueado)}
             {item("Ajustar acessos", () => open(accRef), bloqueado)}
             {item(m.isSelf ? "Editar minha OAB" : "Editar OAB", () => open(oabRef), !podeOab)}
             {item("Revogar acesso", () => open(revRef), bloqueado, true)}
           </ul>
-          {motivo && <p className="border-t border-line px-3 py-2 text-xs text-muted">{motivo}</p>}
+          {motivo && <p className="border-t border-line px-3 py-2 text-small text-muted">{motivo}</p>}
         </div>
       </details>
       {!bloqueado && <FunctionDialog dref={fnRef} m={m} funcoes={funcoes} actorIsAdmin={actorIsAdmin} />}
@@ -215,12 +215,12 @@ function FunctionDialog({ dref, m, funcoes, actorIsAdmin }: { dref: RefObject<HT
               <label key={f.key} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${v === f.key ? "border-brand bg-brand-50" : "border-line"} ${off ? "opacity-50" : "cursor-pointer"}`}>
                 <input type="radio" name="fn" className="mt-1" checked={v === f.key} disabled={off} onChange={() => setV(f.key)} />
                 <span><span className="font-semibold">{f.name}</span>{f.base === "admin" && <span className="badge ml-2 border-line">gerencia o escritório</span>}
-                  <span className="block text-xs text-muted">{f.description}</span></span>
+                  <span className="block text-small font-normal text-muted">{f.description}</span></span>
               </label>
             );
           })}
         </fieldset>
-        <p className="mt-3 text-xs text-muted">Os ajustes de acesso feitos só para esta pessoa continuam valendo.</p>
+        <p className="mt-3 text-small text-muted">Os ajustes de acesso feitos só para esta pessoa continuam valendo.</p>
         <div className="mt-3 flex items-center justify-end gap-2">
           <Msg m={msg} />
           <button className="btn-primary" disabled={pending || v === m.functionKey}>{pending ? "Salvando…" : "Mudar função"}</button>
@@ -271,7 +271,7 @@ function AccessDialog({ dref, m, funcoes }: { dref: RefObject<HTMLDialogElement 
                         <span className="sr-only">{efetivo ? " (tem acesso)" : " (sem acesso)"}</span>
                       </span>
                       <span className={`text-xs ${efetivo ? "text-brand" : "text-muted"}`} aria-hidden>{efetivo ? "Sim" : "Não"}</span>
-                      <select aria-label={`${p.label}: ajuste`} className="input w-44 py-1 text-xs" value={v} disabled={soSocio}
+                      <select aria-label={`${p.label}: ajuste`} className="input w-44 py-1 sm:text-small" value={v} disabled={soSocio}
                         onChange={(e) => setState({ ...state, [p.key]: e.target.value as Tri })}>
                         <option value="padrao">Como a função ({base.has(p.key) ? "sim" : "não"})</option>
                         <option value="permitir">Permitir</option>
@@ -286,7 +286,7 @@ function AccessDialog({ dref, m, funcoes }: { dref: RefObject<HTMLDialogElement 
         </div>
         <div className="sticky bottom-0 mt-4 flex items-center justify-end gap-2 bg-sheet py-2">
           <Msg m={msg} />
-          <span className="text-xs text-muted">{mudou.length ? `${mudou.length} ajuste(s) a salvar` : "Nada alterado"}</span>
+          <span className="text-small tabular text-muted">{mudou.length ? `${mudou.length} ajuste(s) a salvar` : "Nada alterado"}</span>
           <button className="btn-primary" disabled={pending || !mudou.length}>{pending ? "Salvando…" : "Salvar acessos"}</button>
         </div>
       </form>
@@ -340,9 +340,9 @@ function RevokeDialog({ dref, m, people }: { dref: RefObject<HTMLDialogElement |
         <div className="mt-4 flex items-center justify-end gap-2">
           <Msg m={msg} />
           <button type="button" className="btn-ghost" onClick={() => dref.current?.close()}>Voltar</button>
-          <button className="btn bg-danger text-white hover:opacity-90" disabled={pending}>{pending ? "Revogando…" : "Revogar acesso"}</button>
+          <button className="btn bg-danger text-on-danger hover:opacity-90" disabled={pending}>{pending ? "Revogando…" : "Revogar acesso"}</button>
         </div>
-        <p className="mt-2 text-right text-xs text-danger">Irreversível: para voltar, será preciso um novo convite.</p>
+        <p className="mt-2 text-right text-small text-danger">Irreversível: para voltar, será preciso um novo convite.</p>
       </form>
     </Modal>
   );

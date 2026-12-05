@@ -1,4 +1,10 @@
-export type PlanCode = "mesa" | "sala" | "andar" | "sede";
+/**
+ * Planos, preços e regras puras de cobrança (sem imports: roda no navegador, no servidor e nos testes).
+ * Códigos atuais: autonomo, escritorio, equipe, banca. Os antigos (mesa, sala, andar, sede) ainda podem
+ * chegar por links (?plano=mesa) ou por linhas do banco antes da migração 20261209000100_1_planos.sql:
+ * passe tudo o que vem de fora por parsePlan()/normalizePlan().
+ */
+export type PlanCode = "autonomo" | "escritorio" | "equipe" | "banca";
 
 export const EXTRA_OAB_CENTS = 3990;
 export const TRIAL_DAYS = 7;
@@ -6,11 +12,42 @@ export const TRIAL_DAYS = 7;
 export const PLANS: Record<PlanCode, {
   code: PlanCode; name: string; priceCents: number; oabs: number; tagline: string; recommended?: boolean;
 }> = {
-  mesa:  { code: "mesa",  name: "Mesa",  priceCents: 7990,  oabs: 1,  tagline: "Para quem advoga sozinho." },
-  sala:  { code: "sala",  name: "Sala",  priceCents: 19990, oabs: 3,  tagline: "Para sócios e escritórios pequenos.", recommended: true },
-  andar: { code: "andar", name: "Andar", priceCents: 29990, oabs: 5,  tagline: "Para escritórios com equipe." },
-  sede:  { code: "sede",  name: "Sede",  priceCents: 49990, oabs: 10, tagline: "Para sociedades maiores." },
+  autonomo:   { code: "autonomo",   name: "Autônomo",   priceCents: 7990,  oabs: 1,  tagline: "Para quem advoga por conta própria." },
+  escritorio: { code: "escritorio", name: "Escritório", priceCents: 19990, oabs: 3,  tagline: "Para sociedades e escritórios pequenos.", recommended: true },
+  equipe:     { code: "equipe",     name: "Equipe",     priceCents: 29990, oabs: 5,  tagline: "Para escritórios com time de apoio." },
+  banca:      { code: "banca",      name: "Banca",      priceCents: 49990, oabs: 10, tagline: "Para bancas com várias frentes." },
 };
+
+export const PLAN_CODES = Object.keys(PLANS) as PlanCode[];
+/** Plano padrão quando nada (ou algo inválido) foi escolhido. */
+export const DEFAULT_PLAN: PlanCode = "escritorio";
+/** Único plano que aceita OABs adicionais. */
+export const EXTRA_OAB_PLAN: PlanCode = "banca";
+
+/** Códigos antigos → atuais (links antigos e linhas ainda não migradas). */
+export const LEGACY_PLAN_CODES: Readonly<Record<string, PlanCode>> = { mesa: "autonomo", sala: "escritorio", andar: "equipe", sede: "banca" };
+
+export const isPlanCode = (v: unknown): v is PlanCode =>
+  typeof v === "string" && Object.prototype.hasOwnProperty.call(PLANS, v);
+
+/** Código atual do plano (aceita os antigos, espaços e maiúsculas); null se não for um plano. */
+export function parsePlan(v: unknown): PlanCode | null {
+  if (typeof v !== "string") return null;
+  const k = v.trim().toLowerCase();
+  if (isPlanCode(k)) return k;
+  return Object.prototype.hasOwnProperty.call(LEGACY_PLAN_CODES, k) ? LEGACY_PLAN_CODES[k] : null;
+}
+
+/** Como parsePlan, mas sempre devolve um plano (o padrão quando o valor não é reconhecido). */
+export function normalizePlan(v: unknown, fallback: PlanCode = DEFAULT_PLAN): PlanCode {
+  return parsePlan(v) ?? fallback;
+}
+
+/** Nome do plano para exibir (aceita código antigo). */
+export const planName = (v: unknown) => PLANS[normalizePlan(v)].name;
+
+/** O plano aceita OABs adicionais? */
+export const allowsExtraOabs = (plan: unknown) => parsePlan(plan) === EXTRA_OAB_PLAN;
 
 export const PLAN_FEATURES = [
   "Captura no DJEN de hora em hora nos dias úteis, em todos os tribunais",
@@ -23,13 +60,17 @@ export const PLAN_FEATURES = [
   "Exportação dos seus dados quando quiser",
 ];
 
-export function planTotalCents(plan: PlanCode, extraOabs = 0) {
-  const p = PLANS[plan];
-  return p.priceCents + (plan === "sede" ? Math.max(0, extraOabs) * EXTRA_OAB_CENTS : 0);
+/** Regra do teste grátis, igual em todo lugar (site, cadastro, FAQ, chat, ajuda). */
+export const TRIAL_RULE = "7 dias grátis. Cadastre o cartão; a primeira cobrança é só no 8º dia e você cancela em 1 clique antes disso.";
+
+export function planTotalCents(plan: PlanCode | string, extraOabs = 0) {
+  const code = normalizePlan(plan);
+  return PLANS[code].priceCents + (code === EXTRA_OAB_PLAN ? Math.max(0, extraOabs) * EXTRA_OAB_CENTS : 0);
 }
 
-export function planOabLimit(plan: PlanCode, extraOabs = 0) {
-  return PLANS[plan].oabs + (plan === "sede" ? Math.max(0, extraOabs) : 0);
+export function planOabLimit(plan: PlanCode | string, extraOabs = 0) {
+  const code = normalizePlan(plan);
+  return PLANS[code].oabs + (code === EXTRA_OAB_PLAN ? Math.max(0, extraOabs) : 0);
 }
 
 export const brl = (cents: number) =>
@@ -37,7 +78,7 @@ export const brl = (cents: number) =>
 
 export const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"] as const;
 
-/* ---------------- Regras de acesso pela cobrança (sem colunas novas de banco) ---------------- */
+/* ---------------- Regras de acesso pela cobrança ---------------- */
 
 const DAY_MS = 86_400_000;
 
@@ -45,8 +86,11 @@ const DAY_MS = 86_400_000;
 export const BILLING_GRACE_DAYS = 5;
 /** Folga para a renovação no cartão (o evento do Pagar.me pode chegar com atraso). */
 export const CARD_RENEWAL_TOLERANCE_DAYS = 2;
-/** Situações de assinatura que ainda podem cobrar ou ser pagas. */
-export const LIVE_SUB_STATUSES = ["active", "paid", "past_due", "pending", "future"] as const;
+/**
+ * Situações de assinatura que ainda podem cobrar ou ser pagas.
+ * "trialing": assinatura no cartão criada no teste grátis, com a 1ª cobrança agendada (start_at) para o fim do teste.
+ */
+export const LIVE_SUB_STATUSES = ["active", "paid", "past_due", "pending", "future", "trialing"] as const;
 
 export type SubAccessRow = {
   status: string;
@@ -72,7 +116,7 @@ export function addOneMonth(d: Date) {
  * - ativa: até o fim do período pago (+ carência, pois o vencimento sem pagamento vira past_due);
  * - past_due: até o fim do período pago + carência curta;
  * - cancelada: só até o fim do período já pago, sem carência;
- * - pendente/futura: não garante acesso.
+ * - pendente/futura/em teste: não garante acesso (no teste, quem garante é offices.trial_ends_at).
  */
 export function subscriptionGrantsAccess(s: SubAccessRow, now = Date.now()) {
   const tol = s.payment_method === "credit_card" ? CARD_RENEWAL_TOLERANCE_DAYS * DAY_MS : 0;
@@ -89,3 +133,171 @@ export function subscriptionGrantsAccess(s: SubAccessRow, now = Date.now()) {
   }
   return false;
 }
+
+/* ---------------- Datas no fuso de Brasília ---------------- */
+
+const BR_DAY = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/** Dia (AAAA-MM-DD) em Brasília. */
+export function brDay(d: Date | number | string) {
+  return BR_DAY.format(new Date(typeof d === "string" ? Date.parse(d) : d));
+}
+
+/** Soma dias a um AAAA-MM-DD (calendário, sem fuso). */
+export function addDaysYmd(ymd: string, days: number) {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** Dias de calendário de `a` até `b` (AAAA-MM-DD). */
+export function daysBetweenYmd(a: string, b: string) {
+  const t = (s: string) => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(b) - t(a)) / DAY_MS);
+}
+
+/** "dd/mm" de um AAAA-MM-DD. */
+export const ddmm = (ymd: string) => `${ymd.slice(8, 10)}/${ymd.slice(5, 7)}`;
+
+/* ---------------- Teste grátis com cartão ---------------- */
+
+/** 00:00 em Brasília (UTC-3, sem horário de verão desde 2019) de um AAAA-MM-DD. */
+export const brMidnight = (ymd: string) => new Date(`${ymd}T00:00:00-03:00`);
+
+/**
+ * Fim do teste a partir do momento em que ele começa: 00:00 (Brasília) do dia da 1ª cobrança (início + 7 dias).
+ * O Pagar.me trata start_at como DATA (ver subscriptionStartDate): alinhar o fim do teste ao início do dia da
+ * cobrança faz o "cancele até" mostrado no app coincidir com o dia em que a cobrança acontece.
+ * Ex.: começou em 01/12 às 10h → fim 08/12 00:00 → teste até 07/12, 1ª cobrança em 08/12.
+ */
+export function trialEndsAtFrom(start: Date | number = Date.now()) {
+  return brMidnight(addDaysYmd(brDay(new Date(start)), TRIAL_DAYS));
+}
+
+/**
+ * Data (AAAA-MM-DD) enviada ao Pagar.me como start_at (campo do tipo "date"; a API devolve 00:00 UTC desse dia).
+ * Usa o dia em UTC do instante: para o fim do teste (00:00 Brasília = 03:00 UTC) é o mesmo dia de Brasília;
+ * para o fim de um ciclo do Pagar.me (00:00 UTC) é o próprio dia do ciclo. Nunca cai num dia antes do instante.
+ */
+export function subscriptionStartDate(startAt: Date | string) {
+  return new Date(startAt).toISOString().slice(0, 10);
+}
+
+/**
+ * Datas do teste para exibir: o último dia de teste e o dia da 1ª cobrança ("8º dia").
+ * Ex.: teste começou em 01/12 às 10h → trial_ends_at 08/12 às 10h → teste até 07/12, 1ª cobrança em 08/12.
+ */
+export function trialDates(trialEndsAt: string | Date) {
+  const chargeDay = brDay(trialEndsAt instanceof Date ? trialEndsAt : Date.parse(trialEndsAt));
+  return { lastDay: addDaysYmd(chargeDay, -1), chargeDay };
+}
+
+export type TrialNotice = "trial_d2" | "trial_d0";
+
+/**
+ * Aviso de fim de teste devido hoje (cron diário, idempotente pelo registro do que já foi enviado):
+ *  - "trial_d2": faltam 1 ou 2 dias para o último dia de teste;
+ *  - "trial_d0": é o último dia de teste (ou já passou dele, mas a cobrança ainda não aconteceu).
+ * Se o cron falhar num dia, o aviso sai no dia seguinte; o de 2 dias não sai se já for o último dia.
+ */
+export function trialNoticeDue(trialEndsAt: string | null, now: number, sent: readonly string[]): TrialNotice | null {
+  const end = trialEndsAt ? Date.parse(trialEndsAt) : NaN;
+  if (!Number.isFinite(end) || end <= now) return null;
+  const left = daysBetweenYmd(brDay(now), trialDates(trialEndsAt!).lastDay);
+  if (left <= 0) return sent.includes("trial_d0") ? null : "trial_d0";
+  if (left <= 2) return sent.includes("trial_d2") || sent.includes("trial_d0") ? null : "trial_d2";
+  return null;
+}
+
+/** Texto do aviso de fim de teste. */
+export function trialNoticeText(kind: TrialNotice, trialEndsAt: string, amountCents: number) {
+  const { lastDay, chargeDay } = trialDates(trialEndsAt);
+  return {
+    title: kind === "trial_d0" ? "Último dia do teste grátis" : "Seu teste grátis termina em breve",
+    body: `Seu teste termina em ${ddmm(lastDay)}; a primeira cobrança de ${brl(amountCents)} será em ${ddmm(chargeDay)}. Para não ser cobrado, cancele em Escritório › Plano.`,
+  };
+}
+
+/* ---------------- Cancelamento e reativação ---------------- */
+
+type SubLite = { status: string; current_period_end: string | null; canceled_at?: string | null };
+export type CancelInput = { officeStatus: string; trialEndsAt: string | null; subs: SubLite[] };
+export type CancelOutcome =
+  | { kind: "trial"; accessUntil: string }   // no teste: nada é cobrado; acesso até o fim do teste
+  | { kind: "paid"; accessUntil: string }    // com período pago: sem novas cobranças; acesso até o fim dele
+  | { kind: "due" }                          // pagamento pendente sem período vigente: modo leitura agora
+  | { kind: "none" };                        // nada a cancelar
+
+const isLive = (s: SubLite) => (LIVE_SUB_STATUSES as readonly string[]).includes(s.status);
+
+/** O que acontece se o escritório cancelar a assinatura agora. */
+export function cancellationOutcome(i: CancelInput, now = Date.now()): CancelOutcome {
+  const live = i.subs.filter(isLive);
+  if (!live.length) return { kind: "none" };
+  if (i.officeStatus === "trialing" && i.trialEndsAt && Date.parse(i.trialEndsAt) > now) return { kind: "trial", accessUntil: i.trialEndsAt };
+  const ends = live
+    .filter((s) => ["active", "paid", "past_due", "trialing"].includes(s.status) && s.current_period_end && Date.parse(s.current_period_end) > now)
+    .map((s) => Date.parse(s.current_period_end!));
+  if (ends.length) return { kind: "paid", accessUntil: new Date(Math.max(...ends)).toISOString() };
+  return { kind: "due" };
+}
+
+/** Frase da confirmação do cancelamento (o que a pessoa precisa saber antes de clicar). */
+export function cancellationMessage(o: CancelOutcome) {
+  switch (o.kind) {
+    case "trial": return `Você não será cobrado. O acesso continua até ${ddmm(trialDates(o.accessUntil).lastDay)} (fim do teste).`;
+    case "paid": return `Não haverá novas cobranças. Você mantém o acesso até ${ddmm(brDay(o.accessUntil))}, fim do período já pago.`;
+    case "due": return "Não haverá novas cobranças. Como o pagamento está pendente, o escritório passa para modo leitura agora.";
+    default: return "Não há assinatura para cancelar.";
+  }
+}
+
+export type Reactivation =
+  | { kind: "trial"; startAt: string }  // ainda no teste: 1ª cobrança no fim do teste
+  | { kind: "paid"; startAt: string }   // ainda no período pago: 1ª cobrança no fim dele (sem cobrança em dobro)
+  | { kind: "now" };                    // sem período vigente: assinar de novo, com cobrança agora
+
+/** Quando começa a cobrar uma assinatura reativada. */
+export function reactivationStart(i: CancelInput, now = Date.now()): Reactivation {
+  if (i.officeStatus === "trialing" && i.trialEndsAt && Date.parse(i.trialEndsAt) > now) return { kind: "trial", startAt: i.trialEndsAt };
+  const ends = i.subs
+    .filter((s) => s.status === "canceled" && s.current_period_end && Date.parse(s.current_period_end) > now)
+    .map((s) => Date.parse(s.current_period_end!));
+  if (ends.length && (i.officeStatus === "active" || i.officeStatus === "past_due")) return { kind: "paid", startAt: new Date(Math.max(...ends)).toISOString() };
+  return { kind: "now" };
+}
+
+/**
+ * Assinatura cancelada pelo escritório que ainda dá acesso (para "Assinatura cancelada em dd/mm. Acesso até dd/mm.").
+ * Null se há assinatura viva (nada cancelado) ou se o acesso já acabou.
+ */
+export function canceledState(i: CancelInput, now = Date.now()): { canceledAt: string | null; accessUntil: string; trial: boolean } | null {
+  if (i.subs.some(isLive)) return null;
+  const last = i.subs.filter((s) => s.status === "canceled").sort((a, b) => Date.parse(b.canceled_at ?? "") - Date.parse(a.canceled_at ?? ""))[0];
+  if (!last) return null;
+  if (i.officeStatus === "trialing" && i.trialEndsAt && Date.parse(i.trialEndsAt) > now) {
+    return { canceledAt: last.canceled_at ?? null, accessUntil: i.trialEndsAt, trial: true };
+  }
+  if ((i.officeStatus === "active" || i.officeStatus === "past_due") && last.current_period_end && Date.parse(last.current_period_end) > now) {
+    return { canceledAt: last.canceled_at ?? null, accessUntil: last.current_period_end, trial: false };
+  }
+  return null;
+}
+
+/** "Assinatura cancelada em dd/mm. Acesso até dd/mm." */
+export function canceledStateText(c: { canceledAt: string | null; accessUntil: string; trial: boolean }) {
+  const ate = ddmm(c.trial ? trialDates(c.accessUntil).lastDay : brDay(c.accessUntil));
+  return `${c.canceledAt ? `Assinatura cancelada em ${ddmm(brDay(c.canceledAt))}. ` : "Assinatura cancelada. "}Acesso até ${ate}.`;
+}
+
+/** Chave anti-abuso do cartão (6 primeiros + 4 últimos + validade), antes do hash. Null se faltar algum dado. */
+export function cardFingerprint(c: { first_six_digits?: string | null; last_four_digits?: string | null; exp_month?: number | string | null; exp_year?: number | string | null }) {
+  const six = String(c.first_six_digits ?? "").replace(/\D/g, "");
+  const four = String(c.last_four_digits ?? "").replace(/\D/g, "");
+  const mm = Number(c.exp_month), yy = Number(c.exp_year);
+  if (six.length !== 6 || four.length !== 4 || !(mm >= 1 && mm <= 12) || !(yy > 0)) return null;
+  const yyyy = yy < 100 ? 2000 + yy : yy;
+  return `${six}${four}${String(mm).padStart(2, "0")}${yyyy}`;
+}
+
+/** Motivos do cancelamento (opcional; vão para o registro de atividades). */
+export const MOTIVOS_CANCELAMENTO = ["Preço", "Faltou função", "Vou usar outro", "Outro"] as const;

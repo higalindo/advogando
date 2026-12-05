@@ -40,7 +40,7 @@ export function CobrancaButton({ entryId, clientName, phone, email, message, pix
   settingsHref?: string | null;
 }) {
   return (
-    <FinDialog trigger={<><Send size={12} aria-hidden className="mr-1 inline" />Cobrar</>} title={`Cobrar ${clientName ?? "cliente"}`} wide>
+    <FinDialog trigger={<><Send size={12} aria-hidden className="shrink-0" />Cobrar</>} title={`Cobrar ${clientName ?? "cliente"}`} wide>
       {() => <CobrancaBody entryId={entryId} phone={phone} email={email} message={message} pix={pix} subject={subject} lastContact={lastContact} settingsHref={settingsHref} />}
     </FinDialog>
   );
@@ -87,23 +87,23 @@ function CobrancaBody({ entryId, phone, email, message, pix, subject, lastContac
       )}
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn-ghost text-sm" onClick={async () => setAviso((await copiar(texto)) ? "Mensagem copiada." : "Não foi possível copiar. Selecione o texto.")}>
-          <Copy size={14} aria-hidden className="mr-1 inline" />Copiar mensagem
+          <Copy size={14} aria-hidden className="shrink-0" />Copiar mensagem
         </button>
         {pix && (
           <button type="button" className="btn-ghost text-sm" onClick={async () => setAviso((await copiar(pix)) ? "Pix copia e cola copiado." : "Não foi possível copiar.")}>
-            <Copy size={14} aria-hidden className="mr-1 inline" />Copiar só o Pix
+            <Copy size={14} aria-hidden className="shrink-0" />Copiar só o Pix
           </button>
         )}
         {wa ? (
           <a className="btn-ghost text-sm" target="_blank" rel="noopener noreferrer" href={`https://wa.me/${wa}?text=${encodeURIComponent(texto)}`}
             onClick={() => setCanal("whatsapp")}>
-            <MessageCircle size={14} aria-hidden className="mr-1 inline" />Abrir no WhatsApp
+            <MessageCircle size={14} aria-hidden className="shrink-0" />Abrir no WhatsApp
           </a>
         ) : <span className="hint self-center">Cliente sem celular cadastrado.</span>}
         {email && (
           <a className="btn-ghost text-sm" href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(texto)}`}
             onClick={() => setCanal("email")}>
-            <Mail size={14} aria-hidden className="mr-1 inline" />Enviar por e-mail
+            <Mail size={14} aria-hidden className="shrink-0" />Enviar por e-mail
           </a>
         )}
       </div>

@@ -4,6 +4,7 @@
  * Aceitar (importa para Publicações pelo pipeline normal), Descartar e Desfazer o descarte.
  * Permissões: pub.ver + pub.triar. Todas devolvem { ok } e nunca lançam.
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
@@ -15,6 +16,7 @@ const fail = (error: string): Fail => ({ ok: false, error });
 const idSchema = z.string().uuid();
 
 const BLOCKED: Fail = fail("Seu escritório está em modo leitura. Assine um plano para continuar editando.");
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 const SEM_PERMISSAO = "Sua função não permite isso. Peça a um sócio.";
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
@@ -29,7 +31,7 @@ function rethrowNext(e: unknown) {
 
 async function preparar(id: string): Promise<{ ctx: Ctx } | Fail> {
   const ctx = await requireOffice();
-  if (!officeHasAccess(ctx.office)) return BLOCKED;
+  if (!officeHasAccess(ctx.office)) return bloqueio(ctx);
   if (!(await pode(ctx, "pub.ver")) || !(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
   if (!idSchema.safeParse(id).success) return fail("Possível publicação não encontrada.");
   return { ctx };

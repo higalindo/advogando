@@ -86,22 +86,23 @@ export function Calculadora() {
             : "O prazo vai de 1 a 365 dias.";
 
   const radioCls = (on: boolean) =>
-    `cursor-pointer rounded-xl border px-3 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${on ? "border-brand bg-brand-50 font-semibold" : "border-line"}`;
+    `cursor-pointer rounded-lg border px-3 py-2.5 text-small leading-snug transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${on ? "border-brand bg-brand-50 font-semibold text-brand-700" : "border-line-strong/50 text-ink-2 hover:bg-sunken"}`;
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form className="card space-y-4 p-6" onSubmit={(e) => e.preventDefault()} aria-label="Dados do prazo">
+      <form className="card space-y-5 self-start p-6" onSubmit={(e) => e.preventDefault()} aria-label="Dados do prazo">
+        <p className="eyebrow">Dados do prazo</p>
         <div>
           <label className="label" htmlFor="disp">Data de disponibilização no DJEN</label>
-          <input id="disp" type="date" className="input" value={data} onChange={(e) => setData(e.target.value)} />
-          <p className="hint">É a data em que a comunicação apareceu no diário, não a da publicação.</p>
+          <input id="disp" type="date" className="input mono" aria-describedby="disp-hint" value={data} onChange={(e) => setData(e.target.value)} />
+          <p id="disp-hint" className="hint">É a data em que a comunicação apareceu no diário, não a da publicação.</p>
         </div>
         <div>
           <label className="label" htmlFor="dias">Prazo (dias)</label>
-          <input id="dias" type="number" min={1} max={365} step={1} inputMode="numeric" className="input" value={Number.isFinite(dias) ? dias : ""} onChange={(e) => setDias(e.target.value === "" ? NaN : Number(e.target.value))} />
+          <input id="dias" type="number" min={1} max={365} step={1} inputMode="numeric" className="input mono" value={Number.isFinite(dias) ? dias : ""} onChange={(e) => setDias(e.target.value === "" ? NaN : Number(e.target.value))} />
           <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Atalhos de prazo">
             {[5, 8, 10, 15, 30].map((n) => (
-              <button type="button" key={n} onClick={() => setDias(n)} aria-pressed={dias === n} className={`rounded-full border px-2.5 py-1 text-xs hover:bg-sunken ${dias === n ? "border-ink font-semibold" : "border-line"}`}>{n} dias</button>
+              <button type="button" key={n} onClick={() => setDias(n)} aria-pressed={dias === n} className={`rounded-sm border px-2.5 py-1 text-caption transition-colors hover:bg-sunken ${dias === n ? "border-ink bg-sunken font-semibold text-ink" : "border-line-strong/50 text-ink-2"}`}><span className="mono">{n}</span> dias</button>
             ))}
           </div>
         </div>
@@ -116,30 +117,35 @@ export function Calculadora() {
             ))}
           </div>
         </fieldset>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={dobro} onChange={(e) => setDobro(e.target.checked)} /> Prazo em dobro (Fazenda, MP, Defensoria)</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={federal} onChange={(e) => setFederal(e.target.checked)} /> Justiça Federal (feriados da Lei 5.010/66)</label>
-        {contagem === "corridos" && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={reuPreso} onChange={(e) => setReuPreso(e.target.checked)} /> Réu preso / medida urgente (corre no recesso)</label>}
+        <label className="flex cursor-pointer items-start gap-2.5 text-small text-ink"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={dobro} onChange={(e) => setDobro(e.target.checked)} /> Prazo em dobro (Fazenda, MP, Defensoria)</label>
+        <label className="flex cursor-pointer items-start gap-2.5 text-small text-ink"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={federal} onChange={(e) => setFederal(e.target.checked)} /> Justiça Federal (feriados da Lei 5.010/66)</label>
+        {contagem === "corridos" && <label className="flex cursor-pointer items-start gap-2.5 text-small text-ink"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={reuPreso} onChange={(e) => setReuPreso(e.target.checked)} /> Réu preso / medida urgente (corre no recesso)</label>}
       </form>
 
-      <section className="card p-6" aria-live="polite" aria-label="Resultado">
+      <section className="card p-6 sm:p-8" aria-live="polite" aria-label="Resultado">
         {r ? (
           <>
             <p className="eyebrow">Prazo fatal</p>
-            <p className="mt-1 font-display text-5xl">{fmtBR(r.dataFim).split(" ")[0]}</p>
-            <p className="text-sm text-ink-2">{fmtBR(r.dataFim)} · meta interna sugerida {fmtBR(r.metaInterna)}</p>
+            <p className="mt-2 text-display tabular-nums text-ink">{fmtBR(r.dataFim).split(" ")[0]}</p>
+            <p className="mt-2 text-small text-ink-2"><span className="mono">{fmtBR(r.dataFim)}</span> · meta interna sugerida <span className="mono">{fmtBR(r.metaInterna)}</span></p>
             {calc?.gerados && (
-              <p className="mt-3 rounded-xl bg-warn-50 p-3 text-xs leading-5 text-[#8a5300]">
+              <p className="mt-4 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink-2">
                 Para este ano, os feriados nacionais foram gerados por regra (datas fixas e móveis pela Páscoa). Confira se houve ponto facultativo ou portaria do tribunal.
               </p>
             )}
-            <p className="mt-4 rounded-xl bg-sunken p-4 text-sm leading-6">{r.resumo}</p>
-            <div className="mt-5"><PrazoExplicacao steps={r.steps} avisos={r.avisos} /></div>
-            <div className="mt-6 flex flex-col gap-3 rounded-xl border border-brand/30 bg-brand-50 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm">Quer essa conta feita sozinha para cada publicação da sua OAB, com lembretes até o vencimento?</p>
+            <p className="mt-5 rounded-lg bg-sunken p-4 text-body text-ink">{r.resumo}</p>
+            <p className="eyebrow mt-7">Como contamos</p>
+            <div className="mt-3"><PrazoExplicacao steps={r.steps} avisos={r.avisos} /></div>
+            <div className="mt-8 flex flex-col gap-3 rounded-lg border border-brand/30 bg-brand-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-small text-ink">Quer essa conta feita sozinha para cada publicação da sua OAB, com lembretes até o vencimento?</p>
               <Link href="/comecar" className="btn-primary shrink-0">Testar 7 dias grátis</Link>
             </div>
           </>
-        ) : <p className="text-sm text-muted">{motivo}</p>}
+        ) : (
+          <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-line-strong/60 p-6 text-center">
+            <p className="text-body text-muted">{motivo}</p>
+          </div>
+        )}
       </section>
     </div>
   );

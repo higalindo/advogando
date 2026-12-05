@@ -75,7 +75,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
       </PageHeader>
 
       {atrasados.length > 0 && (
-        <div role="status" className="card mb-4 flex items-start gap-2 border-warn/40 bg-warn-50 px-4 py-3 text-sm">
+        <div role="status" className="card mb-5 flex items-start gap-2 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
           <AlertTriangle size={16} aria-hidden className="mt-0.5 shrink-0" />
           <div>
             <p className="font-semibold">{atrasados.map(avisoSemPublicar).join(" · ")}</p>
@@ -100,24 +100,24 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
       ) : (
         <ul className="space-y-3" aria-label="Possíveis publicações">
           {linhas.map((l) => (
-            <li key={l.id} className="card px-4 py-3">
-              <div className="flex flex-wrap items-center gap-2 text-xs">
+            <li key={l.id} className="card px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2 text-caption">
                 <span className={`badge ${l.origem === "cliente" ? "border-info/30 bg-info-50 text-info" : "border-line bg-sunken text-ink-2"}`}>
                   {l.origem === "cliente" ? "Nome do cliente" : "Nome do advogado"}
                 </span>
                 {l.tipo_comunicacao && <span className="badge border-line bg-sunken text-muted">{l.tipo_comunicacao}</span>}
-                <span className="text-muted">{dmy(l.data_disponibilizacao)}</span>
-                {l.tribunal && <span className="text-muted">· {l.tribunal}</span>}
+                <span className="font-mono tabular-nums text-muted">{dmy(l.data_disponibilizacao)}</span>
+                {l.tribunal && <span className="font-mono text-muted">· {l.tribunal}</span>}
               </div>
-              <p className="mt-1.5 font-semibold">
-                {l.numero_processo_mask ?? "Sem número de processo"}
+              <p className="mt-2 text-ui text-ink">
+                <span className={l.numero_processo_mask ? "font-mono tabular-nums" : undefined}>{l.numero_processo_mask ?? "Sem número de processo"}</span>
                 {l.orgao && <span className="font-normal text-ink-2"> · {l.orgao}</span>}
               </p>
-              <p className="mt-0.5 text-sm text-ink-2">
+              <p className="mt-1 text-small text-ink-2">
                 Nome encontrado: <strong>{l.nome_buscado}</strong>
                 {l.client_id && <> · <Link className="btn-link" href={`/app/clientes/${l.client_id}`}>ver cliente</Link></>}
               </p>
-              {l.trecho && <p className="mt-2 line-clamp-4 whitespace-pre-line text-sm">{l.trecho}</p>}
+              {l.trecho && <p className="mt-3 line-clamp-4 whitespace-pre-line border-l-2 border-line pl-3 font-serif text-[0.9375rem] leading-relaxed text-ink">{l.trecho}</p>}
               <div className="mt-3 flex flex-wrap items-start gap-2">
                 {aba === "pendente" && podeTriar && (
                   <>
@@ -142,7 +142,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
                 </a>
               </div>
               {aba === "pendente" && !podeTriar && (
-                <p className="mt-2 text-xs text-muted">Sua função não permite aceitar ou descartar. Peça a um sócio.</p>
+                <p className="mt-2 text-caption text-muted">Sua função não permite aceitar ou descartar. Peça a um sócio.</p>
               )}
             </li>
           ))}
@@ -150,17 +150,17 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
       )}
 
       {vigiaOk && (
-        <section aria-labelledby="vigiados-titulo" className="card mt-6 px-4 py-4">
-          <h2 id="vigiados-titulo" className="font-semibold">Clientes com nome vigiado</h2>
-          <p className="mt-0.5 text-sm text-ink-2">
+        <section aria-labelledby="vigiados-titulo" className="card mt-8 p-5">
+          <h2 id="vigiados-titulo" className="text-heading text-ink">Clientes com nome vigiado</h2>
+          <p className="mt-1 text-small text-ink-2">
             Clientes sem processo já são vigiados. Aqui você inclui quem já tem processo e quer acompanhar citações novas pelo nome.
           </p>
           {vigiados.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">Nenhum cliente marcado.</p>
+            <p className="mt-3 text-small text-muted">Nenhum cliente marcado.</p>
           ) : (
             <ul className="mt-3 divide-y divide-line" aria-label="Clientes com nome vigiado">
               {vigiados.map((c) => (
-                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-small">
                   <Link className="btn-link" href={`/app/clientes/${c.id}`}>{c.name}</Link>
                   {editarClientes && (
                     <ActionButton action={definirVigiarNome.bind(null, c.id, false)} title={`Parar de vigiar o nome de ${c.name}`}>

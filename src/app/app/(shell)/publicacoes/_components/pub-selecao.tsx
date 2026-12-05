@@ -75,7 +75,7 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
   if (!modo) {
     return (
       <div className="flex justify-end">
-        <button type="button" className="btn-link text-xs" onClick={() => setModo(true)} disabled={!ids.length}>
+        <button type="button" className="btn-link text-small" onClick={() => setModo(true)} disabled={!ids.length}>
           <CheckSquare size={13} aria-hidden className="mr-1 inline" />Selecionar várias
         </button>
       </div>
@@ -83,30 +83,30 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
   }
 
   return (
-    <div className="sticky top-16 z-20 rounded-xl border border-line bg-sheet p-2 shadow-sm" role="region" aria-label="Ações em lote">
+    <div className="sticky top-16 z-20 rounded-lg border border-line bg-sheet p-2 shadow-[var(--shadow-pop)]" role="region" aria-label="Ações em lote">
       <div className="flex flex-wrap items-center gap-2">
-        <label className="flex cursor-pointer items-center gap-2 px-1 text-sm" htmlFor={`${uid}-todos`}>
+        <label className="flex cursor-pointer items-center gap-2 px-1 text-ui" htmlFor={`${uid}-todos`}>
           <input ref={todosRef} id={`${uid}-todos`} type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={todos}
             onChange={() => setSel(todos ? new Set() : new Set(ids))} />
           Todas desta página
         </label>
-        <span className="text-xs text-muted" role="status" aria-live="polite">{sel.size === 0 ? "Nenhuma selecionada" : sel.size === 1 ? "1 selecionada" : `${sel.size} selecionadas`}</span>
+        <span className="text-caption tabular-nums text-muted" role="status" aria-live="polite">{sel.size === 0 ? "Nenhuma selecionada" : sel.size === 1 ? "1 selecionada" : `${sel.size} selecionadas`}</span>
         <button type="button" className="btn-ghost ml-auto px-2 py-1" aria-label="Sair da seleção" title="Sair da seleção"
           onClick={() => { setSel(new Set()); setModo(false); setPedindo(null); }}><X size={15} aria-hidden /></button>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5" aria-busy={pending || undefined}>
         {ACOES.map((a) => (
           <button key={a.para} type="button" disabled={!sel.size || pending}
-            className={`btn-ghost px-2.5 py-1 text-xs ${a.para === "descartada" ? "text-danger" : ""}`}
+            className={`btn-ghost px-2.5 py-1 text-small ${a.para === "descartada" ? "text-danger" : ""}`}
             onClick={() => (a.confirmar ? setPedindo(a) : rodar(a))}>{a.rotulo}</button>
         ))}
       </div>
       {pedindo && (
-        <div role="alertdialog" aria-labelledby={`${uid}-conf`} className="mt-2 rounded-lg border border-warn/40 bg-warn-50 p-2 text-sm"
+        <div role="alertdialog" aria-labelledby={`${uid}-conf`} className="mt-2 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink"
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPedindo(null); } }}>
           <p id={`${uid}-conf`}>{pedindo.confirmar} ({sel.size === 1 ? "1 publicação" : `${sel.size} publicações`})</p>
           <div className="mt-2 flex gap-2">
-            <button type="button" className={pedindo.para === "descartada" ? "btn bg-danger px-3 py-1.5 text-white hover:opacity-90" : "btn-primary px-3 py-1.5"} autoFocus onClick={() => rodar(pedindo)}>
+            <button type="button" className={pedindo.para === "descartada" ? "btn bg-danger px-3 py-1.5 text-on-danger hover:opacity-90" : "btn-primary px-3 py-1.5"} autoFocus onClick={() => rodar(pedindo)}>
               {pedindo.rotulo}
             </button>
             <button type="button" className="btn-ghost" onClick={() => setPedindo(null)}>Cancelar</button>

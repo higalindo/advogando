@@ -14,6 +14,7 @@ import {
   NEW_MENU_EVENT, PALETTE_EVENT, STEPS_EVENT, openShortcuts, startTour, useDismiss,
 } from "@/lib/use-hotkeys";
 import { relTime } from "@/components/app/bits";
+import { Logo } from "@/components/logo";
 import { useFitDetails } from "@/components/app/fit-panel";
 import {
   paletteSearch, markNotificationRead, markAllNotificationsRead, setStepsHidden, markStepSeen, type PaletteItem,
@@ -126,10 +127,11 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
         const n = badges[href] ?? 0;
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined} data-tour={`nav-${href}`}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition ${active ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken"}`}>
-            <Icon size={17} aria-hidden />{label}
+            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-ui transition-colors ${active ? "bg-brand-50 text-brand-700 font-semibold" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>
+            {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand" aria-hidden />}
+            <Icon size={18} aria-hidden className={active ? "text-brand-700" : "text-muted group-hover:text-ink"} />{label}
             {n > 0 ? (
-              <span className={`ml-auto rounded-full px-1.5 text-xs ${active ? "bg-sheet/20" : "bg-brand-50 text-brand-700"}`}>
+              <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center font-mono text-xs leading-5 tabular-nums ${active ? "bg-brand text-on-brand" : "bg-sunken text-ink-2"}`}>
                 {fmtBadge(n)}<span className="sr-only">{n === 1 ? " pendente" : " pendentes"}</span>
               </span>
             ) : null}
@@ -144,7 +146,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
   return (
     <>
       <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-sheet px-3 py-5 lg:flex">
-        <Link href="/app/hoje" className="px-3 font-display text-2xl">Advogando</Link>
+        <Logo href="/app/hoje" size="sm" className="self-start px-3" />
         {links}
         {card && <div className="mt-auto">{card}</div>}
       </aside>
@@ -154,7 +156,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
           <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
           <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-sheet px-3 py-5">
             <div className="flex items-center justify-between px-3">
-              <span className="font-display text-2xl">Advogando</span>
+              <Logo href="/app/hoje" size="sm" />
               <button className="btn-ghost px-2 py-1" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} /></button>
             </div>
             {links}
@@ -190,14 +192,14 @@ function StepsCard({ steps, onOpen }: { steps: StepsData; onOpen: () => void }) 
   return (
     <section className="card p-3" aria-label="Primeiros passos">
       <div className="flex items-baseline justify-between">
-        <p className="text-sm font-semibold">Primeiros passos</p>
-        <p className="text-xs text-muted">{done} de {total}</p>
+        <p className="text-ui text-ink">Primeiros passos</p>
+        <p className="text-data text-muted">{done}/{total}</p>
       </div>
       <div className="mt-2 h-1.5 rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
         <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(done / total) * 100}%` }} />
       </div>
-      {next && <p className="mt-2 line-clamp-2 text-xs text-ink-2">Próximo: {next.label}</p>}
-      <button type="button" className="btn-link mt-1 text-xs" onClick={onOpen}>Ver os passos</button>
+      {next && <p className="mt-2 line-clamp-2 text-small text-ink-2"><span className="text-muted">Próximo:</span> {next.label}</p>}
+      <button type="button" className="btn-link mt-1.5 text-small text-brand-700" onClick={onOpen}>Ver os passos</button>
     </section>
   );
 }
@@ -215,22 +217,22 @@ function StepsDrawer({ steps, onClose }: { steps: StepsData; onClose: () => void
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto bg-sheet p-5 shadow-2xl">
+        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-line bg-sheet p-6 shadow-[var(--shadow-pop)]">
         <div className="flex items-center justify-between">
-          <h2 id={titleId} className="text-lg font-bold">Primeiros passos</h2>
+          <h2 id={titleId} className="text-heading text-ink">Primeiros passos</h2>
           <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
         </div>
-        <p className="text-sm text-ink-2">{done} de {total} feitos. Os passos se completam sozinhos conforme você usa o Advogando.</p>
+        <p className="text-body text-ink-2"><span className="tabular-nums">{done} de {total}</span> feitos. Os passos se completam sozinhos conforme você usa o Advogando.</p>
         <ol className="space-y-2">
           {steps.items.map((s, i) => (
             <li key={s.key} className={`card flex gap-3 p-3 ${s.done ? "opacity-70" : ""}`}>
-              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-bold ${s.done ? "bg-brand text-white" : "border border-line text-muted"}`} aria-hidden>
+              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
                 {s.done ? <Check size={14} /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-semibold">{s.label}<span className="sr-only">{s.done ? " (feito)" : " (a fazer)"}</span></p>
-                <p className="text-xs text-muted">{s.hint}</p>
-                {!s.done && <Link href={s.href} onClick={onClose} className="btn-link mt-1 inline-block text-xs">Fazer agora</Link>}
+                <p className="text-ui text-ink">{s.label}<span className="sr-only">{s.done ? " (feito)" : " (a fazer)"}</span></p>
+                <p className="mt-0.5 text-small text-muted">{s.hint}</p>
+                {!s.done && <Link href={s.href} onClick={onClose} className="btn-link mt-1.5 inline-block text-small text-brand-700">Fazer agora</Link>}
               </div>
               <span className={`badge h-fit ${s.done ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line bg-sunken text-muted"}`}>{s.done ? "Feito" : "A fazer"}</span>
             </li>
@@ -267,7 +269,7 @@ export function CaptureStrip({ falhas, atrasadas }: { falhas: string[]; atrasada
     ? `A última busca no DJEN falhou para ${falhas.length === 1 ? `a OAB ${falhas[0]}` : `${falhas.length} OABs`}. Tentamos de novo na próxima rodada.`
     : `A captura está atrasada para ${atrasadas === 1 ? "1 OAB" : `${atrasadas} OABs`}. Confira os horários da última busca.`;
   return (
-    <div role="status" className="flex items-center justify-center gap-2 border-b border-warn/30 bg-warn-50 px-4 py-1.5 text-center text-xs text-ink">
+    <div role="status" className="flex items-center justify-center gap-2 border-b border-warn/30 bg-warn-50 px-4 py-2 text-center text-small text-ink">
       <TriangleAlert size={14} className="shrink-0 text-warn" aria-hidden />
       <span>{txt}</span>
       <Link href="/app/escritorio?parte=captura" className="font-semibold underline underline-offset-2">Ver captura</Link>
@@ -298,13 +300,13 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
     <details ref={ref} className="relative" onKeyDown={(e) => { if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); } }}>
       <summary className="btn-ghost relative list-none px-2.5" aria-label={`Avisos${count ? ` (${count} não lidos)` : ""}`} title="Avisos">
         <Bell size={17} aria-hidden />
-        {count > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 text-[10px] font-bold text-white" aria-hidden>{fmtBadge(count)}</span>}
+        {count > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-danger" aria-hidden>{fmtBadge(count)}</span>}
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-lg">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-[var(--shadow-pop)]">
         <div className="flex items-center justify-between px-2 py-1">
           <span className="eyebrow">Avisos</span>
           {count > 0 && (
-            <button type="button" className="btn-link text-xs" disabled={pending}
+            <button type="button" className="btn-link text-small" disabled={pending}
               onClick={() => start(async () => { const r = await markAllNotificationsRead(); if (r.ok) setReadLocal(new Set(items.map((n) => n.id))); })}>
               Marcar todos como lidos
             </button>
@@ -322,10 +324,10 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
                 <span className="flex items-start gap-2">
                   {!lido && <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" aria-hidden />}
                   <span className="min-w-0 flex-1">
-                    <span className={`block text-sm ${lido ? "" : "font-semibold"}`}>{n.title}{!lido && <span className="sr-only"> (não lido)</span>}</span>
-                    {n.body && <span className="line-clamp-2 block text-xs text-muted">{n.body}</span>}
+                    <span className={`block text-ui ${lido ? "font-normal text-ink-2" : "text-ink"}`}>{n.title}{!lido && <span className="sr-only"> (não lido)</span>}</span>
+                    {n.body && <span className="mt-0.5 line-clamp-2 block text-small text-muted">{n.body}</span>}
                   </span>
-                  {now !== null && <span className="shrink-0 text-[11px] text-muted">{relTime(n.created_at, now)}</span>}
+                  {now !== null && <span className="shrink-0 text-caption tabular-nums text-muted">{relTime(n.created_at, now)}</span>}
                 </span>
               </>
             );
@@ -337,11 +339,11 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
               </li>
             );
           })}
-          {!items.length && <li className="px-2 py-4 text-sm text-muted">Nenhum aviso. Prazos, publicações novas e respostas do suporte aparecem aqui.</li>}
+          {!items.length && <li className="px-2 py-6 text-center text-small text-muted">Nenhum aviso. Prazos, publicações novas e respostas do suporte aparecem aqui.</li>}
         </ul>
         <div className="mt-1 flex items-center justify-between border-t border-line px-2 pt-2">
-          <Link href="/app/notificacoes" onClick={close} className="btn-link text-xs">Ver todos</Link>
-          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className="btn-link text-xs">Preferências</Link>
+          <Link href="/app/notificacoes" onClick={close} className="btn-link text-small">Ver todos</Link>
+          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className="btn-link text-small font-medium text-muted">Preferências</Link>
         </div>
       </div>
     </details>
@@ -380,17 +382,17 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
     const next = e.key === "ArrowDown" ? (i + 1) % items.length : (i <= 0 ? items.length - 1 : i - 1);
     items[next].focus();
   };
-  const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm hover:bg-sunken focus:bg-sunken focus:outline-none";
+  const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
       <summary className="btn-brand list-none" title="Novo (N)"><Plus size={16} aria-hidden />Novo</summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-lg" role="menu" aria-label="Criar">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-[var(--shadow-pop)]" role="menu" aria-label="Criar">
         {NEW_ITEMS.filter((n) => visivel(n.href, hidden)).map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={15} aria-hidden />{label}</Link>
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} aria-hidden className="text-muted" />{label}</Link>
         ))}
         {extras.length > 0 && <div className="my-1 border-t border-line" />}
         {extras.map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={15} aria-hidden />{label}</Link>
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} aria-hidden className="text-muted" />{label}</Link>
         ))}
       </div>
     </details>
@@ -548,7 +550,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
     // (falha ou busca atrasada = não oferece; evita cadastro duplicado).
     const checado = cnjStatus !== null && cnjStatus.term === q.trim() && cnjStatus.ok && !cnjStatus.existe;
     const jaTem = results.some((r) => r.type === "Processo" && cnjDigits(r.label) === cnj);
-    const cadastrar: Cmd[] = soCnj && checado && !loading && !jaTem && visivel("/app/processos", esconder)
+    const cadastrar: Cmd[] = soCnj && checado && !loading && !jaTem && visivel("/app/processos?novo=1", esconder)
       ? [{ id: "new-cnj", group: "Processos", label: "Cadastrar este processo", sub: maskCNJ(cnj), href: `/app/processos?novo=1&numero=${cnj}`, icon: FilePlus2 }]
       : [];
     const arts: Cmd[] = searchArticles(q, 3).map((a) => ({ id: `art-${a.id}`, group: "Ajuda", label: a.title, sub: a.summary, href: `/app/ajuda#${a.id}`, icon: BookOpen }));
@@ -595,12 +597,12 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   return (
     <>
       <button onClick={() => setOpen(true)} className="btn-ghost hidden min-w-64 justify-start text-muted sm:inline-flex" aria-haspopup="dialog">
-        <Search size={16} aria-hidden />Buscar ou criar…<kbd className="ml-auto rounded border border-line px-1.5 text-[10px]">Ctrl K</kbd>
+        <Search size={16} aria-hidden />Buscar ou criar…<kbd className="ml-auto rounded-sm border border-line bg-sunken px-1.5 font-mono text-[11px] font-medium text-muted">Ctrl K</kbd>
       </button>
       <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} /></button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
-          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-xl flex-col p-2 shadow-2xl" onClick={(e) => e.stopPropagation()}
+          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-xl flex-col p-2 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
             <div className="flex items-center gap-2 px-2">
               <Search size={16} className="shrink-0 text-muted" aria-hidden />
@@ -609,7 +611,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                 role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
                 aria-activedescendant={items[active] ? `${listId}-opt-${active}` : undefined}
                 value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKeyDown} />
-              {loading && <span className="shrink-0 text-xs text-muted" aria-hidden>Buscando…</span>}
+              {loading && <span className="shrink-0 text-caption text-muted" aria-hidden>Buscando…</span>}
             </div>
             <p className="sr-only" aria-live="polite" role="status">{status}</p>
             <ul id={listId} role="listbox" aria-label="Resultados" className="mt-1 overflow-y-auto">
@@ -623,20 +625,20 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                     <div id={`${listId}-opt-${i}`} role="option" aria-selected={i === active}
                       onMouseMove={() => setActive(i)} onClick={(e) => choose(c, e.shiftKey)}
                       className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? "bg-sunken" : ""}`}>
-                      <Icon size={15} className="shrink-0 text-muted" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-sm">{c.label}</span>
-                      {c.sub && <span className="ml-2 max-w-[45%] shrink-0 truncate text-xs text-muted">{c.sub}</span>}
-                      {i === active && quickRef(c) && <span className="hidden shrink-0 text-[10px] text-muted sm:inline">Shift Enter: gaveta</span>}
+                      <Icon size={16} className="shrink-0 text-muted" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{c.label}</span>
+                      {c.sub && <span className="ml-2 max-w-[45%] shrink-0 truncate text-small text-muted">{c.sub}</span>}
+                      {i === active && quickRef(c) && <span className="hidden shrink-0 text-caption text-muted sm:inline">Shift Enter: gaveta</span>}
                     </div>
                   </li>
                 );
               })}
               {term.length >= 2 && !loading && !items.length && (
-                <li role="presentation" className="px-3 py-6 text-center text-sm text-muted">
+                <li role="presentation" className="px-3 py-8 text-center text-body text-muted">
                   Nada encontrado para “{term}”. Tente o número do processo só com dígitos ou parte do nome.
                 </li>
               )}
-              {term.length === 1 && <li role="presentation" className="px-3 py-3 text-xs text-muted">Digite mais uma letra para buscar.</li>}
+              {term.length === 1 && <li role="presentation" className="px-3 py-3 text-small text-muted">Digite mais uma letra para buscar.</li>}
             </ul>
             <p className="hint flex flex-wrap gap-x-3 border-t border-line px-3 pt-2">
               <span><kbd className="mono">↑</kbd> <kbd className="mono">↓</kbd> escolher</span>

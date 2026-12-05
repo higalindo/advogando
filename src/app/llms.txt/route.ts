@@ -3,6 +3,7 @@ import { PLANS, brl, PLAN_FEATURES, EXTRA_OAB_CENTS } from "@/lib/plans";
 import { getAllPosts } from "@/lib/blog";
 import { LANDINGS } from "@/lib/landings";
 import { FAQ } from "@/lib/faq";
+import { plansByPrice } from "@/lib/seo";
 
 export const dynamic = "force-static";
 
@@ -29,9 +30,9 @@ ${PLAN_FEATURES.map((f) => `- ${f}`).join("\n")}
 - Web app instalável no celular (Android e iPhone), com aviso de nova publicação.
 
 ## Planos (mensais, sem fidelidade)
-${Object.values(PLANS).map((p) => `- ${p.name}: ${brl(p.priceCents)}/mês — ${p.oabs === 1 ? "1 OAB monitorada" : `até ${p.oabs} OABs monitoradas`}. ${p.tagline}`).join("\n")}
-- OAB adicional no plano Sede: ${brl(EXTRA_OAB_CENTS)}/mês.
-- Teste grátis de 7 dias, sem cartão, para quem nunca testou.
+${plansByPrice().map((p) => `- ${p.name}: ${brl(p.priceCents)}/mês — ${p.oabs === 1 ? "1 OAB monitorada" : `até ${p.oabs} OABs monitoradas`}. ${p.tagline}`).join("\n")}
+- OAB adicional no plano ${plansByPrice()[plansByPrice().length - 1].name}: ${brl(EXTRA_OAB_CENTS)}/mês.
+- Teste grátis de 7 dias para quem nunca testou: cadastra o cartão e a primeira cobrança é só no 8º dia; cancela em 1 clique antes disso. Quem prefere Pix assina direto, sem teste.
 - Pagamento por cartão de crédito ou Pix.
 
 ## Limitações declaradas
@@ -51,6 +52,8 @@ ${FAQ.map((f) => `- **${f.q}** ${f.a}`).join("\n")}
 ${LANDINGS.map((l) => `- [${l.h1}](${abs(`/${l.slug}`)})`).join("\n")}
 
 ## Blog
+Textos informativos da Equipe ${SITE.name} (${abs("/blog/autor/equipe-advogando")}); não são aconselhamento jurídico. Feed RSS: ${abs("/blog/feed.xml")}
+
 ${getAllPosts().map((p) => `- [${p.title}](${abs(`/blog/${p.slug}`)}): ${p.description}`).join("\n")}
 
 ## Contato

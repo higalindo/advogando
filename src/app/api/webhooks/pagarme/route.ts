@@ -2,9 +2,9 @@ import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   verifyWebhookAuth, getInvoice, getOrder, getCharge, getSubscription, cancelSubscription, cancelPendingPixPayments,
-  enforceBillingAccess, PagarmeError, type PgCharge, type PgOrder,
+  enforceBillingAccess, cancelCharge, PagarmeError, type PgCharge, type PgOrder,
 } from "@/lib/pagarme";
-import { addOneMonth, LIVE_SUB_STATUSES, BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS, type PlanCode } from "@/lib/plans";
+import { addOneMonth, LIVE_SUB_STATUSES, BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS, normalizePlan, allowsExtraOabs } from "@/lib/plans";
 import { qualifyReferral } from "@/lib/indicacao";
 
 export const runtime = "nodejs";
@@ -12,11 +12,12 @@ export const dynamic = "force-dynamic";
 
 type SB = ReturnType<typeof createAdminClient>;
 type LocalSub = {
-  id: string; office_id: string; plan: PlanCode; extra_oabs: number; amount_cents: number; status: string;
+  id: string; office_id: string; plan: string; extra_oabs: number; amount_cents: number; status: string;
   payment_method: string | null; current_period_end: string | null; pagarme_subscription_id: string | null;
+  trial_ends_at?: string | null; canceled_at?: string | null;
 };
 type LocalPay = { id: string; office_id: string | null; subscription_id: string | null; amount_cents: number; method: string | null; status: string; created_at: string };
-const SUB_COLS = "id, office_id, plan, extra_oabs, amount_cents, status, payment_method, current_period_end, pagarme_subscription_id";
+const SUB_COLS = "id, office_id, plan, extra_oabs, amount_cents, status, payment_method, current_period_end, pagarme_subscription_id, trial_ends_at, canceled_at";
 const PAY_COLS = "id, office_id, subscription_id, amount_cents, method, status, created_at";
 
 /** Erro do banco: responde 500 para o Pagar.me reenviar (o evento fica com processed_at nulo). */
@@ -38,7 +39,8 @@ function minimalRaw(c: PgCharge | null | undefined, extra: Record<string, unknow
 
 async function activateOffice(sb: SB, sub: LocalSub) {
   // O plano vem da NOSSA linha de assinatura (gravada no checkout com o valor calculado no servidor), não dos metadados.
-  must(await sb.from("offices").update({ status: "active", plan: sub.plan, extra_oabs: sub.extra_oabs }).eq("id", sub.office_id), "offices.activate");
+  const plan = normalizePlan(sub.plan);
+  must(await sb.from("offices").update({ status: "active", plan, extra_oabs: allowsExtraOabs(plan) ? sub.extra_oabs : 0 }).eq("id", sub.office_id), "offices.activate");
 }
 
 /** P1-11: confirmada a assinatura nova, as outras vivas do escritório são canceladas (sem cobrança paralela). */
@@ -48,7 +50,13 @@ async function cancelOtherSubs(sb: SB, officeId: string, keepId: string) {
   for (const o of others) {
     if (o.pagarme_subscription_id) {
       try { await cancelSubscription(o.pagarme_subscription_id); }
-      catch (e) { console.error("webhook: assinatura anterior não cancelada no Pagar.me", o.id, (e as Error).message); continue; }
+      catch (e) {
+        // Já cancelada (ou inexistente) no Pagar.me: segue. Senão, a anterior continuaria cobrando (ex.: a do teste
+        // no start_at): falha temporária (Error comum, não PagarmeError) → 500 e o Pagar.me reenvia o evento.
+        const gone = await getSubscription(o.pagarme_subscription_id)
+          .then((r) => r.status === "canceled", (err) => err instanceof PagarmeError && err.status === 404);
+        if (!gone) throw new Error(`assinatura anterior ${o.id} não cancelada no Pagar.me: ${(e as Error).message}`);
+      }
     } else {
       await cancelPendingPixPayments(sb, o.id);
     }
@@ -84,6 +92,16 @@ async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "failed") {
         .eq("id", sub.id).in("status", ["pending", "future"]), "subscriptions.firstFailed");
       return "primeira cobrança recusada";
     }
+    if (sub.status === "trialing") {
+      // 1ª cobrança depois do teste recusada (antes de o cron/app virar o teste em "active"): igual a uma
+      // renovação recusada. O período "pago" é o do teste; a carência conta a partir do fim dele e o
+      // Pagar.me segue tentando cobrar. Fatura paga depois disso reativa (ramo "paid" abaixo).
+      const t = nowISO();
+      must(await sb.from("subscriptions").update({ status: "past_due", current_period_end: sub.trial_ends_at ?? t, updated_at: t })
+        .eq("id", sub.id).eq("status", "trialing"), "subscriptions.trialFailed");
+      must(await sb.from("offices").update({ status: "past_due" }).eq("id", sub.office_id).in("status", ["trialing", "active"]), "offices.trialFailed");
+      return "past_due (1ª cobrança após o teste)";
+    }
     if (sub.status !== "active" && sub.status !== "paid") return "nada a fazer";
     const t = nowISO();
     // updated_at marca o início da inadimplência; a carência conta a partir do fim do período pago.
@@ -101,6 +119,39 @@ async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "failed") {
     }, { onConflict: "pagarme_charge_id", ignoreDuplicates: true }), "payments.card");
   }
   if (sub.status === "canceled") {
+    // Cancelada ainda no teste: a promessa é "você não será cobrado". Se o Pagar.me cobrar mesmo assim
+    // (cancelamento e start_at quase ao mesmo tempo), a cobrança é estornada na hora.
+    const canceledInTrial = !!sub.trial_ends_at && !sub.current_period_end
+      && (!sub.canceled_at || Date.parse(sub.canceled_at) <= Date.parse(sub.trial_ends_at));
+    if (canceledInTrial && inv.charge?.id) {
+      try {
+        await cancelCharge(inv.charge.id);
+        must(await sb.from("payments").update({ status: "refunded" }).eq("pagarme_charge_id", inv.charge.id), "payments.trialRefund");
+        console.error("webhook: cobrança de assinatura cancelada no teste estornada", sub.id, inv.id);
+        return "cancelada no teste: cobrança estornada";
+      } catch (e) {
+        console.error("webhook: estorno de assinatura cancelada no teste FALHOU (estornar no painel)", sub.id, inv.id, (e as Error).message);
+        return "cancelada no teste: estornar no painel";
+      }
+    }
+    // Ciclo que começou ANTES do cancelamento (ex.: 1ª cobrança no fim do teste, ou renovação, cobrada pouco antes
+    // de a pessoa cancelar e confirmada depois): o período foi pago. Ele passa a valer até o fim do ciclo,
+    // sem renovar (a assinatura segue cancelada), e o acesso volta se o cancelamento já o tinha tirado.
+    const cycleStart = inv.cycle?.start_at ? Date.parse(inv.cycle.start_at) : NaN;
+    if (!canceledInTrial && sub.canceled_at && inv.cycle?.end_at && Number.isFinite(cycleStart) && cycleStart <= Date.parse(sub.canceled_at)) {
+      if (typeof inv.amount === "number" && inv.amount !== sub.amount_cents) {
+        console.error("webhook: valor da fatura diverge da assinatura cancelada", sub.id, inv.amount, sub.amount_cents);
+        return "valor divergente";
+      }
+      const end = maxISO(sub.current_period_end, inv.cycle.end_at);
+      if (Date.parse(end) > Date.now()) {
+        must(await sb.from("subscriptions").update({ current_period_end: end, updated_at: nowISO() }).eq("id", sub.id).eq("status", "canceled"), "subscriptions.paidAfterCancel");
+        must(await sb.from("offices").update({ status: "active", plan: normalizePlan(sub.plan), extra_oabs: allowsExtraOabs(sub.plan) ? sub.extra_oabs : 0 })
+          .eq("id", sub.office_id).in("status", ["canceled", "expired", "past_due"]), "offices.paidAfterCancel");
+        await qualifyReferral(sub.office_id);
+        return "cancelada: ciclo pago antes do cancelamento vale até o fim";
+      }
+    }
     console.error("webhook: fatura paga de assinatura cancelada (revisar/estornar)", sub.id, inv.id);
     return "pagamento após cancelamento: revisar";
   }
@@ -190,7 +241,7 @@ async function onSubscriptionCanceled(sb: SB, pgSubId: string) {
     const t = nowISO();
     // current_period_end é mantido: o acesso segue até o fim do período pago e o cron tira depois.
     // Tentativa que nunca foi paga (pending/future) não tem período pago: zera o fim.
-    const neverPaid = sub.status === "pending" || sub.status === "future";
+    const neverPaid = sub.status === "pending" || sub.status === "future" || sub.status === "trialing";
     must(await sb.from("subscriptions").update({ status: "canceled", canceled_at: t, updated_at: t, ...(neverPaid ? { current_period_end: null } : {}) })
       .eq("id", sub.id), "subscriptions.canceled");
   }

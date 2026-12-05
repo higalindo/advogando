@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
-import { planOabLimit } from "@/lib/plans";
+import { planOabLimit, allowsExtraOabs } from "@/lib/plans";
 import { funcoesDoEscritorio, defaultFunctionKey, isPerm, type CustomRoleRow, type Perm } from "@/lib/permissions";
 import { dmy } from "@/components/app/bits";
 import { InviteForm, InviteActions, MemberMenu, type FuncaoOpt, type MemberView } from "../equipe-client";
@@ -63,10 +63,10 @@ export async function EquipeTab({ ctx }: { ctx: EscCtx }) {
           <ShieldCheck size={18} className="text-brand" aria-hidden />
           <p className="min-w-0 flex-1">
             <strong>{ativas} de {limite}</strong> OAB(s) do plano monitoradas · {members.length} {members.length === 1 ? "pessoa" : "pessoas"} na equipe (usuários ilimitados).
-            {ativas >= limite && office.plan !== "sede" && <span className="text-warn"> Limite de OABs atingido.</span>}
+            {ativas >= limite && !allowsExtraOabs(office.plan) && <span className="text-warn"> Limite de OABs atingido.</span>}
           </p>
           <Link href="/app/escritorio?parte=captura" className="btn-link">Ver OABs</Link>
-          {ativas >= limite && office.plan !== "sede" && perms.has("plano.ver") && <Link href="/app/escritorio?parte=plano#trocar-plano" className="btn-ghost px-3 py-1.5 text-xs">Troque de plano</Link>}
+          {ativas >= limite && !allowsExtraOabs(office.plan) && perms.has("plano.ver") && <Link href="/app/escritorio?parte=plano#trocar-plano" className="btn-ghost px-3 py-1.5 text-small">Troque de plano</Link>}
         </div>
 
         <ul className="card divide-y divide-line" aria-label="Pessoas da equipe">
@@ -83,13 +83,13 @@ export async function EquipeTab({ ctx }: { ctx: EscCtx }) {
             };
             return (
               <li key={m.user_id} className="flex flex-wrap items-center gap-3 p-4 text-sm sm:flex-nowrap">
-                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 font-bold text-brand">{name.slice(0, 1).toUpperCase()}</span>
+                <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 font-semibold text-brand-700">{name.slice(0, 1).toUpperCase()}</span>
                 <div className="min-w-0 flex-1">
                   <p className="break-words font-semibold">{name}{view.isSelf && <span className="font-normal text-muted"> (você)</span>}</p>
-                  <p className="truncate text-xs text-muted">
+                  <p className="truncate text-small text-muted">
                     {p?.email}{oabTxt ? ` · ${oabTxt}` : ""}{monitoradas.some((o) => o.active) ? " · publicações nascem com esta pessoa" : ""}
                   </p>
-                  <p className="text-xs text-muted">Último acesso: {p?.last_seen_at ? `${haQuanto(p.last_seen_at) ?? dmy(p.last_seen_at)}` : "ainda não entrou"}</p>
+                  <p className="text-small text-muted">Último acesso: {p?.last_seen_at ? `${haQuanto(p.last_seen_at) ?? dmy(p.last_seen_at)}` : "ainda não entrou"}</p>
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span className="badge border-line">{m.role === "owner" ? "Titular" : fnName(fk)}</span>
@@ -101,14 +101,14 @@ export async function EquipeTab({ ctx }: { ctx: EscCtx }) {
           })}
         </ul>
 
-        <p className="rounded-xl bg-sunken p-3 text-xs text-ink-2">
+        <p className="rounded-xl bg-sunken p-3 text-small text-ink-2">
           Responsabilidade: quem não pode confirmar prazo lança como &quot;a confirmar&quot;; quem confirma ou dá baixa assume a responsabilidade pela data.
           Veja o que cada função faz em <Link className="underline" href="/app/escritorio?parte=funcoes">Funções</Link>.
         </p>
 
         {canInvite && invites.length > 0 && (
           <section aria-labelledby="h-conv">
-            <h2 id="h-conv" className="mb-2 font-bold">Convites pendentes</h2>
+            <h2 id="h-conv" className="mb-2 text-heading text-ink">Convites pendentes</h2>
             <ul className="card divide-y divide-line">
               {invites.map((i) => (
                 <li key={i.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
@@ -117,7 +117,7 @@ export async function EquipeTab({ ctx }: { ctx: EscCtx }) {
                       {i.full_name || i.email}
                       {expirou(i) && <span className="badge ml-2 border-warn/40 bg-warn-50 text-warn">expirou</span>}
                     </p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="truncate text-small text-muted">
                       {i.full_name ? `${i.email} · ` : ""}{i.function_key ? fnName(i.function_key) : i.role === "admin" ? "Sócia" : "Equipe"} · {expirou(i) ? `expirou em ${dmy(i.expires_at)}; gere um novo link` : `vale até ${dmy(i.expires_at)}`}
                     </p>
                   </div>
@@ -130,7 +130,7 @@ export async function EquipeTab({ ctx }: { ctx: EscCtx }) {
       </div>
 
       <div className="card h-fit p-5">
-        <h2 className="font-bold">Convidar pessoa</h2>
+        <h2 className="text-heading text-ink">Convidar pessoa</h2>
         {canInvite ? (
           <>
             <p className="mt-1 text-sm text-muted">Usuários ilimitados em todos os planos. A pessoa recebe um e-mail e entra com o e-mail convidado.</p>

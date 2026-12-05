@@ -106,7 +106,7 @@ export function ChatWidget() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-controls="chat-duvidas"
-        className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-[#0b1b33] text-white shadow-xl transition hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${bottom}`}
+        className={`fixed right-4 z-40 grid h-14 w-14 place-items-center rounded-full bg-ink text-sheet shadow-[var(--shadow-pop)] transition-colors hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${bottom}`}
         aria-label={open ? "Fechar chat de dúvidas" : "Abrir chat de dúvidas"}
       >
         {open ? <X aria-hidden /> : <MessageCircle aria-hidden />}
@@ -117,29 +117,29 @@ export function ChatWidget() {
           role="dialog"
           aria-modal="false"
           aria-labelledby="chat-titulo"
-          className={`fixed right-4 z-40 flex h-[min(560px,70dvh)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-sheet shadow-2xl ${bannerUp ? "bottom-64 sm:bottom-56" : "bottom-20"}`}
+          className={`fixed right-4 z-40 flex h-[min(560px,70dvh)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-sheet shadow-[var(--shadow-pop)] ${bannerUp ? "bottom-64 sm:bottom-56" : "bottom-20"}`}
         >
-          <header className="bg-[#0b1b33] px-4 py-3 text-white">
-            <h2 id="chat-titulo" className="font-semibold">Dúvidas antes de assinar?</h2>
-            <p className="text-xs text-white/80">Respostas na hora · teste grátis sem cartão</p>
+          <header className="border-b border-line bg-ink px-4 py-3 text-sheet">
+            <h2 id="chat-titulo" className="text-ui font-semibold">Dúvidas antes de assinar?</h2>
+            <p className="text-caption opacity-80">Respostas na hora · 7 dias grátis</p>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite" aria-relevant="additions" aria-busy={loading}>
             {msgs.map((m, i) => (
               <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-                <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${m.role === "user" ? "bg-brand-700 text-white" : "bg-sunken text-ink"}`}>
+                <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-small ${m.role === "user" ? "bg-brand-700 text-on-brand" : "bg-sunken text-ink"}`}>
                   <span className="sr-only">{m.role === "user" ? "Você: " : "Assistente: "}</span>
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.cta && CTA[m.cta] && (
-                    <Link href={CTA[m.cta].href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-xs">{CTA[m.cta].label}</Link>
+                    <Link href={CTA[m.cta].href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-[0.8125rem]">{CTA[m.cta].label}</Link>
                   )}
                 </div>
               </div>
             ))}
-            {loading && <p className="text-xs text-muted">Digitando…</p>}
+            {loading && <p className="text-caption text-muted">Digitando…</p>}
             {msgs.length === 1 && suggestions.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-1">
                 {suggestions.map((s) => (
-                  <button type="button" key={s} onClick={() => send(s)} className="rounded-full border border-line px-3 py-1.5 text-xs text-ink-2 hover:bg-sunken">{s}</button>
+                  <button type="button" key={s} onClick={() => send(s)} className="rounded-lg border border-line-strong/50 bg-sheet px-3 py-1.5 text-left text-small text-ink-2 hover:bg-sunken">{s}</button>
                 ))}
               </div>
             )}
@@ -148,9 +148,9 @@ export function ChatWidget() {
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex gap-2 border-t border-line p-3">
             <label htmlFor="chat-input" className="sr-only">Sua dúvida</label>
             <input id="chat-input" ref={inputRef} value={input} onChange={(e) => setInput(e.target.value)} maxLength={600} placeholder="Escreva sua dúvida" className="input py-2" autoComplete="off" />
-            <button type="submit" disabled={loading || !input.trim()} className="btn bg-brand-700 px-3 text-white hover:bg-[#0b1b33]" aria-label="Enviar dúvida"><Send className="h-4 w-4" aria-hidden /></button>
+            <button type="submit" disabled={loading || !input.trim()} className="btn-brand px-3" aria-label="Enviar dúvida"><Send className="size-4" aria-hidden /></button>
           </form>
-          <p className="border-t border-line px-3 py-2 text-[11px] text-muted">As conversas são guardadas para melhorar o atendimento. Não envie dados de clientes. <Link href="/privacidade" className="underline">Privacidade</Link></p>
+          <p className="border-t border-line px-3 py-2 text-caption text-muted">As conversas são guardadas para melhorar o atendimento. Não envie dados de clientes. <Link href="/privacidade" className="underline">Privacidade</Link></p>
         </section>
       )}
     </>

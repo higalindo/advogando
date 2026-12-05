@@ -40,36 +40,36 @@ export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos 
     <details className="group relative open:w-full" open={ativos > 0 || undefined}>
       <summary className="btn-ghost list-none py-2" aria-label={`Filtros${ativos ? ` (${ativos} ativos)` : ""}`}>
         <SlidersHorizontal size={15} aria-hidden />Filtros
-        {ativos > 0 && <span className="rounded-full bg-ink px-1.5 text-[11px] text-sheet">{ativos}</span>}
+        {ativos > 0 && <span className="rounded-full bg-ink px-1.5 font-mono text-[11px] font-semibold tabular-nums text-sheet">{ativos}</span>}
       </summary>
-      <div className="mt-2 grid gap-2 rounded-xl border border-line bg-sheet p-3 sm:grid-cols-2" aria-busy={pending || undefined}>
-        <label className="text-xs font-semibold text-muted">Tribunal
+      <div className="mt-2 grid gap-3 rounded-lg border border-line bg-sheet p-4 sm:grid-cols-2" aria-busy={pending || undefined}>
+        <label className="text-caption font-semibold text-ink-2">Tribunal
           <select className="input mt-1" value={params.trib ?? ""} onChange={(e) => ir("trib", e.target.value)}>
             <option value="">Todos</option>
             {tribunais.map((t) => <option key={t.tribunal} value={t.tribunal}>{t.tribunal} ({t.n})</option>)}
             {params.trib && !tribunais.some((t) => t.tribunal === params.trib) && <option value={params.trib}>{params.trib}</option>}
           </select>
         </label>
-        <label className="text-xs font-semibold text-muted">Categoria
+        <label className="text-caption font-semibold text-ink-2">Categoria
           <select className="input mt-1" value={params.cat ?? ""} onChange={(e) => ir("cat", e.target.value)}>
             <option value="">Todas</option>
             {CATEGORIA_ORDEM.map((c) => <option key={c} value={c}>{CATEGORIAS[c].label}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold text-muted sm:col-span-2">Vara ou órgão
+        <label className="text-caption font-semibold text-ink-2 sm:col-span-2">Vara ou órgão
           <select className="input mt-1" value={params.org ?? ""} onChange={(e) => ir("org", e.target.value)} disabled={!orgaos.length && !params.org}>
             <option value="">Todos</option>
             {orgaos.map((o) => <option key={o.valor} value={o.valor}>{o.label.length > 90 ? `${o.label.slice(0, 88)}…` : o.label} ({o.n})</option>)}
             {params.org && !orgaos.some((o) => o.valor === params.org) && <option value={params.org}>{params.org.startsWith("id:") ? "Órgão selecionado" : params.org}</option>}
           </select>
         </label>
-        <label className="text-xs font-semibold text-muted">OAB que recebeu
+        <label className="text-caption font-semibold text-ink-2">OAB que recebeu
           <select className="input mt-1" value={params.oab ?? ""} onChange={(e) => ir("oab", e.target.value)} disabled={!oabs.length}>
             <option value="">Todas</option>
             {oabs.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
           </select>
         </label>
-        <label className="text-xs font-semibold text-muted">Mais
+        <label className="text-caption font-semibold text-ink-2">Mais
           <select className="input mt-1" value={maisAtual} onChange={(e) => ir("f", e.target.value || "todas")}>
             <option value="">—</option>
             {mais.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -77,7 +77,7 @@ export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos 
         </label>
         {(ativos > 0 || maisAtual) && (
           <div className="sm:col-span-2">
-            <button type="button" className="btn-link text-xs" onClick={limpar}>Limpar filtros</button>
+            <button type="button" className="btn-link text-small" onClick={limpar}>Limpar filtros</button>
           </div>
         )}
       </div>
@@ -93,10 +93,10 @@ export function PubOrdem({ params, atual, padrao, opcoes }: { params: Record<str
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted" aria-busy={pending || undefined}>
+    <label className="inline-flex items-center gap-1.5 text-caption font-semibold text-ink-2" aria-busy={pending || undefined}>
       <ArrowUpDown size={13} aria-hidden />
       <span className="sr-only">Ordenar por</span>
-      <select className="rounded-lg border border-line bg-sheet px-2 py-1.5 text-xs text-ink" value={atual}
+      <select className="rounded-lg border border-line-strong bg-sheet px-2 py-1.5 text-small text-ink" value={atual}
         onChange={(e) => {
           const sp = new URLSearchParams(params);
           sp.delete("p");

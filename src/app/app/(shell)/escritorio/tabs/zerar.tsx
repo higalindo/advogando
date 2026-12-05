@@ -17,13 +17,13 @@ export async function ZerarTab({ ctx }: { ctx: EscCtx }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="card p-5">
-        <h2 className="font-bold">Começar do zero</h2>
+        <h2 className="text-heading text-ink">Começar do zero</h2>
         <p className="mt-1 text-sm text-ink-2">Apaga o que você escolher. Útil depois de testes ou de uma importação errada.</p>
         <div className="mt-4"><ResetForm counts={counts} officeName={office.name} /></div>
       </div>
       <div className="space-y-4 text-sm">
         <div className="card p-5">
-          <h3 className="font-bold">Continua como está</h3>
+          <h3 className="font-display text-[1.0625rem] text-ink">Continua como está</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Equipe, funções e convites</li>
             <li>OABs monitoradas e plano</li>

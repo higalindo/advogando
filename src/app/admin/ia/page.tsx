@@ -35,26 +35,31 @@ export default async function AdminIa({ searchParams }: { searchParams: Promise<
 
   return (
     <>
-      <div className="flex flex-wrap items-end gap-3"><H1>Consumo de IA</H1>
-        <form className="mb-5 ml-auto flex gap-2"><input type="month" name="m" min="2020-01" max={`${now.getUTCFullYear() + 1}-12`} defaultValue={month} className="input w-44" aria-label="Mês" /><button className="btn-ghost">Ver</button></form>
+      <div className="flex flex-wrap items-end gap-3"><H1 desc="Chamadas ao OpenRouter no mês escolhido, por recurso, modelo e escritório.">Consumo de IA</H1>
+        <form className="mb-6 ml-auto flex gap-2"><input type="month" name="m" min="2020-01" max={`${now.getUTCFullYear() + 1}-12`} defaultValue={month} className="input w-44" aria-label="Mês" /><button className="btn-ghost">Ver</button></form>
       </div>
-      {mesInvalido && <p role="alert" className="mb-4 rounded-xl bg-warn-50 p-3 text-sm">Mês inválido. Mostrando o mês atual.</p>}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      {mesInvalido && <p role="alert" className="mb-4 rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Mês inválido. Mostrando o mês atual.</p>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Custo no mês" value={usd(total)} sub={budget > 0 ? `${Math.round((total / budget) * 100)}% do orçamento de ${usd(budget)}` : "orçamento 0: IA pausada"} />
         <Stat label="Chamadas" value={(rows?.length ?? 0).toLocaleString("pt-BR")} />
         <Stat label="Custo médio por chamada" value={rows?.length ? usd(total / rows.length) : "—"} />
       </div>
-      {budget > 0 && <div className="mb-6 h-2 rounded-full bg-line"><div className={`h-2 rounded-full ${total > budget * 0.9 ? "bg-danger" : "bg-brand"}`} style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} /></div>}
+      {budget > 0 && (
+        <div className="mb-8">
+          <div className="mb-1.5 flex justify-between text-caption text-muted"><span>Uso do orçamento mensal</span><span className="tabular">{usd(total)} de {usd(budget)}</span></div>
+          <div role="progressbar" aria-label="Uso do orçamento mensal de IA" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(100, Math.round((total / budget) * 100))} className="h-2 rounded-full bg-sunken ring-1 ring-line ring-inset"><div className={`h-2 rounded-full ${total > budget * 0.9 ? "bg-danger" : "bg-brand"}`} style={{ width: `${Math.min(100, (total / budget) * 100)}%` }} /></div>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
-        <section><h2 className="mb-2 font-bold">Por recurso</h2>
-          <Table head={["Recurso", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.feature).map(([k, g]) => <tr key={k}><td className="p-3">{k}</td><td className="p-3">{g.calls}</td><td className="p-3">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3">{usd(g.cost)}</td></tr>)}</Table>
+        <section><h2 className="mb-3 text-heading text-ink">Por recurso</h2>
+          <Table head={["Recurso", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.feature).map(([k, g]) => <tr key={k}><td className="p-3">{k}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
         </section>
-        <section><h2 className="mb-2 font-bold">Por modelo</h2>
-          <Table head={["Modelo", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.model).map(([k, g]) => <tr key={k}><td className="mono p-3 text-xs">{k}</td><td className="p-3">{g.calls}</td><td className="p-3">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3">{usd(g.cost)}</td></tr>)}</Table>
+        <section><h2 className="mb-3 text-heading text-ink">Por modelo</h2>
+          <Table head={["Modelo", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.model).map(([k, g]) => <tr key={k}><td className="p-3 text-data">{k}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
         </section>
       </div>
-      <h2 className="mb-2 mt-8 font-bold">Por escritório</h2>
-      <Table head={["Escritório", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.office_id ?? "—").map(([k, g]) => <tr key={k}><td className="p-3">{name(k)}</td><td className="p-3">{g.calls}</td><td className="p-3">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3">{usd(g.cost)}</td></tr>)}</Table>
+      <h2 className="mb-3 mt-10 text-heading text-ink">Por escritório</h2>
+      <Table head={["Escritório", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.office_id ?? "—").map(([k, g]) => <tr key={k}><td className="p-3">{name(k)}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
     </>
   );
 }

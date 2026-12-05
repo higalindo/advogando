@@ -107,7 +107,7 @@ type View = { title: string; eyebrow?: string; body: ReactNode; atalhos?: [strin
 
 const naoAchado = (o: string): View => ({
   title: "Não encontrado",
-  body: <p className="text-sm text-muted">{o} não existe mais ou não é deste escritório.</p>,
+  body: <p className="text-body text-muted">{o} não existe mais ou não é deste escritório.</p>,
 });
 
 async function nomeDe(ctx: ViewProps["ctx"], userId?: string | null) {
@@ -179,34 +179,34 @@ async function PrazoView({ ctx, id, opcoes, membros }: ViewProps): Promise<View>
     eyebrow: "Prazo",
     title: String(d.title),
     body: (
-      <div className="space-y-5 text-sm">
+      <div className="space-y-6 text-small text-ink-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className={`badge ${st.cls}`}>{st.txt}</span>
           {d.em_dobro && <span className="badge border-info/30 bg-info-50 text-info">em dobro{d.fundamento ? ` · ${d.fundamento}` : ""}</span>}
           {aberto && pub && <DobroDuvida destinatarios={pub.destinatarios} partes={pub.ai_json?.partes} emDobro={!!d.em_dobro} href={`/app/publicacoes/${pub.id}#h-dl-${d.id}`} />}
           {d.conferido_tribunal && <span className="badge border-brand/30 bg-brand-50 text-brand-700">conferido no tribunal</span>}
           {ex.origem === "manual" && <span className="badge border-line bg-sunken text-muted">lançado à mão</span>}
-          {!d.process_id && <span className="badge border-warn/40 bg-warn-50 text-ink">processo não cadastrado</span>}
+          {!d.process_id && <span className="badge border-warn/40 bg-warn-50 text-warn">processo não cadastrado</span>}
         </div>
 
-        <div className="rounded-xl bg-sunken p-4">
-          <p className="text-xs text-muted">Vencimento</p>
-          <p className="text-xl font-bold">{fim ? fmtBR(fim) : "Sem data"}</p>
-          {aberto && <SituacaoPrazo fim={fim} meta={d.meta_interna as string | null} hoje={hoje} feriados={feriados} className="mt-0.5 block" />}
-          <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs">
-            {d.meta_interna && d.meta_interna !== fim && <><dt className="text-muted">Meta interna</dt><dd>{dmy(d.meta_interna as string)}</dd></>}
-            {d.data_inicio && <><dt className="text-muted">Início da contagem</dt><dd>{dmy(d.data_inicio as string)}</dd></>}
-            {d.prazo_dias && <><dt className="text-muted">Prazo</dt><dd>{d.prazo_dias} dias {d.contagem === "corridos" ? "corridos" : "úteis"}{d.em_dobro ? " (em dobro)" : ""}</dd></>}
-            {tribunal && <><dt className="text-muted">Tribunal</dt><dd className="mono">{tribunal}</dd></>}
-            {responsavel && <><dt className="text-muted">Responsável</dt><dd>{responsavel}</dd></>}
+        <div className="rounded-2xl border border-line bg-sunken p-5">
+          <p className="eyebrow">Vencimento</p>
+          <p className="mt-1 text-title tabular-nums text-ink">{fim ? fmtBR(fim) : "Sem data"}</p>
+          {aberto && <SituacaoPrazo fim={fim} meta={d.meta_interna as string | null} hoje={hoje} feriados={feriados} className="mt-1 block text-ui" />}
+          <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 border-t border-line pt-3 text-small">
+            {d.meta_interna && d.meta_interna !== fim && <><dt className="text-muted">Meta interna</dt><dd className="text-data text-ink">{dmy(d.meta_interna as string)}</dd></>}
+            {d.data_inicio && <><dt className="text-muted">Início da contagem</dt><dd className="text-data text-ink">{dmy(d.data_inicio as string)}</dd></>}
+            {d.prazo_dias && <><dt className="text-muted">Prazo</dt><dd className="text-ink"><span className="tabular-nums">{d.prazo_dias}</span> dias {d.contagem === "corridos" ? "corridos" : "úteis"}{d.em_dobro ? " (em dobro)" : ""}</dd></>}
+            {tribunal && <><dt className="text-muted">Tribunal</dt><dd className="text-data text-ink">{tribunal}</dd></>}
+            {responsavel && <><dt className="text-muted">Responsável</dt><dd className="text-ink">{responsavel}</dd></>}
           </dl>
         </div>
 
         {(numero || partes || proc?.clients?.name) && (
           <div>
-            {partes && <p className="font-semibold">{partes}</p>}
-            {numero && <p className="mono text-xs text-muted">{numero}</p>}
-            {proc?.clients?.name && <p className="text-xs text-ink-2">Cliente: {proc.clients.name}</p>}
+            {partes && <p className="text-ui text-ink">{partes}</p>}
+            {numero && <p className="mt-0.5 text-data text-muted">{numero}</p>}
+            {proc?.clients?.name && <p className="mt-1 text-small text-ink-2"><span className="text-muted">Cliente:</span> {proc.clients.name}</p>}
           </div>
         )}
 
@@ -230,46 +230,46 @@ async function PrazoView({ ctx, id, opcoes, membros }: ViewProps): Promise<View>
           </div>
         )}
         {precisaProcesso && (
-          <div className="rounded-xl border border-warn/40 bg-warn-50 p-3">
-            <p id={legendaId} className="mb-2 text-xs text-ink-2">
+          <div className="rounded-lg border border-warn/40 bg-warn-50 p-3">
+            <p id={legendaId} className="mb-2 text-small text-ink">
               {status === "sugerido" ? "Para confirmar, o prazo precisa de um processo." : "Este prazo ainda não está ligado a um processo."}
-              {" "}Não achou? <Link href="/app/processos?novo=1" className="btn-link text-xs">Cadastrar processo</Link>
+              {" "}Não achou? <Link href="/app/processos?novo=1" className="btn-link text-small">Cadastrar processo</Link>
             </p>
             <VincularProcesso deadlineId={id} processos={processosParaLigar} />
           </div>
         )}
         {aberto && ((status === "sugerido" && !podeConfirmar) || (status === "confirmado" && !podeBaixar)) && (
-          <p className="text-xs text-muted">{status === "sugerido" ? "Confirmar" : "Dar baixa"} depende de permissão. Peça a um sócio.</p>
+          <p className="text-caption text-muted">{status === "sugerido" ? "Confirmar" : "Dar baixa"} depende de permissão. Peça a um sócio.</p>
         )}
 
         {(ex.resumo || ex.steps?.length) && (
           <section aria-labelledby="qv-conta">
-            <h3 id="qv-conta" className="mb-2 font-bold">Como contamos</h3>
+            <h3 id="qv-conta" className="mb-2 text-ui text-ink">Como contamos</h3>
             {ex.resumo && <p className="mb-3 text-ink-2">{ex.resumo}</p>}
             {ex.steps?.length ? <PrazoExplicacao steps={ex.steps} avisos={ex.avisos} compact /> : null}
           </section>
         )}
         {ex.trecho && verPub && (
           <section aria-labelledby="qv-trecho">
-            <h3 id="qv-trecho" className="mb-1 font-bold">Trecho da publicação</h3>
-            <blockquote className="rounded-lg border-l-4 border-brand bg-brand-50 px-3 py-2 text-ink-2">{ex.trecho}</blockquote>
+            <h3 id="qv-trecho" className="mb-1.5 text-ui text-ink">Trecho da publicação</h3>
+            <blockquote className="rounded-r-lg border-l-2 border-brand bg-brand-50 px-4 py-3 font-serif text-[0.9375rem] leading-relaxed text-ink">{ex.trecho}</blockquote>
           </section>
         )}
-        {ex.observacoes && <p className="rounded-lg bg-sunken px-3 py-2 text-ink-2"><span className="font-semibold">Observações:</span> {ex.observacoes}</p>}
+        {ex.observacoes && <p className="rounded-lg bg-sunken px-3 py-2 text-ink-2"><span className="font-semibold text-ink">Observações:</span> {ex.observacoes}</p>}
 
         {pub && (
-          <section aria-labelledby="qv-origem" className="rounded-xl border border-line p-3">
+          <section aria-labelledby="qv-origem" className="rounded-lg border border-line p-4">
             <h3 id="qv-origem" className="eyebrow mb-1">Publicação de origem</h3>
-            <p className="font-semibold">{pub.ai_title ?? pub.numero_processo_mask ?? "Publicação"}</p>
-            <p className="text-xs text-muted">{pub.tribunal ?? "—"} · disponibilizada em {dmy(pub.data_disponibilizacao)}</p>
+            <p className="text-ui text-ink">{pub.ai_title ?? pub.numero_processo_mask ?? "Publicação"}</p>
+            <p className="mt-0.5 text-caption text-muted"><span className="font-mono">{pub.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(pub.data_disponibilizacao)}</span></p>
             {pub.ai_summary && <p className="mt-2 line-clamp-4 text-ink-2">{pub.ai_summary}</p>}
           </section>
         )}
 
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-          {pub && <Link href={`/app/publicacoes/${pub.id}`} className="btn-ghost"><FileText size={15} aria-hidden />Abrir a publicação</Link>}
-          {proc && <Link href={`/app/processos/${proc.id}`} className="btn-ghost"><ExternalLink size={15} aria-hidden />Ficha do processo</Link>}
-          {fim && <Link href={`/app/agenda?v=semana&d=${fim}`} className="btn-ghost"><CalendarClock size={15} aria-hidden />Ver na Agenda</Link>}
+          {pub && <Link href={`/app/publicacoes/${pub.id}`} className="btn-ghost"><FileText size={16} aria-hidden />Abrir a publicação</Link>}
+          {proc && <Link href={`/app/processos/${proc.id}`} className="btn-ghost"><ExternalLink size={16} aria-hidden />Ficha do processo</Link>}
+          {fim && <Link href={`/app/agenda?v=semana&d=${fim}`} className="btn-ghost"><CalendarClock size={16} aria-hidden />Ver na Agenda</Link>}
           {membros && (
             <QuickTaskButton origem={`prazo:${id}`} tituloSugerido={String(d.title)} membros={membros} eu={user.id}
               processId={(d.process_id as string | null) ?? null}
@@ -317,11 +317,11 @@ async function EventoView(p: ViewProps): Promise<View> {
     eyebrow: t.label,
     title: e.title,
     body: (
-      <div className="space-y-5 text-sm">
-        <div className="rounded-xl bg-sunken p-4">
-          <p className="flex items-center gap-2 font-semibold first-letter:uppercase"><IconeTipo kind={e.kind} size={15} />{quando}</p>
+      <div className="space-y-6 text-small text-ink-2">
+        <div className="rounded-2xl border border-line bg-sunken p-5">
+          <p className="flex items-center gap-2 text-ui text-ink first-letter:uppercase"><IconeTipo kind={e.kind} size={16} />{quando}</p>
           <ul className="mt-2 space-y-1 text-ink-2">
-            {e.processes?.numero_mask && <li><Link href={`/app/processos/${e.processes.id}`} className="mono hover:underline">{e.processes.numero_mask}</Link></li>}
+            {e.processes?.numero_mask && <li><Link href={`/app/processos/${e.processes.id}`} className="text-data text-ink hover:underline">{e.processes.numero_mask}</Link></li>}
             {e.location && <li className="flex items-center gap-1.5"><MapPin size={14} aria-hidden />{e.location}</li>}
             {e.link && <li className="flex items-center gap-1.5"><Link2 size={14} aria-hidden /><a href={e.link} target="_blank" rel="noopener noreferrer nofollow" className="btn-link truncate">{e.link.replace(/^https?:\/\//, "").slice(0, 60)}</a></li>}
             {responsavel && <li className="flex items-center gap-1.5"><User size={14} aria-hidden />{responsavel}</li>}
@@ -342,8 +342,8 @@ async function EventoView(p: ViewProps): Promise<View> {
         </div>
 
         {opcoes && (
-          <details className="rounded-xl border border-line px-3 py-2">
-            <summary className="cursor-pointer font-semibold">Editar</summary>
+          <details className="rounded-lg border border-line px-3 py-2">
+            <summary className="cursor-pointer text-ui text-ink">Editar</summary>
             <div className="mt-3">
               <EventForm
                 processos={e.process_id && !opcoes.processos.some((o) => o.id === e.process_id)
@@ -373,7 +373,7 @@ async function PubView({ ctx, id, base, membros }: ViewProps): Promise<View> {
   if (!(await can({ supabase, office, user: ctx.user }, "pub.ver"))) {
     return {
       title: "Sem acesso às publicações",
-      body: <p className="text-sm text-muted">Sua função não permite ver publicações. Peça acesso a um sócio.</p>,
+      body: <p className="text-body text-muted">Sua função não permite ver publicações. Peça acesso a um sócio.</p>,
     };
   }
   const { data: p } = await supabase.from("publications")
@@ -395,45 +395,45 @@ async function PubView({ ctx, id, base, membros }: ViewProps): Promise<View> {
     eyebrow: "Publicação",
     title: titulo,
     body: (
-      <div className="space-y-5 text-sm">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+      <div className="space-y-6 text-small text-ink-2">
+        <div className="flex flex-wrap items-center gap-2 text-caption text-muted">
           <Urgencia v={p.ai_urgencia as string | null} />
-          <span className="mono">{p.tribunal ?? "—"}</span>
-          <span>· disponibilizada em {dmy(p.data_disponibilizacao as string | null)}</span>
+          <span className="font-mono font-medium text-ink-2">{p.tribunal ?? "—"}</span>
+          <span>· disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao as string | null)}</span></span>
           {!nova && <span className="badge border-line bg-sunken text-muted">{p.status === "arquivada" ? "lida, sem providência" : "lida"}</span>}
         </div>
         {(partes || p.numero_processo_mask) && (
           <div>
-            {partes && <p className="font-semibold">{partes}</p>}
-            {p.numero_processo_mask && <p className="mono text-xs text-muted">{p.numero_processo_mask}</p>}
-            {p.orgao && <p className="text-xs text-ink-2">{p.orgao}</p>}
+            {partes && <p className="text-ui text-ink">{partes}</p>}
+            {p.numero_processo_mask && <p className="mt-0.5 text-data text-muted">{p.numero_processo_mask}</p>}
+            {p.orgao && <p className="mt-1 text-small text-ink-2">{p.orgao}</p>}
           </div>
         )}
         <section aria-labelledby="qv-resumo">
-          <h3 id="qv-resumo" className="mb-1 font-bold">Resumo</h3>
-          <p className="text-ink-2">{p.ai_status === "done" ? (p.ai_summary ?? "Sem resumo.") : "Resumo em preparação…"}</p>
-          {p.ai_providencia && <p className="mt-2"><span className="font-semibold">Providência sugerida:</span> {p.ai_providencia}</p>}
-          <p className="mt-2 text-xs text-muted">Resumo feito por IA. Confira no texto integral antes de decidir.</p>
+          <h3 id="qv-resumo" className="mb-1.5 text-ui text-ink">Resumo</h3>
+          <p className="text-body text-ink-2">{p.ai_status === "done" ? (p.ai_summary ?? "Sem resumo.") : "Resumo em preparação…"}</p>
+          {p.ai_providencia && <p className="mt-2 text-ink"><span className="font-semibold">Providência sugerida:</span> {p.ai_providencia}</p>}
+          <p className="mt-2 text-caption text-muted">Resumo feito por IA. Confira no texto integral antes de decidir.</p>
         </section>
 
         {(confBaixa || alertas.length > 0) && (
-          <div role="note" className="rounded-xl border border-warn/40 bg-warn-50 p-3 text-ink">
+          <div role="note" className="rounded-lg border border-warn/40 bg-warn-50 p-3 text-ink">
             <p className="font-semibold">{confBaixa ? "Prazo com leitura incerta: confira no texto integral" : "Pontos de atenção no prazo"}</p>
-            {confBaixa && <p className="mt-0.5 text-xs text-ink-2">A IA não teve segurança para sugerir o prazo automaticamente. Lance ou confira o prazo à mão.</p>}
-            {alertas.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-ink-2">{alertas.map((a, i) => <li key={i}>{a}</li>)}</ul>}
+            {confBaixa && <p className="mt-0.5 text-small text-ink-2">A IA não teve segurança para sugerir o prazo automaticamente. Lance ou confira o prazo à mão.</p>}
+            {alertas.length > 0 && <ul className="mt-1 list-disc space-y-0.5 pl-5 text-small text-ink-2">{alertas.map((a, i) => <li key={i}>{a}</li>)}</ul>}
           </div>
         )}
 
         {dls?.length ? (
-          <section aria-labelledby="qv-prazos" className="rounded-xl border border-line p-3">
+          <section aria-labelledby="qv-prazos" className="rounded-lg border border-line p-4">
             <h3 id="qv-prazos" className="eyebrow mb-1">Prazo desta publicação</h3>
             <ul className="space-y-1">
               {dls.map((d) => (
                 <li key={d.id as string}>
                   <Link href={abrirHref(base, `prazo:${d.id}`)} scroll={false} className="flex items-center justify-between gap-2 hover:underline"
                     data-qv-key={sugerido && d.id === sugerido.id ? "c" : undefined}>
-                    <span className="truncate">{d.title as string}</span>
-                    <span className="shrink-0 text-xs text-muted">{d.status === "sugerido" ? "a confirmar · " : ""}{dmy(d.data_fim as string | null)}</span>
+                    <span className="truncate text-ink">{d.title as string}</span>
+                    <span className="shrink-0 text-caption text-muted">{d.status === "sugerido" ? "a confirmar · " : ""}<span className="font-mono tabular-nums">{dmy(d.data_fim as string | null)}</span></span>
                   </Link>
                 </li>
               ))}
@@ -442,7 +442,7 @@ async function PubView({ ctx, id, base, membros }: ViewProps): Promise<View> {
         ) : null}
 
         <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-          <Link href={`/app/publicacoes/${p.id}`} className="btn-primary"><FileText size={15} aria-hidden />Abrir e decidir</Link>
+          <Link href={`/app/publicacoes/${p.id}`} className="btn-primary"><FileText size={16} aria-hidden />Abrir e decidir</Link>
           {podeTriar && (
             <span data-qv-key="l">
               <ActionButton action={markPublicationRead.bind(null, id, true)} title="Lida, sem providência (l)"

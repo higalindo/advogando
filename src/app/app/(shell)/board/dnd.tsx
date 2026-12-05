@@ -134,12 +134,12 @@ export function DropZone({ colKey, desligada = false, children }: { colKey: stri
     >
       {/* coluna proibida: o navegador não deixa soltar, então o porquê aparece já durante o arraste */}
       {sobre && bloqueada && (
-        <p className="mb-2 rounded-[14px] border border-danger/30 bg-danger-50 p-3 text-xs" role="status">
+        <p className="mb-2 rounded-[14px] border border-danger/30 bg-danger-50 p-3 text-small" role="status">
           {a!.bloqueios[colKey] ?? "Só sócios reabrem um prazo cumprido."}
         </p>
       )}
       {chegando && (
-        <p className="mb-2 rounded-[14px] border border-dashed border-line bg-sheet p-3 text-xs text-muted" role="status">
+        <p className="mb-2 rounded-[14px] border border-dashed border-line bg-sheet p-3 text-small text-muted" role="status">
           Movendo “{chegando.title}”…
         </p>
       )}

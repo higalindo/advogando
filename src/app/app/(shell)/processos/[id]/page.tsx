@@ -195,16 +195,16 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
       <header className="space-y-3">
         <div>
           <p className="eyebrow">{[p.tribunal, p.orgao].filter(Boolean).join(" · ") || "Tribunal não informado"}</p>
-          <h1 className="mono mt-1 text-2xl font-bold">{p.numero_mask ?? p.numero}</h1>
-          {p.classe && <p className="text-ink-2">{p.classe}</p>}
+          <h1 className="mono mt-1.5 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink">{p.numero_mask ?? p.numero}</h1>
+          {p.classe && <p className="mt-1 font-display text-lg text-ink-2">{p.classe}</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
             <span className={`badge ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand/30 bg-brand-50 text-ink"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
             {fase && <span className="badge border-line bg-sheet text-ink-2">{fase}</span>}
             {area && <span className="badge border-line bg-sheet text-ink-2">{area}</span>}
-            {valor && <span className="badge border-line bg-sheet text-ink-2">Valor da causa {valor}</span>}
+            {valor && <span className="badge border-line bg-sheet text-ink-2">Valor da causa <span className="mono">{valor}</span></span>}
           </div>
-          <p className="mt-2 text-sm">
-            Cliente: {cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
+          <p className="mt-3 text-sm text-ink">
+            <span className="text-muted">Cliente: </span> {cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
             {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
             <span className="text-muted"> · Responsável: </span>{responsavel ? responsavel.nome : <span className="text-muted">{p.responsible_id ? "fora da equipe" : "ninguém"}</span>}
           </p>
@@ -221,14 +221,14 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
           <DespesasDoProcesso processId={id} />
 
           <section aria-labelledby="linha-titulo">
-            <h2 id="linha-titulo" className="mb-1 text-lg font-bold">Linha do tempo</h2>
+            <h2 id="linha-titulo" className="mb-1 text-heading text-ink">Linha do tempo</h2>
             <p className="hint mb-3">
               Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas e alterações, do mais recente para o mais antigo.
-              {movs.length > 0 && <> Último andamento em {dmy(diaBR(movs[0].data_hora))}.</>}
+              {movs.length > 0 && <> Último andamento em <span className="tabular">{dmy(diaBR(movs[0].data_hora))}</span>.</>}
             </p>
             <LinhaDoTempo itens={itens} avisos={avisosLinha} />
             {verPubs && !pubs.length && (
-              <p className="mt-2 text-xs text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
+              <p className="mt-2 text-small text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
             )}
           </section>
         </div>
@@ -236,11 +236,11 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
         <aside className="space-y-4">
           <section className="card p-5" aria-labelledby="prazos-titulo">
             <h2 id="prazos-titulo" className="eyebrow">Prazos{pendentes.length ? ` · ${pendentes.length} em aberto` : ""}</h2>
-            <ul className="mt-2 space-y-2 text-sm">
+            <ul className="mt-3 divide-y divide-line text-sm">
               {dls.map((d) => (
-                <li key={d.id}>
+                <li key={d.id} className="py-2 first:pt-0 last:pb-0">
                   {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="hover:underline">{d.title}</Link> : <span>{d.title}</span>}
-                  <span className="block text-xs">
+                  <span className="mt-0.5 block text-caption tabular">
                     {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <VenceEm iso={d.data_fim} hoje={hoje} />}
                     {d.status === "sugerido" && " · a confirmar"}
                     {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted"> · meta {dmy(d.meta_interna)}</span>}
@@ -252,13 +252,13 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
           </section>
           <section className="card p-5" aria-labelledby="agenda-titulo">
             <h2 id="agenda-titulo" className="eyebrow">Agenda e tarefas</h2>
-            <ul className="mt-2 space-y-2 text-sm">
+            <ul className="mt-3 space-y-2.5 text-sm">
               {eventos.map((e) => (
                 <li key={e.id} className="flex items-start gap-2">
                   <IconeEvento kind={e.kind} className="mt-1 text-muted" />
                   <span className="min-w-0">
                     <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
-                    <span className="block text-xs text-muted">
+                    <span className="mt-0.5 block text-caption tabular text-muted">
                       {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · {dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` às ${horaBR(e.starts_at)}`}
                     </span>
                   </span>
@@ -267,7 +267,7 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
               {tarefas.map((t) => (
                 <li key={t.id}>
                   <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="hover:underline">{t.title}</Link>
-                  <span className="block text-xs text-muted">Tarefa{t.due_date ? <> · <VenceEm iso={t.due_date} hoje={hoje} /></> : " sem data"}</span>
+                  <span className="mt-0.5 block text-caption tabular text-muted">Tarefa{t.due_date ? <> · <VenceEm iso={t.due_date} hoje={hoje} /></> : " sem data"}</span>
                 </li>
               ))}
               {!eventos.length && !tarefas.length && (

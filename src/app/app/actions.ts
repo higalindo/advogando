@@ -1,4 +1,5 @@
 "use server";
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -22,6 +23,7 @@ const uuid = z.string().uuid();
 
 // Erros lançados em server actions chegam genéricos ao navegador em produção; por isso devolvemos { ok:false }.
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -129,7 +131,7 @@ async function linkProcess(ctx: Ctx, processId: string, numero: string) {
 /* ---------- Publicações e prazos ---------- */
 
 export async function markPublicationRead(id: string, semProvidencia = false): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "pub.ver")) || !(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
   if (!uuid.safeParse(id).success) return fail("Publicação não encontrada.");
   const { data: upd, error } = await ctx.supabase.from("publications")
@@ -171,7 +173,7 @@ async function ensureProcessFromPublication(ctx: Ctx, publicationId: string, pod
 }
 
 export async function createProcessFromPublication(publicationId: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar")) || !(await pode(ctx, "pub.ver"))) return fail(SEM_PERMISSAO);
   if (!uuid.safeParse(publicationId).success) return fail("Publicação não encontrada.");
   const r = await ensureProcessFromPublication(ctx, publicationId);
@@ -181,7 +183,7 @@ export async function createProcessFromPublication(publicationId: string): Promi
 }
 
 export async function confirmDeadline(id: string, assignedTo?: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "prazo.confirmar"))) return fail("Sua função não confirma prazos. O prazo fica aguardando confirmação de quem tem essa permissão.");
   return confirmCore(ctx, id, assignedTo);
 }
@@ -191,7 +193,7 @@ export async function confirmDeadline(id: string, assignedTo?: string): Promise<
  * e confirma o prazo na mesma ação.
  */
 export async function createProcessAndConfirmDeadline(deadlineId: string, assignedTo?: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "prazo.confirmar"))) return fail("Sua função não confirma prazos.");
   const { data: d } = await ctx.supabase.from("deadlines").select("id, process_id, publication_id, status")
     .eq("id", deadlineId).eq("office_id", ctx.office.id).maybeSingle();
@@ -241,7 +243,7 @@ async function confirmCore(ctx: Ctx, id: string, assignedTo?: string): Promise<R
 }
 
 export async function markDeadlineDone(id: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "prazo.baixar"))) return fail("Sua função não dá baixa em prazo. Mova o prazo para a conferência no Board.");
   if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
   const { data: upd, error } = await ctx.supabase.from("deadlines").update({ status: "cumprido", done_at: new Date().toISOString() })
@@ -261,7 +263,7 @@ export async function markDeadlineDone(id: string): Promise<R> {
  * apaga as tarefas abertas dele. Prazo já confirmado só sócio descarta.
  */
 export async function discardDeadline(id: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
   const { data: d } = await ctx.supabase.from("deadlines").select("id, status, publication_id, explanation").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
   if (!d) return fail("Prazo não encontrado.");
@@ -291,7 +293,7 @@ export async function discardDeadline(id: string): Promise<R> {
 }
 
 export async function setDeadlineConferido(id: string, value: boolean): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
   const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
     .eq("id", id).eq("office_id", ctx.office.id).select("id");
@@ -307,7 +309,7 @@ export async function setDeadlineConferido(id: string, value: boolean): Promise<
  * Só vale para prazo em aberto; prazo já confirmado só sócio altera. Mudou a data → desfaz o "conferido no tribunal".
  */
 export async function recalcDeadline(id: string, input: { dias: number; contagem: "uteis" | "corridos"; emDobro: boolean }): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
   const p = z.object({ dias: z.number().int().min(1).max(365), contagem: z.enum(["uteis", "corridos"]), emDobro: z.boolean() }).safeParse(input);
   if (!p.success) return fail("Informe de 1 a 365 dias e a forma de contagem.", "dias");
@@ -344,7 +346,7 @@ export async function recalcDeadline(id: string, input: { dias: number; contagem
  * Sempre nasce "sugerido" (a confirmar); se quem lançou não tem "prazo.confirmar", os sócios são avisados.
  */
 export async function setManualDeadline(publicationId: string, dataFim: string, title: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "prazo.lancar")) || !(await pode(ctx, "pub.ver"))) return fail(SEM_PERMISSAO);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dataFim) || toISO(fromISO(dataFim)) !== dataFim) return fail("Data inválida.", "dataFim");
   if (!uuid.safeParse(publicationId).success) return fail("Publicação não encontrada.");
@@ -384,7 +386,7 @@ export async function setManualDeadline(publicationId: string, dataFim: string, 
  * Recalcula a meta dos prazos em aberto que ainda não venceram.
  */
 export async function updateMetaDias(n: number): Promise<{ ok: true; atualizados: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "preferencias.editar"))) return fail("Sua função não altera a meta interna.");
   const p = z.number().int().min(0).max(10).safeParse(n);
   if (!p.success) return fail("Escolha de 0 a 10 dias úteis.", "meta_dias");
@@ -453,7 +455,7 @@ async function documentoEmUso(ctx: Ctx, document: string | null, exceptId?: stri
 const DOC_DUPLICADO = "Já existe um cliente com esse CPF/CNPJ.";
 
 export async function createClientAction(form: FormData): Promise<{ ok: true; id: string } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "cliente.editar"))) return fail(SEM_PERMISSAO);
   const p = parseClientForm(form);
   if (!p.ok) return p;
@@ -467,7 +469,7 @@ export async function createClientAction(form: FormData): Promise<{ ok: true; id
 }
 
 export async function updateClientAction(id: string, form: FormData): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "cliente.editar"))) return fail(SEM_PERMISSAO);
   if (!(await belongs(ctx, "clients", id))) return fail("Cliente não encontrado.");
   const p = parseClientForm(form);
@@ -489,7 +491,7 @@ export async function updateClientAction(id: string, form: FormData): Promise<R>
 export async function deleteClientAction(id: string, desvincular = false): Promise<
   { ok: true } | { ok: false; error: string; field?: string; processos?: number; lancamentos?: number; precisaConfirmar?: boolean }
 > {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "cliente.excluir"))) return fail("Sua função não exclui clientes.");
   if (!(await belongs(ctx, "clients", id))) return fail("Cliente não encontrado.");
   const [procs, fins] = await Promise.all([
@@ -551,7 +553,7 @@ export async function searchClients(q: string): Promise<ClientHit[]> {
 }
 
 export async function createProcessAction(form: FormData): Promise<{ ok: true; id: string; inseridas: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.criar"))) return fail(SEM_PERMISSAO);
   const p = z.object({ numero: z.string().min(15).max(30), tribunal: z.string().max(20).optional(), classe: z.string().max(120).optional(), client_id: z.string().uuid().optional().or(z.literal("")), polo: z.string().max(20).optional(), notes: z.string().max(4000).optional() })
     .safeParse(Object.fromEntries(form));
@@ -582,7 +584,7 @@ export async function createProcessAction(form: FormData): Promise<{ ok: true; i
 }
 
 export async function updateProcess(id: string, input: { status?: string; client_id?: string | null; notes?: string }): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return fail(SEM_PERMISSAO);
   const p = z.object({ status: z.enum(["ativo", "suspenso", "arquivado"]).optional(), client_id: z.string().uuid().nullable().optional(), notes: z.string().max(4000).optional() }).safeParse(input);
   if (!p.success) return fail("Dados inválidos.");
@@ -598,7 +600,7 @@ export async function updateProcess(id: string, input: { status?: string; client
 }
 
 export async function createEventAction(form: FormData): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "agenda.editar"))) return fail(SEM_PERMISSAO);
   const p = z.object({ title: z.string().trim().min(2, "Informe o título (mínimo 2 letras).").max(200, "Título muito longo."), kind: z.enum(["audiencia", "reuniao", "pericia", "outro"]), date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe a data."), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido.").optional().or(z.literal("")), description: z.string().max(2000, "Descrição muito longa.").optional() })
     .safeParse(Object.fromEntries(form));
@@ -617,7 +619,7 @@ export async function createEventAction(form: FormData): Promise<R> {
 }
 
 export async function createTaskAction(form: FormData): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "tarefa.editar"))) return fail(SEM_PERMISSAO);
   const p = z.object({ title: z.string().trim().min(2).max(200), due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")), priority: z.enum(["baixa", "normal", "alta"]).default("normal") }).safeParse(Object.fromEntries(form));
   if (!p.success) return fail("Confira a tarefa.", p.error.issues[0]?.path?.[0] != null ? String(p.error.issues[0].path[0]) : undefined);
@@ -633,7 +635,7 @@ export async function createTaskAction(form: FormData): Promise<R> {
  * sair de "feito" reabre o prazo (cumprido → confirmado).
  */
 export async function moveTask(id: string, col: "a_fazer" | "fazendo" | "revisao" | "feito"): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!["a_fazer", "fazendo", "revisao", "feito"].includes(col)) return fail("Coluna inválida.");
   if (!(await pode(ctx, "tarefa.editar"))) return fail(SEM_PERMISSAO);
   if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
@@ -659,7 +661,7 @@ export async function moveTask(id: string, col: "a_fazer" | "fazendo" | "revisao
 }
 
 export async function createFinancialAction(form: FormData): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "fin.lancar"))) return fail(SEM_PERMISSAO);
   const p = z.object({ kind: z.enum(["receita", "despesa"]), description: z.string().trim().min(2).max(200), amount: z.string(), due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal("")), category: z.string().max(60).optional(), client_id: z.string().uuid().optional().or(z.literal("")) })
     .safeParse(Object.fromEntries(form));
@@ -684,7 +686,7 @@ const SEM_FINANCEIRO = "Você não tem acesso ao financeiro. Peça a um sócio."
  * Sem essa migração, marca paid_at direto (comportamento antigo).
  */
 export async function markPaid(id: string): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "fin.baixar"))) return fail("Sua função não registra pagamentos.");
   if (!uuid.safeParse(id).success) return fail("Lançamento não encontrado.");
   const cur = await ctx.supabase.from("financial_entries").select("id, amount_cents, paid_cents, paid_at, canceled_at")
@@ -727,7 +729,7 @@ export async function markPaid(id: string): Promise<R> {
 /* ---------- Escritório ---------- */
 
 export async function addOabAction(form: FormData): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "oab.gerenciar"))) return fail("Sua função não inclui OABs.");
   const p = z.object({ uf: z.enum(UFS, { message: "Escolha a UF." }), number: z.string().trim().min(1, "Informe o número.").max(14, "Número muito longo.") }).safeParse(Object.fromEntries(form));
   if (!p.success) return fail(p.error.issues[0]?.message || "OAB inválida.", p.error.issues[0]?.path?.[0] != null ? String(p.error.issues[0].path[0]) : undefined);
@@ -753,7 +755,7 @@ export async function addOabAction(form: FormData): Promise<R> {
 }
 
 export async function toggleOab(id: string, active: boolean): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "oab.gerenciar"))) return fail("Sua função não ativa nem pausa OABs.");
   if (!(await belongs(ctx, "oabs", id))) return fail("OAB não encontrada.");
   // RLS de oabs só deixa sócio gravar: depois da checagem, grava pela service role (o gatilho de limite do plano vale).
@@ -770,7 +772,7 @@ export async function toggleOab(id: string, active: boolean): Promise<R> {
  * Limite de 4 buscas por hora por escritório; a busca automática segue normal.
  */
 export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; novas: number } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "captura.buscar"))) return fail("Sua função não busca publicações agora. A busca automática continua.");
   const admin = createAdminClient();
   const one = oabId ? String(oabId) : undefined;
@@ -808,7 +810,7 @@ export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; nova
  * cidade vazia apaga a cidade; nome precisa de ao menos 2 letras.
  */
 export async function updateOfficeSettings(input: { name?: string; city?: string | null; aiDisabled?: boolean }): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   const querDados = input.name !== undefined || input.city !== undefined;
   if (querDados && !(await pode(ctx, "preferencias.editar"))) return fail("Sua função não altera os dados do escritório.");
   if (input.aiDisabled !== undefined && !(await pode(ctx, "ia.configurar"))) return fail("Sua função não liga nem desliga a IA.");
@@ -850,7 +852,7 @@ export async function updateOfficeSettings(input: { name?: string; city?: string
  * Para e-mails sem conta, o Supabase também envia o e-mail de convite apontando para o link.
  */
 export async function inviteMemberAction(form: FormData): Promise<{ ok: true; link: string } | { ok: false; error: string }> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED as { ok: false; error: string };
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx) as { ok: false; error: string };
   if (!(await pode(ctx, "equipe.convidar"))) return { ok: false, error: "Sua função não convida pessoas." };
   const p = z.object({ email: z.string().trim().email(), role: z.enum(["admin", "member"]) }).safeParse(Object.fromEntries(form));
   if (!p.success) return { ok: false, error: "E-mail inválido." };
@@ -875,43 +877,6 @@ export async function inviteMemberAction(form: FormData): Promise<{ ok: true; li
   await logActivity(ctx.office.id, ctx.user.id, "member.invited", "invite", email, { role: p.data.role });
   revalidatePath("/app/escritorio");
   return { ok: true, link };
-}
-
-export async function cancelSubscriptionAction(): Promise<R> {
-  const ctx = await requireOffice();
-  if (ctx.role !== "owner") return fail("Só o titular pode cancelar.");
-  const admin = createAdminClient();
-  const { data: subs, error: subsErr } = await admin.from("subscriptions").select("id, status, pagarme_subscription_id")
-    .eq("office_id", ctx.office.id).in("status", ["active", "paid", "past_due", "pending", "future"]);
-  if (subsErr) return fail("Não foi possível consultar a assinatura. Tente de novo.");
-  if (!subs?.length) return fail("Nenhuma assinatura ativa encontrada.");
-  const { cancelSubscription, getSubscription, cancelPendingPixPayments, enforceBillingAccess } = await import("@/lib/pagarme");
-  for (const s of subs as { id: string; status: string; pagarme_subscription_id: string | null }[]) {
-    if (s.pagarme_subscription_id) {
-      try { await cancelSubscription(s.pagarme_subscription_id); }
-      catch {
-        // Já cancelada no Pagar.me (ex.: webhook ainda não chegou): segue com o registro local.
-        const ja = await getSubscription(s.pagarme_subscription_id).then((r) => r.status === "canceled", () => false);
-        if (!ja) return fail("O Pagar.me não confirmou o cancelamento. Tente de novo ou fale com o suporte.");
-      }
-    } else {
-      await cancelPendingPixPayments(admin, s.id); // QR Pix em aberto deixa de valer
-    }
-    // current_period_end fica como está: o acesso segue até o fim do período já pago.
-    // Tentativa nunca paga (pending/future) não tem período pago: o fim é zerado.
-    const t = new Date().toISOString();
-    const neverPaid = s.status === "pending" || s.status === "future";
-    const { error } = await admin.from("subscriptions")
-      .update({ status: "canceled", canceled_at: t, updated_at: t, ...(neverPaid ? { current_period_end: null } : {}) }).eq("id", s.id);
-    if (error) return fail("O cancelamento não foi registrado. Tente de novo ou fale com o suporte.");
-  }
-  // P0-1: sem período pago vigente (ex.: pagamento em atraso), o modo leitura começa agora; com período pago,
-  // o cron de cobrança tira o acesso quando ele terminar.
-  try { await enforceBillingAccess(admin, [ctx.office.id]); }
-  catch (e) { console.error("cancelSubscriptionAction: acesso", (e as Error).message); }
-  await logActivity(ctx.office.id, ctx.user.id, "subscription.canceled", "subscription", subs.map((s) => s.id).join(","));
-  revalidatePath("/app", "layout");
-  return { ok: true };
 }
 
 export async function markNotificationsRead(): Promise<R> {

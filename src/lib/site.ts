@@ -3,7 +3,7 @@ export const SITE = {
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://advogando.com.br").replace(/\/$/, ""),
   tagline: "Publicações do DJEN lidas. Prazos contados. Você decide.",
   description:
-    "Software jurídico com IA que busca suas publicações no DJEN pela OAB, resume cada intimação e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro. 7 dias grátis, sem cartão.",
+    "Software jurídico com IA que busca suas publicações no DJEN pela OAB, resume cada intimação e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro. 7 dias grátis; a primeira cobrança é só no 8º dia.",
   email: "contato@advogando.com.br",
   locale: "pt_BR",
   /** Identificação legal. Preencha via variáveis de ambiente; sem elas o site não mostra colchetes vazios. */

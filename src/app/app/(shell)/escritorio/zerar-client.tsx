@@ -36,7 +36,7 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
                   onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(a); else s.delete(a); setSel(s); }} />
                 <span className="flex-1">
                   <span className="font-semibold">{AREA_LABEL[a]}</span> <span className="text-muted">· {(counts[a] ?? 0).toLocaleString("pt-BR")}</span>
-                  {AREA_NOTA[a] && <span className="block text-xs text-muted">{AREA_NOTA[a]}</span>}
+                  {AREA_NOTA[a] && <span className="block text-small font-normal text-muted">{AREA_NOTA[a]}</span>}
                 </span>
               </label>
             </li>
@@ -54,10 +54,10 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
         <input id="rz-conf" className="input" value={conf} onChange={(e) => setConf(e.target.value)} autoComplete="off" aria-describedby="rz-motivo" />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn bg-danger text-white hover:opacity-90" disabled={pending || !!motivo} aria-describedby="rz-motivo">
+        <button className="btn bg-danger text-on-danger hover:opacity-90" disabled={pending || !!motivo} aria-describedby="rz-motivo">
           {pending ? "Apagando…" : total ? `Apagar ${total.toLocaleString("pt-BR")} item(ns)` : "Apagar"}
         </button>
-        {motivo && <span id="rz-motivo" className="text-xs text-muted">{motivo}</span>}
+        {motivo && <span id="rz-motivo" className="text-small text-muted">{motivo}</span>}
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</p>}
     </form>

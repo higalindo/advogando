@@ -76,7 +76,7 @@ function ConfigForm({ config }: { config: BoardConfig }) {
       <div className="space-y-5">
         {secoes.map(({ s, titulo, cols, ocultaveis }) => (
           <fieldset key={s}>
-            <legend className="mb-2 text-sm font-bold">{titulo}</legend>
+            <legend className="mb-2 text-sm font-semibold text-ink">{titulo}</legend>
             <ul className="space-y-2">
               {cols.map((col) => {
                 const podeOcultar = ocultaveis.includes(col.key);
@@ -206,7 +206,7 @@ function EtiquetaLinha({ l }: { l: Label }) {
         <input id={`etq-${l.id}`} className="input w-auto flex-1 py-2" maxLength={30} value={nome} onChange={(e) => setNome(e.target.value)} disabled={l.archived} />
         {!l.archived && <CorSelect id={`etq-cor-${l.id}`} value={cor} onChange={setCor} />}
         {!l.archived && mudou && <button type="button" className="btn-ghost px-3 py-2" disabled={pending} onClick={() => run(() => updateLabel(l.id, nome, cor), "Salva.")}>Salvar</button>}
-        <button type="button" className="btn-link text-xs" disabled={pending}
+        <button type="button" className="btn-link text-small" disabled={pending}
           onClick={() => run(() => archiveLabel(l.id, !l.archived), l.archived ? "Reativada." : "Aposentada.")}>
           {l.archived ? "Reativar" : "Aposentar"}
         </button>
@@ -282,7 +282,7 @@ function ModeloForm({ m }: { m: Template | null }) {
         <div className="flex flex-wrap items-center gap-3">
           {!m?.archived && <button className="btn-ghost" disabled={pending || !nome.trim() || !passos.trim()}>{m ? "Salvar" : "Criar modelo"}</button>}
           {m && (
-            <button type="button" className="btn-link text-xs" disabled={pending}
+            <button type="button" className="btn-link text-small" disabled={pending}
               onClick={() => { setMsg(null); start(async () => { const r = await archiveChecklistTemplate(m.id, !m.archived); setMsg(r.ok ? { ok: true, text: m.archived ? "Reativado." : "Aposentado." } : { ok: false, text: r.error }); }); }}>
               {m.archived ? "Reativar" : "Aposentar"}
             </button>

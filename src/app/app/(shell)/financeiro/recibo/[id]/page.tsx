@@ -80,17 +80,17 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
           {s?.receipt_header ? (
             <p className="whitespace-pre-line text-sm">{s.receipt_header}</p>
           ) : (
-            <p className="text-lg font-semibold">{office.name}{office.city ? <span className="block text-sm font-normal text-muted">{office.city}</span> : null}</p>
+            <p className="font-display text-lg text-ink">{office.name}{office.city ? <span className="block font-sans text-sm font-normal text-muted">{office.city}</span> : null}</p>
           )}
         </header>
         <div className="mb-6 flex items-baseline gap-4">
-          <h1 className="text-2xl font-bold tracking-wide">RECIBO</h1>
-          {numero != null && <span className="mono text-sm text-muted">Nº {String(numero).padStart(6, "0")}</span>}
-          <span className="mono ml-auto rounded border border-line px-3 py-1 text-lg font-bold">{brl(pay.amount_cents)}</span>
+          <h1 className="font-display text-[1.75rem] font-semibold tracking-[0.08em]">RECIBO</h1>
+          {numero != null && <span className="text-data text-muted">Nº {String(numero).padStart(6, "0")}</span>}
+          <span className="mono ml-auto rounded-md border border-line-strong/60 px-3 py-1 text-lg font-semibold">{brl(pay.amount_cents)}</span>
         </div>
-        <p className="leading-relaxed">
+        <p className="text-document">
           Recebi{cl ? <> de <strong>{cl.name}</strong>{cl.document ? <>, {cl.document.length === 11 ? "CPF" : "CNPJ"} {formatDoc(cl.document)}</> : null},</> : null} a importância de{" "}
-          <strong>{brl(pay.amount_cents)}</strong> ({valorExtenso(pay.amount_cents)}), referente a <strong>{e.description}</strong>
+          <strong className="tabular">{brl(pay.amount_cents)}</strong> ({valorExtenso(pay.amount_cents)}), referente a <strong>{e.description}</strong>
           {e.installment_no && e.installments_total ? ` (parcela ${e.installment_no} de ${e.installments_total})` : ""}
           {pr ? <>, processo nº <span className="mono">{pr.numero_mask ?? pr.numero}</span></> : null}.
         </p>
@@ -100,7 +100,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
           {pay.notes ? <> {pay.notes}</> : null}
         </p>
         <p className="mt-3 text-sm text-ink-2">Para clareza, firmo o presente recibo, dando plena quitação do valor recebido.</p>
-        <p className="mt-10 text-right">{cidade ? `${cidade}, ` : ""}{dataExtenso(pay.paid_on)}.</p>
+        <p className="mt-10 text-right font-serif">{cidade ? `${cidade}, ` : ""}{dataExtenso(pay.paid_on)}.</p>
         <div className="mx-auto mt-16 w-72 border-t border-ink pt-2 text-center text-sm">
           <p className="whitespace-pre-line">{signature}</p>
         </div>

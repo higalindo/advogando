@@ -33,7 +33,7 @@ export function AcaoEFecha({ action, closeHref, confirm: confirmMsg, children, c
         }}>
         {pending ? "…" : children}
       </button>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
     </span>
   );
 }
@@ -101,15 +101,15 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
     <div className="fixed inset-0 z-50 flex justify-end">
       <Link href={closeHref} scroll={false} aria-label="Fechar a visão rápida" tabIndex={-1} className="absolute inset-0 bg-ink/30" />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="qv-title" aria-busy={navegando || undefined}
-        className="relative flex h-full w-full max-w-xl flex-col bg-sheet shadow-2xl outline-none">
+        className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-[var(--shadow-pop)] outline-none">
         {navegando && <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-brand" aria-hidden />}
-        <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+        <div className="flex items-center gap-2 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            <h2 id="qv-title" className="truncate text-lg font-bold">{title}</h2>
+            <h2 id="qv-title" className="mt-0.5 truncate text-heading text-ink">{title}</h2>
           </div>
           {pos && pos.total > 1 && (
-            <div className="flex items-center gap-1 text-xs text-muted">
+            <div className="flex items-center gap-1 text-caption text-muted">
               {prevHref ? <Link href={prevHref} scroll={false} onClick={viaLink(prevHref)} className="btn-ghost px-2 py-1.5" aria-label="Item anterior (k)"><ChevronLeft size={15} /></Link> : <span className="btn-ghost px-2 py-1.5 opacity-40" aria-hidden><ChevronLeft size={15} /></span>}
               <span aria-live="polite" className="tabular-nums">{navegando ? "Carregando…" : `${pos.n} de ${pos.total}`}</span>
               {nextHref ? <Link href={nextHref} scroll={false} onClick={viaLink(nextHref)} className="btn-ghost px-2 py-1.5" aria-label="Próximo item (j)"><ChevronRight size={15} /></Link> : <span className="btn-ghost px-2 py-1.5 opacity-40" aria-hidden><ChevronRight size={15} /></span>}
@@ -117,10 +117,10 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
           )}
           <Link href={closeHref} scroll={false} className="btn-ghost px-2 py-1.5" aria-label="Fechar (Esc)"><X size={16} /></Link>
         </div>
-        <div className={`flex-1 overflow-y-auto px-5 py-4 transition-opacity ${navegando ? "opacity-60" : ""}`}>{children}</div>
-        <p className="border-t border-line px-5 py-2 text-[11px] text-muted">
+        <div className={`flex-1 overflow-y-auto px-6 py-5 transition-opacity ${navegando ? "opacity-60" : ""}`}>{children}</div>
+        <p className="border-t border-line bg-sunken px-6 py-2.5 text-caption text-muted">
           Esc fecha{pos && pos.total > 1 ? (letras ? " · j / k passam de item" : " · setas passam de item") : ""}
-          {letras && teclas.map(([k, l]) => <span key={k}> · <kbd className="mono rounded border border-line px-1">{k}</kbd> {l}</span>)}
+          {letras && teclas.map(([k, l]) => <span key={k}> · <kbd className="mono rounded-sm border border-line bg-sheet px-1 text-ink-2">{k}</kbd> {l}</span>)}
         </p>
       </div>
     </div>

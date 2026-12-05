@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
+import { planName } from "@/lib/plans";
 import { STATUS_LABEL, STATUS_CLS, CATEGORIA_LABEL } from "@/app/app/(shell)/ajuda/suporte/status";
 import { H1, Table, Stat, dt } from "../ui";
 
@@ -41,36 +42,35 @@ export default async function SuporteAdmin({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <H1>Suporte</H1>
-      {error && <p className="mb-4 rounded-xl bg-warn-50 p-3 text-sm">Tabela de suporte indisponível. Rode a migração 20261206000007_shell.sql.</p>}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <H1 desc="Chamados abertos pelos escritórios. A fila mostra primeiro quem espera há mais tempo.">Suporte</H1>
+      {error && <p className="mb-4 rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Tabela de suporte indisponível. Rode a migração 20261206000007_shell.sql.</p>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Aguardando suporte" value={abertos.count ?? 0} />
         <Stat label="Respondidos (esperando cliente)" value={respondidos.count ?? 0} />
         <Stat label="Mais antigo na fila" value={s === "aberto" && rows[0] ? espera(rows[0].last_message_at) : "—"} />
       </div>
-      <nav className="mb-4 flex flex-wrap gap-2" aria-label="Filtro">
+      <nav className="mb-5 flex flex-wrap gap-2" aria-label="Filtrar chamados">
         {FILTROS.map(([k, l]) => (
           <Link key={k} href={`/admin/suporte?s=${k}`} aria-current={s === k ? "page" : undefined}
-            className={`badge px-3 py-1 text-sm ${s === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
+            className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-ui transition-colors ${s === k ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
         ))}
       </nav>
-      <Table head={["Última mensagem", "Assunto", "Categoria", "Escritório", "Quem abriu", "Situação"]}>
+      <Table head={["Última mensagem", "Assunto", "Categoria", "Escritório", "Quem abriu", "Situação"]} empty={s === "aberto" ? "Fila vazia: nenhum chamado aguardando o suporte." : "Nenhum chamado aqui."}>
         {rows.map((r) => {
           const o = office.get(r.office_id);
           const p = prof.get(r.user_id);
           return (
             <tr key={r.id}>
-              <td className="whitespace-nowrap p-3 text-xs">{dt(r.last_message_at)}{r.status === "aberto" && <span className="block text-muted">há {espera(r.last_message_at)}</span>}</td>
-              <td className="p-3"><Link href={`/admin/suporte/${r.id}`} className="font-semibold hover:underline">{r.subject}</Link></td>
-              <td className="p-3 text-xs">{CATEGORIA_LABEL[r.category] ?? r.category}</td>
-              <td className="p-3 text-xs">{o?.name ?? "—"}{o?.plan && <span className="block text-muted">{o.plan}</span>}</td>
-              <td className="p-3 text-xs">{p?.full_name || p?.email || "—"}</td>
+              <td className="whitespace-nowrap p-3"><span className="text-data text-ink-2">{dt(r.last_message_at)}</span>{r.status === "aberto" && <span className="block text-caption text-muted">há {espera(r.last_message_at)}</span>}</td>
+              <td className="p-3"><Link href={`/admin/suporte/${r.id}`} className="font-semibold text-ink underline-offset-4 hover:underline">{r.subject}</Link></td>
+              <td className="p-3 text-caption">{CATEGORIA_LABEL[r.category] ?? r.category}</td>
+              <td className="p-3 text-caption">{o?.name ?? "—"}{o?.plan && <span className="block text-muted">{planName(o.plan)}</span>}</td>
+              <td className="p-3 text-caption">{p?.full_name || p?.email || "—"}</td>
               <td className="p-3"><span className={`badge ${STATUS_CLS[r.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[r.status] ?? r.status}</span></td>
             </tr>
           );
         })}
-        {!rows.length && <tr><td colSpan={6} className="p-6 text-center text-sm text-muted">Nenhum chamado aqui.</td></tr>}
-      </Table>
+              </Table>
     </>
   );
 }

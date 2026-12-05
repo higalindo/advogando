@@ -144,7 +144,13 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </p>
       </>
     );
-    if (f.temFiltro) return <>Nenhum processo com esses filtros. <Link href={limpar} className="btn-link">Limpar filtros</Link></>;
+    if (f.temFiltro) return (
+      <>
+        <p className="font-semibold text-ink">Nenhum processo com esses filtros.</p>
+        <p className="mt-1">Confira a grafia do número ou da parte, ou amplie a busca.</p>
+        <p className="mt-3"><Link href={limpar} className="btn-ghost">Limpar filtros</Link></p>
+      </>
+    );
     if (!cont.total) return (
       <>
         <p className="font-semibold text-ink">Nenhum processo ainda.</p>
@@ -209,9 +215,9 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           const atual = aba === k;
           return (
             <Link key={k} href={params({ aba: k, pag: null })} aria-current={atual ? "page" : undefined}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${atual ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${atual ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
               {label}
-              <span className={`badge px-1.5 py-0 text-xs ${k === "precisam" && n > 0 ? "border-danger/30 bg-danger-50 text-danger" : "border-line bg-sunken text-ink-2"}`}
+              <span className={`badge tabular px-1.5 py-0 text-xs ${k === "precisam" && n > 0 ? "border-danger/30 bg-danger-50 text-danger" : "border-line bg-sunken text-ink-2"}`}
                 aria-label={`${n} processo${n === 1 ? "" : "s"}`}>{n}</span>
             </Link>
           );
@@ -221,37 +227,37 @@ export default async function Processos({ searchParams }: { searchParams: Promis
       <form className="mb-3 flex flex-wrap items-end gap-2" action="/app/processos" role="search" aria-label="Filtrar processos">
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
-        <label className="text-xs text-muted">Buscar
+        <label className="text-small font-medium text-ink-2">Buscar
           <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-72" placeholder="Número, parte, cliente, classe ou vara" />
         </label>
-        <label className="text-xs text-muted">Tribunal
+        <label className="text-small font-medium text-ink-2">Tribunal
           <input name="trib" defaultValue={f.trib} className="input mt-1 w-24 uppercase" placeholder="TJSP" maxLength={20} />
         </label>
-        <label className="text-xs text-muted">Área
+        <label className="text-small font-medium text-ink-2">Área
           <select name="area" defaultValue={f.area} className="input mt-1 w-44">
             <option value="">Todas</option>
             {AREAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        <label className="text-xs text-muted">Fase
+        <label className="text-small font-medium text-ink-2">Fase
           <select name="fase" defaultValue={f.fase} className="input mt-1 w-44">
             <option value="">Todas</option>
             {FASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        <label className="text-xs text-muted">Responsável
+        <label className="text-small font-medium text-ink-2">Responsável
           <select name="resp" defaultValue={f.respEu ? "eu" : f.resp} className="input mt-1 w-40">
             <option value="">Todos</option>
             <option value="eu">Só os meus</option>
             {membros.filter((m) => m.id !== user.id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-2 text-sm"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} />Sem cliente</label>
+        <label className="flex items-center gap-2 pb-2.5 text-ui text-ink-2"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} />Sem cliente</label>
         <button className="btn-ghost">Filtrar</button>
         {f.temFiltro && <Link href={limpar} className="btn-link pb-2 text-sm">Limpar</Link>}
       </form>
       <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Ordenar">
-        <span className="text-muted">Ordenar por</span>
+        <span className="text-small font-medium text-muted">Ordenar por</span>
         {ORDENS.filter(([k]) => verClientes || k !== "cliente").map(([k, label]) => (
           <Link key={k} href={params({ ordem: k === "prazo" ? null : k, pag: null })} aria-current={f.ordem === k ? "page" : undefined}
             className={`badge px-3 py-1 text-sm ${f.ordem === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{label}</Link>
@@ -264,10 +270,10 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         <div className="card overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
-            <thead className="border-b border-line text-left text-xs text-muted">
+            <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
               <tr>
-                <th scope="col" className="p-3">Processo</th><th scope="col" className="p-3">Cliente</th><th scope="col" className="p-3">Próximo prazo</th>
-                <th scope="col" className="p-3">Última movimentação</th><th scope="col" className="p-3">Novas</th><th scope="col" className="p-3">Responsável</th><th scope="col" className="p-3">Situação</th>
+                <th scope="col" className="px-3 py-2.5">Processo</th><th scope="col" className="px-3 py-2.5">Cliente</th><th scope="col" className="px-3 py-2.5">Próximo prazo</th>
+                <th scope="col" className="px-3 py-2.5">Última movimentação</th><th scope="col" className="px-3 py-2.5 text-right">Novas</th><th scope="col" className="px-3 py-2.5">Responsável</th><th scope="col" className="px-3 py-2.5">Situação</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -278,15 +284,15 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                 return (
                   <tr key={p.id} className="hover:bg-sunken">
                     <td className="p-3">
-                      <Link href={`/app/processos/${p.id}`} className="mono font-semibold hover:underline">{p.numero_mask ?? p.numero}</Link>
-                      {info && <span className="block text-xs text-muted">{info}</span>}
+                      <Link href={`/app/processos/${p.id}`} className="text-data font-semibold text-ink underline-offset-2 hover:underline">{p.numero_mask ?? p.numero}</Link>
+                      {info && <span className="mt-0.5 block text-caption text-muted">{info}</span>}
                     </td>
                     <td className="p-3">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
                     <td className="p-3 whitespace-nowrap">
                       {p.prox_fim ? (
                         <>
                           <VenceEm iso={p.prox_fim} hoje={hoje} />
-                          <span className="block text-xs text-muted">
+                          <span className="mt-0.5 block text-caption text-muted">
                             {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
                             {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
                           </span>
@@ -296,14 +302,14 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                     </td>
                     <td className="p-3 whitespace-nowrap">
                       {um
-                        ? <>{dmy(um.dia)}<span className="block text-xs text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
+                        ? <><span className="text-data">{dmy(um.dia)}</span><span className="mt-0.5 block text-caption text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
                         : <span className="text-muted">sem movimentação</span>}
                     </td>
-                    <td className="p-3">{p.novas > 0 ? <span className="badge border-info/30 bg-info-50 text-ink">{p.novas}</span> : <span className="text-muted">0</span>}</td>
+                    <td className="p-3 text-right">{p.novas > 0 ? <span className="badge tabular border-info/30 bg-info-50 text-ink">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
                     <td className="p-3">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
                     <td className="p-3">
                       {STATUS_LABEL[p.status] ?? p.status}
-                      {p.etapa && p.etapa !== "conhecimento" && <span className="block text-xs text-muted">{faseLabel(p.etapa)}</span>}
+                      {p.etapa && p.etapa !== "conhecimento" && <span className="mt-0.5 block text-caption text-muted">{faseLabel(p.etapa)}</span>}
                     </td>
                   </tr>
                 );
@@ -311,7 +317,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-3 text-sm">
-            <span className="text-muted" aria-live="polite">Mostrando {from + 1}–{from + linhas.length} de {total}</span>
+            <span className="tabular text-muted" aria-live="polite">Mostrando {from + 1}–{from + linhas.length} de {total}</span>
             {total > POR_PAGINA && (
               <span className="flex gap-2">
                 {pagina > 1 && <Link href={params({ pag: pagina - 1 > 1 ? String(pagina - 1) : null })} className="btn-ghost" rel="prev">Anterior</Link>}

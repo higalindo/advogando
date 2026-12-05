@@ -30,8 +30,8 @@ export default async function Onboarding() {
     <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
       <div className="w-full max-w-lg">
         <p className="eyebrow">Quase lá</p>
-        <h1 className="mt-2 font-display text-4xl">Vamos montar seu escritório</h1>
-        <p className="mt-2 text-ink-2">Olá{nome ? `, ${nome}` : ""}. São três respostas e começamos a buscar suas publicações no DJEN.</p>
+        <h1 className="mt-2 text-title text-ink">Vamos montar seu escritório</h1>
+        <p className="mt-3 text-ink-2">Olá{nome ? `, ${nome}` : ""}. São três respostas e começamos a buscar suas publicações no DJEN.</p>
         <OnboardingForm defaults={{ officeName: lead?.office_name ?? "", oabUf: lead?.oab_uf ?? "", oabNumber: lead?.oab_number ?? "" }} needName={needName} />
       </div>
     </main>

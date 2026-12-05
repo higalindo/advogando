@@ -93,7 +93,7 @@ function nestaTela(path: string): { nome: string; nota?: string; lista: [string[
 }
 
 function Kbd({ k }: { k: string }) {
-  return <kbd className="mono inline-grid min-w-6 place-items-center rounded-md border border-line bg-sunken px-1.5 py-0.5 text-xs">{k}</kbd>;
+  return <kbd className="mono inline-grid min-w-6 place-items-center rounded-sm border border-line bg-sunken px-1.5 py-0.5 text-xs font-medium text-ink">{k}</kbd>;
 }
 
 /**
@@ -149,11 +149,11 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
-      <div className="card w-full max-w-lg p-5 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      <div className="card w-full max-w-lg p-5 shadow-[var(--shadow-pop)]" role="dialog" aria-modal="true" aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === "Tab") { e.preventDefault(); closeRef.current?.focus(); } }}>
         <div className="flex items-center justify-between">
-          <h2 id={titleId} className="text-lg font-bold">Atalhos de teclado</h2>
+          <h2 id={titleId} className="text-heading text-ink">Atalhos de teclado</h2>
           <button ref={closeRef} className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => setOpen(false)}><X size={16} /></button>
         </div>
         <p className="hint">
@@ -164,7 +164,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
         <div className="mt-4 grid gap-6 sm:grid-cols-2">
           <section>
             <h3 className="eyebrow mb-2">Em todo lugar</h3>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-2 text-small text-ink-2">
               {GERAIS.map(([keys, label]) => (
                 <li key={label} className="flex items-center justify-between gap-3">
                   <span>{label}</span>
@@ -175,11 +175,11 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
           </section>
           <section>
             <h3 className="eyebrow mb-2">Ir para</h3>
-            <ul className="space-y-2 text-sm">
+            <ul className="space-y-2 text-small text-ink-2">
               {goTo.map(([k, , label]) => (
                 <li key={k} className="flex items-center justify-between gap-3">
                   <span>{label}</span>
-                  <span className="flex shrink-0 items-center gap-1"><Kbd k="G" /><span className="text-xs text-muted">depois</span><Kbd k={k.toUpperCase()} /></span>
+                  <span className="flex shrink-0 items-center gap-1"><Kbd k="G" /><span className="text-caption text-muted">depois</span><Kbd k={k.toUpperCase()} /></span>
                 </li>
               ))}
             </ul>
@@ -189,7 +189,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
             {tela ? (
               <>
                 {tela.nota && <p className="hint mb-2 mt-0">{tela.nota}</p>}
-                <ul className="grid gap-2 text-sm sm:grid-cols-2 sm:gap-x-6">
+                <ul className="grid gap-2 text-small text-ink-2 sm:grid-cols-2 sm:gap-x-6">
                   {tela.lista.map(([keys, label]) => (
                     <li key={label} className="flex items-center justify-between gap-3">
                       <span>{label}</span>
@@ -199,7 +199,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
                 </ul>
               </>
             ) : (
-              <p className="text-sm text-muted">Esta tela não tem atalhos próprios. Os de cima valem aqui.</p>
+              <p className="text-small text-muted">Esta tela não tem atalhos próprios. Os de cima valem aqui.</p>
             )}
           </section>
         </div>

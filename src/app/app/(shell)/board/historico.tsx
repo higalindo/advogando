@@ -26,7 +26,7 @@ export function Historico({ itens }: { itens: HistoricoItem[] }) {
             const d = new Date(h.quando);
             return (
               <li key={h.id} className="text-sm">
-                <time dateTime={h.quando} className="mr-2 text-xs text-muted">{Number.isNaN(d.getTime()) ? "" : FMT.format(d)}</time>
+                <time dateTime={h.quando} className="text-data mr-2 text-muted">{Number.isNaN(d.getTime()) ? "" : FMT.format(d)}</time>
                 <span className="font-semibold">{h.quem}</span> {h.texto}
               </li>
             );

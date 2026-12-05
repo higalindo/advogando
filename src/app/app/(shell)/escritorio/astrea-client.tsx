@@ -117,13 +117,13 @@ export function AstreaImport() {
 
       {backup && (
         <section aria-labelledby="astrea-achados" className="space-y-3">
-          <h3 id="astrea-achados" className="font-bold">O que achamos em {backup.arquivo}</h3>
+          <h3 id="astrea-achados" className="font-display text-[1.0625rem] text-ink">O que achamos em {backup.arquivo}</h3>
           <p className="text-sm text-ink-2">Importe primeiro os contatos e depois os processos: assim cada processo já se liga ao cliente certo.</p>
           {totalPartes > LIMITE_HORA && (
-            <p className="rounded-lg bg-sunken px-3 py-2 text-xs text-ink-2">Este backup tem {totalPartes} partes. Dá para importar até {LIMITE_HORA} partes por hora; o que faltar fica para depois. Esta tela mostra o que ainda não entrou.</p>
+            <p className="rounded-lg bg-sunken px-3 py-2 text-small text-ink-2">Este backup tem {totalPartes} partes. Dá para importar até {LIMITE_HORA} partes por hora; o que faltar fica para depois. Esta tela mostra o que ainda não entrou.</p>
           )}
           {limite && pendentes.length > 0 && (
-            <div role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-xs text-danger">
+            <div role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-small text-danger">
               <p className="font-semibold">Chegamos ao limite de importações desta hora.</p>
               <p className="mt-1">O que já entrou está salvo. Volte daqui a uma hora, abra o mesmo backup e importe só o que falta ({pendentes.length}): as linhas que já existem aparecem como repetidas e não entram de novo.</p>
               <ul className="mt-1 list-disc pl-5">{pendentes.slice(0, 30).map((n) => <li key={n} className="[overflow-wrap:anywhere]">{n}</li>)}</ul>
@@ -139,9 +139,9 @@ export function AstreaImport() {
                     ? <span className="badge border-brand/30 bg-brand-50 text-brand-700">{KIND_LABEL[pl.kind]} · {pl.linhas} linha(s)</span>
                     : <span className="badge border-line bg-sunken text-muted">Não entra</span>}
                 </div>
-                {pl.motivo && <p className="mt-1 text-xs text-muted">{pl.motivo}</p>}
-                {pl.aviso && <p className="mt-1 rounded-lg bg-sunken px-2 py-1 text-xs text-ink-2">{pl.aviso}</p>}
-                {pl.colunas.length > 0 && <p className="mt-1 text-xs text-muted">Colunas reconhecidas: {pl.colunas.join(", ")}.</p>}
+                {pl.motivo && <p className="mt-1 text-small text-muted">{pl.motivo}</p>}
+                {pl.aviso && <p className="mt-1 rounded-lg bg-sunken px-2 py-1 text-small text-ink-2">{pl.aviso}</p>}
+                {pl.colunas.length > 0 && <p className="mt-1 text-small text-muted">Colunas reconhecidas: {pl.colunas.join(", ")}.</p>}
                 {pl.kind && pl.partes.map((p, i) => {
                   const k = `${pl.arquivo}#${i}`;
                   const st = estado[k] ?? {};
@@ -151,25 +151,25 @@ export function AstreaImport() {
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="mr-auto text-xs text-ink-2">{pl.partes.length > 1 ? `Parte ${i + 1} de ${pl.partes.length} · ` : ""}{p.linhas} linha(s)</span>
                         {!st.done && !st.desfeito && (
-                          <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={pending} onClick={() => conferir(k, kind, p)}>
+                          <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending} onClick={() => conferir(k, kind, p)}>
                             {pending && ativa === k && !st.prev ? "Conferindo…" : st.prev ? "Conferir de novo" : "Conferir"}
                           </button>
                         )}
                       </div>
-                      {st.err && <p role="alert" className="mt-2 text-xs text-danger">{st.err}</p>}
+                      {st.err && <p role="alert" className="mt-2 text-small text-danger">{st.err}</p>}
                       {st.prev && !st.done && (
                         st.prev.missing
-                          ? <p role="alert" className="mt-2 text-xs text-danger">Faltou uma coluna obrigatória nesta planilha. Exporte de novo pelo Astrea com todas as colunas.</p>
+                          ? <p role="alert" className="mt-2 text-small text-danger">Faltou uma coluna obrigatória nesta planilha. Exporte de novo pelo Astrea com todas as colunas.</p>
                           : <Previa prev={st.prev} kind={kind} pending={pending} onImportar={() => importar(k, kind, p)} />
                       )}
                       {st.done && (
                         <div role="status" className="mt-2 rounded-lg bg-brand-50 p-3 text-xs">
                           <p className="font-semibold">Importado: {st.done.created} {kind === "clientes" ? "cliente(s)" : "processo(s)"}{st.done.clientsCreated ? ` e ${st.done.clientsCreated} cliente(s) novo(s)` : ""}.</p>
                           {st.done.skipped > 0 && <p className="text-muted">{st.done.skipped} linha(s) ficaram de fora (repetidas ou com erro).</p>}
-                          <button type="button" className="btn-ghost mt-2 px-3 py-1.5 text-xs" disabled={pending} onClick={() => desfazer(k, st.done!.batchId)}>Desfazer esta parte</button>
+                          <button type="button" className="btn-ghost mt-2 px-3 py-1.5 text-small" disabled={pending} onClick={() => desfazer(k, st.done!.batchId)}>Desfazer esta parte</button>
                         </div>
                       )}
-                      {st.desfeito && <p role="status" className="mt-2 text-xs">{st.desfeito}</p>}
+                      {st.desfeito && <p role="status" className="mt-2 text-small">{st.desfeito}</p>}
                     </div>
                   );
                 })}
@@ -177,7 +177,7 @@ export function AstreaImport() {
             ))}
           </ul>
           {backup.ignorados.length > 0 && (
-            <details className="text-xs text-muted">
+            <details className="text-small text-muted">
               <summary className="cursor-pointer">{backup.ignorados.length} arquivo(s) que não são planilha ficaram de fora (documentos, PDFs, imagens)</summary>
               <ul className="mt-1 list-disc pl-5">{backup.ignorados.slice(0, 50).map((n) => <li key={n} className="[overflow-wrap:anywhere]">{n}</li>)}</ul>
             </details>
@@ -201,10 +201,10 @@ function Previa({ prev, kind, pending, onImportar }: { prev: PreviewResult; kind
           </button>
         ))}
       </div>
-      {kind === "processos" && prev.clientesNovos > 0 && <p className="mt-2 text-xs text-ink-2">{prev.clientesNovos} cliente(s) que não achamos serão cadastrados pelo nome.</p>}
+      {kind === "processos" && prev.clientesNovos > 0 && <p className="mt-2 text-small text-ink-2">{prev.clientesNovos} cliente(s) que não achamos serão cadastrados pelo nome.</p>}
       <div className="relative mt-2 max-h-72 overflow-auto rounded-xl border border-line">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 bg-sunken text-left text-muted"><tr><th className="p-2">Linha</th><th className="p-2">Item</th><th className="p-2">Situação</th></tr></thead>
+        <table className="w-full text-small">
+          <thead className="sticky top-0 bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
           <tbody className="divide-y divide-line">
             {rows.slice(0, 300).map((r) => (
               <tr key={r.line}>
@@ -222,7 +222,7 @@ function Previa({ prev, kind, pending, onImportar }: { prev: PreviewResult; kind
         <button type="button" className="btn-primary" disabled={pending || !prev.counts.novo} onClick={onImportar}>
           {pending ? "Importando…" : prev.counts.novo ? `Importar ${prev.counts.novo} ${kind === "clientes" ? "cliente(s)" : "processo(s)"}` : "Nada novo para importar"}
         </button>
-        <p className="text-xs text-muted">Repetidos e linhas com erro ficam de fora. Dá para desfazer por 7 dias.</p>
+        <p className="text-small text-muted">Repetidos e linhas com erro ficam de fora. Dá para desfazer por 7 dias.</p>
       </div>
     </div>
   );

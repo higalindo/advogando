@@ -63,7 +63,7 @@ export function FinForm<T extends FinResult>({ action, children, className, subm
       <div className="col-span-full mt-3 flex flex-wrap items-center gap-3">
         <button type="submit" className="btn-primary" disabled={pending}>{pending ? "Salvando…" : submitLabel}</button>
         {extraButtons}
-        <span role="status" aria-live="polite" className={`text-sm ${msg?.ok ? "text-brand" : "text-danger"}`}>{msg?.text ?? ""}</span>
+        <span role="status" aria-live="polite" className={`text-small ${msg?.ok ? "text-brand-700" : "text-danger"}`}>{msg?.text ?? ""}</span>
       </div>
     </form>
   );

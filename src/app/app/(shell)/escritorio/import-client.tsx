@@ -111,7 +111,7 @@ export function ImportPanel() {
           onChange={(e) => onFile(e.target.files?.[0])} aria-describedby="imp-file-h" />
         <p id="imp-file-h" className="hint">Primeira linha com os títulos das colunas. No .xlsx, lemos a primeira aba. Até {MAX_IMPORT_ROWS.toLocaleString("pt-BR")} linhas. Nada é gravado antes de você confirmar.</p>
       </div>
-      {sheetInfo && file && <p role="status" className="text-xs text-muted">{sheetInfo}</p>}
+      {sheetInfo && file && <p role="status" className="text-small text-muted">{sheetInfo}</p>}
 
       {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
       {pending && <p role="status" className="text-sm text-muted">Conferindo…</p>}
@@ -132,7 +132,7 @@ export function ImportPanel() {
 
       {file && prev && (
         <section aria-labelledby="imp-map" className="card p-4">
-          <h3 id="imp-map" className="font-bold">Colunas</h3>
+          <h3 id="imp-map" className="font-display text-[1.0625rem] text-ink">Colunas</h3>
           <p className="text-sm text-muted">Reconhecemos as colunas pelos títulos. Confira e ajuste se precisar.</p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {campos.map((f) => (
@@ -163,7 +163,7 @@ export function ImportPanel() {
       {file && prev && !prev.missing && (
         <section aria-labelledby="imp-prev" className="card p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id="imp-prev" className="mr-auto font-bold">Prévia · {prev.total} linha(s)</h3>
+            <h3 id="imp-prev" className="mr-auto font-display text-[1.0625rem] text-ink">Prévia · {prev.total} linha(s)</h3>
             {(["todos", "novo", "duplicado", "erro"] as const).map((s) => (
               <button key={s} type="button" aria-pressed={filtro === s} onClick={() => setFiltro(s)}
                 className={`badge cursor-pointer ${filtro === s ? "border-ink bg-ink text-sheet" : "border-line"}`}>
@@ -174,13 +174,13 @@ export function ImportPanel() {
           {kind === "processos" && prev.clientesNovos > 0 && <p className="mt-2 text-sm text-ink-2">{prev.clientesNovos} cliente(s) novo(s) serão cadastrados.</p>}
           <div className="relative mt-3 max-h-96 overflow-auto rounded-xl border border-line">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-sunken text-left text-xs text-muted"><tr><th className="p-2">Linha</th><th className="p-2">Item</th><th className="p-2">Situação</th></tr></thead>
+              <thead className="sticky top-0 bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
               <tbody className="divide-y divide-line">
                 {rows.slice(0, 500).map((r) => (
                   <tr key={r.line}>
                     <td className="mono p-2 text-xs text-muted">{r.line}</td>
-                    <td className="break-words p-2 [overflow-wrap:anywhere]"><span className="font-medium">{r.label}</span>{r.sub && <span className="block text-xs text-muted">{r.sub}</span>}</td>
-                    <td className="p-2"><span className={`badge ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.msg && <span className="block text-xs text-muted">{r.msg}</span>}</td>
+                    <td className="break-words p-2 [overflow-wrap:anywhere]"><span className="font-medium">{r.label}</span>{r.sub && <span className="block text-small font-normal text-muted">{r.sub}</span>}</td>
+                    <td className="p-2"><span className={`badge ${STATUS_CLS[r.status]}`}>{STATUS_LABEL[r.status]}</span>{r.msg && <span className="block text-small font-normal text-muted">{r.msg}</span>}</td>
                   </tr>
                 ))}
                 {!rows.length && <tr><td colSpan={3} className="p-4 text-center text-muted">Nenhuma linha neste filtro.</td></tr>}
@@ -192,7 +192,7 @@ export function ImportPanel() {
             <button type="button" className="btn-primary" disabled={pending || !prev.counts.novo} onClick={commit}>
               {pending ? "Importando…" : prev.counts.novo ? `Importar ${prev.counts.novo} ${kind === "clientes" ? "cliente(s)" : "processo(s)"}` : "Nada novo para importar"}
             </button>
-            <p className="text-xs text-muted">Linhas repetidas ou com erro ficam de fora. Dá para desfazer por 7 dias.</p>
+            <p className="text-small text-muted">Linhas repetidas ou com erro ficam de fora. Dá para desfazer por 7 dias.</p>
           </div>
         </section>
       )}
@@ -207,14 +207,14 @@ export function UndoImportButton({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   return (
     <span className="inline-flex flex-col items-end">
-      <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={pending}
+      <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
         onClick={() => {
           if (!window.confirm("Desfazer apaga tudo o que esta importação criou, inclusive o que foi editado depois. Continuar?")) return;
           setErr(null); start(async () => { const r = await undoImport(id); if (r.ok) router.refresh(); else setErr(r.error); });
         }}>
         {pending ? "Desfazendo…" : "Desfazer"}
       </button>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
     </span>
   );
 }

@@ -16,26 +16,26 @@ export default async function Usuarios({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <H1>Usuários ({data?.length ?? 0})</H1>
-      <form className="mb-4 flex gap-2"><input name="q" defaultValue={sp.q} className="input w-72" placeholder="Nome ou e-mail" aria-label="Buscar" /><button className="btn-ghost">Buscar</button></form>
+      <H1 desc={<><span className="tabular">{data?.length ?? 0}</span> pessoa(s){sp.q ? " na busca" : ""}. Mostra até 500, das mais novas às mais antigas.</>}>Usuários</H1>
+      <form className="mb-5 flex flex-wrap gap-2"><input name="q" defaultValue={sp.q} className="input w-72" placeholder="Nome ou e-mail" aria-label="Buscar" /><button className="btn-ghost">Buscar</button></form>
       <Table head={["Pessoa", "Escritório", "Perfil", "Cadastro", "Último acesso", ""]}>
         {(data ?? []).map((u) => {
           const m = (u.office_members as unknown as { role: string; offices: { name: string } | null }[])?.[0];
           return (
-            <tr key={u.id} className={u.is_blocked ? "opacity-50" : ""}>
-              <td className="p-3"><p className="font-semibold">{u.full_name ?? "—"}{u.is_platform_admin && <span className="badge ml-2 border-brand/30 bg-brand-50 text-brand">admin</span>}</p><p className="text-xs text-muted">{u.email}{u.phone ? ` · ${u.phone}` : ""}</p></td>
-              <td className="p-3">{m?.offices?.name ?? "—"}<span className="block text-xs text-muted">{m?.role}</span></td>
-              <td className="p-3 text-xs">{u.role_type ?? "—"}{u.marketing_opt_in ? " · aceita marketing" : ""}</td>
-              <td className="p-3 text-xs">{dt(u.created_at)}</td>
-              <td className="p-3 text-xs">{dt(u.last_seen_at)}</td>
+            <tr key={u.id} className={u.is_blocked ? "bg-sunken" : ""}>
+              <td className="p-3"><p className="text-ui font-semibold text-ink">{u.full_name ?? "—"}{u.is_platform_admin && <span className="badge ml-2 border-brand/30 bg-brand-50 text-brand-700">admin</span>}{u.is_blocked && <span className="badge ml-2 border-danger/30 bg-danger-50 text-danger">bloqueado</span>}</p><p className="text-caption text-muted">{u.email}{u.phone ? <> · <span className="tabular">{u.phone}</span></> : ""}</p></td>
+              <td className="p-3">{m?.offices?.name ?? "—"}<span className="block text-caption text-muted">{m?.role}</span></td>
+              <td className="p-3 text-caption">{u.role_type ?? "—"}{u.marketing_opt_in ? " · aceita marketing" : ""}</td>
+              <td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(u.created_at)}</td>
+              <td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(u.last_seen_at)}</td>
               <td className="p-3">{u.id !== user.id && (
-                <ActionButton action={setUserBlocked.bind(null, u.id, !u.is_blocked)} className="btn-ghost px-2 py-1 text-xs" doneText="Feito." confirm={u.is_blocked ? "Desbloquear este usuário?" : "Bloquear o acesso deste usuário?"}>{u.is_blocked ? "Desbloquear" : "Bloquear"}</ActionButton>
+                <ActionButton action={setUserBlocked.bind(null, u.id, !u.is_blocked)} className="btn-ghost px-2 py-1 text-caption" doneText="Feito." confirm={u.is_blocked ? "Desbloquear este usuário?" : "Bloquear o acesso deste usuário?"}>{u.is_blocked ? "Desbloquear" : "Bloquear"}</ActionButton>
               )}</td>
             </tr>
           );
         })}
       </Table>
-      <p className="mt-3 text-xs text-muted">Para dar acesso de administrador: marque is_platform_admin no banco E inclua o e-mail em PLATFORM_ADMIN_EMAILS (dupla checagem proposital).</p>
+      <p className="mt-4 text-caption text-muted">Para dar acesso de administrador: marque is_platform_admin no banco E inclua o e-mail em PLATFORM_ADMIN_EMAILS (dupla checagem proposital).</p>
     </>
   );
 }

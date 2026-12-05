@@ -150,7 +150,7 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
         </select>
         <FieldErr f="process_id" />
         {kind === "audiencia" && !processos.length && (
-          <p className="hint">Nenhum processo cadastrado. <Link href="/app/processos?novo=1" className="btn-link text-xs">Cadastrar processo</Link></p>
+          <p className="hint">Nenhum processo cadastrado. <Link href="/app/processos?novo=1" className="btn-link text-small">Cadastrar processo</Link></p>
         )}
       </label>
 
@@ -173,8 +173,8 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
         <FieldErr f="assigned_to" />
       </label>
 
-      <details className="rounded-xl border border-line px-3 py-2 sm:col-span-2" open={!!(defaults.location || defaults.link || defaults.description)}>
-        <summary className="cursor-pointer text-sm font-semibold">Mais detalhes: local, link e observações</summary>
+      <details className="rounded-lg border border-line px-3 py-2 sm:col-span-2" open={!!(defaults.location || defaults.link || defaults.description)}>
+        <summary className="cursor-pointer text-ui text-ink">Mais detalhes: local, link e observações</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm">
             <span className="label">Local</span>
@@ -221,7 +221,7 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
           onClick={() => { if (dirty && !window.confirm("Descartar o que foi preenchido?")) return; router.push(cancelHref, { scroll: false }); }}>
           Cancelar
         </button>
-        <span role="status" aria-live="polite" className={`text-sm ${err ? "text-danger" : "text-brand"}`}>{err && !err.field ? err.text : ok}</span>
+        <span role="status" aria-live="polite" className={`text-small ${err ? "text-danger" : "text-brand-700"}`}>{err && !err.field ? err.text : ok}</span>
       </div>
     </form>
   );

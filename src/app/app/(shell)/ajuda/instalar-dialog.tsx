@@ -36,16 +36,16 @@ export function InstalarCelular({ qr, url }: { qr: ReactNode; url: string }) {
       </button>
       {aberto && (
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[8vh]" onClick={() => setAberto(false)}>
-          <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={titulo} className="card w-full max-w-lg p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={titulo} className="card w-full max-w-lg p-5 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between">
-              <h2 id={titulo} className="text-lg font-bold">Instalar no celular</h2>
+              <h2 id={titulo} className="text-heading text-ink">Instalar no celular</h2>
               <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => setAberto(false)}><X size={16} /></button>
             </div>
             <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:items-start sm:gap-4">
               <div className="shrink-0">{qr}</div>
               <div className="text-sm text-ink-2">
                 <p>Aponte a câmera do celular para o código. Ele abre o Advogando no navegador do telefone.</p>
-                <p className="mono mt-2 break-all text-xs text-muted">{url}</p>
+                <p className="mono mt-2 break-all text-small text-muted">{url}</p>
               </div>
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">

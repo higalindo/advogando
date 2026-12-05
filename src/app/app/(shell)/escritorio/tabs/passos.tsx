@@ -39,13 +39,13 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
       <div className="space-y-4">
         <section aria-labelledby="h-passos" className="card p-5">
           <div className="flex flex-wrap items-end justify-between gap-2">
-            <h2 id="h-passos" className="font-bold">Primeiros passos</h2>
-            <span className="text-xs text-muted">{feitos} de {passos.length} feitos</span>
+            <h2 id="h-passos" className="text-heading text-ink">Primeiros passos</h2>
+            <span className="text-small tabular text-muted">{feitos} de {passos.length} feitos</span>
           </div>
           <div className="mt-2 h-1.5 rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={passos.length} aria-valuenow={feitos} aria-label="Primeiros passos feitos">
             <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(feitos / passos.length) * 100}%` }} />
           </div>
-          <p className="mt-2 text-xs text-muted">Os passos se completam sozinhos conforme você usa o app.</p>
+          <p className="mt-2 text-small text-muted">Os passos se completam sozinhos conforme você usa o app.</p>
           <ol className="mt-3 divide-y divide-line text-sm">
             {passos.map((p) => (
               <li key={p.key} className="flex items-start gap-3 py-2.5">
@@ -56,9 +56,9 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
                   <p className={p.estado === "feito" ? "text-muted line-through" : "font-semibold"}>
                     <span className="sr-only">{p.estado === "feito" ? "Feito: " : p.estado === "aguardando" ? "Aguardando: " : "A fazer: "}</span>{p.label}
                   </p>
-                  <p className="text-xs text-muted">{p.estado === "aguardando" ? motivoAguardando(p.key) : p.detalhe}</p>
+                  <p className="text-small text-muted">{p.estado === "aguardando" ? motivoAguardando(p.key) : p.detalhe}</p>
                 </div>
-                {p.estado === "a_fazer" && <Link href={p.href} className="btn-ghost shrink-0 px-3 py-1 text-xs">Fazer agora</Link>}
+                {p.estado === "a_fazer" && <Link href={p.href} className="btn-ghost shrink-0 px-3 py-1 text-small">Fazer agora</Link>}
               </li>
             ))}
           </ol>
@@ -66,13 +66,13 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
         </section>
 
         <section aria-labelledby="h-ajuda-rapida" className="card p-5">
-          <h2 id="h-ajuda-rapida" className="font-bold">Ajuda para começar</h2>
+          <h2 id="h-ajuda-rapida" className="text-heading text-ink">Ajuda para começar</h2>
           <div className="mt-3"><PassosAcoes dicasLigadas={dicasLigadas} /></div>
         </section>
       </div>
 
       <section aria-labelledby="h-topicos" className="card h-fit p-5 text-sm">
-        <h2 id="h-topicos" className="flex items-center gap-2 font-bold"><BookOpen size={16} className="text-brand" aria-hidden /> Como funciona</h2>
+        <h2 id="h-topicos" className="flex items-center gap-2 text-heading text-ink"><BookOpen size={16} className="text-brand" aria-hidden /> Como funciona</h2>
         <div className="mt-2 space-y-3">
           {HELP_CATEGORIES.map((cat) => {
             const arts = HELP_ARTICLES.filter((a) => a.category === cat);
@@ -87,7 +87,7 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
             );
           })}
         </div>
-        <p className="mt-3 text-xs text-muted">Não achou? <Link href="/app/ajuda/suporte" className="btn-link">Fale com o suporte</Link>.</p>
+        <p className="mt-3 text-small text-muted">Não achou? <Link href="/app/ajuda/suporte" className="btn-link">Fale com o suporte</Link>.</p>
       </section>
     </div>
   );

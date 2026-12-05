@@ -32,20 +32,20 @@ export function MoveButtons<K extends string>({ idBase, cols, current, mover, bl
     <div className="mt-2">
       <div className="flex gap-1">
         {prev && (
-          <button type="button" className="btn-ghost px-2 py-1 text-xs" disabled={pending} onClick={() => go(prev.key)}
+          <button type="button" className="btn-ghost px-2 py-1 text-small" disabled={pending} onClick={() => go(prev.key)}
             aria-label={`Voltar para ${prev.label}`} title={`Voltar para ${prev.label}`}>
             <ArrowLeft size={14} aria-hidden />
           </button>
         )}
         {next && (
-          <button type="button" className="btn-ghost flex-1 px-2 py-1 text-xs" disabled={pending || !!motivo} onClick={() => go(next.key)}
+          <button type="button" className="btn-ghost flex-1 px-2 py-1 text-small" disabled={pending || !!motivo} onClick={() => go(next.key)}
             aria-describedby={motivo ? `${idBase}-motivo` : undefined}>
             {pending ? "Movendo…" : <>{next.label} <ArrowRight size={14} aria-hidden /></>}
           </button>
         )}
       </div>
-      {motivo && <p id={`${idBase}-motivo`} className="mt-1 text-xs text-muted">{motivo}</p>}
-      {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}
+      {motivo && <p id={`${idBase}-motivo`} className="mt-1 text-small text-muted">{motivo}</p>}
+      {err && <p role="alert" className="mt-1 text-small text-danger">{err}</p>}
     </div>
   );
 }

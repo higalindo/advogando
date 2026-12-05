@@ -26,7 +26,7 @@ export function CalendarioSelo({ cal, compact = false }: { cal: CalendarioContag
         <span aria-hidden className="mr-1.5">{cal.tipo === "tribunal" ? "✓" : "!"}</span>
         {cal.titulo}
       </p>
-      {!compact && <p className="mt-0.5 text-xs text-ink-2">{cal.detalhe}</p>}
+      {!compact && <p className="mt-0.5 text-small text-ink-2">{cal.detalhe}</p>}
     </div>
   );
 }
@@ -139,7 +139,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
   const alterado = editado || !!(tribunal || classe || orgao || area || valor || partes.length) || fase !== "conhecimento";
   const numeroErro = errors.numero ?? (completo && !valido ? "Dígito verificador não confere. Confira o número." : undefined);
   const errId = (f: Field) => `np-${f}-erro`;
-  const errMsg = (f: Field) => errors[f] ? <span id={errId(f)} role="alert" className="mt-1 block text-xs text-danger">{errors[f]}</span> : null;
+  const errMsg = (f: Field) => errors[f] ? <span id={errId(f)} role="alert" className="mt-1 block text-small text-danger">{errors[f]}</span> : null;
   const aria = (f: Field) => ({ "aria-invalid": errors[f] ? true : undefined, "aria-describedby": errors[f] ? errId(f) : undefined });
 
   function limpar() {
@@ -265,12 +265,12 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       }}>
       {/* ---------- Número ---------- */}
       <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-start">
-        <label className="text-sm" htmlFor="np-numero">Número CNJ
+        <label className="text-sm font-medium text-ink" htmlFor="np-numero">Número CNJ
           <MaskedInput key={`n-${formKey}`} mask="cnj" id="np-numero" name="numero" required defaultValue={formKey === 0 ? numeroInicial : ""} className="input mono mt-1" placeholder="0000000-00.0000.0.00.0000"
             onValueChange={(v) => { setNumero(v); if (errors.numero) setErrors((p) => ({ ...p, numero: undefined })); }} error={numeroErro} />
           {valido && deduzido && !existe && <span className="hint block">Tribunal pelo número: <strong className="text-ink">{deduzido}</strong></span>}
           {valido && !existe && leitura && (
-            <span role="status" className={`mt-1 block text-xs ${leitura.situacao === "lendo" ? "text-brand" : "text-ink-2"}`}>
+            <span role="status" className={`mt-1 block text-small ${leitura.situacao === "lendo" ? "text-brand" : "text-ink-2"}`}>
               {leitura.situacao === "lendo"
                 ? `Acompanhamos os andamentos do ${leitura.tribunal ?? "tribunal"} pela consulta pública do CNJ.`
                 : leitura.situacao === "aguardando"
@@ -281,7 +281,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
             </span>
           )}
           {existe && (
-            <span role="status" className="mt-1 block text-xs text-danger">
+            <span role="status" className="mt-1 block text-small text-danger">
               Esse processo já está cadastrado. <Link href={`/app/processos/${existe.id}`} className="btn-link">Abrir o processo</Link>
             </span>
           )}
@@ -309,9 +309,9 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
                 Encontramos {consulta.total} comunicaç{consulta.total === 1 ? "ão" : "ões"} no DJEN.
                 {consulta.ultimas[0] && <> A mais recente é de {consulta.ultimas[0].data.split("-").reverse().join("/")}{consulta.ultimas[0].documento ? ` (${consulta.ultimas[0].documento})` : ""}.</>}
               </p>
-              <p className="mt-0.5 text-xs text-ink-2">Preenchemos o que estava vazio. Confira e ajuste antes de cadastrar.</p>
+              <p className="mt-0.5 text-small text-ink-2">Preenchemos o que estava vazio. Confira e ajuste antes de cadastrar.</p>
               {consulta.advogados.length > 0 && (
-                <p className="mt-1 text-xs text-ink-2">Advogados intimados: {consulta.advogados.slice(0, 4).map((a) => `${a.nome} (OAB ${a.oab})`).join("; ")}{consulta.advogados.length > 4 ? ` e mais ${consulta.advogados.length - 4}` : ""}.</p>
+                <p className="mt-1 text-small text-ink-2">Advogados intimados: {consulta.advogados.slice(0, 4).map((a) => `${a.nome} (OAB ${a.oab})`).join("; ")}{consulta.advogados.length > 4 ? ` e mais ${consulta.advogados.length - 4}` : ""}.</p>
               )}
             </>
           ) : (
@@ -332,26 +332,26 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
 
       {/* ---------- Dados ---------- */}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="text-sm" htmlFor="np-tribunal">
+        <label className="text-sm font-medium text-ink" htmlFor="np-tribunal">
           <span className="flex items-center gap-2">Tribunal <OrigemTag o={origem.tribunal} /></span>
           <input id="np-tribunal" name="tribunal" className="input mt-1 uppercase" placeholder={deduzido ?? "TJSP"} maxLength={20}
             value={tribunal} onChange={(e) => { setTribunal(e.target.value); manual("tribunal"); }} {...aria("tribunal")} />
           {errMsg("tribunal")}
           {!errors.tribunal && <span className="hint block">Em branco, usamos o do número.</span>}
         </label>
-        <label className="text-sm" htmlFor="np-classe">
+        <label className="text-sm font-medium text-ink" htmlFor="np-classe">
           <span className="flex items-center gap-2">Classe <OrigemTag o={origem.classe} /></span>
           <input id="np-classe" name="classe" className="input mt-1" placeholder="Procedimento comum cível" maxLength={120}
             value={classe} onChange={(e) => { setClasse(e.target.value); manual("classe"); }} {...aria("classe")} />
           {errMsg("classe")}
         </label>
-        <label className="text-sm sm:col-span-2" htmlFor="np-orgao">
+        <label className="text-sm font-medium text-ink sm:col-span-2" htmlFor="np-orgao">
           <span className="flex items-center gap-2">Vara ou órgão <OrigemTag o={origem.orgao} /></span>
           <input id="np-orgao" name="orgao" className="input mt-1" placeholder="1ª Vara Cível de Campinas" maxLength={200}
             value={orgao} onChange={(e) => { setOrgao(e.target.value); manual("orgao"); }} {...aria("orgao")} />
           {errMsg("orgao")}
         </label>
-        <label className="text-sm" htmlFor="np-area">
+        <label className="text-sm font-medium text-ink" htmlFor="np-area">
           <span className="flex items-center gap-2">Área <OrigemTag o={origem.area} /></span>
           <select id="np-area" name="area" className="input mt-1" value={area} onChange={(e) => { setArea(e.target.value); manual("area"); }} {...aria("area")}>
             <option value="">Não informada</option>
@@ -359,7 +359,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
           </select>
           {errMsg("area")}
         </label>
-        <label className="text-sm" htmlFor="np-resp">Responsável
+        <label className="text-sm font-medium text-ink" htmlFor="np-resp">Responsável
           <select id="np-resp" name="responsible_id" className="input mt-1" defaultValue={userId} {...aria("responsible_id")}>
             {membros.length ? membros.map((m) => <option key={m.id} value={m.id}>{m.id === userId ? `${m.nome} (você)` : m.nome}</option>) : <option value={userId}>Você</option>}
           </select>
@@ -370,14 +370,14 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       <details className="rounded-xl border border-line px-3 py-2">
         <summary className="cursor-pointer text-sm font-semibold">Mais detalhes: fase, valor da causa e anotações</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          <label className="text-sm" htmlFor="np-fase">
+          <label className="text-sm font-medium text-ink" htmlFor="np-fase">
             <span className="flex items-center gap-2">Fase <OrigemTag o={origem.fase} /></span>
             <select id="np-fase" name="fase" className="input mt-1" value={fase} onChange={(e) => { setFase(e.target.value); manual("fase"); }} {...aria("fase")}>
               {FASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
             {errMsg("fase")}
           </label>
-          <label className="text-sm" htmlFor="np-valor">
+          <label className="text-sm font-medium text-ink" htmlFor="np-valor">
             <span className="flex items-center gap-2">Valor da causa <OrigemTag o={origem.valor_causa} /></span>
             <span className="relative mt-1 block">
               <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden>R$</span>
@@ -386,7 +386,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
             </span>
             {errMsg("valor_causa")}
           </label>
-          <label className="text-sm sm:col-span-2" htmlFor="np-notes">Anotações
+          <label className="text-sm font-medium text-ink sm:col-span-2" htmlFor="np-notes">Anotações
             <textarea id="np-notes" name="notes" className="input mt-1" rows={3} maxLength={4000} {...aria("notes")} />
             {errMsg("notes")}
           </label>
@@ -395,7 +395,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
 
       {/* ---------- Partes ---------- */}
       <fieldset className="rounded-xl border border-line px-3 py-2">
-        <legend className="px-1 text-sm font-semibold">Partes</legend>
+        <legend className="px-1 text-sm font-semibold text-ink">Partes</legend>
         {partes.length ? (
           <ul className="mt-1 divide-y divide-line text-sm">
             {partes.map((p, i) => (
@@ -403,7 +403,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
                 <span className="badge border-line bg-sunken text-ink-2">{POLO_CURTO[p.polo]}</span>
                 <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
                 <OrigemTag o={p.origem} />
-                <button type="button" className="btn-link text-xs" aria-label={`Remover ${p.nome}`}
+                <button type="button" className="btn-link text-small" aria-label={`Remover ${p.nome}`}
                   onClick={() => {
                     setPartes((a) => a.filter((_, j) => j !== i));
                     if (parteIdx !== "") { const k = Number(parteIdx); if (k === i) setParteIdx(""); else if (k > i) setParteIdx(String(k - 1)); }
@@ -416,12 +416,12 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
         ) : <p className="hint">Nenhuma parte ainda. Consulte o DJEN ou inclua abaixo.</p>}
         {errMsg("partes")}
         <div className="mt-2 flex flex-wrap items-end gap-2">
-          <label className="min-w-48 flex-1 text-xs text-muted" htmlFor="np-parte-nome">Nome da parte
+          <label className="min-w-48 flex-1 text-small font-medium text-ink-2" htmlFor="np-parte-nome">Nome da parte
             <input id="np-parte-nome" className="input mt-1" maxLength={200} value={novaParte.nome}
               onChange={(e) => setNovaParte((n) => ({ ...n, nome: e.target.value }))}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); (e.currentTarget.form?.querySelector("#np-parte-add") as HTMLButtonElement | null)?.click(); } }} />
           </label>
-          <label className="text-xs text-muted" htmlFor="np-parte-polo">Polo
+          <label className="text-small font-medium text-ink-2" htmlFor="np-parte-polo">Polo
             <select id="np-parte-polo" className="input mt-1" value={novaParte.polo} onChange={(e) => setNovaParte((n) => ({ ...n, polo: e.target.value as Polo }))}>
               {POLOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
@@ -435,12 +435,12 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
 
       {/* ---------- Cliente ---------- */}
       <fieldset className="rounded-xl border border-line px-3 py-2">
-        <legend className="px-1 text-sm font-semibold">Quem é o seu cliente?</legend>
+        <legend className="px-1 text-sm font-semibold text-ink">Quem é o seu cliente?</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="radiogroup" aria-label="Cliente do processo">
           {([["depois", "Escolher depois"], ["existente", "Cliente já cadastrado"], ["parte", "Uma das partes"], ["novo", "Novo cliente"]] as [ModoCliente, string][]).filter(([k]) => verClientes || k !== "existente").map(([k, l]) => (
             <label key={k} className="flex items-center gap-1.5">
               <input type="radio" name="np-modo" value={k} checked={modo === k} onChange={() => setModo(k)} disabled={k === "parte" && !partes.length} />
-              {l}{k === "parte" && !partes.length && <span className="text-xs text-muted"> (inclua as partes)</span>}
+              {l}{k === "parte" && !partes.length && <span className="text-small font-normal text-muted"> (inclua as partes)</span>}
             </label>
           ))}
         </div>
@@ -452,7 +452,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
             </div>
           )}
           {modo === "parte" && (
-            <label className="text-sm" htmlFor="np-cliente-parte">Parte que é o seu cliente
+            <label className="text-sm font-medium text-ink" htmlFor="np-cliente-parte">Parte que é o seu cliente
               <select id="np-cliente-parte" name="cliente_parte" className="input mt-1" value={parteIdx}
                 onChange={(e) => { setParteIdx(e.target.value); const p = partes[Number(e.target.value)]; if (p && p.polo !== "outro") setPolo(p.polo); }} {...aria("cliente_parte")}>
                 <option value="">Escolha…</option>
@@ -460,7 +460,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
               </select>
               {errMsg("cliente_parte")}
               {clienteIgual ? (
-                <span className="mt-1 block text-xs">
+                <span className="mt-1 block text-small">
                   Já existe o cliente <strong>{clienteIgual.name}</strong>.{" "}
                   <button type="button" className="btn-link" onClick={() => { setModo("existente"); setClientId(clienteIgual.id); }}>Usar o cadastro existente</button>
                 </span>
@@ -469,20 +469,20 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
           )}
           {modo === "novo" && (
             <>
-              <label className="text-sm" htmlFor="np-cli-nome">Nome do cliente
+              <label className="text-sm font-medium text-ink" htmlFor="np-cli-nome">Nome do cliente
                 <input id="np-cli-nome" name="novo_cliente_nome" className="input mt-1" maxLength={160} autoComplete="off" {...aria("novo_cliente_nome")} />
                 {errMsg("novo_cliente_nome")}
               </label>
-              <label className="text-sm" htmlFor="np-cli-doc">CPF ou CNPJ <span className="text-muted">(opcional)</span>
+              <label className="text-sm font-medium text-ink" htmlFor="np-cli-doc">CPF ou CNPJ <span className="font-normal text-muted">(opcional)</span>
                 <MaskedInput mask="doc" id="np-cli-doc" name="novo_cliente_doc" className="input mt-1" error={errors.novo_cliente_doc} />
               </label>
-              <label className="text-sm" htmlFor="np-cli-tel">Celular <span className="text-muted">(opcional)</span>
+              <label className="text-sm font-medium text-ink" htmlFor="np-cli-tel">Celular <span className="font-normal text-muted">(opcional)</span>
                 <MaskedInput mask="phone" id="np-cli-tel" name="novo_cliente_tel" className="input mt-1" placeholder="(11) 91234-5678" error={errors.novo_cliente_tel} />
               </label>
             </>
           )}
           {modo !== "depois" && (
-            <label className="text-sm" htmlFor="np-polo">Polo do cliente
+            <label className="text-sm font-medium text-ink" htmlFor="np-polo">Polo do cliente
               <select id="np-polo" name="polo" className="input mt-1" value={polo} onChange={(e) => setPolo(e.target.value)} {...aria("polo")}>
                 <option value="">Não informado</option>
                 {POLOS.filter(([k]) => k !== "outro").map(([k, l]) => <option key={k} value={k}>{l}</option>)}

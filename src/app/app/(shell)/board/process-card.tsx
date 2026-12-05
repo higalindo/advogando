@@ -14,7 +14,7 @@ export function ProcessCard({ id, numero, tribunal, classe, cliente, area, suspe
   const arr = useArrastavel({ id, from: etapa, title: numero });
   return (
     <article {...arr.props} className={`card p-3 text-sm ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={`Processo ${numero}`}>
-      <Link href={openHref} scroll={false} className="mono block font-semibold hover:underline">{numero}</Link>
+      <Link href={openHref} scroll={false} className="mono block font-semibold text-ink hover:underline">{numero}</Link>
       <p className="truncate text-xs text-muted">{[tribunal, classe].filter(Boolean).join(" · ") || "—"}</p>
       {cliente && <p className="mt-1 truncate text-xs">{cliente}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">

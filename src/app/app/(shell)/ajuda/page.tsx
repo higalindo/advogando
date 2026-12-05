@@ -15,7 +15,7 @@ import { MessageCircle } from "lucide-react";
 
 export const metadata: Metadata = { title: "Ajuda" };
 
-const KBD = "mono rounded border border-line bg-sunken px-1.5 text-xs";
+const KBD = "mono rounded-sm border border-line-strong/50 bg-sunken px-1.5 py-px text-caption text-ink";
 
 type TicketRow = { id: string; subject: string; status: string; last_message_at: string };
 
@@ -50,15 +50,15 @@ export default async function Ajuda() {
                 <div className="space-y-2">
                   {arts.map((a) => (
                     <details key={a.id} id={a.id} className="card scroll-mt-24 p-5">
-                      <summary className="cursor-pointer font-semibold">{a.title}<span className="block text-xs font-normal text-muted">{a.summary}</span></summary>
-                      <div className="mt-3 space-y-2 text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+                      <summary className="cursor-pointer text-[0.9375rem] font-semibold text-ink">{a.title}<span className="mt-0.5 block text-small font-normal text-muted">{a.summary}</span></summary>
+                      <div className="text-document mt-4 space-y-3 text-ink-2 [overflow-wrap:anywhere]">
                         {a.body.map((p, i) => <p key={i}>{p}</p>)}
                       </div>
-                      {a.refs?.length ? <p className="mt-3 text-xs text-muted">Fundamento: {a.refs.join("; ")}.</p> : null}
-                      <p className="mt-3 text-xs">
-                        <a href={`#${a.id}`} className="btn-link text-xs">Link deste artigo</a>
+                      {a.refs?.length ? <p className="mt-3 text-small text-muted">Fundamento: {a.refs.join("; ")}.</p> : null}
+                      <p className="mt-3 text-small">
+                        <a href={`#${a.id}`} className="btn-link text-small">Link deste artigo</a>
                         <span className="text-muted"> · </span>
-                        <Link href={`/app/ajuda/suporte?novo=1&assunto=${encodeURIComponent(`Dúvida: ${a.title}`)}`} className="btn-link text-xs">Ainda com dúvida?</Link>
+                        <Link href={`/app/ajuda/suporte?novo=1&assunto=${encodeURIComponent(`Dúvida: ${a.title}`)}`} className="btn-link text-small">Ainda com dúvida?</Link>
                       </p>
                     </details>
                   ))}
@@ -73,11 +73,11 @@ export default async function Ajuda() {
               <ol className="space-y-3">
                 {novidades.map((n) => (
                   <li key={n.slug} className="card p-5">
-                    <p className="text-xs text-muted">
-                      <time dateTime={n.date}>{n.date.split("-").reverse().join("/")}</time>
+                    <p className="text-small text-muted">
+                      <time dateTime={n.date} className="text-data">{n.date.split("-").reverse().join("/")}</time>
                       {n.tags.length > 0 && <> · {n.tags.join(", ")}</>}
                     </p>
-                    <h3 className="mt-1 font-semibold">{n.title}</h3>
+                    <h3 className="mt-1 font-display text-lg text-ink">{n.title}</h3>
                     <div className="prose-adv mt-1 text-sm [overflow-wrap:anywhere] [&_p]:my-2 [&_p]:leading-6 [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_img]:max-w-full" dangerouslySetInnerHTML={{ __html: n.html }} />
                   </li>
                 ))}
@@ -88,14 +88,14 @@ export default async function Ajuda() {
 
         <aside className="min-w-0 space-y-4">
           <section id="suporte" className="card scroll-mt-24 p-5" aria-labelledby="suporte-titulo">
-            <h2 id="suporte-titulo" className="font-bold">Falar com o suporte</h2>
+            <h2 id="suporte-titulo" className="text-heading text-ink">Falar com o suporte</h2>
             <p className="mt-1 text-sm text-ink-2">Abra um chamado e acompanhe a resposta aqui. {SUPORTE_PRAZO_RESPOSTA}</p>
             {suporteOk && tickets.length > 0 && (
               <ul className="mt-3 divide-y divide-line rounded-xl border border-line">
                 {tickets.map((tk) => (
                   <li key={tk.id}>
                     <Link href={`/app/ajuda/suporte/${tk.id}`} className="flex items-center gap-2 p-2.5 hover:bg-sunken">
-                      <span className="min-w-0 flex-1 truncate text-sm">{tk.subject}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{tk.subject}</span>
                       <span className={`badge ${STATUS_CLS[tk.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[tk.status] ?? tk.status}</span>
                       <span className="sr-only">, atualizado {relTime(tk.last_message_at, now)}</span>
                     </Link>
@@ -124,7 +124,7 @@ export default async function Ajuda() {
 
           {/* id diferente do artigo "celular" (o link /app/ajuda#celular abre o artigo) */}
           <section id="instalar" className="card scroll-mt-24 p-5" aria-labelledby="celular-titulo">
-            <h2 id="celular-titulo" className="font-bold">Instalar no celular</h2>
+            <h2 id="celular-titulo" className="text-heading text-ink">Instalar no celular</h2>
             <p className="mt-1 text-sm text-ink-2">Funciona como app, com ícone e avisos de prazo. Leia o código com a câmera e siga os passos.</p>
             <div className="flex flex-wrap items-center gap-2">
               <InstalarCelular url={appUrl}
@@ -134,8 +134,8 @@ export default async function Ajuda() {
           </section>
 
           <section id="atalhos" className="card scroll-mt-24 p-5 text-sm" aria-labelledby="atalhos-titulo">
-            <h2 id="atalhos-titulo" className="font-bold">Atalhos</h2>
-            <ul className="mt-2 space-y-1.5">
+            <h2 id="atalhos-titulo" className="text-heading text-ink">Atalhos</h2>
+            <ul className="mt-2 space-y-2 text-ink-2">
               <li><kbd className={KBD}>Ctrl K</kbd> busca processos, clientes e textos, cria itens e abre artigos.</li>
               <li><kbd className={KBD}>N</kbd> abre o menu + Novo.</li>
               <li><kbd className={KBD}>G</kbd> e depois uma letra leva a uma tela: <kbd className={KBD}>H</kbd> Hoje, <kbd className={KBD}>P</kbd> Publicações, <kbd className={KBD}>A</kbd> Agenda, <kbd className={KBD}>B</kbd> Board, <kbd className={KBD}>R</kbd> Processos, <kbd className={KBD}>C</kbd> Clientes, <kbd className={KBD}>F</kbd> Financeiro, <kbd className={KBD}>E</kbd> Escritório, <kbd className={KBD}>N</kbd> Avisos, <kbd className={KBD}>S</kbd> Suporte.</li>
@@ -146,7 +146,7 @@ export default async function Ajuda() {
             <p className="hint">Não funcionam enquanto você digita num campo.</p>
           </section>
 
-          <footer className="space-y-1 px-1 text-xs text-muted">
+          <footer className="space-y-1 px-1 text-caption text-muted">
             <p>
               <a href="/termos" target="_blank" rel="noopener" className="underline underline-offset-2">Termos de uso</a>
               {" · "}

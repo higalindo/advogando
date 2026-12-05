@@ -39,10 +39,10 @@ export function Toaster() {
   return (
     <div aria-live="polite" role="status" className="pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-4">
       {msg && (
-        <div key={msg.k} className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-xl px-4 py-3 text-sm shadow-lg ${msg.tom === "erro" ? "bg-danger text-white" : "bg-ink text-sheet"}`}>
+        <div key={msg.k} className={`pointer-events-auto flex max-w-md items-center gap-3 rounded-lg px-4 py-3 text-ui shadow-[var(--shadow-pop)] ${msg.tom === "erro" ? "bg-danger text-on-danger" : "bg-ink text-sheet"}`}>
           <span>{msg.texto}</span>
           {msg.desfazer && (
-            <button type="button" className="font-bold underline underline-offset-4 disabled:opacity-60" disabled={desfazendo}
+            <button type="button" className="font-semibold underline underline-offset-4 disabled:opacity-60" disabled={desfazendo}
               onClick={async () => {
                 const k = msg.k;
                 setDesfazendo(true);

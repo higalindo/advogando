@@ -8,24 +8,24 @@ export function PrazoExplicacao({ steps, avisos, compact = false }: { steps: Pra
   const marcos = steps.filter((s) => s.kind === "marco" || s.kind === "vencimento" || (s.kind === "contado" && s.label === "Dia 1"));
   const pulados = steps.filter((s) => s.kind === "pulado" && !/sábado|domingo/.test(s.detail ?? ""));
   return (
-    <div className="space-y-4 text-sm">
+    <div className="space-y-4 text-small">
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
         {marcos.map((s) => (
           <div key={s.label + s.date} className="contents">
             <dt className="text-muted">{s.label === "Dia 1" ? "Início da contagem (dia 1)" : s.label}</dt>
-            <dd className={`mono ${s.kind === "vencimento" ? "font-bold text-ink" : ""}`}>{fmtBR(s.date)}</dd>
+            <dd className={`text-data ${s.kind === "vencimento" ? "font-semibold text-ink" : "text-ink-2"}`}>{fmtBR(s.date)}</dd>
           </div>
         ))}
       </dl>
       {pulados.length > 0 && (
         <details open={!compact}>
-          <summary className="cursor-pointer font-semibold">Não contaram ({pulados.length} dias além dos fins de semana)</summary>
-          <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pl-1 text-xs text-ink-2">
-            {pulados.map((s) => <li key={s.date + s.detail}><span className="mono">{s.date.split("-").reverse().join("/")}</span> — {s.detail}</li>)}
+          <summary className="cursor-pointer text-ui text-ink">Não contaram ({pulados.length} dias além dos fins de semana)</summary>
+          <ul className="mt-2 max-h-56 space-y-0.5 overflow-y-auto pl-1 text-caption text-ink-2">
+            {pulados.map((s) => <li key={s.date + s.detail}><span className="text-data text-[0.75rem]">{s.date.split("-").reverse().join("/")}</span> — {s.detail}</li>)}
           </ul>
         </details>
       )}
-      {avisos?.map((a) => <p key={a} className="rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">{a}</p>)}
+      {avisos?.map((a) => <p key={a} className="rounded-lg bg-warn-50 px-3 py-2 text-caption text-ink-2">{a}</p>)}
     </div>
   );
 }
@@ -153,16 +153,16 @@ export function ComoContamos({ ex, prazoDias, contagem, emDobro, dobroMotivo, tr
 
   if (manual) {
     return (
-      <div className="space-y-3 text-sm">
-        <p className="rounded-xl bg-sunken p-3 leading-6">{ex.resumo ?? "Data informada pelo escritório."}</p>
-        <p className="text-xs text-ink-2">Não houve cálculo automático: a data fatal foi digitada. Confira a contagem no sistema do tribunal antes de confirmar.</p>
+      <div className="space-y-3 text-small">
+        <p className="rounded-lg bg-sunken p-3 text-body text-ink">{ex.resumo ?? "Data informada pelo escritório."}</p>
+        <p className="text-caption text-ink-2">Não houve cálculo automático: a data fatal foi digitada. Confira a contagem no sistema do tribunal antes de confirmar.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-5 text-sm">
-      {ex.resumo && <p className="rounded-xl bg-sunken p-3 leading-6">{ex.resumo}</p>}
+    <div className="space-y-5 text-small">
+      {ex.resumo && <p className="rounded-lg bg-sunken p-3 text-body text-ink">{ex.resumo}</p>}
 
       <section aria-labelledby={h("linha")}>
         <h3 id={h("linha")} className="eyebrow">Linha do tempo</h3>
@@ -170,8 +170,8 @@ export function ComoContamos({ ex, prazoDias, contagem, emDobro, dobroMotivo, tr
           {marcos.map((m) => (
             <li key={m.label + m.date} className="relative">
               <span aria-hidden className={`absolute -left-[1.3rem] top-1.5 size-2.5 rounded-full ${m.forte ? "bg-danger" : "bg-brand"}`} />
-              <p className="text-xs text-muted">{m.label}</p>
-              <p className={`mono ${m.forte ? "font-bold text-ink" : "text-ink-2"}`}>{fmtBR(m.date)}</p>
+              <p className="text-caption text-muted">{m.label}</p>
+              <p className={`text-data ${m.forte ? "font-semibold text-ink" : "text-ink-2"}`}>{fmtBR(m.date)}</p>
             </li>
           ))}
         </ol>
@@ -183,7 +183,7 @@ export function ComoContamos({ ex, prazoDias, contagem, emDobro, dobroMotivo, tr
           {prazoDias ? (
             <li>{prazoDias} dias {contagem === "uteis" ? "úteis" : "corridos"}{emDobro && efetivos ? `, em dobro: ${efetivos} dias` : ""}.</li>
           ) : null}
-          <li>Para quem corre: {motivo ? DOBRO[motivo].label :emDobro ? "em dobro, sem dizer para quem (escolha em “Ajustar o prazo”)" : "prazo simples"}.</li>
+          <li>Para quem corre: {motivo ? DOBRO[motivo].label : emDobro ? "em dobro, sem dizer para quem (escolha em “Ajustar o prazo”)" : "prazo simples"}.</li>
           <li>Feriados nacionais{tribunal ? ` e os cadastrados para o ${tribunal}` : ""}.</li>
           {contagem === "uteis" ? <li>Suspensão de 20/12 a 20/01 (recesso forense).</li> : <li>Dias corridos: sábados, domingos e feriados contam.</li>}
           {metaInterna && dataFim && metaInterna < dataFim && (
@@ -200,9 +200,9 @@ export function ComoContamos({ ex, prazoDias, contagem, emDobro, dobroMotivo, tr
               <summary className="cursor-pointer text-ink-2">
                 {naoContaram.length} {naoContaram.length === 1 ? "dia" : "dias"} por feriado ou suspensão{fimDeSemana ? `, além de ${fimDeSemana} de fim de semana` : ""}
               </summary>
-              <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-xs text-ink-2">
+              <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pl-1 text-caption text-ink-2">
                 {naoContaram.map((s) => (
-                  <li key={s.date + (s.detail ?? "")}><span className="mono">{dmy(s.date)}</span> — {s.detail ?? s.label}</li>
+                  <li key={s.date + (s.detail ?? "")}><span className="text-data text-[0.75rem]">{dmy(s.date)}</span> — {s.detail ?? s.label}</li>
                 ))}
               </ul>
             </details>
@@ -221,19 +221,19 @@ export function ComoContamos({ ex, prazoDias, contagem, emDobro, dobroMotivo, tr
 
       {(avisoDobro || avisos.length > 0) && (
         <div className="space-y-2">
-          {avisoDobro && <p className="rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">{avisoDobro}</p>}
-          {avisos.map((a) => <p key={a} className="rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">{a}</p>)}
+          {avisoDobro && <p className="rounded-lg bg-warn-50 px-3 py-2 text-caption text-ink-2">{avisoDobro}</p>}
+          {avisos.map((a) => <p key={a} className="rounded-lg bg-warn-50 px-3 py-2 text-caption text-ink-2">{a}</p>)}
         </div>
       )}
 
       <section aria-labelledby={h("fund")}>
         <h3 id={h("fund")} className="eyebrow">Fundamentos legais</h3>
-        <ul className="mt-2 space-y-1 text-xs text-ink-2">
+        <ul className="mt-2 space-y-1 text-caption text-ink-2">
           {fundamentos.map((f) => <li key={f}>{f}</li>)}
         </ul>
       </section>
 
-      <p className="text-[11px] text-muted">
+      <p className="text-caption text-muted">
         Regras: {ex.versao ?? "nacionais, calculadas na captura (sem registro de versão)"}{calc ? ` · calculado em ${calc}` : ""}.
       </p>
     </div>

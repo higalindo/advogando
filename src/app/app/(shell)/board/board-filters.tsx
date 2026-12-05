@@ -134,7 +134,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
           </button>
           {aberto && (
             <div ref={popRef} id={popId} role="dialog" aria-label="Filtros do quadro"
-              className="absolute left-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] space-y-3 rounded-2xl border border-line bg-sheet p-4 shadow-xl">
+              className="absolute left-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-line bg-sheet p-4 shadow-[var(--shadow-pop)]">
               {(tab === "prazos" || tab === "processos") && tribunais.length > 0 && (
                 <div>
                   <label htmlFor="board-trib" className="label">Tribunal</label>
@@ -159,12 +159,12 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
                     <legend className="label">Data fatal no período</legend>
                     <div className="grid grid-cols-2 gap-2">
                       <div>
-                        <label htmlFor="board-de" className="text-xs text-muted">De</label>
+                        <label htmlFor="board-de" className="text-small font-medium text-ink-2">De</label>
                         <input id="board-de" type="date" className={sel} value={periodo.de} max={periodo.ate || undefined}
                           onChange={(e) => aplicar({ de: isoValida(e.target.value) })} />
                       </div>
                       <div>
-                        <label htmlFor="board-ate" className="text-xs text-muted">Até</label>
+                        <label htmlFor="board-ate" className="text-small font-medium text-ink-2">Até</label>
                         <input id="board-ate" type="date" className={sel} value={periodo.ate} min={periodo.de || undefined}
                           onChange={(e) => aplicar({ ate: isoValida(e.target.value) })} />
                       </div>
@@ -228,7 +228,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
             <X size={14} aria-hidden /> Limpar tudo
           </button>
         )}
-        <p className="ml-auto text-xs text-muted" aria-live="polite">
+        <p className="ml-auto text-small tabular text-muted" aria-live="polite">
           {filtrando ? "Filtrando…" : n > 0 || temBusca ? `${mostrando} de ${total}` : `${total} ${total === 1 ? "item" : "itens"}`}
         </p>
       </div>

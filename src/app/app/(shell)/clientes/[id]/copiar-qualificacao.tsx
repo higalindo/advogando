@@ -30,9 +30,9 @@ export function CopiarQualificacao({ cliente }: { cliente: ClienteQualificavel }
           {aberto ? "Esconder texto" : "Ver texto"}
         </button>
       </div>
-      {msg && <p role="status" className="text-xs text-ink-2">{msg}</p>}
+      {msg && <p role="status" className="text-small text-ink-2">{msg}</p>}
       {aberto && (
-        <p className="select-all rounded-xl border border-line bg-sunken p-3 text-sm" aria-label="Qualificação para petição">{texto}</p>
+        <p className="select-all rounded-lg border border-line bg-sunken p-4 font-serif text-[0.9375rem] leading-relaxed text-ink" aria-label="Qualificação para petição">{texto}</p>
       )}
     </div>
   );

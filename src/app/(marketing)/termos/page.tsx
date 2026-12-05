@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SITE, legalIdentity } from "@/lib/site";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta, breadcrumbLd } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
+import { BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS } from "@/lib/plans";
 
 export const metadata: Metadata = pageMeta({
   title: "Termos de uso",
@@ -12,19 +14,26 @@ export const metadata: Metadata = pageMeta({
 // NEXT_PUBLIC_LEGAL_NAME, NEXT_PUBLIC_LEGAL_CNPJ e NEXT_PUBLIC_LEGAL_FORO.
 export default function Termos() {
   return (
-    <article className="prose-adv mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-5xl">Termos de uso</h1>
-      <p><em>Versão de 05/12/2026. Fornecedor: {legalIdentity()}.</em></p>
+    <article className="mx-auto max-w-3xl px-4 pt-14">
+      <JsonLd data={breadcrumbLd([{ name: "Termos de uso", path: "/termos" }])} />
+      <p className="eyebrow">Institucional</p>
+      <h1 className="mt-3 text-display text-ink">Termos de uso</h1>
+      <dl className="mt-6 grid gap-x-6 gap-y-2 rounded-2xl border border-line bg-sheet p-5 text-small sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted">Versão</dt><dd className="mono text-ink">05/12/2026</dd>
+        <dt className="text-muted">Fornecedor</dt><dd className="text-ink">{legalIdentity()}</dd>
+      </dl>
+      <div className="prose-adv text-document mt-4">
       <h2>1. O serviço</h2>
       <p>O {SITE.name} é um software que consulta o Diário de Justiça Eletrônico Nacional (DJEN) pelas inscrições na OAB informadas pelo escritório, organiza as comunicações, gera resumos com inteligência artificial, sugere prazos processuais com a memória de cálculo e envia lembretes dos prazos confirmados. Inclui agenda, quadro de tarefas, processos, clientes, financeiro básico e exportação de dados. O {SITE.name} não presta serviço jurídico.</p>
       <h2>2. Ferramenta de apoio</h2>
       <p>Os resumos e os prazos sugeridos são apoio à decisão. A conferência das intimações, a contagem final e o cumprimento dos prazos são responsabilidade exclusiva do advogado. O serviço não captura o Domicílio Judicial Eletrônico nem intimações abertas apenas nos portais dos tribunais, e pode não refletir feriados locais ou suspensões específicas.</p>
       <h2>3. Teste grátis</h2>
-      <p>O teste de 7 dias, sem cartão, é concedido uma única vez por e-mail e por inscrição na OAB. Ao fim do teste sem assinatura, o escritório fica em modo leitura e a captura é pausada.</p>
-      <h2>4. Planos e pagamento</h2>
-      <p>Os planos são mensais, cobrados antecipadamente por cartão de crédito (renovação automática) ou Pix (cobrança gerada a cada ciclo), processados pelo Pagar.me. Não há fidelidade. O cancelamento é feito em Escritório › Plano e interrompe as renovações; o acesso continua até o fim do período pago, sem reembolso proporcional.</p>
+      <p>O teste grátis dura 7 dias e começa quando o cartão de crédito é cadastrado em Escritório › Plano. Nada é cobrado durante o teste. Para validar o cartão, pode ser feita uma autorização de R$ 1,00, cancelada em seguida, que não vira cobrança. A primeira mensalidade do plano escolhido é cobrada no 8º dia, salvo se a assinatura for cancelada antes. Avisamos no app 2 dias antes do fim do teste e no último dia. O teste é concedido uma única vez por e-mail, inscrição na OAB, CPF/CNPJ do pagador e cartão. Quem paga por Pix assina sem teste, com a cobrança no ato. Cancelado o teste, o acesso continua até o fim dele; depois, o escritório fica em modo leitura e a captura é pausada.</p>
+      <h2 id="assinatura">4. Planos, pagamento e cancelamento</h2>
+      <p>Os planos são mensais, cobrados antecipadamente por cartão de crédito (renovação automática) ou Pix (cobrança gerada a cada ciclo), processados pelo Pagar.me. Não há fidelidade nem multa. O cancelamento pode ser feito a qualquer momento por um sócio em Escritório › Plano e interrompe as cobranças futuras. Cancelada durante o teste, nada é cobrado. Cancelada depois de uma cobrança, o acesso continua até o fim do período já pago, sem reembolso proporcional do mês em curso, salvo quando a lei exigir.</p>
+      <p>Direito de arrependimento (art. 49 do Código de Defesa do Consumidor): em até 7 dias contados da primeira cobrança, você pode desistir da assinatura e pedir a devolução integral desse valor pelo suporte (<a href={`mailto:${SITE.email}`}>{SITE.email}</a>). O valor é estornado pelo mesmo meio de pagamento.</p>
       <h2>5. Inadimplência</h2>
-      <p>Sem pagamento, o escritório mantém o uso por até 15 dias. Depois disso fica em modo leitura. Os dados são mantidos por pelo menos 90 dias após o encerramento, podendo ser exportados.</p>
+      <p>Sem pagamento, o escritório mantém o uso por até {BILLING_GRACE_DAYS} dias depois do vencimento; na renovação por cartão de crédito, somam-se mais {CARD_RENEWAL_TOLERANCE_DAYS} dias de tolerância para a confirmação do pagamento. Depois disso fica em modo leitura e a captura é pausada, até a regularização. Os dados são mantidos por pelo menos 90 dias após o encerramento, podendo ser exportados.</p>
       <h2>6. Uso adequado</h2>
       <p>O usuário declara ter legitimidade para monitorar as inscrições cadastradas e compromete-se a não usar o serviço para fins ilícitos, nem tentar acessar dados de outros escritórios.</p>
       <h2>7. Disponibilidade</h2>
@@ -34,6 +43,7 @@ export default function Termos() {
         {SITE.legal.foro ? <>Fica eleito o foro de {SITE.legal.foro}, ressalvado o direito do consumidor de demandar no foro do seu domicílio.</> : <>Eventuais disputas serão resolvidas no foro do domicílio do contratante.</>}
       </p>
       <p>Contato: <a href={`mailto:${SITE.email}`}>{SITE.email}</a></p>
+      </div>
     </article>
   );
 }

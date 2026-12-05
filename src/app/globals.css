@@ -1,98 +1,306 @@
 @import "tailwindcss";
 
-/* Advogando — tokens. Navy profundo + verde-água (confiança) + âmbar (atenção). */
+/*
+ * Advogando — design system (docs/design-system.md).
+ * Leitura calma: papel claro neutro-quente, tinta navy, verde-água como marca, âmbar/vermelho só para status.
+ * Contraste conferido (WCAG AA): texto ≥ 4.5:1, texto grande/componentes ≥ 3:1, no claro e no escuro.
+ */
 @theme {
-  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-serif), Georgia, serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
+  /* Famílias — os nomes --font-sans/--font-display/--font-mono são os que as telas já usam. */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-source-serif), "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-source-serif), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  --color-ink: #0b1b33;
-  --color-ink-2: #1e2f4d;
-  --color-muted: #5b6b82;
-  --color-line: #e3e8ef;
-  --color-canvas: #f6f8fb;
-  --color-sheet: #ffffff;
-  --color-sunken: #eef2f7;
+  /* Tinta e superfícies */
+  --color-ink: #0b1b33;          /* texto principal — 16.6:1 no canvas */
+  --color-ink-2: #26354f;        /* texto secundário forte — 11.5:1 */
+  --color-muted: #56657a;        /* legendas e metadados — 5.5:1 no canvas, 5.2:1 no sunken */
+  --color-line: #e4e4de;         /* divisórias e bordas de cartão (decorativas) */
+  --color-line-strong: #8f948b;  /* borda de campo/controle — 3.1:1 (WCAG 1.4.11) */
+  --color-canvas: #f7f7f4;       /* fundo da página: neutro com leve calor */
+  --color-sheet: #ffffff;        /* folhas, cartões, painéis */
+  --color-sunken: #f0f0ec;       /* áreas rebaixadas, cabeçalho de tabela, hover */
 
-  --color-brand: #0e9f8e;
-  --color-brand-600: #0b8577;
-  --color-brand-50: #e6f7f4;
-  --color-brand-700: #086b60; /* texto verde sobre fundo claro (contraste AA) */
-  --color-warn: #c77700;
-  --color-warn-50: #fff5e0;
-  --color-danger: #c2362b;
-  --color-danger-50: #fdecea;
-  --color-info: #3b5bdb;
-  --color-info-50: #edf1ff;
+  /* Marca (família #0e9f8e). --color-brand aceita texto branco (5.0:1) e funciona como texto no canvas (4.7:1). */
+  --color-brand: #0a7d70;
+  --color-brand-400: #0e9f8e;    /* verde-água vivo: só decorativo (ícones grandes, gráficos, logo) */
+  --color-brand-600: #087064;    /* hover de fundo */
+  --color-brand-700: #075f55;    /* texto verde sobre fundo claro/brand-50 — 6.7:1 */
+  --color-brand-50: #e8f4f1;
+  --color-on-brand: #ffffff;
 
+  /* Status */
+  --color-warn: #a35f00;         /* âmbar — 5.0:1 no branco, 4.6:1 no warn-50 */
+  --color-warn-700: #8a5000;     /* âmbar escuro: texto pequeno sobre brand-50/realce — 5.8:1 (6.5:1 no branco) */
+  --color-warn-50: #fdf3e1;
+  --color-on-warn: #ffffff;
+  --color-danger: #b3362b;       /* 6.0:1 no branco */
+  --color-danger-50: #fbecea;
+  --color-on-danger: #ffffff;
+  --color-info: #3651c4;
+  --color-info-50: #eef1fd;
+  --color-panel: #0b1b33;          /* painel escuro (/comecar) */
+  --color-panel-accent: #7fe3d4;   /* destaque sobre o painel escuro */
+
+  /* Raios: 6 (chips/badges), 8 (controles), 14 (cartões/folhas) */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 14px;
   --radius-card: 14px;
+
+  /* Sombras sutis: a hierarquia vem de borda + espaço, não de sombra */
+  --shadow-sheet: 0 1px 2px 0 rgb(11 27 51 / 0.05);
+  --shadow-pop: 0 2px 6px -1px rgb(11 27 51 / 0.06), 0 12px 32px -12px rgb(11 27 51 / 0.18);
 }
 
 :root { color-scheme: light; }
 
 html.dark {
   color-scheme: dark;
-  --color-ink: #e8eef8;
-  --color-ink-2: #c9d4e6;
-  --color-muted: #8b9ab3;
-  --color-line: #233350;
-  --color-canvas: #0a1426;
-  --color-sheet: #101d35;
-  --color-sunken: #0d1930;
+  --color-ink: #e8edf5;
+  --color-ink-2: #c5cfdf;
+  --color-muted: #9aa7bc;        /* 7.0:1 no sheet */
+  --color-line: #24324a;
+  --color-line-strong: #6b7a94;  /* 3.9:1 no sheet */
+  --color-canvas: #0b1322;
+  --color-sheet: #111c30;
+  --color-sunken: #0e1829;
+  --color-brand: #2fb8a5;        /* 6.9:1 como texto no sheet */
+  --color-brand-400: #2fb8a5;
+  --color-brand-600: #45c7b5;
+  --color-brand-700: #5fd4c3;
   --color-brand-50: #0f2f33;
+  --color-on-brand: #062420;     /* texto escuro sobre o verde claro — 6.7:1 */
+  --color-warn: #f2a541;
+  --color-warn-700: #f2a541;
   --color-warn-50: #33270d;
+  --color-on-warn: #1a1205;
+  --color-danger: #ff8a7e;
   --color-danger-50: #3a1714;
+  --color-on-danger: #1a0a08;
+  --color-info: #8ea6ff;
   --color-info-50: #172447;
+  --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-pop: 0 2px 6px -1px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.6);
 }
 
 /* Site público e telas de cadastro/login: sempre no tema claro, mesmo se o app estiver no escuro. */
 html.dark .force-light {
   color-scheme: light;
   --color-ink: #0b1b33;
-  --color-ink-2: #1e2f4d;
-  --color-muted: #5b6b82;
-  --color-line: #e3e8ef;
-  --color-canvas: #f6f8fb;
+  --color-ink-2: #26354f;
+  --color-muted: #56657a;
+  --color-line: #e4e4de;
+  --color-line-strong: #8f948b;
+  --color-canvas: #f7f7f4;
   --color-sheet: #ffffff;
-  --color-sunken: #eef2f7;
-  --color-brand-50: #e6f7f4;
-  --color-warn-50: #fff5e0;
-  --color-danger-50: #fdecea;
-  --color-info-50: #edf1ff;
+  --color-sunken: #f0f0ec;
+  --color-brand: #0a7d70;
+  --color-brand-400: #0e9f8e;
+  --color-brand-600: #087064;
+  --color-brand-700: #075f55;
+  --color-brand-50: #e8f4f1;
+  --color-on-brand: #ffffff;
+  --color-warn: #a35f00;
+  --color-warn-700: #8a5000;
+  --color-warn-50: #fdf3e1;
+  --color-on-warn: #ffffff;
+  --color-danger: #b3362b;
+  --color-danger-50: #fbecea;
+  --color-on-danger: #ffffff;
+  --color-info: #3651c4;
+  --color-info-50: #eef1fd;
+  --color-panel: #0b1b33;
+  --color-panel-accent: #7fe3d4;
+  --shadow-sheet: 0 1px 2px 0 rgb(11 27 51 / 0.05);
+  --shadow-pop: 0 2px 6px -1px rgb(11 27 51 / 0.06), 0 12px 32px -12px rgb(11 27 51 / 0.18);
 }
-/* Em @layer base para que utilitários (ex.: bg-[#0b1b33] em /entrar) continuem valendo */
+
+/* Em @layer base para que utilitários (ex.: bg-[#0b1b33] em /entrar, tracking-tight, font-bold) continuem valendo */
 @layer base {
   .force-light { background-color: var(--color-canvas); color: var(--color-ink); }
+
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    background: var(--color-canvas);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;      /* 15px */
+    line-height: 1.55;
+    font-feature-settings: "cv11", "ss01"; /* Inter: "a" de um andar e 1/l/I mais distintos */
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Títulos na serifa: peso 600, tracking levemente fechado, tamanho óptico automático. */
+  .font-display {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: -0.012em;
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+  h3, h4, h5, h6 { font-weight: 600; letter-spacing: -0.005em; }
+  p { text-wrap: pretty; }
+
+  /* Números alinhados em tabelas, datas, horas e valores */
+  table, time, output, [data-num] { font-variant-numeric: tabular-nums; }
+
+  /* Ícones lucide: traço fino 1.75 por padrão (um strokeWidth explícito diferente de 2 continua valendo). */
+  svg.lucide[stroke-width="2"] { stroke-width: 1.75; }
+
+  /* Anel de foco padrão (componentes com anel próprio sobrescrevem via utilitários). */
+  :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+  ::selection { background: color-mix(in srgb, var(--color-brand) 22%, transparent); }
 }
 
-body {
-  background: var(--color-canvas);
-  color: var(--color-ink);
-  -webkit-font-smoothing: antialiased;
+/*
+ * Escala tipográfica. Cada estilo define tamanho + entrelinha (+ família/peso quando faz parte do papel).
+ * Cor fica por conta do contexto (text-ink, text-muted...).
+ */
+@utility text-display {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.55rem + 1.6vw, 2.5rem);   /* 32 → 40px */
+  line-height: 1.1;
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  font-optical-sizing: auto;
 }
-
-.font-display { letter-spacing: -0.01em; }
+@utility text-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.32rem + 0.7vw, 1.875rem); /* 24 → 30px */
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+}
+@utility text-heading {
+  font-family: var(--font-display);
+  font-size: 1.25rem;          /* 20px */
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: -0.006em;
+}
+@utility text-body { font-size: 0.9375rem; line-height: 1.55; }                     /* 15px */
+@utility text-ui { font-size: 0.875rem; line-height: 1.43; font-weight: 500; }      /* 14px/500 */
+@utility text-small { font-size: 0.8125rem; line-height: 1.45; }                    /* 13px */
+@utility text-caption { font-size: 0.75rem; line-height: 1.35; }                    /* 12px */
+@utility text-overline {
+  font-size: 0.75rem;          /* 12px/600 */
+  line-height: 1.3;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+@utility text-data {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;        /* 13px — a mono "parece" maior que a Inter */
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums slashed-zero;
+  letter-spacing: -0.01em;
+}
+@utility text-document {
+  font-family: var(--font-serif);
+  font-size: 1rem;             /* 16px */
+  line-height: 1.65;
+  font-weight: 400;
+  font-optical-sizing: auto;
+  max-width: 72ch;
+}
+@utility tabular { font-variant-numeric: tabular-nums; }
 
 /* Componentes utilitários (Tailwind v4: @utility permite usar com variantes) */
-@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50; }
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm leading-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+}
 @utility btn-primary { @apply btn bg-ink text-sheet hover:bg-ink-2; }
-@utility btn-brand { @apply btn bg-brand text-white hover:bg-brand-600; }
-@utility btn-ghost { @apply btn border border-line bg-sheet text-ink hover:bg-sunken; }
-@utility btn-link { @apply text-sm font-semibold text-ink underline-offset-4 hover:underline; }
-@utility card { @apply rounded-[14px] border border-line bg-sheet; }
-@utility input { @apply w-full rounded-xl border border-line bg-sheet px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/15; }
-@utility label { @apply mb-1.5 block text-sm font-semibold text-ink; }
-@utility hint { @apply mt-1 text-xs text-muted; }
-@utility badge { @apply inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium; }
-@utility eyebrow { @apply text-xs font-bold uppercase tracking-[0.14em] text-muted; }
-@utility mono { font-family: var(--font-mono); }
+@utility btn-brand { @apply btn bg-brand text-on-brand hover:bg-brand-600; }
+@utility btn-ghost { @apply btn border border-line-strong/50 bg-sheet text-ink hover:bg-sunken; }
+@utility btn-link { @apply rounded-sm text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand; }
+@utility card { @apply rounded-[14px] border border-line bg-sheet; box-shadow: var(--shadow-sheet); }
+@utility input {
+  @apply w-full rounded-lg border border-line-strong bg-sheet px-3 py-2 text-base leading-6 text-ink outline-none transition-colors placeholder:text-muted hover:border-muted focus:border-brand focus:ring-3 focus:ring-brand/20 sm:text-[0.9375rem];
+}
+@utility label { @apply mb-1.5 block text-sm leading-5 font-medium text-ink; }
+@utility hint { @apply mt-1 text-xs leading-4 text-muted; }
+@utility badge { @apply inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs leading-4 font-medium; }
+@utility eyebrow { @apply text-overline text-muted; }
+@utility mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
 @utility dashed-pending { @apply border-2 border-dashed border-warn/60; }
 
-mark.hl-prazo { background: #fff1c2; padding: 0 2px; border-radius: 3px; }
-mark.hl-ordem { background: #dff5ef; padding: 0 2px; border-radius: 3px; }
-mark.hl-data { background: #e6ebff; padding: 0 2px; border-radius: 3px; }
-mark.hl-valor { background: #fde4e1; padding: 0 2px; border-radius: 3px; }
-html.dark mark { color: #0b1b33; }
+/*
+ * Tabela de dados: cabeçalho em overline, linhas com divisória fina, números tabulares.
+ * Fica em @layer components com seletores em :where() (especificidade zero): qualquer utilitário na célula
+ * (text-right, font-normal, px-5, bg-sheet...) ganha. Só o <th> do <thead> é cabeçalho de coluna;
+ * <th scope="row"> no <tbody> é cabeçalho de linha e se parece com uma célula (peso 500, sem caixa-alta).
+ */
+@layer components {
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.875rem;
+    line-height: 1.43;
+    font-variant-numeric: tabular-nums;
+  }
+  :where(.data-table) > :where(thead) > :where(tr) > :where(th) {
+    text-align: left;
+    padding: 0.625rem 0.75rem;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-muted);
+    background: var(--color-sunken);
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: bottom;
+  }
+  :where(.data-table) > :where(tbody, tfoot) > :where(tr) > :where(td, th) {
+    padding: 0.625rem 0.75rem;
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: top;
+    text-align: left;
+  }
+  :where(.data-table) > :where(tbody) > :where(tr) > :where(th) { font-weight: 500; color: var(--color-ink); }
+  :where(.data-table) > :where(tbody) > :where(tr:last-child) > :where(td, th) { border-bottom: 0; }
+  :where(.data-table) > :where(tbody) > :where(tr:hover) > :where(td, th) { background: color-mix(in srgb, var(--color-sunken) 60%, transparent); }
+}
+
+/*
+ * Destaques no texto da publicação (src/lib/highlight.ts). Tokens próprios com variante escura:
+ * no claro, fundo pastel + tinta navy (≥ 12:1); no escuro, fundo profundo + tinta clara (≥ 9:1).
+ * A categoria também vai em texto para leitor de tela (sr-only), então a cor não é o único sinal.
+ */
+:root {
+  --hl-ink: #0b1b33;
+  --hl-prazo: #fff1c2;
+  --hl-ordem: #dff5ef;
+  --hl-data: #e6ebff;
+  --hl-valor: #fde4e1;
+}
+html.dark {
+  --hl-ink: #e8edf5;
+  --hl-prazo: #4a3a0e;
+  --hl-ordem: #0f3b36;
+  --hl-data: #222f5e;
+  --hl-valor: #4d2420;
+}
+html.dark .force-light {
+  --hl-ink: #0b1b33;
+  --hl-prazo: #fff1c2;
+  --hl-ordem: #dff5ef;
+  --hl-data: #e6ebff;
+  --hl-valor: #fde4e1;
+}
+mark[class^="hl-"], mark[class*=" hl-"] { color: var(--hl-ink); padding: 0 2px; border-radius: var(--radius-sm); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.hl-prazo { background: var(--hl-prazo); }
+mark.hl-ordem { background: var(--hl-ordem); }
+mark.hl-data { background: var(--hl-data); }
+mark.hl-valor { background: var(--hl-valor); }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
@@ -116,18 +324,19 @@ html.dense main .space-y-3 > :not(:last-child) { margin-bottom: 0.5rem; }
 html.dense main .text-sm { line-height: 1.3rem; }
 
 /* Conteúdo do blog */
-.prose-adv h2 { @apply mt-10 mb-3 font-display text-2xl text-ink; }
-.prose-adv h3 { @apply mt-6 mb-2 text-lg font-bold text-ink; }
-.prose-adv p { @apply my-4 leading-7 text-ink-2; }
+.prose-adv { font-size: 1rem; line-height: 1.7; }
+.prose-adv h2 { @apply mt-10 mb-3 text-title text-ink; }
+.prose-adv h3 { @apply mt-8 mb-2 text-heading text-ink; }
+.prose-adv p { @apply my-4 leading-[1.7] text-ink-2; }
 .prose-adv ul { @apply my-4 list-disc pl-6 text-ink-2; }
 .prose-adv ol { @apply my-4 list-decimal pl-6 text-ink-2; }
 .prose-adv li { @apply my-1.5 leading-7; }
-.prose-adv a { @apply font-semibold text-brand-600 underline underline-offset-4; }
-.prose-adv blockquote { @apply my-6 rounded-xl border-l-4 border-brand bg-brand-50 px-5 py-3 text-ink; }
+.prose-adv a { @apply font-medium text-brand-700 underline underline-offset-4; }
+.prose-adv blockquote { @apply my-6 rounded-lg border-l-4 border-brand bg-brand-50 px-5 py-3 text-ink; }
 .prose-adv table { @apply my-6 w-full border-collapse text-sm; }
 .prose-adv th, .prose-adv td { @apply border border-line px-3 py-2 text-left; }
 .prose-adv th { @apply bg-sunken font-semibold; }
-.prose-adv code { @apply rounded bg-sunken px-1.5 py-0.5 text-[0.9em]; }
+.prose-adv code { @apply rounded-sm bg-sunken font-mono px-1.5 py-0.5 text-[0.9em]; }
 
 /* Barra de carregamento entre telas do app (NavProgress). */
 @keyframes nav-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }

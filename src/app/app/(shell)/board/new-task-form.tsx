@@ -107,7 +107,7 @@ export function NewTaskForm({ open: abertoInicial, userId, hoje, amanha, membros
         });
       }}>
       <div className="mb-3 flex items-center justify-between">
-        <h2 id="nova-tarefa-titulo" className="font-bold">Nova tarefa</h2>
+        <h2 id="nova-tarefa-titulo" className="text-heading text-ink">Nova tarefa</h2>
         <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar formulário" onClick={fechar}><X size={16} /></button>
       </div>
 

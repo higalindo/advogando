@@ -1,6 +1,6 @@
 import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { PLANS } from "@/lib/plans";
+import { planName } from "@/lib/plans";
 import { ActionButton } from "@/components/app/action";
 import { extendTrial } from "../actions";
 import { H1, Table, usd, dt } from "../ui";
@@ -24,9 +24,9 @@ export default async function Escritorios({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <H1>Escritórios ({data?.length ?? 0})</H1>
-      <form className="mb-4 flex flex-wrap gap-2">
-        <input name="q" defaultValue={typeof sp.q === "string" ? sp.q : ""} className="input w-64" placeholder="Nome" aria-label="Buscar" />
+      <H1 desc={<><span className="tabular">{data?.length ?? 0}</span> escritório(s){status ? ` com situação "${SITUACAO[status]}"` : ""}{busca ? " na busca" : ""}. Mostra até 500, do mais novo ao mais antigo.</>}>Escritórios</H1>
+      <form className="mb-5 flex flex-wrap gap-2">
+        <input name="q" defaultValue={typeof sp.q === "string" ? sp.q : ""} className="input w-64" placeholder="Buscar por nome" aria-label="Buscar escritório por nome" />
         <select name="status" defaultValue={status} className="input w-44" aria-label="Situação">
           <option value="">Todas as situações</option><option value="trialing">Em teste</option><option value="active">Ativo</option><option value="past_due">Inadimplente</option><option value="canceled">Cancelado</option><option value="expired">Expirado</option>
         </select>
@@ -35,24 +35,24 @@ export default async function Escritorios({ searchParams }: { searchParams: Prom
       <Table head={["Escritório", "Plano / situação", "Equipe", "OABs", "Publicações", "Processos", "Clientes", "Prazos", "IA no mês", "Última atividade", ""]}>
         {(data ?? []).map((o) => (
           <tr key={o.id} className="align-top">
-            <td className="p-3"><p className="font-semibold">{o.name}</p><p className="text-xs text-muted">{o.city} · desde {dt(o.created_at)}</p></td>
-            <td className="p-3"><p>{PLANS[o.plan as keyof typeof PLANS]?.name}{o.extra_oabs ? ` +${o.extra_oabs}` : ""}</p><p className={`text-xs ${o.status === "past_due" ? "font-semibold text-danger" : "text-muted"}`}>{SITUACAO[o.status] ?? o.status}{o.status === "trialing" ? ` até ${dt(o.trial_ends_at)}` : ""}</p></td>
-            <td className="p-3">{o.members}</td><td className="p-3">{o.oabs}</td><td className="p-3">{o.publications}</td><td className="p-3">{o.processes}</td><td className="p-3">{o.clients}</td><td className="p-3">{o.deadlines}</td>
-            <td className="p-3">{usd(o.ai_cost_month)}<span className="block text-xs text-muted">{o.ai_calls_month} chamadas</span></td>
-            <td className="p-3 text-xs">{dt(o.last_activity)}</td>
+            <td className="p-3"><p className="text-ui font-semibold text-ink">{o.name}</p><p className="text-caption text-muted">{o.city} · desde <span className="tabular">{dt(o.created_at)}</span></p></td>
+            <td className="p-3"><p>{planName(o.plan)}{o.extra_oabs ? ` +${o.extra_oabs}` : ""}</p><p className={`text-caption ${o.status === "past_due" ? "font-semibold text-danger" : "text-muted"}`}>{SITUACAO[o.status] ?? o.status}{o.status === "trialing" ? ` até ${dt(o.trial_ends_at)}` : ""}</p></td>
+            <td className="p-3 text-data">{o.members}</td><td className="p-3 text-data">{o.oabs}</td><td className="p-3 text-data">{o.publications}</td><td className="p-3 text-data">{o.processes}</td><td className="p-3 text-data">{o.clients}</td><td className="p-3 text-data">{o.deadlines}</td>
+            <td className="whitespace-nowrap p-3"><span className="text-data">{usd(o.ai_cost_month)}</span><span className="block text-caption tabular text-muted">{o.ai_calls_month} chamadas</span></td>
+            <td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(o.last_activity)}</td>
             <td className="space-y-1 p-3">
               {(() => {
                 const pagante = o.status === "active" || o.status === "past_due";
                 const emTeste = o.status === "trialing" && !!o.trial_ends_at && new Date(o.trial_ends_at).getTime() > Date.now();
                 const confirmar = emTeste
-                  ? `Somar 7 dias ao teste (hoje vai até ${dt(o.trial_ends_at)})?`
+                  ? `Somar 7 dias ao teste (hoje vai até ${dt(o.trial_ends_at)})? Se o teste tem cartão, a 1ª cobrança no Pagar.me continua na data antiga.`
                   : o.status === "trialing" ? "O teste já venceu. Reabrir por 7 dias a partir de agora?"
                   : `Este escritório está ${SITUACAO[o.status] ?? o.status}. Reabrir como teste por 7 dias a partir de agora?`;
                 return (
                   <>
-                    <ActionButton action={extendTrial.bind(null, o.id, 7)} className="btn-ghost px-2 py-1 text-xs" doneText="Feito." confirm={confirmar}
+                    <ActionButton action={extendTrial.bind(null, o.id, 7)} className="btn-ghost px-2 py-1 text-caption" doneText="Feito." confirm={confirmar}
                       disabled={pagante} describedBy={pagante ? `trial-${o.id}` : undefined}>+7 dias de teste</ActionButton>
-                    {pagante && <p id={`trial-${o.id}`} className="text-xs text-muted">Tem assinatura: o teste não se aplica. Use &quot;ajustar&quot;.</p>}
+                    {pagante && <p id={`trial-${o.id}`} className="text-caption text-muted">Tem assinatura: o teste não se aplica. Use &quot;ajustar&quot;.</p>}
                   </>
                 );
               })()}

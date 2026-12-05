@@ -42,6 +42,21 @@ const nextConfig: NextConfig = {
     return [
       { source: "/(.*)", headers: securityHeaders },
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache" }, { key: "Service-Worker-Allowed", value: "/" }] },
+      // SEO: áreas privadas fora do índice mesmo se um link externo apontar para elas
+      ...["/app", "/app/:path*", "/admin", "/admin/:path*", "/api/:path*", "/auth/:path*", "/convite", "/convite/:path*", "/entrar"].map((source) => ({
+        source, headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
+    ];
+  },
+  // SEO: endereços curtos e variações comuns apontam (301/308) para a URL canônica
+  async redirects() {
+    return [
+      { source: "/faq", destination: "/perguntas-frequentes", permanent: true },
+      { source: "/precos", destination: "/planos", permanent: true },
+      { source: "/calculadora", destination: "/calculadora-de-prazo-processual", permanent: true },
+      { source: "/blog/rss", destination: "/blog/feed.xml", permanent: true },
+      { source: "/rss.xml", destination: "/blog/feed.xml", permanent: true },
+      { source: "/feed.xml", destination: "/blog/feed.xml", permanent: true },
     ];
   },
 };

@@ -31,16 +31,16 @@ export function MarketingHeader() {
   const isCurrent = (href: string) => path === href || path?.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
-        <nav aria-label="Principal" className="hidden items-center gap-5 lg:flex">
+        <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={isCurrent(n.href) ? "page" : undefined}
-              className={`rounded text-sm font-medium hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand ${isCurrent(n.href) ? "text-ink underline decoration-brand decoration-2 underline-offset-8" : "text-ink-2"}`}
+              className={`rounded-md px-3 py-2 text-ui transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${isCurrent(n.href) ? "bg-sunken text-ink" : "text-ink-2"}`}
             >
               {n.label}
             </Link>
@@ -59,9 +59,9 @@ export function MarketingHeader() {
             aria-expanded={open}
             aria-controls="menu-celular"
             aria-label={open ? "Fechar menu" : "Abrir menu"}
-            className="grid h-10 w-10 place-items-center rounded-xl border border-line bg-sheet text-ink lg:hidden"
+            className="grid size-10 place-items-center rounded-lg border border-line-strong/50 bg-sheet text-ink hover:bg-sunken lg:hidden"
           >
-            {open ? <X className="h-5 w-5" aria-hidden /> : <Menu className="h-5 w-5" aria-hidden />}
+            {open ? <X className="size-5" aria-hidden /> : <Menu className="size-5" aria-hidden />}
           </button>
         </div>
       </div>
@@ -83,7 +83,7 @@ export function MarketingHeader() {
         </ul>
         <div className="mx-auto mt-3 grid max-w-6xl gap-2 sm:grid-cols-2">
           <Link href="/entrar" className="btn-ghost py-3">Entrar na minha conta</Link>
-          <Link href="/comecar" className="btn-primary py-3">Testar 7 dias grátis, sem cartão</Link>
+          <Link href="/comecar" className="btn-primary py-3">Testar 7 dias grátis</Link>
         </div>
       </nav>
     </header>

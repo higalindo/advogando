@@ -4,6 +4,7 @@
  * configuração do quadro, etiquetas e modelos de checklist).
  * Todas devolvem { ok:true, ... } | { ok:false, error, field? } e nunca lançam.
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { randomUUID } from "node:crypto";
@@ -32,6 +33,7 @@ const uuid = z.string().uuid();
 const DAY = 86_400_000;
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -189,7 +191,7 @@ async function etiquetasNovas(ctx: Ctx, nomes: string[]): Promise<{ ok: true; id
  */
 export async function createTaskV2(form: FormData): Promise<{ ok: true; id: string } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     const s = (k: string) => { const v = form.get(k); return typeof v === "string" ? v.trim() : ""; };
     const all = (k: string) => form.getAll(k).filter((v): v is string => typeof v === "string").map((v) => v.trim()).filter(Boolean);
@@ -227,7 +229,7 @@ export async function createTaskV2(form: FormData): Promise<{ ok: true; id: stri
 
 export async function updateTaskV2(id: string, input: TaskInput): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
     const { data: cur } = await ctx.supabase.from("tasks").select("id, deadline_id, assigned_to, due_date, title").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
@@ -273,7 +275,7 @@ function proximaData(iso: string, rec: string, hoje: string) {
  */
 export async function moveTaskV2(id: string, col: TaskCol): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isTaskCol(col)) return fail("Coluna inválida.");
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
@@ -313,7 +315,7 @@ export async function moveTaskV2(id: string, col: TaskCol): Promise<R> {
 /** Arquivar tira a tarefa do quadro sem apagar; restaurar devolve à coluna em que estava. */
 export async function archiveTask(id: string, arquivar: boolean): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     if (!(await belongs(ctx, "tasks", id))) return fail("Tarefa não encontrada.");
     const { error } = await ctx.supabase.from("tasks")
@@ -338,7 +340,7 @@ export async function archiveTask(id: string, arquivar: boolean): Promise<R> {
 export async function deleteTask(id: string, opts?: { semRecarregar?: boolean }): Promise<R> {
   try {
     const semRecarregar = z.object({ semRecarregar: z.boolean().optional() }).optional().safeParse(opts).data?.semRecarregar === true;
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
     if (!(await can(ctx, "tarefa.excluir"))) return fail("Sua função no escritório não permite excluir tarefas. Arquive a tarefa ou fale com um sócio.");
     const { data: cur } = await ctx.supabase.from("tasks").select("id, title, col, deadline_id, archived_at, process_id")
@@ -363,7 +365,7 @@ export async function deleteTask(id: string, opts?: { semRecarregar?: boolean })
 /** Grava o checklist inteiro (marcar, desmarcar, incluir, remover passos). */
 export async function setChecklist(id: string, items: ChecklistItem[]): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const p = z.array(z.object({ id: z.string().min(1).max(64), text: z.string().trim().min(1).max(200), done: z.boolean() })).max(MAX_CHECKLIST).safeParse(items);
     if (!p.success) return fail(`O checklist aceita até ${MAX_CHECKLIST} passos de até 200 caracteres.`);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
@@ -389,7 +391,7 @@ export async function setChecklist(id: string, items: ChecklistItem[]): Promise<
  */
 export async function moveDeadlineEtapa(id: string, etapa: EtapaPrazo): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isEtapaPrazo(etapa)) return fail("Coluna inválida.");
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: d } = await ctx.supabase.from("deadlines")
@@ -448,7 +450,7 @@ export async function moveDeadlineEtapa(id: string, etapa: EtapaPrazo): Promise<
  */
 export async function conferirPrazo(id: string, aprovado: boolean, observacao = ""): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const obs = String(observacao ?? "").trim().slice(0, 500);
     if (!aprovado && obs.length < 3) return fail("Diga o que precisa ser corrigido.", "observacao");
@@ -482,7 +484,7 @@ export async function conferirPrazo(id: string, aprovado: boolean, observacao = 
 /** Troca o responsável do prazo (sócio ou o responsável atual). Leva junto o evento da Agenda. */
 export async function setDeadlineResponsavel(id: string, userId: string | null): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: d } = await ctx.supabase.from("deadlines").select("id, title, status, assigned_to").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!d) return fail("Prazo não encontrado.");
@@ -509,7 +511,7 @@ export async function setDeadlineResponsavel(id: string, userId: string | null):
 
 export async function setProcessEtapa(id: string, etapa: EtapaProcesso): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isEtapaProcesso(etapa)) return fail("Etapa inválida.");
     if (!(await can(ctx, "processo.editar"))) return fail(SEM_PROCESSO);
     if (!uuid.safeParse(id).success) return fail("Processo não encontrado.");
@@ -531,7 +533,7 @@ export async function setProcessEtapa(id: string, etapa: EtapaProcesso): Promise
 
 export async function setProcessArea(id: string, area: string | null): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (area && !(AREA_KEYS as readonly string[]).includes(area)) return fail("Área inválida.");
     if (!(await can(ctx, "processo.editar"))) return fail(SEM_PROCESSO);
     if (!(await belongs(ctx, "processes", id))) return fail("Processo não encontrado.");
@@ -552,7 +554,7 @@ export async function setProcessArea(id: string, area: string | null): Promise<R
 /** "Agora não" para uma sugestão de etapa: ela some até surgir uma sugestão diferente. */
 export async function ignorarSugestaoEtapa(id: string, etapa: EtapaProcesso): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isEtapaProcesso(etapa)) return fail("Etapa inválida.");
     if (!(await can(ctx, "processo.editar"))) return fail(SEM_PROCESSO);
     if (!(await belongs(ctx, "processes", id))) return fail("Processo não encontrado.");
@@ -605,7 +607,7 @@ const ETAPA_IA_LOTE = 6;
  */
 export async function sugerirEtapasComIA(): Promise<{ ok: true; analisados: number; sugestoes: number } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!iaProcessoLigada(ctx.office)) return fail("A IA está desligada nas preferências do escritório.");
     if (!(await can(ctx, "processo.editar"))) return fail(SEM_PROCESSO);
 
@@ -717,7 +719,7 @@ Devolva o JSON:
 
 export async function saveBoardConfig(input: BoardConfig): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isSocio(ctx)) return fail("Só sócios configuram o quadro.");
     const n = input?.diasNoQuadro;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 30) return fail("Dias no quadro: de 1 a 30.", "diasNoQuadro");
@@ -745,7 +747,7 @@ const nomeEtiqueta = z.string().trim().min(1, "Dê um nome à etiqueta.").max(30
 /** Qualquer membro cria etiqueta (também na hora de lançar a tarefa). */
 export async function createLabel(name: string, color: string): Promise<{ ok: true; id: string } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     const p = nomeEtiqueta.safeParse(name);
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Nome inválido.", "name");
     if (!isLabelColor(color)) return fail("Cor inválida.", "color");
@@ -763,7 +765,7 @@ export async function createLabel(name: string, color: string): Promise<{ ok: tr
 
 export async function updateLabel(id: string, name: string, color: string): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isSocio(ctx)) return fail("Só sócios editam etiquetas.");
     const p = nomeEtiqueta.safeParse(name);
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Nome inválido.", "name");
@@ -784,7 +786,7 @@ export async function updateLabel(id: string, name: string, color: string): Prom
 /** Aposentar: some das escolhas, mas continua nas tarefas antigas. */
 export async function archiveLabel(id: string, aposentar: boolean): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isSocio(ctx)) return fail("Só sócios aposentam etiquetas.");
     if (!(await belongs(ctx, "task_labels", id))) return fail("Etiqueta não encontrada.");
     const { error } = await ctx.supabase.from("task_labels").update({ archived_at: aposentar ? new Date().toISOString() : null }).eq("id", id).eq("office_id", ctx.office.id);
@@ -800,7 +802,7 @@ export async function archiveLabel(id: string, aposentar: boolean): Promise<R> {
 
 export async function saveChecklistTemplate(input: { id?: string | null; name: string; steps: string[]; keywords: string[] }): Promise<{ ok: true; id: string } | Fail> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isSocio(ctx)) return fail("Só sócios editam modelos de checklist.");
     const name = String(input?.name ?? "").trim();
     if (name.length < 2 || name.length > 60) return fail("Nome do modelo: de 2 a 60 caracteres.", "name");
@@ -830,7 +832,7 @@ export async function saveChecklistTemplate(input: { id?: string | null; name: s
 
 export async function archiveChecklistTemplate(id: string, aposentar: boolean): Promise<R> {
   try {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!isSocio(ctx)) return fail("Só sócios editam modelos de checklist.");
     if (!(await belongs(ctx, "checklist_templates", id))) return fail("Modelo não encontrado.");
     const { error } = await ctx.supabase.from("checklist_templates").update({ archived_at: aposentar ? new Date().toISOString() : null }).eq("id", id).eq("office_id", ctx.office.id);

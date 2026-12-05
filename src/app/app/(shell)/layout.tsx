@@ -23,6 +23,9 @@ const NOVO_PERM: Record<string, Perm> = {
   "/app/agenda?novo=prazo": "prazo.lancar",
   "/app/agenda?novo=audiencia": "agenda.editar",
   "/app/agenda?novo=compromisso": "agenda.editar",
+  "/app/agenda?novo=atendimento": "agenda.editar",
+  "/app/agenda?novo=diligencia": "agenda.editar",
+  "/app/processos?lote=1": "processo.criar",
   "/app/board?tab=tarefas&novo=1": "tarefa.editar",
   "/app/processos?novo=1": "processo.criar",
   "/app/clientes?novo=1": "cliente.editar",
@@ -136,9 +139,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
     : 0;
 
   const access = officeHasAccess(office);
-  const msLeft = office.trial_ends_at ? new Date(office.trial_ends_at).getTime() - agora : 0;
-  const daysLeft = Math.ceil(msLeft / 86_400_000);
-  const trialMsg = msLeft <= 0 ? "terminou" : msLeft < 86_400_000 ? "termina nas próximas horas" : daysLeft === 1 ? "falta 1 dia" : `faltam ${daysLeft} dias`;
+  // Teste reservado (sem cartão ainda): sem acesso de escrita até cadastrar o cartão em Escritório › Plano.
+  const testeReservado = office.status === "trialing" && !office.trial_ends_at;
   const tipsSeen = Object.entries(prefs.tips ?? {}).filter(([, v]) => v).map(([k]) => k);
 
   return (
@@ -147,23 +149,20 @@ export default async function AppShell({ children }: { children: React.ReactNode
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
       <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": sugeridos ?? 0, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
       <div className="flex min-w-0 flex-1 flex-col">
-        {!access && (
-          <div className="bg-danger px-4 py-2 text-center text-sm text-white">
-            Escritório em modo leitura: a captura do DJEN está pausada. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Assinar agora</Link>
+        {/* No teste reservado quem avisa do modo leitura é o TrialBanner (cadastrar o cartão libera). */}
+        {!access && !testeReservado && (
+          <div className="bg-danger px-4 py-2 text-center text-sm text-on-danger">
+            Escritório em modo leitura: a captura do DJEN está pausada. <Link href="/app/escritorio?parte=plano" className="font-semibold underline underline-offset-2">Assinar agora</Link>
           </div>
         )}
-        {access && office.status === "trialing" && (
-          <div className="bg-ink px-4 py-2 text-center text-sm text-sheet">
-            Teste grátis: {trialMsg}. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Escolher plano</Link>
-          </div>
-        )}
+        {await import("@/components/app/trial-banner").then(({ TrialBanner }) => <TrialBanner officeId={office.id} status={office.status} trialEndsAt={office.trial_ends_at} />)}
         {office.status === "past_due" && (
-          <div className="bg-warn px-4 py-2 text-center text-sm text-ink">
-            Pagamento pendente. <Link href="/app/escritorio?parte=plano" className="font-bold underline">Regularizar</Link> para não perder a captura.
+          <div className="bg-warn px-4 py-2 text-center text-sm text-on-warn">
+            Pagamento pendente. <Link href="/app/escritorio?parte=plano" className="font-semibold underline underline-offset-2">Regularizar</Link> para não perder a captura.
           </div>
         )}
         {access && <CaptureStrip falhas={falhas} atrasadas={atrasadas} />}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas/85 px-4 py-3 backdrop-blur lg:px-8">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur lg:px-10">
           <MobileNavButton />
           <CommandPalette hidden={novoEscondidos} />
           <div className="ml-auto flex items-center gap-2">
@@ -174,7 +173,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
               initialDensity={prefs.densidade ?? null} officeId={office.id} offices={offices.length > 1 ? offices : []} />
           </div>
         </header>
-        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 outline-none lg:px-8">{children}</main>
+        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 outline-none lg:px-10">{children}</main>
       </div>
       <ShortcutsDialog enabled={prefs.atalhos !== false} hidden={escondidas} />
       <ScreenTip seen={tipsSeen} />

@@ -14,6 +14,12 @@ export const TIPOS: Record<string, { label: string; um: string; varios: string; 
 
 export const tipo = (k: string) => TIPOS[k] ?? TIPOS.outro;
 
+/**
+ * Item já cumprido: tira a cor do tipo e risca o texto, sem opacity (o texto continua AA: muted no sunken = 5.2:1
+ * no claro, 7:1 no escuro). O risco é o sinal além da cor.
+ */
+export const FEITO_CLS = "bg-sunken text-muted border-line line-through decoration-muted/70";
+
 export function IconeTipo({ kind, size = 12, className = "" }: { kind: string; size?: number; className?: string }) {
   const t = tipo(kind);
   const Icon = t.icon;

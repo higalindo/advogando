@@ -104,18 +104,18 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
         <div className="card relative overflow-x-auto">
           <table className="w-full text-sm">
             <caption className="sr-only">Trilha de auditoria, mais recentes primeiro</caption>
-            <thead className="border-b border-line text-left text-xs text-muted"><tr><th scope="col" className="p-3">Quando</th><th scope="col" className="p-3">Quem</th><th scope="col" className="p-3">O quê</th></tr></thead>
+            <thead className="border-b border-line bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2.5">Quando</th><th scope="col" className="px-3 py-2.5">Quem</th><th scope="col" className="px-3 py-2.5">O quê</th></tr></thead>
             <tbody className="divide-y divide-line">
               {logs.map((l) => {
                 const href = auditHref(l);
                 const det = auditDetail(l);
                 return (
                   <tr key={l.id} className="align-top">
-                    <td className="mono whitespace-nowrap p-3 text-xs">{new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
+                    <td className="text-data whitespace-nowrap p-3 text-ink-2">{new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                     <td className="p-3">{nome(l.user_id)}</td>
                     <td className="p-3">
                       {href ? <Link href={href} className="font-medium hover:underline">{auditTitle(l.action)}</Link> : <span className="font-medium">{auditTitle(l.action)}</span>}
-                      {det && <span className="block text-xs text-muted">{det}</span>}
+                      {det && <span className="block text-small font-normal text-muted">{det}</span>}
                     </td>
                   </tr>
                 );
@@ -125,14 +125,14 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
         </div>
       ) : (
         <div className="card border-dashed px-6 py-10 text-center text-sm text-muted">
-          {filtrado ? <>Nada com estes filtros. <Link className="underline" href="/app/escritorio?parte=auditoria">Ver tudo</Link></> : "Nada registrado ainda. As ações da equipe aparecem aqui."}
+          {filtrado ? <><p className="font-semibold text-ink">Nada com estes filtros.</p><p className="mt-3"><Link className="btn-ghost" href="/app/escritorio?parte=auditoria">Ver tudo</Link></p></> : <><p className="font-semibold text-ink">Nada registrado ainda.</p><p className="mt-1">Cadastros, alterações, exclusões e acessos da equipe aparecem aqui, com data e autor.</p></>}
         </div>
       )}
 
       {paginas > 1 && (
         <nav aria-label="Páginas da trilha" className="flex items-center justify-between text-sm">
           {page > 1 ? <Link className="btn-ghost" href={qs({ p: page - 1 })} rel="prev">Anteriores</Link> : <span />}
-          <span className="text-muted">Página {page} de {paginas}</span>
+          <span className="tabular text-muted">Página {page} de {paginas}</span>
           {page < paginas ? <Link className="btn-ghost" href={qs({ p: page + 1 })} rel="next">Próximos</Link> : <span />}
         </nav>
       )}

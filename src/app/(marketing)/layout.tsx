@@ -2,7 +2,7 @@ import { MarketingHeader } from "@/components/marketing/header";
 import { MarketingFooter } from "@/components/marketing/footer";
 import { ChatWidget } from "@/components/marketing/chat-widget";
 import { JsonLd } from "@/components/json-ld";
-import { SITE, abs } from "@/lib/site";
+import { organizationLd, websiteLd } from "@/lib/seo";
 import { Tracking } from "@/components/tracking";
 import { cache } from "react";
 import type { Metadata } from "next";
@@ -36,22 +36,8 @@ export default async function MarketingLayout({ children }: { children: React.Re
   return (
     // force-light: o site público fica sempre claro, mesmo com o app no tema escuro
     <div className="force-light min-h-dvh">
-      <JsonLd
-        data={[
-          {
-            "@context": "https://schema.org", "@type": "Organization", "@id": abs("/#organizacao"),
-            name: SITE.legal.razaoSocial || SITE.name, alternateName: SITE.name, url: SITE.url, logo: abs("/icon-512.png"),
-            email: SITE.email, description: SITE.description,
-            ...(SITE.legal.cnpj ? { taxID: SITE.legal.cnpj } : {}),
-            contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: SITE.email, availableLanguage: "pt-BR", areaServed: "BR" },
-          },
-          {
-            "@context": "https://schema.org", "@type": "WebSite", "@id": abs("/#site"), name: SITE.name, url: SITE.url, inLanguage: "pt-BR",
-            publisher: { "@id": abs("/#organizacao") },
-          },
-        ]}
-      />
-      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-sheet focus:px-4 focus:py-2 focus:font-semibold focus:shadow-lg focus:outline-2 focus:outline-brand">Pular para o conteúdo</a>
+      <JsonLd data={[organizationLd(), websiteLd()]} />
+      <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-sheet focus:px-4 focus:py-2 focus:font-semibold focus:shadow-[var(--shadow-pop)] focus:outline-2 focus:outline-brand">Pular para o conteúdo</a>
       <MarketingHeader />
       <main id="conteudo" tabIndex={-1} className="outline-none">{children}</main>
       <MarketingFooter />

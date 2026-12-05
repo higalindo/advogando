@@ -1,12 +1,11 @@
-import { NextResponse, after } from "next/server";
+import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isUserBlocked, rateLimit, rateLimitKey, sameOrigin } from "@/lib/security";
 import { trialKeys, validarOab } from "@/lib/oab";
-import { syncDjen, processAiQueue } from "@/lib/sync";
 import { logActivity } from "@/lib/auth";
-import { TRIAL_DAYS, UFS } from "@/lib/plans";
+import { UFS, normalizePlan, allowsExtraOabs } from "@/lib/plans";
 
 export const runtime = "nodejs";
 export const preferredRegion = "gru1";
@@ -126,12 +125,13 @@ export async function POST(req: Request) {
       }
     }
 
-    // O teste conta a partir da criação do escritório (não da data do lead).
+    // Teste grátis com cartão: aqui ele só fica RESERVADO (trialing, sem trial_ends_at, sem acesso). Os 7 dias
+    // começam quando o cartão é cadastrado em Escritório › Plano (/api/checkout com trial=true), que grava o fim.
     const { data: office, error } = await sb.from("offices").insert({
       name: p.data.officeName, city: p.data.city, works_alone: p.data.worksAlone,
-      plan: lead?.plan ?? "mesa", extra_oabs: lead?.extra_oabs ?? 0,
+      plan: normalizePlan(lead?.plan), extra_oabs: allowsExtraOabs(lead?.plan) ? (lead?.extra_oabs ?? 0) : 0,
       status: trialEligible ? "trialing" : "expired",
-      trial_ends_at: trialEligible ? new Date(Date.now() + TRIAL_DAYS * 86_400_000).toISOString() : null,
+      trial_ends_at: null,
       created_by: user.id,
       onboarding: { steps: { oab: true } },
     }).select("id").single();
@@ -166,14 +166,8 @@ export async function POST(req: Request) {
     }
     await logActivity(done, user.id, "office.created", "office", done, { trialEligible, oabVerified: oab.verified, leadId: lead?.id ?? null });
 
-    // Busca os últimos 30 dias em segundo plano. Resumo por IA só com a OAB confirmada.
-    if (trialEligible) {
-      const oabId = oabRow.id as string;
-      after(async () => {
-        await syncDjen("onboarding", { oabId });
-        if (oab.verified) await processAiQueue(30);
-      });
-    }
+    // A busca dos últimos 30 dias (DJEN + resumos por IA) NÃO roda aqui: o teste só fica reservado e começa quando
+    // o cartão é cadastrado (/api/checkout com trial=true), que dispara a busca nessa hora.
 
     return NextResponse.json({ ok: true, officeId: done, trialEligible, oabVerified: oab.verified });
   } catch (e) {

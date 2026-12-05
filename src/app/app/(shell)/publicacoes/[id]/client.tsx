@@ -21,7 +21,7 @@ export function ConferidoToggle({ id, value, em, porMim, porNome }: { id: string
   const [pending, start] = useTransition();
   return (
     <div>
-      <label className="flex cursor-pointer items-center gap-2 text-sm">
+      <label className="flex cursor-pointer items-center gap-2 text-small text-ink">
         <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={v} disabled={pending}
           onChange={(e) => {
             const nv = e.target.checked;
@@ -34,7 +34,7 @@ export function ConferidoToggle({ id, value, em, porMim, porNome }: { id: string
           }} />
         Conferi no sistema do tribunal
       </label>
-      {v && quandoEm && <p className="ml-6 text-xs text-muted">Conferido {eu ? "por você" : porNome ? `por ${porNome}` : ""} em {quando(quandoEm)}.</p>}
+      {v && quandoEm && <p className="ml-6 text-caption text-muted">Conferido {eu ? "por você" : porNome ? `por ${porNome}` : ""} em {quando(quandoEm)}.</p>}
       {err && <p role="alert" className="ml-6 text-xs text-danger">{err}</p>}
     </div>
   );
@@ -63,8 +63,8 @@ export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado =
   const dobra = regra ? regra.emDobro : emDobro;
   const efetivos = valido ? d * (dobra ? 2 : 1) : null;
   return (
-    <details className="rounded-xl border border-line p-3">
-      <summary className="cursor-pointer text-sm font-semibold">
+    <details className="rounded-lg border border-line p-3">
+      <summary className="cursor-pointer text-ui text-ink">
         Ajustar o prazo <span className="font-normal text-muted">· {dias} {contagem === "uteis" ? "úteis" : "corridos"} · {dobroResumo(dobroMotivo, emDobro)}</span>
       </summary>
       <div className="mt-3 space-y-3">
@@ -81,7 +81,7 @@ export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado =
           </label>
         </div>
         <fieldset>
-          <legend className="text-sm font-semibold">Para quem o prazo corre?</legend>
+          <legend className="text-ui text-ink">Para quem o prazo corre?</legend>
           {dobro === null && <p className="hint">Marcado em dobro pela leitura automática, sem dizer para quem. Escolha uma opção.</p>}
           <div className="mt-1.5 space-y-1.5">
             {DOBRO_ORDEM.map((k) => (
@@ -97,7 +97,7 @@ export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado =
           </div>
         </fieldset>
         {efetivos != null && (
-          <p className="text-xs text-ink-2" aria-live="polite">
+          <p className="text-small text-ink-2" aria-live="polite">
             Conta com <strong>{efetivos} dias {c === "uteis" ? "úteis" : "corridos"}</strong>{dobra ? " (em dobro)" : ""}.
             {regra && !regra.emDobro && regra.aviso && <span className="mt-1 block">{regra.aviso}</span>}
           </p>
@@ -111,7 +111,7 @@ export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado =
           {pending ? "Recalculando…" : "Recalcular"}
         </button>
         {msg && <p role={msg.ok ? "status" : "alert"} className={`text-xs ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</p>}
-        <p className="text-[11px] text-muted">A nova data vale também na Agenda e no Board.</p>
+        <p className="text-caption text-muted">A nova data vale também na Agenda e no Board.</p>
       </div>
     </details>
   );
@@ -151,7 +151,7 @@ export function CopiarNumero({ numero }: { numero: string }) {
   const [ok, setOk] = useState(false);
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className="mono">{numero}</span>
+      <span className="text-data text-ink">{numero}</span>
       <button type="button" className="rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label={ok ? "Número copiado" : "Copiar número do processo"}
         onClick={async () => {
           try { await navigator.clipboard.writeText(numero); setOk(true); setTimeout(() => setOk(false), 1500); } catch { /* sem permissão: ignora */ }
@@ -210,7 +210,7 @@ export function SegundaConferencia({ id, por, porNome, porMim, em, motivo, podeD
     });
   };
   return (
-    <div className="rounded-lg border border-line px-3 py-2 text-sm">
+    <div className="rounded-lg border border-line px-3 py-2 text-small">
       {feita ? (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <ShieldCheck size={14} aria-hidden className="text-brand-700" />
@@ -218,13 +218,13 @@ export function SegundaConferencia({ id, por, porNome, porMim, em, motivo, podeD
           {(feita.eu || podeDesfazer) && <button type="button" className="btn-link text-xs" disabled={pending} onClick={() => mudar(false)}>{pending ? "Desfazendo…" : "Desfazer"}</button>}
         </p>
       ) : motivo ? (
-        <p className="text-xs text-muted"><span className="font-semibold text-ink-2">Segunda conferência:</span> {motivo}</p>
+        <p className="text-small text-muted"><span className="font-semibold text-ink-2">Segunda conferência:</span> {motivo}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={pending} onClick={() => mudar(true)}>
+          <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending} onClick={() => mudar(true)}>
             <ShieldCheck size={14} aria-hidden />{pending ? "Salvando…" : "Conferi também no tribunal"}
           </button>
-          <span className="text-xs text-muted">Segunda conferência, por outra pessoa.</span>
+          <span className="text-caption text-muted">Segunda conferência, por outra pessoa.</span>
         </div>
       )}
       {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}

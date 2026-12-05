@@ -30,7 +30,7 @@ const COR: Record<Tipo, string> = {
   conta: "bg-brand-50 text-brand-700",
   pula: "bg-sunken text-muted line-through decoration-1",
   meta: "bg-warn-50 text-ink ring-2 ring-warn",
-  fim: "bg-danger font-bold text-white",
+  fim: "bg-danger font-semibold text-on-danger",
 };
 
 const addDias = (iso: string, n: number) => toISO(new Date(fromISO(iso).getTime() + n * 86_400_000));
@@ -103,8 +103,8 @@ export function MiniCalendario({ steps, disponibilizacao, publicacao, inicio, fi
           for (let i = 0; i < cels.length; i += 7) semanas.push(cels.slice(i, i + 7));
           const capId = `${idBase}-${ym}`;
           return (
-            <table key={ym} className="w-full table-fixed border-separate border-spacing-0.5 text-center text-xs" aria-labelledby={capId}>
-              <caption id={capId} className="pb-1 text-left text-xs font-semibold capitalize text-ink-2">{MESES[m - 1]} de {y}</caption>
+            <table key={ym} className="w-full table-fixed border-separate border-spacing-0.5 text-center font-mono text-xs tabular-nums" aria-labelledby={capId}>
+              <caption id={capId} className="pb-1.5 text-left font-sans text-caption font-semibold capitalize text-ink">{MESES[m - 1]} de {y}</caption>
               <thead>
                 <tr>{SEMANA.map(([l, nome], i) => <th key={i} scope="col" className="font-normal text-muted"><abbr title={nome} className="no-underline">{l}</abbr></th>)}</tr>
               </thead>
@@ -132,7 +132,7 @@ export function MiniCalendario({ steps, disponibilizacao, publicacao, inicio, fi
           );
         })}
       </div>
-      <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-ink-2" aria-label="Legenda do calendário">
+      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-caption text-ink-2" aria-label="Legenda do calendário">
         {legenda.filter((t) => usados.has(t)).map((t) => (
           <li key={t} className="inline-flex items-center gap-1"><span aria-hidden className={`inline-block size-3 rounded ${COR[t]}`} />{ROTULO[t]}</li>
         ))}

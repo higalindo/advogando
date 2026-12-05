@@ -3,6 +3,7 @@
  * Vigiar o nome do cliente no DJEN (clients.vigiar_nome): a busca semanal por nome inclui o cliente
  * mesmo que ele já tenha processo. Permissão: cliente.editar. Devolve { ok } e nunca lança.
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
@@ -24,7 +25,7 @@ export async function definirVigiarNome(clientId: string, vigiar: boolean): Prom
     const parsed = schema.safeParse({ clientId, vigiar });
     if (!parsed.success) return fail("Cliente não encontrado.");
     const ctx = await requireOffice();
-    if (!officeHasAccess(ctx.office)) return fail("Seu escritório está em modo leitura. Assine um plano para continuar editando.");
+    if (!officeHasAccess(ctx.office)) return fail(ctx.preview ? PREVIEW_BLOCKED_MSG : "Seu escritório está em modo leitura. Assine um plano para continuar editando.");
     const pode = ctx.role === "owner" || ctx.role === "admin" || (await can(ctx, "cliente.editar"));
     if (!pode) return fail("Sua função não permite isso. Peça a um sócio.");
 

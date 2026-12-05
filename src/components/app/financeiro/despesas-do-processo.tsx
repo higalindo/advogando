@@ -43,22 +43,22 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
   return (
     <section className="card p-5" aria-labelledby={`fin-proc-${processId}`}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h2 id={`fin-proc-${processId}`} className="font-semibold">Financeiro do processo</h2>
+        <h2 id={`fin-proc-${processId}`} className="text-heading text-ink">Financeiro do processo</h2>
         <span className="ml-auto flex flex-wrap gap-1">
-          {ctx.fin.lancar && <Link href={novaDespesa} className="btn-ghost px-2 py-1 text-xs"><Plus size={12} aria-hidden className="mr-1 inline" />Despesa</Link>}
+          {ctx.fin.lancar && <Link href={novaDespesa} className="btn-ghost px-2 py-1 text-xs"><Plus size={12} aria-hidden className="shrink-0" />Despesa</Link>}
           {ctx.fin.baixar && (
             <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${processId}`} className="btn-ghost px-2 py-1 text-xs">
-              <Plus size={12} aria-hidden className="mr-1 inline" />Levantamento
+              <Plus size={12} aria-hidden className="shrink-0" />Levantamento
             </Link>
           )}
         </span>
       </div>
 
       <dl className="mb-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-        <div><dt className="text-xs text-muted">Despesas</dt><dd className="mono font-semibold">{brl(totalDesp)}</dd></div>
-        <div><dt className="text-xs text-muted">Reembolso a receber</dt><dd className={`mono font-semibold ${abertoReembolso ? "text-warn" : ""}`}>{brl(abertoReembolso)}</dd></div>
-        <div><dt className="text-xs text-muted">Honorários em aberto</dt><dd className="mono font-semibold">{brl(abertoReceber)}</dd></div>
-        <div><dt className="text-xs text-muted">A repassar ao cliente</dt><dd className={`mono font-semibold ${aRepassar ? "text-danger" : ""}`}>{brl(aRepassar)}</dd></div>
+        <div><dt className="text-caption text-muted">Despesas</dt><dd className="text-data font-semibold">{brl(totalDesp)}</dd></div>
+        <div><dt className="text-caption text-muted">Reembolso a receber</dt><dd className={`text-data font-semibold ${abertoReembolso ? "text-warn" : ""}`}>{brl(abertoReembolso)}</dd></div>
+        <div><dt className="text-caption text-muted">Honorários em aberto</dt><dd className="text-data font-semibold">{brl(abertoReceber)}</dd></div>
+        <div><dt className="text-caption text-muted">A repassar ao cliente</dt><dd className={`text-data font-semibold ${aRepassar ? "text-danger" : ""}`}>{brl(aRepassar)}</dd></div>
       </dl>
 
       {exps.length ? (
@@ -69,7 +69,7 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
               <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
                 <span className="min-w-0 flex-1">
                   {e.description}
-                  <span className="block text-xs text-muted">
+                  <span className="block text-caption text-muted">
                     {dmy(e.spent_on)} · {CATEGORIA_DESPESA[e.category] ?? e.category} · pago por {(QUEM_PAGOU[e.paid_by] ?? e.paid_by).toLowerCase()}
                     {r ? (r.status === "pago" ? " · reembolsado" : r.status === "cancelado" ? " · reembolso cancelado" : ` · reembolso em aberto ${brl(r.open_cents)}`) : ""}
                   </span>
@@ -79,7 +79,7 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
                     <Paperclip size={12} aria-hidden className="inline" />
                   </a>
                 )}
-                <span className="mono">{brl(e.amount_cents)}</span>
+                <span className="text-data">{brl(e.amount_cents)}</span>
               </li>
             );
           })}
@@ -95,8 +95,8 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
             {levs.map((l) => (
               <li key={l.id} className="flex flex-wrap gap-2">
                 <span>{TIPO_LEVANTAMENTO[l.kind] ?? l.kind} · {dmy(l.received_on)}</span>
-                <span className="mono">{brl(l.gross_cents)}</span>
-                <span className={`ml-auto text-xs ${l.transfer_status === "a_repassar" && l.client_cents > 0 ? "font-semibold text-danger" : "text-muted"}`}>
+                <span className="text-data">{brl(l.gross_cents)}</span>
+                <span className={`ml-auto text-caption ${l.transfer_status === "a_repassar" && l.client_cents > 0 ? "font-semibold text-danger" : "text-muted"}`}>
                   {l.client_cents <= 0 ? "sem repasse" : l.transfer_status === "repassado" ? "repassado" : `repassar ${brl(l.client_cents)}`}
                 </span>
               </li>
@@ -104,7 +104,7 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
           </ul>
         </div>
       )}
-      <p className="mt-3 text-xs"><Link href={`/app/financeiro?tab=receber&processo=${processId}`} className="btn-link">Ver no financeiro</Link></p>
+      <p className="mt-3 text-caption"><Link href={`/app/financeiro?tab=receber&processo=${processId}`} className="btn-link">Ver no financeiro</Link></p>
     </section>
   );
 }

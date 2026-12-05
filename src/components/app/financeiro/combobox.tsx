@@ -67,7 +67,7 @@ export function FinCombobox({ name, kind, label, defaultValue, required = false,
 
   return (
     <div ref={box} className="relative">
-      <label htmlFor={inputId} className="text-sm">{label}{required && <span className="text-danger"> *</span>}</label>
+      <label htmlFor={inputId} className="text-sm text-ink">{label}{required && <span className="text-danger"> *</span>}</label>
       <input ref={hidden} type="hidden" name={name} value={picked?.id ?? ""} />
       <div className="relative mt-1">
         <input
@@ -108,17 +108,17 @@ export function FinCombobox({ name, kind, label, defaultValue, required = false,
       </div>
       {hint && <p id={hintId} className="hint mt-1">{hint}</p>}
       {open && (
-        <ul id={listId} role="listbox" aria-label={label} className="card absolute z-30 mt-1 max-h-64 w-full overflow-auto p-1 shadow-lg"
+        <ul id={listId} role="listbox" aria-label={label} className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-sheet p-1 shadow-[var(--shadow-pop)]"
           onMouseDown={(e) => e.preventDefault() /* rolar a lista não tira o foco do campo */}>
-          {loading && !opts.length && <li className="px-3 py-2 text-sm text-muted">Buscando…</li>}
-          {!loading && !opts.length && <li className="px-3 py-2 text-sm text-muted">Nada encontrado.</li>}
+          {loading && !opts.length && <li className="px-3 py-2 text-small text-muted">Buscando…</li>}
+          {!loading && !opts.length && <li className="px-3 py-2 text-small text-muted">Nada encontrado.</li>}
           {opts.map((o, i) => (
             <li key={o.id} id={`${listId}-${i}`} role="option" aria-selected={i === active}
-              className={`cursor-pointer rounded px-3 py-2 text-sm ${i === active ? "bg-sunken" : ""}`}
+              className={`cursor-pointer rounded-md px-3 py-2 text-sm text-ink ${i === active ? "bg-brand-50 ring-1 ring-brand ring-inset" : ""}`}
               onMouseEnter={() => setActive(i)}
               onMouseDown={(e) => { e.preventDefault(); choose(o); }}>
-              <span className={kind === "processes" ? "mono" : ""}>{o.label}</span>
-              {o.sub && <span className="block text-xs text-muted">{o.sub}</span>}
+              <span className={kind === "processes" ? "text-data" : ""}>{o.label}</span>
+              {o.sub && <span className="block text-caption text-muted">{o.sub}</span>}
             </li>
           ))}
         </ul>

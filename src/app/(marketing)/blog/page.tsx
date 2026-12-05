@@ -1,39 +1,54 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getAllPosts } from "@/lib/blog";
+import { getAllPosts, getCategories } from "@/lib/blog";
 import { JsonLd } from "@/components/json-ld";
+import { Breadcrumb, SectionHeader } from "@/components/marketing/section";
+import { PostList } from "@/components/marketing/post-list";
 import { SITE, abs } from "@/lib/site";
-import { pageMeta } from "@/lib/seo";
+import { ORG_ID, SITE_ID, breadcrumbLd, pageMeta } from "@/lib/seo";
 
 const base = pageMeta({
-  title: "Blog: prazos processuais, DJEN e gestão de escritório",
-  description: "Guias práticos sobre contagem de prazo processual, DJEN, recesso forense, intimações eletrônicas e gestão de escritório de advocacia.",
+  title: "Blog sobre prazos processuais e DJEN",
+  description: "Guias práticos sobre contagem de prazo processual, DJEN, intimações eletrônicas, recesso forense, feriados e rotina de controle de prazos no escritório.",
   path: "/blog",
 });
-export const metadata: Metadata = { ...base, alternates: { canonical: "/blog", types: { "application/rss+xml": abs("/blog/feed.xml") } } };
-
-const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+export const metadata: Metadata = {
+  ...base,
+  alternates: { ...base.alternates, types: { "application/rss+xml": [{ url: abs("/blog/feed.xml"), title: `Blog do ${SITE.name}` }] } },
+};
 
 export default function BlogIndex() {
   const posts = getAllPosts();
+  const categories = getCategories();
   return (
-    <div className="mx-auto max-w-5xl px-4 py-16">
-      <JsonLd data={{
-        "@context": "https://schema.org", "@type": "Blog", name: `Blog do ${SITE.name}`, url: abs("/blog"), inLanguage: "pt-BR",
-        blogPost: posts.map((p) => ({ "@type": "BlogPosting", headline: p.title, url: abs(`/blog/${p.slug}`), datePublished: p.date })),
-      }} />
-      <h1 className="font-display text-5xl">Blog</h1>
-      <p className="mt-3 text-lg text-ink-2">Prazos, DJEN e rotina de escritório, explicados com fonte e exemplo.</p>
-      <div className="mt-10 grid gap-5 md:grid-cols-2">
-        {posts.map((p) => (
-          <article key={p.slug} className="card p-6 transition hover:-translate-y-0.5 hover:shadow-lg">
-            <p className="eyebrow">{p.category} · {p.readingMinutes} min</p>
-            <h2 className="mt-2 text-xl font-bold leading-snug"><Link href={`/blog/${p.slug}`} className="hover:underline">{p.title}</Link></h2>
-            <p className="mt-2 text-sm leading-6 text-ink-2">{p.description}</p>
-            <p className="mt-4 text-xs text-muted"><time dateTime={p.date}>{fmt(p.date)}</time></p>
-          </article>
-        ))}
-      </div>
+    <div className="mx-auto max-w-5xl px-4 pt-10">
+      <JsonLd data={[
+        {
+          "@context": "https://schema.org", "@type": "Blog", "@id": `${abs("/blog")}#blog`, name: `Blog do ${SITE.name}`, url: abs("/blog"), inLanguage: "pt-BR",
+          description: base.description, publisher: { "@id": ORG_ID }, isPartOf: { "@id": SITE_ID },
+          blogPost: posts.map((p) => ({ "@type": "BlogPosting", "@id": `${abs(`/blog/${p.slug}`)}#artigo`, headline: p.title, url: abs(`/blog/${p.slug}`), datePublished: p.date, dateModified: p.updated ?? p.date })),
+        },
+        breadcrumbLd([{ name: "Blog", path: "/blog" }]),
+      ]} />
+      <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Blog" }]} />
+      <SectionHeader as="h1" eyebrow="Guias" title="Blog sobre prazos e DJEN" lead="Prazos, DJEN e rotina de escritório, explicados com a lei, exemplos com datas e fontes oficiais." className="mt-6" />
+      {categories.length > 1 && (
+        <nav aria-label="Categorias do blog" className="mt-8 flex flex-wrap gap-2">
+          {categories.map((c) => (
+            <Link key={c.slug} href={`/blog/categoria/${c.slug}`} className="btn-ghost py-2">
+              {c.label} <span className="mono text-muted">{c.posts.length}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
+      {posts.length === 0 ? (
+        <p className="mt-12 rounded-2xl border border-dashed border-line-strong/60 p-8 text-center text-body text-muted">Os primeiros guias estão a caminho.</p>
+      ) : (
+        <PostList posts={posts} />
+      )}
+      <p className="mt-10 text-small text-muted">
+        Prefere receber por RSS? Assine o <a href="/blog/feed.xml" className="font-medium text-brand-700 underline underline-offset-4">feed do blog</a>.
+      </p>
     </div>
   );
 }

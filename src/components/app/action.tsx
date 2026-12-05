@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
+import { Plus } from "lucide-react";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -92,7 +93,7 @@ export function ActionButton({ action, children, className = "btn-ghost", confir
     return () => clearTimeout(t);
   }, [err]);
   return (
-    <span className="inline-flex flex-col">
+    <span className="inline-flex max-w-full flex-col">
       <button type="button" title={title} className={className} disabled={pending || disabled}
         aria-describedby={describedBy} aria-busy={pending || undefined}
         onClick={() => {
@@ -112,8 +113,8 @@ export function ActionButton({ action, children, className = "btn-ghost", confir
         }}>
         {pending ? "…" : children}
       </button>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
-      {done && doneText && <span role="status" className="mt-1 text-xs text-brand">{doneText}</span>}
+      {err && <span role="alert" className="mt-1.5 text-caption text-danger">{err}</span>}
+      {done && doneText && <span role="status" className="mt-1.5 text-caption text-brand-700">{doneText}</span>}
     </span>
   );
 }
@@ -154,9 +155,9 @@ export function ActionForm({ action, children, className, submitLabel = "Salvar"
         });
       }}>
       {children}
-      <div className="mt-3 flex items-center gap-3">
+      <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : submitLabel}</button>
-        {msg && <span role="status" className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
+        {msg && <span role="status" className={`text-small ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</span>}
       </div>
     </form>
   );
@@ -179,7 +180,7 @@ export function NewPanel({ label, children, open }: { label: string; children: R
   return (
     <details ref={ref} className="card group p-0" open={open || undefined}
       onToggle={(e) => { if (e.currentTarget.open && !open) requestAnimationFrame(() => focusFirstField(bodyRef.current)); }}>
-      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 font-semibold"
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-[14px] px-5 py-3.5 text-ui text-ink transition-colors hover:bg-sunken group-open:rounded-b-none [&::-webkit-details-marker]:hidden"
         onClick={(e) => {
           const d = ref.current;
           if (!d?.open) return; // abrindo
@@ -188,9 +189,9 @@ export function NewPanel({ label, children, open }: { label: string; children: R
             bodyRef.current?.querySelectorAll("form").forEach((f) => f.reset());
           }
         }}>
-        {label}<span className="text-muted transition group-open:rotate-45" aria-hidden>+</span>
+        {label}<Plus size={16} aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-45" />
       </summary>
-      <div ref={bodyRef} className="border-t border-line px-5 py-4">{children}</div>
+      <div ref={bodyRef} className="border-t border-line px-5 py-5">{children}</div>
     </details>
   );
 }

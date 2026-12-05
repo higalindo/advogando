@@ -13,7 +13,7 @@ import { DeadlineForm } from "@/components/app/deadline-form";
 import { GetForm } from "@/components/app/get-form";
 import { EventForm } from "./event-form";
 import { IcsCard, type FeedInfo } from "./ics-card";
-import { TIPOS, tipo, IconeTipo, plural } from "./tipos";
+import { TIPOS, tipo, IconeTipo, plural, FEITO_CLS } from "./tipos";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -252,7 +252,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   };
   const clsDe = (e: EvRow, sit: Situacao | null, detalhe: boolean) => {
     const feito = e.deadlines?.status === "cumprido";
-    return `${tipo(e.kind).cls} ${e.provisional ? "border-dashed border-2" : ""} ${feito ? "opacity-60 line-through" : ""} ${!detalhe && sit?.tom === "danger" ? "ring-1 ring-danger/50" : ""}`;
+    return `${feito ? FEITO_CLS : tipo(e.kind).cls} ${e.provisional ? "border-dashed border-2" : ""} ${!feito && !detalhe && sit?.tom === "danger" ? "ring-1 ring-danger/50" : ""}`;
   };
   const conteudo = (e: EvRow, sit: Situacao | null, detalhe: boolean): ReactNode => {
     const d = e.deadlines;
@@ -261,14 +261,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         <span className="flex items-center gap-1">
           <IconeTipo kind={e.kind} size={detalhe ? 13 : 11} />
           <span className="min-w-0 truncate">
-            {!e.all_day && <span className="font-semibold">{brTime(e.starts_at)} </span>}{e.title}
-            {e.provisional && <span className="ml-1 opacity-75">(a confirmar)</span>}
+            {!e.all_day && <span className="font-mono font-semibold tabular-nums">{brTime(e.starts_at)} </span>}{e.title}
+            {e.provisional && <span className="ml-1 font-normal italic">(a confirmar)</span>}
           </span>
         </span>
         {detalhe && sit && (
-          <span className="mt-0.5 block truncate text-[11px]">
+          <span className="mt-0.5 block truncate text-caption tabular-nums">
             <span className={`${TOM[sit.tom]} font-semibold`}>{sit.texto}</span>
-            {d?.meta_interna && d.meta_interna !== d.data_fim && <span className="text-ink-2"> · meta {dm(d.meta_interna)}</span>}
+            {d?.meta_interna && d.meta_interna !== d.data_fim && <span className="text-ink-2"> · meta <span className="font-mono">{dm(d.meta_interna)}</span></span>}
           </span>
         )}
       </>
@@ -276,13 +276,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   };
   const metaChip = (m: (typeof metas)[number]) => (
     <Link key={`meta-${m.id}`} href={abrirHref(base, `prazo:${m.id}`)} scroll={false} title={`Meta interna · ${m.title} · fatal ${dmy(m.data_fim)}`}
-      className="flex items-center gap-1 truncate rounded-md border border-dashed border-warn/60 px-1.5 py-0.5 text-[11px] text-warn">
+      className="flex items-center gap-1 truncate rounded-md border border-dashed border-warn/60 px-1.5 py-0.5 text-caption text-warn">
       <Flag size={11} aria-hidden className="shrink-0" /><span className="truncate">Meta: {m.title}</span>
     </Link>
   );
   const tarefaChip = (t: (typeof tarefas)[number]) => (
     <Link key={`t-${t.id}`} href={`/app/board?tab=tarefas&meus=0&card=t.${t.id}`} title={`Tarefa · ${t.title}`}
-      className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-[11px] ${TIPOS.tarefa.cls}`}>
+      className={`flex items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-caption ${TIPOS.tarefa.cls}`}>
       <IconeTipo kind="tarefa" size={11} /><span className="truncate">{t.title}</span>
     </Link>
   );
@@ -312,14 +312,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   return (
     <>
       <PageHeader title="Agenda" sub="Prazos, audiências e compromissos do escritório. Tracejado: prazo ainda não confirmado.">
-        <Link href={href({ novo: "prazo" }) + "#novo"} className="btn-ghost"><Hourglass size={15} aria-hidden />Lançar prazo</Link>
-        <Link href={href({ novo: "1" }) + "#novo"} className="btn-primary"><Plus size={15} aria-hidden />Novo</Link>
+        <Link href={href({ novo: "prazo" }) + "#novo"} className="btn-ghost"><Hourglass size={16} aria-hidden />Lançar prazo</Link>
+        <Link href={href({ novo: "1" }) + "#novo"} className="btn-primary"><Plus size={16} aria-hidden />Novo</Link>
       </PageHeader>
 
       {verPrazos && totalAConfirmar > 0 && (
-        <div role="status" className="card mb-4 flex flex-wrap items-center gap-3 border-warn/40 bg-warn-50 p-3 text-sm">
+        <div role="status" className="card mb-5 flex flex-wrap items-center gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
           <AlertTriangle size={16} aria-hidden className="shrink-0 text-warn" />
-          <span className="min-w-0 flex-1"><strong>{plural(totalAConfirmar, "prazo a confirmar", "prazos a confirmar")}</strong> no escritório. Enquanto não forem confirmados, aparecem tracejados.</span>
+          <span className="min-w-0 flex-1"><strong className="font-semibold tabular-nums">{plural(totalAConfirmar, "prazo a confirmar", "prazos a confirmar")}</strong> no escritório. Enquanto não forem confirmados, aparecem tracejados.</span>
           <Link href="/app/hoje#h-confirmar" className="btn-ghost">Conferir</Link>
         </div>
       )}
@@ -328,10 +328,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       {novoAberto && (
         <section id="novo" aria-labelledby="h-novo" className="card mb-5 scroll-mt-24 p-5">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <h2 id="h-novo" className="text-lg font-bold">
+            <h2 id="h-novo" className="text-heading text-ink">
               {novo === "prazo" ? "Lançar prazo" : kindNovo ? `Novo: ${kindNovo === "outro" ? "compromisso" : TIPOS[kindNovo].label.toLowerCase()}` : "O que você quer pôr na agenda?"}
             </h2>
-            <Link href={base} scroll={false} className="btn-link ml-auto text-sm">Fechar</Link>
+            <Link href={base} scroll={false} className="btn-link ml-auto text-small">Fechar</Link>
           </div>
 
           {(novo === "prazo" || kindNovo) && (
@@ -341,12 +341,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                 return (
                   <Link key={k} href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
                     aria-current={ativo ? "true" : undefined}
-                    className={`badge px-2.5 py-1 text-sm ${ativo ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken"}`}>
-                    <IconeTipo kind={k} size={13} />{k === "outro" ? "Outro" : tipo(k).label}
+                    className={`badge rounded-lg px-2.5 py-1 text-ui ${ativo ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink-2 hover:bg-sunken"}`}>
+                    <IconeTipo kind={k} size={14} />{k === "outro" ? "Outro" : tipo(k).label}
                   </Link>
                 );
               })}
-              <Link href="/app/board?tab=tarefas&novo=1" className="badge border-line bg-sheet px-2.5 py-1 text-sm text-ink-2 hover:bg-sunken"><IconeTipo kind="tarefa" size={13} />Tarefa</Link>
+              <Link href="/app/board?tab=tarefas&novo=1" className="badge rounded-lg border-line-strong/50 bg-sheet px-2.5 py-1 text-ui text-ink-2 hover:bg-sunken"><IconeTipo kind="tarefa" size={14} />Tarefa</Link>
             </nav>
           )}
 
@@ -373,16 +373,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
               ] as const).map(([k, l, desc]) => (
                 <li key={k}>
                   <Link href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
-                    className="card flex h-full items-start gap-3 p-3 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand/40">
+                    className="card flex h-full items-start gap-3 p-4 transition-colors hover:border-line-strong/60 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand">
                     <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${tipo(k).cls}`}><IconeTipo kind={k} size={16} /></span>
-                    <span><span className="block font-semibold">{l}</span><span className="block text-xs text-muted">{desc}</span></span>
+                    <span><span className="block text-ui text-ink">{l}</span><span className="mt-0.5 block text-small text-muted">{desc}</span></span>
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/app/board?tab=tarefas&novo=1" className="card flex h-full items-start gap-3 p-3 hover:bg-sunken">
+                <Link href="/app/board?tab=tarefas&novo=1" className="card flex h-full items-start gap-3 p-4 transition-colors hover:border-line-strong/60 hover:bg-sunken">
                   <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={16} /></span>
-                  <span><span className="block font-semibold">Tarefa</span><span className="block text-xs text-muted">Vai para o Board, com prazo interno.</span></span>
+                  <span><span className="block text-ui text-ink">Tarefa</span><span className="mt-0.5 block text-small text-muted">Vai para o Board, com prazo interno.</span></span>
                 </Link>
               </li>
             </ul>
@@ -397,33 +397,33 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           <Link href={href({ d: hoje })} className="btn-ghost">Hoje</Link>
           <Link href={href({ d: next })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Próximo mês" : view === "semana" ? "Próxima semana" : view === "lista" ? "30 dias depois" : "Próximo dia"}><ChevronRight size={16} /></Link>
         </div>
-        <h2 aria-live="polite" className="ml-1 text-lg font-bold first-letter:uppercase">{titulo}</h2>
-        <nav aria-label="Visão" className="ml-auto flex rounded-xl border border-line bg-sheet p-0.5 text-sm">
+        <h2 aria-live="polite" className="ml-1 text-heading tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
+        <nav aria-label="Visão" className="ml-auto flex rounded-lg border border-line-strong/50 bg-sheet p-0.5 text-ui">
           {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["lista", "Lista"]] as const).map(([k, l]) => (
             <Link key={k} href={href({ v: k === "semana" ? null : k })} aria-current={view === k ? "page" : undefined}
-              className={`rounded-lg px-3 py-1.5 ${view === k ? "bg-ink text-sheet" : "hover:bg-sunken"}`}>{l}</Link>
+              className={`rounded-md px-3 py-1.5 ${view === k ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>{l}</Link>
           ))}
         </nav>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-sm text-ink-2">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
+        <p className="min-w-0 flex-1 text-small text-ink-2">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
         <Link href={href({ resp: respRaw === "meus" ? null : "meus" })}
-          className={`badge px-2.5 py-1 text-sm ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken"}`}>
+          className={`badge rounded-lg px-2.5 py-1 text-ui ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink-2 hover:bg-sunken"}`}>
           {respRaw === "meus" ? "Só os meus · ver todos" : "Só os meus"}
         </Link>
       </div>
 
       {/* ---------- Filtros e exibição ---------- */}
       <details className="card mb-4 p-0">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-2.5 text-sm">
-          <SlidersHorizontal size={15} aria-hidden />
-          <span className="font-semibold">Filtros e exibição</span>
+        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 text-small">
+          <SlidersHorizontal size={16} aria-hidden className="text-muted" />
+          <span className="text-ui text-ink">Filtros e exibição</span>
           {filtrosAtivos > 0 && <span className="badge border-ink/20 bg-sunken text-ink">{plural(filtrosAtivos, "filtro", "filtros")}</span>}
           {semFds && <span className="badge border-line bg-sunken text-muted">sem fim de semana</span>}
           {cumpridos && <span className="badge border-line bg-sunken text-muted">com cumpridos</span>}
           {comTarefas && <span className="badge border-line bg-sunken text-muted">com tarefas</span>}
         </summary>
-        <GetForm action="/app/agenda" className="grid gap-4 border-t border-line px-4 py-4 text-sm md:grid-cols-[2fr_1fr_1fr]">
+        <GetForm action="/app/agenda" className="grid gap-4 border-t border-line px-4 py-4 text-small md:grid-cols-[2fr_1fr_1fr]">
           {view !== "semana" && <input type="hidden" name="v" value={view} />}
           <input type="hidden" name="d" value={ref} />
           <fieldset>
@@ -489,7 +489,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         />
       ) : view === "mes" ? (
         <div className="card relative overflow-x-auto">
-          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} min-w-[640px] border-b border-line bg-sunken text-center text-xs font-semibold text-muted`} aria-hidden>
+          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} min-w-[640px] border-b border-line bg-sunken text-center text-overline text-muted`} aria-hidden>
             {WD_SEG.filter((w) => !semFds || (w !== 0 && w !== 6)).map((w) => <div key={w} className="py-2">{WD_CURTO[w]}</div>)}
           </div>
           <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} min-w-[640px]`}>
@@ -510,17 +510,17 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                   className={`min-h-28 border-b border-r border-line p-1.5 ${!inMonth ? "bg-sunken/50 text-muted" : feriadoDia.has(d) ? "bg-warn-50/60" : fimDeSemana ? "bg-sunken/60" : ""}`}>
                   <div className="mb-1 flex items-center gap-1">
                     <Link href={href({ v: "dia", d })} aria-current={d === hoje ? "date" : undefined}
-                      className={`inline-grid size-6 shrink-0 place-items-center rounded-full text-xs ${d === hoje ? "bg-brand font-bold text-white" : "hover:bg-sunken"}`}>{Number(d.slice(8))}</Link>
-                    {marca && inMonth && <span className="truncate text-[10px] font-semibold text-warn" title={marca}>{feriadoDia.get(d) ?? "Recesso"}</span>}
+                      className={`inline-grid size-6 shrink-0 place-items-center rounded-full font-mono text-caption tabular-nums ${d === hoje ? "bg-brand font-semibold text-on-brand" : "hover:bg-sunken"}`}>{Number(d.slice(8))}</Link>
+                    {marca && inMonth && <span className="truncate text-caption font-medium text-warn" title={marca}>{feriadoDia.get(d) ?? "Recesso"}</span>}
                   </div>
                   <div className="space-y-0.5">
                     {list.slice(0, max).map((e) => {
                       const sit = sitDe(e);
-                      return <Link key={e.id} href={abrirHref(base, refDe(e))} scroll={false} title={tipDe(e, sit)} className={`block rounded-md border px-1.5 py-0.5 text-[11px] ${clsDe(e, sit, false)}`}>{conteudo(e, sit, false)}</Link>;
+                      return <Link key={e.id} href={abrirHref(base, refDe(e))} scroll={false} title={tipDe(e, sit)} className={`block rounded-md border px-1.5 py-0.5 text-caption ${clsDe(e, sit, false)}`}>{conteudo(e, sit, false)}</Link>;
                     })}
                     {shownMetas.map(metaChip)}
                     {shownTasks.map(tarefaChip)}
-                    {hidden > 0 && <Link href={href({ v: "dia", d })} className="block text-[11px] text-muted hover:underline">+{hidden} {hidden === 1 ? "item" : "itens"}</Link>}
+                    {hidden > 0 && <Link href={href({ v: "dia", d })} className="block text-caption text-muted hover:underline">+{hidden} {hidden === 1 ? "item" : "itens"}</Link>}
                   </div>
                 </section>
               );
@@ -535,22 +535,22 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
             <ol className="space-y-3">
               {comItens.map((d) => (
                 <li key={d} className="card p-0">
-                  <h3 className={`flex items-center gap-2 border-b border-line px-4 py-2 text-sm font-semibold first-letter:uppercase ${d === hoje ? "text-brand-700" : ""}`}>
+                  <h3 className={`flex items-center gap-2 rounded-t-[13px] border-b border-line bg-sunken px-4 py-2.5 font-display text-base font-semibold first-letter:uppercase ${d === hoje ? "text-brand-700" : "text-ink"}`}>
                     {longo(d)}{d === hoje && <span className="badge border-brand/30 bg-brand-50 text-brand-700">hoje</span>}
-                    {marcaDia(d) && <span className="text-xs font-normal text-warn">{marcaDia(d)}</span>}
+                    {marcaDia(d) && <span className="font-sans text-caption font-medium text-warn">{marcaDia(d)}</span>}
                   </h3>
                   <ul className="divide-y divide-line">
                     {(byDay.get(d) ?? []).map((e) => {
                       const sit = sitDe(e);
                       return (
                         <li key={e.id}>
-                          <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex items-start gap-3 px-4 py-2.5 text-sm hover:bg-sunken">
+                          <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                             <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate font-semibold">{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
-                              <span className="block truncate text-xs text-muted">{[tipo(e.kind).label, e.all_day || e.kind === "prazo" ? "dia inteiro" : `${brTime(e.starts_at)}${e.ends_at ? `–${brTime(e.ends_at)}` : ""}`, e.processes?.numero_mask, e.location].filter(Boolean).join(" · ")}</span>
+                              <span className="block truncate text-ui text-ink">{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
+                              <span className="mt-0.5 block truncate text-caption tabular-nums text-muted">{[tipo(e.kind).label, e.all_day || e.kind === "prazo" ? "dia inteiro" : `${brTime(e.starts_at)}${e.ends_at ? `–${brTime(e.ends_at)}` : ""}`, e.processes?.numero_mask, e.location].filter(Boolean).join(" · ")}</span>
                             </span>
-                            {sit && <span className={`shrink-0 text-xs font-semibold ${TOM[sit.tom]}`}>{sit.texto}</span>}
+                            {sit && <span className={`shrink-0 text-caption font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
                           </Link>
                         </li>
                       );
@@ -571,10 +571,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       )}
 
       {view === "dia" && !(byDay.get(ref)?.length) && !(metasByDay.get(ref)?.length) && (
-        <p className="mt-3 text-sm text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref }) + "#novo"} className="btn-link">Pôr algo na agenda</Link></p>
+        <p className="mt-4 text-small text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref }) + "#novo"} className="btn-link">Pôr algo na agenda</Link></p>
       )}
 
-      <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
+      <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted">
         {KINDS_FILTRO.map((k) => <span key={k} className="inline-flex items-center gap-1"><IconeTipo kind={k} />{tipo(k).label}</span>)}
         <span className="inline-flex items-center gap-1"><Flag size={12} aria-hidden />Meta interna</span>
         <span>Tracejado: a confirmar</span>
@@ -583,8 +583,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       </p>
 
       <details className="card mt-6 p-0">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold">
-          <CalendarPlus size={16} aria-hidden />Conectar calendário (Google, Outlook, Apple)
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-ui text-ink">
+          <CalendarPlus size={18} aria-hidden className="text-brand" />Conectar calendário (Google, Outlook, Apple)
         </summary>
         <div className="border-t border-line px-4 py-4">
           <IcsCard feeds={feeds} socio={socio} disponivel={!feedsRes.error} />

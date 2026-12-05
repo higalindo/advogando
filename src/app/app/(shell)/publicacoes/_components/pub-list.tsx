@@ -42,10 +42,10 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
   const cat = i.categoria ? CATEGORIAS[i.categoria] : null;
   return (
     <Link href={href} data-pub-id={i.id} aria-current={selecionado && !soXl ? "page" : undefined}
-      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20" : botoes === 1 ? "pr-11 sm:pr-11" : ""} outline-none hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand/40 ${compacto ? "" : "sm:p-4"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"} ${nova ? "" : "opacity-85"}`}>
+      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20" : botoes === 1 ? "pr-11 sm:pr-11" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
       <div className="w-12 shrink-0 text-center">
-        <p className="mono text-base font-bold">{dm(i.data)}</p>
-        <p className="text-[10px] uppercase text-muted">disponib.</p>
+        <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{dm(i.data)}</p>
+        <p className="text-[11px] leading-tight text-muted">disponib.</p>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -56,23 +56,23 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
           {i.status === "descartada" && <span className="badge border-line bg-sunken text-muted">Descartada</span>}
           {i.status === "arquivada" && <span className="badge border-line bg-sunken text-muted">Sem providência</span>}
           {i.edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
-          {!i.processId && i.numero && <span className="badge border-warn/40 text-ink-2">Processo não cadastrado</span>}
+          {!i.processId && i.numero && <span className="badge border-warn/40 text-warn">Processo não cadastrado</span>}
           {i.anteriorMonitoramento && <span className="badge border-line text-muted" title="Disponibilizada antes de a OAB entrar no monitoramento">Anterior ao monitoramento</span>}
         </div>
-        <p className={`mt-1 font-semibold leading-snug ${!i.ativo ? "line-through decoration-1" : ""} ${compacto ? "line-clamp-2 text-sm" : ""}`}>{i.titulo}</p>
-        {i.partes && <p className="line-clamp-1 text-sm text-ink-2">{i.partes}</p>}
-        <p className="mono truncate text-xs text-muted">{i.tribunal ?? "—"}{i.numero ? ` · ${i.numero}` : ""}</p>
+        <p className={`mt-1.5 leading-snug ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"} ${!i.ativo ? "line-through decoration-1" : ""} ${compacto ? "line-clamp-2 text-sm" : "text-[0.9375rem]"}`}>{i.titulo}</p>
+        {i.partes && <p className="mt-0.5 line-clamp-1 text-small text-ink-2">{i.partes}</p>}
+        <p className="mt-0.5 truncate font-mono text-xs tabular-nums text-muted">{i.tribunal ?? "—"}{i.numero ? ` · ${i.numero}` : ""}</p>
         {!compacto && (
-          <p className="mt-1 line-clamp-2 text-sm text-ink-2 xl:hidden">
+          <p className="mt-1.5 line-clamp-2 text-small text-ink-2 xl:hidden">
             {i.aiStatus === "done" ? i.resumo : i.aiStatus === "skipped" ? i.orgao : i.aiStatus === "error" ? "Resumo indisponível. Leia o texto integral." : "Resumo em preparação…"}
           </p>
         )}
         {i.prazo && (
-          <p className="mt-1 text-xs">
+          <p className="mt-1.5 text-caption">
             <span className={i.prazo.status === "sugerido" ? "font-semibold text-warn" : "font-semibold text-brand-700"}>
               {i.prazo.status === "sugerido" ? "Prazo a confirmar" : i.prazo.status === "confirmado" ? "Prazo confirmado" : "Prazo cumprido"}
             </span>
-            {i.prazo.fim && <span className="mono"> · {dm(i.prazo.fim)}</span>}
+            {i.prazo.fim && <span className="font-mono tabular-nums text-ink-2"> · {dm(i.prazo.fim)}</span>}
             {sit && <span className={TOM[sit.tom]}> · {sit.texto}</span>}
           </p>
         )}
@@ -147,15 +147,15 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
           return (
             <Link key={k} href={abaHref(k)} aria-current={atual ? "page" : undefined} scroll={false}
               aria-label={c != null ? `${l}: ${plural(c, "publicação", "publicações")}` : l}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${atual ? "border-ink bg-ink text-sheet" : "border-line bg-sheet hover:bg-sunken"}`}>
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-ui ${atual ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken hover:text-ink"}`}>
               {l}
-              {c != null && <span className={`rounded-full px-1.5 text-[11px] font-semibold ${atual ? "bg-sheet/20" : k === "prazo" && c > 0 ? "bg-warn-50 text-ink" : "bg-sunken text-muted"}`}>{c > 999 ? "999+" : c}</span>}
+              {c != null && <span className={`rounded-sm px-1.5 font-mono text-[11px] font-semibold tabular-nums ${atual ? "bg-sheet/20" : k === "prazo" && c > 0 ? "bg-warn-50 text-warn" : "bg-sunken text-muted"}`}>{c > 999 ? "999+" : c}</span>}
             </Link>
           );
         })}
         {abaMais && (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-ink bg-ink px-3 py-1 text-sm text-sheet" aria-current="page">
-            {ROTULO_ABA[filtros.f]}{n != null && <span className="rounded-full bg-sheet/20 px-1.5 text-[11px] font-semibold">{n}</span>}
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-ink bg-ink px-3 py-1.5 text-ui text-sheet" aria-current="page">
+            {ROTULO_ABA[filtros.f]}{n != null && <span className="rounded-sm bg-sheet/20 px-1.5 font-mono text-[11px] font-semibold tabular-nums">{n}</span>}
           </span>
         )}
       </nav>
@@ -168,11 +168,11 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PubOrdem params={params} atual={ordem} padrao={ordemPadrao(filtros.f)} opcoes={ORDENS} />
-        {lista.soComPrazo && <p className="text-xs text-muted">Pela data fatal: só as publicações com prazo em aberto.</p>}
+        {lista.soComPrazo && <p className="text-caption text-muted">Pela data fatal: só as publicações com prazo em aberto.</p>}
       </div>
 
       {lista.erro && (
-        <p role="alert" className="card border-danger/30 bg-danger-50 p-3 text-sm text-danger">Não conseguimos carregar as publicações agora. Atualize a página em instantes.</p>
+        <p role="alert" className="card border-danger/30 bg-danger-50 p-4 text-small text-danger">Não conseguimos carregar as publicações agora. Atualize a página em instantes.</p>
       )}
 
       {itens.length ? (
@@ -180,8 +180,8 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
         <div className="card overflow-hidden">
           {grupos ? grupos.map((g) => (
             <section key={g.chave} aria-labelledby={`grp-${g.chave}`}>
-              <h3 id={`grp-${g.chave}`} className={`border-b border-line bg-sunken px-3 py-1.5 text-xs font-bold uppercase tracking-wide ${g.chave === "vencido" || g.chave === "ja" ? "text-danger" : "text-muted"}`}>
-                {g.titulo} <span className="font-normal">({g.itens.length})</span>
+              <h3 id={`grp-${g.chave}`} className={`border-b border-line bg-sunken px-4 py-2 text-overline ${g.chave === "vencido" || g.chave === "ja" ? "text-danger" : "text-muted"}`}>
+                {g.titulo} <span className="font-mono font-medium tracking-normal">({g.itens.length})</span>
               </h3>
               {lista1(g.itens)}
             </section>
@@ -189,11 +189,11 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
         </div>
         </SelecaoProvider>
       ) : !lista.erro && (
-        <div className="card border-dashed px-6 py-10 text-center text-sm">
+        <div className="card border-dashed px-6 py-12 text-center text-body">
           <Inbox size={28} aria-hidden className="mx-auto text-muted" />
           {filtros.p > 1 ? (
             <>
-              <p className="mt-2 font-semibold">Esta página não existe.</p>
+              <p className="mt-3 text-heading text-ink">Esta página não existe.</p>
               <p className="mt-1 text-muted">{total > 0 ? `A lista tem ${Math.ceil(total / PAGINA)} página${Math.ceil(total / PAGINA) === 1 ? "" : "s"}.` : "A lista está vazia."}</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {total > 0 && <Link href={`/app/publicacoes?${qsDe(filtros, { p: Math.ceil(total / PAGINA) })}`} className="btn-primary">Ir para a última página</Link>}
@@ -202,7 +202,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
             </>
           ) : filtrando ? (
             <>
-              <p className="mt-2 font-semibold">Nada encontrado com esses filtros.</p>
+              <p className="mt-3 text-heading text-ink">Nada encontrado com esses filtros.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <Link href={limparHref} className="btn-ghost">Limpar filtros</Link>
                 <Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link>
@@ -210,7 +210,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
             </>
           ) : filtros.f === "novas" ? (
             <>
-              <p className="mt-2 font-semibold">Nenhuma publicação para ler. Bom trabalho.</p>
+              <p className="mt-3 text-heading text-ink">Nenhuma publicação para ler. Bom trabalho.</p>
               <p className="mt-1 text-muted">As novas chegam sozinhas do DJEN todos os dias.</p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 {(contagens?.prazo ?? 0) > 0 && <Link href={abaHref("prazo")} className="btn-primary">Ver prazos a confirmar</Link>}
@@ -219,12 +219,12 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
             </>
           ) : filtros.f === "prazo" ? (
             <>
-              <p className="mt-2 font-semibold">Nenhum prazo a confirmar.</p>
+              <p className="mt-3 text-heading text-ink">Nenhum prazo a confirmar.</p>
               <div className="mt-3"><Link href={abaHref("novas")} className="btn-ghost">Ver publicações para ler</Link></div>
             </>
           ) : (
             <>
-              <p className="mt-2 font-semibold">Nada por aqui.</p>
+              <p className="mt-3 text-heading text-ink">Nada por aqui.</p>
               <div className="mt-3"><Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link></div>
             </>
           )}
@@ -232,8 +232,8 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
       )}
 
       {total > PAGINA && (
-        <nav className="flex items-center justify-between text-sm" aria-label="Paginação">
-          <span className="text-muted">Página {filtros.p} de {Math.ceil(total / PAGINA)} · {plural(total, "item", "itens")}</span>
+        <nav className="flex items-center justify-between text-small" aria-label="Paginação">
+          <span className="tabular-nums text-muted">Página {filtros.p} de {Math.ceil(total / PAGINA)} · {plural(total, "item", "itens")}</span>
           <div className="flex gap-2">
             {filtros.p > 1 && <Link className="btn-ghost py-1.5" href={`/app/publicacoes?${qsDe(filtros, { p: filtros.p - 1 })}`} scroll={false}>Anteriores</Link>}
             {filtros.p * PAGINA < total && <Link className="btn-ghost py-1.5" href={`/app/publicacoes?${qsDe(filtros, { p: filtros.p + 1 })}`} scroll={false}>Próximas</Link>}
@@ -241,7 +241,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
         </nav>
       )}
 
-      {atalhos && <p className="hidden text-[11px] text-muted md:block">
+      {atalhos && <p className="hidden text-caption text-muted md:block">
         Atalhos: <kbd className="mono">J</kbd>/<kbd className="mono">K</kbd> próxima e anterior · <kbd className="mono">A</kbd> lida · <kbd className="mono">U</kbd> não lida · <kbd className="mono">C</kbd> ir para confirmar · <kbd className="mono">/</kbd> buscar · <kbd className="mono">Esc</kbd> voltar
       </p>}
     </div>

@@ -58,10 +58,10 @@ const ENTRY_COLS = "id, kind, status, description, amount_cents, paid_cents, ope
 
 function Kpi({ label, value, tone = "", sub }: { label: string; value: number; tone?: string; sub?: string }) {
   return (
-    <div className="card p-4">
-      <p className="text-xs text-muted">{label}</p>
-      <p className={`mono mt-1 text-xl font-bold ${tone}`}>{brl(value)}</p>
-      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+    <div className="card p-5">
+      <p className="eyebrow">{label}</p>
+      <p className={`mono mt-2 text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] ${tone || "text-ink"}`}>{brl(value)}</p>
+      {sub && <p className="mt-1 text-caption tabular text-muted">{sub}</p>}
     </div>
   );
 }
@@ -150,7 +150,7 @@ function Paginacao({ total, pagina, href }: { total: number; pagina: number; hre
   if (paginas <= 1) return null;
   return (
     <nav className="mt-3 flex items-center justify-between text-sm" aria-label="Paginação">
-      <span className="text-muted">Página {pagina} de {paginas} · {total} itens</span>
+      <span className="tabular text-muted">Página {pagina} de {paginas} · {total} itens</span>
       <span className="flex gap-2">
         {pagina > 1 && <Link className="btn-ghost" href={href({ pagina: String(pagina - 1) })}>Anterior</Link>}
         {pagina < paginas && <Link className="btn-ghost" href={href({ pagina: String(pagina + 1) })}>Próxima</Link>}
@@ -191,7 +191,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/app/financeiro?tab=mes&mes=${shiftMonth(mes, -1)}`} className="btn-ghost px-2" aria-label="Mês anterior"><ChevronLeft size={16} aria-hidden /></Link>
-        <h2 className="min-w-44 text-center text-lg font-semibold" aria-live="polite">{primeiraMaiuscula(mesExtenso(mes))}</h2>
+        <h2 className="min-w-44 text-center text-heading text-ink" aria-live="polite">{primeiraMaiuscula(mesExtenso(mes))}</h2>
         <Link href={`/app/financeiro?tab=mes&mes=${shiftMonth(mes, 1)}`} className="btn-ghost px-2" aria-label="Próximo mês"><ChevronRight size={16} aria-hidden /></Link>
         {mes !== mesAtual && <Link href="/app/financeiro?tab=mes" className="btn-link ml-2 text-sm">Ir para o mês atual</Link>}
         {/* key: campo não controlado; sem remontar, ficaria com o mês antigo ao navegar pelas setas */}
@@ -221,34 +221,34 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="card p-4" aria-labelledby="fin-venc">
-          <h3 id="fin-venc" className="mb-2 font-semibold">Vencimentos do mês</h3>
+        <section className="card p-5" aria-labelledby="fin-venc">
+          <h3 id="fin-venc" className="eyebrow mb-3">Vencimentos do mês</h3>
           {(venc ?? []).length ? (
             <ul className="divide-y divide-line text-sm">
               {((venc ?? []) as V[]).map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-2 py-2">
-                  <span className="mono w-12 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
-                  <span className="min-w-0 flex-1 truncate">{v.description}<span className="block text-xs text-muted">{one(v.clients)?.name ?? "Sem cliente"}</span></span>
+                  <span className="text-data w-12 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
+                  <span className="min-w-0 flex-1 truncate">{v.description}<span className="block text-small font-normal text-muted">{one(v.clients)?.name ?? "Sem cliente"}</span></span>
                   <Situacao status={v.status} due={v.due_date} hoje={hoje} />
-                  <span className="mono">{brl(v.status === "pago" ? v.amount_cents : v.open_cents)}</span>
+                  <span className="text-data font-medium text-ink">{brl(v.status === "pago" ? v.amount_cents : v.open_cents)}</span>
                 </li>
               ))}
             </ul>
           ) : <p className="text-sm text-muted">Nada vence neste mês.{ctx.fin.lancar && <> <Link href="/app/financeiro?tab=receber&novo=1" className="btn-link">Lançar honorário</Link> ou <Link href="/app/financeiro/contratos?novo=1" className="btn-link">criar contrato</Link>.</>}</p>}
-          <p className="mt-2 text-xs"><Link className="btn-link" href={`/app/financeiro?tab=receber&situacao=todos&de=${ini}&ate=${fim}`}>Ver todos em A receber</Link></p>
+          <p className="mt-3 text-sm"><Link className="btn-link" href={`/app/financeiro?tab=receber&situacao=todos&de=${ini}&ate=${fim}`}>Ver todos em A receber</Link></p>
         </section>
-        <section className="card p-4" aria-labelledby="fin-receb">
-          <h3 id="fin-receb" className="mb-2 font-semibold">Recebimentos do mês</h3>
+        <section className="card p-5" aria-labelledby="fin-receb">
+          <h3 id="fin-receb" className="eyebrow mb-3">Recebimentos do mês</h3>
           {(pags ?? []).length ? (
             <ul className="divide-y divide-line text-sm">
               {((pags ?? []) as P[]).map((p) => {
                 const e = one(p.financial_entries);
                 return (
                   <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
-                    <span className="mono w-12 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
-                    <span className="min-w-0 flex-1 truncate">{e?.description ?? "—"}<span className="block text-xs text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
-                    <Link href={`/app/financeiro/recibo/${p.id}`} className="btn-link text-xs" target="_blank">Recibo</Link>
-                    <span className="mono text-brand-700">{brl(p.amount_cents)}</span>
+                    <span className="text-data w-12 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
+                    <span className="min-w-0 flex-1 truncate">{e?.description ?? "—"}<span className="block text-small font-normal text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
+                    <Link href={`/app/financeiro/recibo/${p.id}`} className="btn-link text-small" target="_blank">Recibo</Link>
+                    <span className="text-data font-medium text-brand-700">{brl(p.amount_cents)}</span>
                   </li>
                 );
               })}
@@ -368,12 +368,12 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
       <form key={filtroKey} action="/app/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar lançamentos">
         <input type="hidden" name="tab" value={kind === "receita" ? "receber" : "pagar"} />
         {contratoOpt && <input type="hidden" name="contrato" value={contratoOpt.id} />}
-        <label className="text-sm sm:col-span-2">Situação
+        <label className="text-sm font-medium text-ink sm:col-span-2">Situação
           <select name="situacao" defaultValue={situacao} className="input mt-1">{SITUACOES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
-        <label className="text-sm sm:col-span-2">Descrição<input name="q" defaultValue={q} className="input mt-1" placeholder="Buscar…" /></label>
+        <label className="text-sm font-medium text-ink sm:col-span-2">Descrição<input name="q" defaultValue={q} className="input mt-1" placeholder="Buscar…" /></label>
         {kind === "receita" ? (
-          <label className="text-sm sm:col-span-2">Tipo
+          <label className="text-sm font-medium text-ink sm:col-span-2">Tipo
             <select name="tipo" defaultValue={tipo ?? ""} className="input mt-1"><option value="">Todos</option>{Object.entries(TIPO_RECEITA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
           </label>
         ) : <div className="hidden sm:col-span-2 sm:block" />}
@@ -383,8 +383,8 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
             <div className="sm:col-span-3"><FinCombobox name="processo" kind="processes" label="Processo" defaultValue={processoOpt} /></div>
           </>
         )}
-        <label className="text-sm sm:col-span-2">Vencimento de<input name="de" type="date" defaultValue={de ?? ""} className="input mt-1" /></label>
-        <label className="text-sm sm:col-span-2">até<input name="ate" type="date" defaultValue={ate ?? ""} className="input mt-1" /></label>
+        <label className="text-sm font-medium text-ink sm:col-span-2">Vencimento de<input name="de" type="date" defaultValue={de ?? ""} className="input mt-1" /></label>
+        <label className="text-sm font-medium text-ink sm:col-span-2">até<input name="ate" type="date" defaultValue={ate ?? ""} className="input mt-1" /></label>
         <div className="flex items-end gap-2 sm:col-span-2">
           <button className="btn-primary">Filtrar</button>
           {filtrosAtivos && <Link href={`/app/financeiro?tab=${kind === "receita" ? "receber" : "pagar"}`} className="btn-ghost">Limpar</Link>}
@@ -393,20 +393,20 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
 
       {error ? <Empty>Não foi possível carregar os lançamentos. Recarregue a página.</Empty> : rows.length ? (
         <>
-          <p className="text-sm text-muted" aria-live="polite">
-            {total} {total === 1 ? "título" : "títulos"} · valor {brl(somaValor)} · pago {brl(somaPago)} · <strong className="text-ink">em aberto {brl(somaAberto)}</strong>
+          <p className="text-sm tabular text-muted" aria-live="polite">
+            {total} {total === 1 ? "título" : "títulos"} · valor <span className="mono">{brl(somaValor)}</span> · pago <span className="mono">{brl(somaPago)}</span> · <strong className="font-semibold text-ink">em aberto <span className="mono">{brl(somaAberto)}</span></strong>
           </p>
           <div className="card relative max-w-full overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">{kind === "receita" ? "Títulos a receber" : "Contas a pagar"}</caption>
-              <thead className="border-b border-line text-left text-xs text-muted">
+              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
                 <tr>
-                  <th scope="col" className="p-3">Descrição</th>
-                  {kind === "receita" && <th scope="col" className="p-3">Cliente / processo</th>}
-                  <th scope="col" className="p-3">Vencimento</th>
-                  <th scope="col" className="p-3">Situação</th>
-                  <th scope="col" className="p-3 text-right">Valor</th>
-                  <th scope="col" className="p-3"><span className="sr-only">Ações</span></th>
+                  <th scope="col" className="px-3 py-2.5">Descrição</th>
+                  {kind === "receita" && <th scope="col" className="px-3 py-2.5">Cliente / processo</th>}
+                  <th scope="col" className="px-3 py-2.5">Vencimento</th>
+                  <th scope="col" className="px-3 py-2.5">Situação</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Valor</th>
+                  <th scope="col" className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -424,24 +424,24 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
                     ? tryPixPayload({ key: st.pix_key, name: st.pix_name ?? office.name, city: st.pix_city ?? office.city ?? "", amountCents: e.open_cents, txid: e.id.replace(/-/g, "").slice(0, 25) })
                     : null;
                   return (
-                    <tr key={e.id} className={e.status === "cancelado" ? "opacity-60" : ""}>
+                    <tr key={e.id} className={e.status === "cancelado" ? "text-muted" : ""}>
                       <td className="p-3 align-top">
-                        <span className={e.status === "cancelado" ? "line-through" : ""}>{e.description}</span>
-                        <span className="block text-xs text-muted">
+                        <span className={e.status === "cancelado" ? "line-through" : "text-ink"}>{e.description}</span>
+                        <span className="block text-small font-normal text-muted">
                           {[kind === "receita" ? TIPO_RECEITA[e.tipo ?? ""] : e.category, e.contract_id ? "contrato" : null, e.last_contact_at ? `cobrado ${dmy(diaBR(e.last_contact_at))}` : null].filter(Boolean).join(" · ")}
                         </span>
                       </td>
                       {kind === "receita" && (
                         <td className="p-3 align-top">
                           {cl ? <Link href={`/app/clientes/${cl.id}`} className="btn-link">{cl.name}</Link> : <span className="text-muted">—</span>}
-                          {pr && <Link href={`/app/processos/${pr.id}`} className="mono block text-xs text-muted hover:text-ink">{pr.numero_mask ?? pr.numero}</Link>}
+                          {pr && <Link href={`/app/processos/${pr.id}`} className="mono block text-small font-normal text-muted hover:text-ink">{pr.numero_mask ?? pr.numero}</Link>}
                         </td>
                       )}
-                      <td className={`p-3 align-top ${late ? "font-semibold text-danger" : ""}`}>{dmy(e.due_date)}{e.paid_at && <span className="block text-xs font-normal text-muted">pago {dmy(e.paid_at)}</span>}</td>
+                      <td className={`text-data whitespace-nowrap p-3 align-top ${late ? "font-semibold text-danger" : ""}`}>{dmy(e.due_date)}{e.paid_at && <span className="block text-caption font-normal text-muted">pago {dmy(e.paid_at)}</span>}</td>
                       <td className="p-3 align-top"><Situacao status={e.status} due={e.due_date} hoje={hoje} /></td>
-                      <td className="mono p-3 text-right align-top">
+                      <td className="text-data whitespace-nowrap p-3 text-right align-top font-medium">
                         {brl(e.amount_cents)}
-                        {e.status === "parcial" && <span className="block text-xs text-muted">falta {brl(e.open_cents)}</span>}
+                        {e.status === "parcial" && <span className="block text-small font-normal text-muted">falta {brl(e.open_cents)}</span>}
                       </td>
                       <td className="p-3 align-top">
                         <div className="flex flex-wrap items-center justify-end gap-1">
@@ -472,11 +472,14 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
           <Paginacao total={total} pagina={pagina} href={href} />
         </>
       ) : filtrosAtivos ? (
-        <Empty>Nenhum lançamento com esses filtros. <Link href={`/app/financeiro?tab=${kind === "receita" ? "receber" : "pagar"}`} className="btn-link">Limpar filtros</Link></Empty>
+        <Empty action={<Link href={`/app/financeiro?tab=${kind === "receita" ? "receber" : "pagar"}`} className="btn-ghost">Limpar filtros</Link>}>
+          <p className="font-semibold text-ink">Nenhum lançamento com esses filtros.</p>
+          <p className="mt-1">Tente outra situação ou amplie o período de vencimento.</p>
+        </Empty>
       ) : (
-        <Empty>
-          {kind === "receita" ? "Nada a receber em aberto." : "Nenhuma conta a pagar em aberto."}{" "}
-          {ctx.fin.lancar && <Link href={href({ novo: "1" })} className="btn-link">{kind === "receita" ? "Lançar honorário" : "Lançar conta"}</Link>}
+        <Empty action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className="btn-brand">{kind === "receita" ? "Lançar honorário" : "Lançar conta"}</Link> : undefined}>
+          <p className="font-semibold text-ink">{kind === "receita" ? "Nada a receber em aberto." : "Nenhuma conta a pagar em aberto."}</p>
+          <p className="mt-1">{kind === "receita" ? "Honorários, parcelas de contrato e reembolsos aparecem aqui até serem pagos." : "Aluguel, assinaturas e outras contas do escritório aparecem aqui até serem pagas."}</p>
         </Empty>
       )}
     </div>
@@ -522,11 +525,11 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt }: { sp: SP; 
       <form key={[processoOpt?.id, categoria, de, ate].join("|")} action="/app/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar despesas">
         <input type="hidden" name="tab" value="despesas" />
         <div className="sm:col-span-3"><FinCombobox name="processo" kind="processes" label="Processo" defaultValue={processoOpt} /></div>
-        <label className="text-sm sm:col-span-3">Categoria
+        <label className="text-sm font-medium text-ink sm:col-span-3">Categoria
           <select name="categoria" defaultValue={categoria ?? ""} className="input mt-1"><option value="">Todas</option>{Object.entries(CATEGORIA_DESPESA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
-        <label className="text-sm sm:col-span-2">De<input name="de" type="date" defaultValue={de ?? ""} className="input mt-1" /></label>
-        <label className="text-sm sm:col-span-2">Até<input name="ate" type="date" defaultValue={ate ?? ""} className="input mt-1" /></label>
+        <label className="text-sm font-medium text-ink sm:col-span-2">De<input name="de" type="date" defaultValue={de ?? ""} className="input mt-1" /></label>
+        <label className="text-sm font-medium text-ink sm:col-span-2">Até<input name="ate" type="date" defaultValue={ate ?? ""} className="input mt-1" /></label>
         <div className="flex items-end gap-2 sm:col-span-2">
           <button className="btn-primary">Filtrar</button>
           {filtros && <Link href="/app/financeiro?tab=despesas" className="btn-ghost">Limpar</Link>}
@@ -537,31 +540,31 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt }: { sp: SP; 
           <div className="card relative max-w-full overflow-x-auto">
             <table className="w-full text-sm">
               <caption className="sr-only">Despesas de processos</caption>
-              <thead className="border-b border-line text-left text-xs text-muted">
-                <tr><th scope="col" className="p-3">Despesa</th><th scope="col" className="p-3">Processo</th><th scope="col" className="p-3">Data</th><th scope="col" className="p-3">Reembolso</th><th scope="col" className="p-3 text-right">Valor</th><th scope="col" className="p-3"><span className="sr-only">Ações</span></th></tr>
+              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+                <tr><th scope="col" className="px-3 py-2.5">Despesa</th><th scope="col" className="px-3 py-2.5">Processo</th><th scope="col" className="px-3 py-2.5">Data</th><th scope="col" className="px-3 py-2.5">Reembolso</th><th scope="col" className="px-3 py-2.5 text-right">Valor</th><th scope="col" className="p-3"><span className="sr-only">Ações</span></th></tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {rows.map((x) => {
                   const pr = one(x.processes), cl = one(x.clients), r = rBy.get(x.id);
                   return (
                     <tr key={x.id}>
-                      <td className="p-3 align-top">{x.description}<span className="block text-xs text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · pago por {(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()}</span></td>
+                      <td className="p-3 align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · pago por {(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()}</span></td>
                       <td className="p-3 align-top">
                         {pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}
-                        {cl && <span className="block text-xs text-muted">{cl.name}</span>}
+                        {cl && <span className="block text-small font-normal text-muted">{cl.name}</span>}
                       </td>
-                      <td className="p-3 align-top">{dmy(x.spent_on)}</td>
+                      <td className="text-data whitespace-nowrap p-3 align-top">{dmy(x.spent_on)}</td>
                       <td className="p-3 align-top">
                         {r ? <span className={`badge ${STATUS_TITULO[situacaoTitulo(r.status, null, hoje)].cls}`}>{r.status === "pago" ? "Reembolsado" : r.status === "cancelado" ? "Cancelado" : `Em aberto ${brl(r.open_cents)}`}</span>
-                          : <span className="text-xs text-muted">{x.paid_by === "cliente" ? "Pago pelo cliente" : "Sem reembolso"}</span>}
+                          : <span className="text-small text-muted">{x.paid_by === "cliente" ? "Pago pelo cliente" : "Sem reembolso"}</span>}
                       </td>
-                      <td className="mono p-3 text-right align-top">{brl(x.amount_cents)}</td>
+                      <td className="text-data whitespace-nowrap p-3 text-right align-top font-medium">{brl(x.amount_cents)}</td>
                       <td className="p-3 align-top">
                         <div className="flex flex-wrap items-center justify-end gap-1">
                           {x.receipt_path
-                            ? <a href={`/api/financeiro/comprovante?despesa=${x.id}`} target="_blank" rel="noopener" className="btn-ghost px-2 py-1 text-xs" title={x.receipt_name ?? "Comprovante"}><Paperclip size={12} aria-hidden className="mr-1 inline" />Comprovante</a>
+                            ? <a href={`/api/financeiro/comprovante?despesa=${x.id}`} target="_blank" rel="noopener" className="btn-ghost px-2 py-1 text-small" title={x.receipt_name ?? "Comprovante"}><Paperclip size={12} aria-hidden className="mr-1 inline" />Comprovante</a>
                             : ctx.fin.lancar ? <ComprovanteUpload expenseId={x.id} /> : null}
-                          {ctx.fin.excluir && <ActionButton action={deleteExpenseAction.bind(null, x.id)} className="btn-ghost px-2 py-1 text-xs text-danger"
+                          {ctx.fin.excluir && <ActionButton action={deleteExpenseAction.bind(null, x.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                             confirm="Excluir esta despesa? O reembolso ainda não pago também é excluído." title="Excluir despesa">
                             <Trash2 size={12} aria-hidden /><span className="sr-only">Excluir {x.description}</span>
                           </ActionButton>}
@@ -576,10 +579,10 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt }: { sp: SP; 
           <Paginacao total={count ?? rows.length} pagina={pagina} href={href} />
         </>
       ) : (
-        <Empty>
-          {filtros ? "Nenhuma despesa com esses filtros." : "Nenhuma despesa de processo lançada."}{" "}
-          {ctx.fin.lancar ? <Link href={href({ novo: "1" })} className="btn-link">Lançar custas, perícia ou diligência</Link>
-            : filtros ? <Link href="/app/financeiro?tab=despesas" className="btn-link">Limpar filtros</Link> : null}
+        <Empty action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className={filtros ? "btn-ghost" : "btn-brand"}>Lançar custas, perícia ou diligência</Link>
+            : filtros ? <Link href="/app/financeiro?tab=despesas" className="btn-ghost">Limpar filtros</Link> : undefined}>
+          <p className="font-semibold text-ink">{filtros ? "Nenhuma despesa com esses filtros." : "Nenhuma despesa de processo lançada."}</p>
+          {!filtros && <p className="mt-1">Custas, perícias e diligências lançadas aqui podem virar reembolso para o cliente.</p>}
         </Empty>
       )}
     </div>
@@ -686,17 +689,17 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
                 <li key={l.id} className={`card p-4 ${pendente ? "border-danger/30" : ""}`}>
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{TIPO_LEVANTAMENTO[l.kind] ?? l.kind} · {dmy(l.received_on)}</p>
-                      <p className="text-xs text-muted">
+                      <p className="font-semibold text-ink">{TIPO_LEVANTAMENTO[l.kind] ?? l.kind} · <span className="text-data">{dmy(l.received_on)}</span></p>
+                      <p className="mt-0.5 text-small text-muted">
                         {pr ? <Link href={`/app/processos/${pr.id}`} className="mono hover:text-ink">{pr.numero_mask ?? pr.numero}</Link> : "Sem processo"}
                         {cl ? ` · ${cl.name}` : ""}{l.notes ? ` · ${l.notes}` : ""}
                       </p>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-right text-xs sm:grid-cols-4">
-                      <div><dt className="text-muted">Levantado</dt><dd className="mono text-sm">{brl(l.gross_cents)}</dd></div>
-                      <div><dt className="text-muted">Honorário</dt><dd className="mono text-sm">{brl(l.fee_cents)}</dd></div>
-                      <div><dt className="text-muted">Despesas</dt><dd className="mono text-sm">{brl(l.expenses_cents)}</dd></div>
-                      <div><dt className="text-muted">Cliente</dt><dd className="mono text-sm font-semibold">{brl(l.client_cents)}</dd></div>
+                    <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-right text-caption sm:grid-cols-4">
+                      <div><dt className="text-muted">Levantado</dt><dd className="text-data text-ink">{brl(l.gross_cents)}</dd></div>
+                      <div><dt className="text-muted">Honorário</dt><dd className="text-data text-ink">{brl(l.fee_cents)}</dd></div>
+                      <div><dt className="text-muted">Despesas</dt><dd className="text-data text-ink">{brl(l.expenses_cents)}</dd></div>
+                      <div><dt className="text-muted">Cliente</dt><dd className="text-data text-ink font-semibold">{brl(l.client_cents)}</dd></div>
                     </dl>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
@@ -704,7 +707,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
                       : l.transfer_status === "repassado" ? (
                         <>
                           <span className="badge border-brand/30 bg-brand-50 text-brand-700">Repassado em {dmy(l.transferred_on)}{l.transfer_method ? ` · ${METODO[l.transfer_method] ?? l.transfer_method}` : ""}</span>
-                          {ctx.fin.baixar && <ActionButton action={setRepasseAction.bind(null, l.id, { done: false })} className="btn-ghost px-2 py-1 text-xs" confirm="Desfazer o repasse? O valor volta para A repassar e fica registrado quem desfez e quando.">Desfazer repasse</ActionButton>}
+                          {ctx.fin.baixar && <ActionButton action={setRepasseAction.bind(null, l.id, { done: false })} className="btn-ghost px-2 py-1 text-small" confirm="Desfazer o repasse? O valor volta para A repassar e fica registrado quem desfez e quando.">Desfazer repasse</ActionButton>}
                         </>
                       ) : (
                         <>
@@ -717,14 +720,14 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
                         </>
                       )}
                     {ctx.fin.excluir && <span className="ml-auto">
-                      <ActionButton action={deleteLevantamentoAction.bind(null, l.id)} className="btn-ghost px-2 py-1 text-xs text-danger"
+                      <ActionButton action={deleteLevantamentoAction.bind(null, l.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                         confirm="Excluir este levantamento? O honorário gerado some e os reembolsos retidos voltam a ficar em aberto.">
                         <Trash2 size={12} aria-hidden className="mr-1 inline" />Excluir
                       </ActionButton>
                     </span>}
                   </div>
                   {(historico.get(l.id)?.length ?? 0) > 0 && (
-                    <details className="mt-2 text-xs">
+                    <details className="mt-2 text-small">
                       <summary className="cursor-pointer text-muted hover:text-ink">Histórico do repasse ({historico.get(l.id)!.length})</summary>
                       <ol className="mt-1 space-y-0.5 pl-4">
                         {historico.get(l.id)!.map((h, i) => (
@@ -742,8 +745,9 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
           <Paginacao total={count ?? rows.length} pagina={pagina} href={href} />
         </>
       ) : (
-        <Empty>Nenhum levantamento {repasse === "a_repassar" ? "a repassar" : repasse === "repassado" ? "repassado" : repasse === "desfeito" ? "com repasse desfeito" : "registrado"}.{" "}
-          {ctx.fin.baixar && <Link href={href({ novo: "1" })} className="btn-link">Registrar alvará ou RPV</Link>}</Empty>
+        <Empty action={ctx.fin.baixar ? <Link href={href({ novo: "1" })} className="btn-ghost">Registrar alvará ou RPV</Link> : undefined}>
+          <p className="font-semibold text-ink">Nenhum levantamento {repasse === "a_repassar" ? "a repassar" : repasse === "repassado" ? "repassado" : repasse === "desfeito" ? "com repasse desfeito" : "registrado"}.</p>
+        </Empty>
       )}
     </div>
   );

@@ -1,10 +1,13 @@
 ---
 title: "DJEN: o que é e como consultar suas publicações pela OAB"
+seoTitle: "DJEN: o que é e como consultar pela OAB"
 description: "Entenda o Diário de Justiça Eletrônico Nacional, o que ele publica, como pesquisar pelo número da OAB e por que acompanhar todo dia evita perder prazo."
 date: "2026-12-04"
 order: 1
 category: "DJEN"
+tags: ["DJEN", "OAB", "Resolução CNJ 455"]
 keywords: ["DJEN", "Diário de Justiça Eletrônico Nacional", "consulta DJEN", "publicações por OAB", "comunica PJe"]
+related: ["resolucao-cnj-455-djen-e-domicilio-judicial-eletronico", "oab-suplementar-e-homonimos-no-djen", "certidao-de-publicacao-do-djen"]
 summary:
   - "O DJEN é o diário oficial único do Judiciário, mantido pelo CNJ."
   - "Ele reúne intimações e editais de quase todos os tribunais do país."
@@ -58,4 +61,4 @@ A data que aparece no DJEN é a da **disponibilização**. A publicação é con
 
 A leitura diária do DJEN é o tipo de tarefa que consome tempo e não admite falha. Um sistema que consulta sua OAB várias vezes ao dia, organiza as publicações e já mostra o prazo contado libera horas da semana e reduz o risco de perder uma intimação.
 
-> O Advogando consulta o DJEN pela sua OAB de hora em hora nos dias úteis e resume cada publicação. Teste 7 dias grátis, sem cartão.
+> O Advogando consulta o DJEN pela sua OAB de hora em hora nos dias úteis e resume cada publicação. [Teste 7 dias grátis](/comecar).

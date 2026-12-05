@@ -69,25 +69,25 @@ export function TextoIntegral({ texto, tituloId }: { texto: string; tituloId: st
 
   return (
     <>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        <button type="button" className="btn-ghost px-2.5 py-1 text-xs" aria-pressed={destaques} onClick={() => setDestaques((d) => !d)}>
-          <Highlighter size={13} aria-hidden />{destaques ? "Destaques ligados" : "Destaques desligados"}
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-caption">
+        <button type="button" className="btn-ghost px-2.5 py-1 text-small" aria-pressed={destaques} onClick={() => setDestaques((d) => !d)}>
+          <Highlighter size={14} aria-hidden />{destaques ? "Destaques ligados" : "Destaques desligados"}
         </button>
-        <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={irParaPrazo} disabled={!destaques || r.contagem.prazo === 0}>
-          <Crosshair size={13} aria-hidden />Ir para o prazo
+        <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={irParaPrazo} disabled={!destaques || r.contagem.prazo === 0}>
+          <Crosshair size={14} aria-hidden />Ir para o prazo
         </button>
         <ul className="flex flex-wrap gap-1.5" aria-label="Legenda dos destaques">
           {HL_CATEGORIAS.map((c) => (
-            <li key={c}><mark className={`hl-${c}`}>{HL_ROTULO[c]} <span className="mono">{r.contagem[c]}</span></mark></li>
+            <li key={c}><mark className={`hl-${c}`}>{HL_ROTULO[c]} <span className="mono tabular-nums">{r.contagem[c]}</span></mark></li>
           ))}
         </ul>
         {foco && (
-          <button type="button" className="btn-link text-xs" onClick={() => { setFoco(null); setAviso(null); }}>Tirar realce do trecho</button>
+          <button type="button" className="btn-link text-small" onClick={() => { setFoco(null); setAviso(null); }}>Tirar realce do trecho</button>
         )}
       </div>
-      {aviso && <p role="status" className="mt-2 rounded-lg bg-warn-50 px-3 py-2 text-xs text-ink-2">{aviso}</p>}
+      {aviso && <p role="status" className="mt-2 rounded-lg border border-warn/30 bg-warn-50 px-3 py-2 text-small text-ink">{aviso}</p>}
       <div ref={caixa} tabIndex={0} aria-labelledby={tituloId} role="region"
-        className="mt-3 max-h-[60vh] overflow-y-auto rounded-lg text-sm leading-relaxed outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+        className="text-document mt-4 max-h-[65vh] overflow-y-auto rounded-lg border-t border-line pt-4 pr-2 text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-sheet [&_p]:mb-3.5 [&_p:last-child]:mb-0"
         dangerouslySetInnerHTML={{ __html: r.html || "<p>Sem texto disponível.</p>" }} />
     </>
   );

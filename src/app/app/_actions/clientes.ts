@@ -1,4 +1,5 @@
 "use server";
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
@@ -17,6 +18,7 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 const uuid = z.string().uuid();
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -186,7 +188,7 @@ async function gravarVigiar(ctx: Ctx, id: string, form: FormData, novo: boolean)
 }
 
 export async function createClientV2(form: FormData): Promise<{ ok: true; id: string; aviso?: string } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não cadastra clientes. Peça a um sócio.");
   const p = parseClientForm(form);
   if (!p.ok) return p;
@@ -203,7 +205,7 @@ export async function createClientV2(form: FormData): Promise<{ ok: true; id: st
 }
 
 export async function updateClientV2(id: string, form: FormData): Promise<{ ok: true; aviso?: string } | Fail> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um sócio.");
   if (!uuid.safeParse(id).success) return fail("Cliente não encontrado.");
   const { data: atual } = await ctx.supabase.from("clients").select("id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();

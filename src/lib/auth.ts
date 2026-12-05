@@ -2,7 +2,7 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { cache } from "react";
-import { subscriptionGrantsAccess, type SubAccessRow } from "@/lib/plans";
+import { subscriptionGrantsAccess, normalizePlan, type SubAccessRow, type PlanCode } from "@/lib/plans";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { funcaoPadrao } from "@/lib/permissions";
 import { PREVIEW_COOKIE, verifyPreview, previewClient, type PreviewPayload } from "@/lib/preview";
@@ -21,7 +21,8 @@ export type Office = {
   id: string;
   name: string;
   city: string | null;
-  plan: "mesa" | "sala" | "andar" | "sede";
+  /** Sempre o código atual (normalizePlan converte os antigos mesa/sala/andar/sede de linhas não migradas). */
+  plan: PlanCode;
   extra_oabs: number;
   status: OfficeStatus;
   trial_ends_at: string | null;
@@ -71,9 +72,15 @@ export async function requireOffice() {
   const meta = Number(raw.meta_dias);
   const office: Office = {
     ...raw,
+    plan: normalizePlan(raw.plan),
     onboarding: raw.onboarding ?? {},
     meta_dias: Number.isInteger(meta) && meta >= 0 && meta <= 10 ? meta : 2,
   };
+  // Teste com cartão que acabou e o cron ainda não passou: vira assinatura ativa agora (sem perder o acesso
+  // entre o fim do teste e a confirmação da 1ª cobrança). Ver settleEndedTrials em src/lib/pagarme.ts.
+  if (office.status === "trialing" && office.trial_ends_at && Date.parse(office.trial_ends_at) <= Date.now()) {
+    if (await settleTrialNow(office.id)) office.status = "active";
+  }
   // P0-1: período pago (+ carência) acabou e o cron ainda não passou → corta o acesso agora.
   if (office.status === "active" || office.status === "past_due") {
     const novo = await paidAccessStatus(office.id);
@@ -231,6 +238,16 @@ const paidAccessStatus = cache(async (officeId: string): Promise<RevokedStatus |
     return r[0]?.status ?? null;
   } catch {
     return null;
+  }
+});
+
+/** Fim do teste com cartão na hora (por requisição, com cache). True se o escritório virou "active". Falha → false. */
+const settleTrialNow = cache(async (officeId: string): Promise<boolean> => {
+  try {
+    const { settleEndedTrials } = await import("@/lib/pagarme");
+    return (await settleEndedTrials(createAdminClient(), [officeId])).includes(officeId);
+  } catch {
+    return false;
   }
 });
 

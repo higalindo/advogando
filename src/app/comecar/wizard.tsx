@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { PLANS, UFS, brl, EXTRA_OAB_CENTS, type PlanCode } from "@/lib/plans";
+import { PLANS, UFS, brl, EXTRA_OAB_CENTS, TRIAL_RULE, normalizePlan, allowsExtraOabs, planTotalCents, EXTRA_OAB_PLAN, type PlanCode } from "@/lib/plans";
 import { track } from "@/components/tracking";
 import { SITE } from "@/lib/site";
 
@@ -33,7 +33,6 @@ function sugestaoEmail(email: string): string | null {
   return fix ? `${m[1]}@${fix}` : null;
 }
 
-const isPlan = (v: string | null): v is PlanCode => !!v && Object.prototype.hasOwnProperty.call(PLANS, v);
 const isUf = (v: string) => (UFS as readonly string[]).includes(v);
 
 /** Aceita colar "SP 123456", "SP-123456" ou "123456/SP": separa a UF do número. */
@@ -70,7 +69,7 @@ export function SignupWizard() {
   const planoParam = sp.get("plano");
   const [form, setForm] = useState({
     name: "", email: "", phone: "", roleType: "" as "" | "advogado" | "escritorio" | "nao_advogado", website: "",
-    plan: (isPlan(planoParam) ? planoParam : "sala") as PlanCode,
+    plan: normalizePlan(planoParam) as PlanCode, // aceita ?plano= antigo (mesa, sala, andar, sede)
     extraOabs: 0, oabUf: "", oabNumber: "", officeName: "", acceptTerms: false, marketing: false,
   });
   const [result, setResult] = useState<{ trialEligible: boolean; email: string } | null>(null);
@@ -113,24 +112,24 @@ export function SignupWizard() {
 
   return (
     <div>
-      <p className="text-sm text-muted" aria-live="polite">Etapa {step} de 3</p>
+      <p className="eyebrow" aria-live="polite">Etapa {step} de 3</p>
       <ol aria-label="Etapas do cadastro" className="mt-2 flex flex-wrap gap-4 border-b border-line pb-4">
         {steps.map((s, i) => (
-          <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={`flex items-center gap-2 text-sm ${step === i + 1 ? "font-semibold text-ink" : "text-muted"}`}>
-            <span aria-hidden className={`grid h-7 w-7 place-items-center rounded-full border text-xs ${step > i + 1 ? "border-brand-600 text-brand-700" : step === i + 1 ? "border-ink bg-ink text-white" : "border-line"}`}>
-              {step > i + 1 ? <Check className="h-3.5 w-3.5" /> : i + 1}
+          <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={`flex items-center gap-2 text-ui ${step === i + 1 ? "font-semibold text-ink" : "font-normal text-muted"}`}>
+            <span aria-hidden className={`grid size-7 place-items-center rounded-full border text-caption font-semibold tabular ${step > i + 1 ? "border-brand-600 bg-brand-50 text-brand-700" : step === i + 1 ? "border-ink bg-ink text-sheet" : "border-line-strong/60"}`}>
+              {step > i + 1 ? <Check className="size-3.5" /> : i + 1}
             </span>{s}
           </li>
         ))}
       </ol>
 
-      {error && <p role="alert" className="mt-5 rounded-xl bg-danger-50 px-4 py-3 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-5 rounded-lg border border-danger/25 bg-danger-50 px-4 py-3 text-small text-danger">{error}</p>}
 
       {step === 1 && (
         <form onSubmit={next1} className="mt-8 space-y-5">
           <div>
-            <h1 className="font-display text-4xl sm:text-5xl">Comece seus 7 dias grátis</h1>
-            <p className="mt-2 text-ink-2">Leva um minuto e não pede cartão. Você entra com o e-mail do cadastro.</p>
+            <h1 className="text-display text-ink">Comece seus 7 dias grátis</h1>
+            <p className="mt-3 text-body text-ink-2">{TRIAL_RULE} Você entra com o e-mail do cadastro.</p>
           </div>
           <div><label className="label" htmlFor="name">Seu nome *</label><input id="name" required minLength={2} autoComplete="name" className="input" value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
           <div>
@@ -154,20 +153,20 @@ export function SignupWizard() {
             <legend className="label">Você é advogado(a)? *</legend>
             <div className="space-y-2">
               {([["advogado", "Sim, sou advogado(a)"], ["escritorio", "Trabalho num escritório de advocacia"], ["nao_advogado", "Não sou advogado(a)"]] as const).map(([v, l]) => (
-                <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.roleType === v ? "border-brand bg-brand-50" : "border-line bg-sheet"}`}>
+                <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-lg border px-4 py-3 text-ui transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.roleType === v ? "border-brand bg-brand-50" : "border-line-strong/50 bg-sheet hover:bg-sunken"}`}>
                   <input type="radio" name="roleType" checked={form.roleType === v} onChange={() => set("roleType", v)} className="accent-[var(--color-brand-600)]" />{l}
                 </label>
               ))}
             </div>
             {form.roleType === "nao_advogado" && (
-              <p className="mt-3 rounded-xl bg-info-50 p-3 text-sm text-ink-2">
+              <p className="mt-3 rounded-lg border border-info/20 bg-info-50 p-3.5 text-small text-ink-2">
                 O {SITE.name} é feito para escritórios de advocacia: ele acompanha publicações pela OAB. Se você quer indicar a ferramenta para um advogado, compartilhe o endereço do site. Se quer só calcular um prazo, use a <Link href="/calculadora-de-prazo-processual" className="font-semibold underline">calculadora grátis</Link>.
               </p>
             )}
           </fieldset>
-          <p className="text-xs text-muted">Veja como usamos seus dados na <Link href="/privacidade" className="underline" target="_blank" rel="noopener">Política de privacidade</Link> (abre em nova aba).</p>
-          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Enviando…</> : "Continuar"}</button>
-          <p className="text-center text-sm text-muted">Já tem conta? <Link href="/entrar" className="font-semibold text-ink underline">Entrar</Link></p>
+          <p className="text-caption text-muted">Veja como usamos seus dados na <Link href="/privacidade" className="underline" target="_blank" rel="noopener">Política de privacidade</Link> (abre em nova aba).</p>
+          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Enviando…</> : "Continuar"}</button>
+          <p className="text-center text-small text-muted">Já tem conta? <Link href="/entrar" className="font-semibold text-ink underline">Entrar</Link></p>
         </form>
       )}
 
@@ -175,49 +174,49 @@ export function SignupWizard() {
         <form onSubmit={next2} className="mt-8 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="font-display text-4xl">Escolha o plano e informe sua OAB</h1>
-              <p className="mt-2 text-ink-2">Falta pouco. Nada é cobrado agora: o plano só vale se você assinar depois do teste.</p>
-              <p className="mt-1 text-xs text-muted">Seus dados: {form.name}, {form.email}, {form.phone}</p>
+              <h1 className="text-title text-ink">Escolha o plano e informe sua OAB</h1>
+              <p className="mt-2 text-body text-ink-2">Falta pouco. Nada é cobrado agora. O cartão é pedido no app, depois de criar o acesso; a primeira cobrança é só no 8º dia.</p>
+              <p className="mt-2 text-caption text-muted">Seus dados: {form.name} · {form.email} · <span className="tabular">{form.phone}</span></p>
             </div>
             <button type="button" onClick={() => { setError(null); setStep(1); }} className="btn-link shrink-0">← Voltar</button>
           </div>
 
           <fieldset>
-            <legend className="label">Escolha o plano</legend>
+            <legend className="mb-3 text-heading text-ink">Escolha o plano</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {Object.values(PLANS).map((p) => (
-                <label key={p.code} className={`relative cursor-pointer rounded-2xl border p-4 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.plan === p.code ? "border-2 border-ink shadow-md" : "border-line bg-sheet"}`}>
+                <label key={p.code} className={`relative cursor-pointer rounded-[14px] border p-5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.plan === p.code ? "border-ink bg-sheet ring-1 ring-ink" : "border-line-strong/50 bg-sheet hover:bg-sunken"}`}>
                   <input type="radio" name="plan" className="sr-only" checked={form.plan === p.code} onChange={() => set("plan", p.code)} />
-                  {form.plan === p.code && <span aria-hidden className="absolute right-3 top-3 grid h-6 w-6 place-items-center rounded-full bg-ink text-white"><Check className="h-3.5 w-3.5" /></span>}
-                  <span className="flex items-center gap-2 font-display text-xl">{p.name}{p.recommended && <span className="badge border-ink/30 font-sans text-[10px]">Recomendado</span>}</span>
-                  <span className="block font-display text-3xl">{brl(p.priceCents)}<span className="font-sans text-xs text-muted">/mês</span></span>
-                  <span className="block text-sm font-semibold">{p.oabs === 1 ? "1 OAB monitorada" : `Até ${p.oabs} OABs monitoradas`}</span>
-                  <span className="block text-xs text-muted">{p.tagline} Usuários ilimitados.</span>
+                  {form.plan === p.code && <span aria-hidden className="absolute right-3 top-3 grid size-6 place-items-center rounded-full bg-ink text-sheet"><Check className="size-3.5" /></span>}
+                  <span className="flex items-center gap-2 pr-8 text-heading text-ink">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 font-sans text-brand-700">Recomendado</span>}</span>
+                  <span className="mt-2 block font-display text-3xl font-semibold tabular-nums text-ink">{brl(p.priceCents)}<span className="ml-0.5 font-sans text-caption font-normal text-muted">/mês</span></span>
+                  <span className="mt-2 block text-ui text-ink">{p.oabs === 1 ? "1 OAB monitorada" : `Até ${p.oabs} OABs monitoradas`}</span>
+                  <span className="mt-0.5 block text-caption text-muted">{p.tagline} Usuários ilimitados.</span>
                 </label>
               ))}
             </div>
-            {form.plan === "sede" && (
-              <div className="mt-3 rounded-2xl border border-line bg-sheet p-4">
-                <label className="text-xs font-semibold" htmlFor="extra">OABs além das 10 da Sede</label>
-                <input id="extra" type="number" min={0} max={90} inputMode="numeric" className="input mt-1" value={form.extraOabs} onChange={(e) => set("extraOabs", Math.max(0, Math.min(90, Number(e.target.value) || 0)))} />
-                <p className="hint">{brl(EXTRA_OAB_CENTS)}/mês cada. Deixe 0 se não precisar. Total após o teste: {brl(PLANS.sede.priceCents + form.extraOabs * EXTRA_OAB_CENTS)}/mês.</p>
+            {allowsExtraOabs(form.plan) && (
+              <div className="card mt-3 p-4">
+                <label className="label" htmlFor="extra">OABs além das 10 do plano {PLANS[EXTRA_OAB_PLAN].name}</label>
+                <input id="extra" type="number" min={0} max={90} inputMode="numeric" className="input tabular" value={form.extraOabs} onChange={(e) => set("extraOabs", Math.max(0, Math.min(90, Number(e.target.value) || 0)))} />
+                <p className="hint">{brl(EXTRA_OAB_CENTS)}/mês cada. Deixe 0 se não precisar. Total a partir do 8º dia: {brl(planTotalCents(form.plan, form.extraOabs))}/mês.</p>
               </div>
             )}
           </fieldset>
 
           <fieldset>
-            <legend className="label">{form.roleType === "escritorio" ? "OAB do advogado" : "Sua OAB"}</legend>
+            <legend className="mb-3 text-heading text-ink">{form.roleType === "escritorio" ? "OAB do advogado" : "Sua OAB"}</legend>
             <div className="grid grid-cols-[110px_1fr] gap-3">
               <div>
-                <label className="text-xs font-semibold" htmlFor="uf">UF *</label>
-                <select id="uf" required className="input mt-1" value={form.oabUf} onChange={(e) => set("oabUf", e.target.value)}>
+                <label className="label" htmlFor="uf">UF *</label>
+                <select id="uf" required className="input" value={form.oabUf} onChange={(e) => set("oabUf", e.target.value)}>
                   <option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}
                 </select>
               </div>
               <div>
-                <label className="text-xs font-semibold" htmlFor="oab">Número *</label>
+                <label className="label" htmlFor="oab">Número *</label>
                 <input
-                  id="oab" required inputMode="numeric" maxLength={16} aria-describedby="oab-dica" className="input mt-1" value={form.oabNumber}
+                  id="oab" required inputMode="numeric" maxLength={16} aria-describedby="oab-dica" className="input mono" value={form.oabNumber}
                   onChange={(e) => {
                     const { uf, number } = parseOab(e.target.value);
                     if (uf) set("oabUf", uf);
@@ -231,16 +230,16 @@ export function SignupWizard() {
 
           <div><label className="label" htmlFor="office">Nome do escritório (opcional)</label><input id="office" autoComplete="organization" className="input" value={form.officeName} onChange={(e) => set("officeName", e.target.value)} /></div>
 
-          <div className="space-y-3 rounded-2xl border border-line bg-sheet p-4 text-sm">
+          <div className="card space-y-3 p-4 text-small text-ink-2">
             <label className="flex items-start gap-3"><input type="checkbox" required className="mt-1" checked={form.acceptTerms} onChange={(e) => set("acceptTerms", e.target.checked)} />
               <span>Li e aceito os <Link href="/termos" target="_blank" rel="noopener" className="font-semibold underline">termos de uso</Link> e a <Link href="/privacidade" target="_blank" rel="noopener" className="font-semibold underline">política de privacidade</Link>. *</span></label>
             <hr className="border-line" />
             <label className="flex items-start gap-3"><input type="checkbox" className="mt-1" checked={form.marketing} onChange={(e) => set("marketing", e.target.checked)} />
-              <span>Quero receber novidades e ofertas do {SITE.name} por e-mail e WhatsApp.<span className="block text-xs text-muted">Opcional. Você pode sair a qualquer momento.</span></span></label>
+              <span>Quero receber novidades e ofertas do {SITE.name} por e-mail e WhatsApp.<span className="mt-0.5 block text-caption text-muted">Opcional. Você pode sair a qualquer momento.</span></span></label>
           </div>
 
-          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Conferindo sua OAB…</> : "Iniciar meu teste grátis"}</button>
-          <p className="text-center text-xs text-muted">Você não paga nada hoje e não precisa de cartão.</p>
+          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo sua OAB…</> : "Iniciar meu teste grátis"}</button>
+          <p className="text-center text-caption text-muted">Você não paga nada hoje. Cancele em 1 clique antes do 8º dia e nada é cobrado.</p>
         </form>
       )}
 
@@ -248,14 +247,14 @@ export function SignupWizard() {
         <div className="mt-10 space-y-5">
           {result.trialEligible ? (
             <>
-              <h1 className="font-display text-5xl">Cadastro feito.</h1>
-              <p className="text-ink-2">Último passo: criar o seu acesso. Entre com o e-mail <strong>{result.email}</strong> pelo Google ou peça, na próxima tela, um código de 6 dígitos para esse e-mail. Faça isso neste mesmo navegador para aproveitar os dados que você já preencheu.</p>
-              <p className="text-ink-2">Os 7 dias grátis começam quando você termina de configurar o escritório. Logo em seguida, buscamos suas publicações dos últimos 30 dias.</p>
+              <h1 className="text-display text-ink">Cadastro feito.</h1>
+              <p className="text-body text-ink-2">Último passo: criar o seu acesso. Entre com o e-mail <strong>{result.email}</strong> pelo Google ou peça, na próxima tela, um código de 6 dígitos para esse e-mail. Faça isso neste mesmo navegador para aproveitar os dados que você já preencheu.</p>
+              <p className="text-body text-ink-2">Depois de configurar o escritório, cadastre o cartão em Escritório › Plano: os 7 dias grátis começam nessa hora e a primeira cobrança é só no 8º dia. Logo em seguida, buscamos suas publicações dos últimos 30 dias.</p>
             </>
           ) : (
             <>
-              <h1 className="font-display text-4xl">Você já usou o teste grátis.</h1>
-              <p className="text-ink-2">Este e-mail ou esta OAB já tiveram um teste. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações.</p>
+              <h1 className="text-title text-ink">Você já usou o teste grátis.</h1>
+              <p className="text-body text-ink-2">Este e-mail ou esta OAB já tiveram um teste. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações.</p>
             </>
           )}
           <div className="flex flex-wrap gap-3">

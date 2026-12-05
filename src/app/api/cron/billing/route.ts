@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/server";
-import { createPixOrder, cancelPendingPixPayments } from "@/lib/pagarme";
+import { createPixOrder, cancelPendingPixPayments, settleEndedTrials } from "@/lib/pagarme";
 import { revokeUnpaidOffices } from "@/lib/auth";
 import { referralCredits, consumeCredit, cycleKeyOf, notifyCreditUsed, applyCardReferralCredits } from "@/lib/indicacao-credito";
 import { sendPush } from "@/lib/push";
-import { planTotalCents, CARD_RENEWAL_TOLERANCE_DAYS, BILLING_GRACE_DAYS, type PlanCode } from "@/lib/plans";
+import { planTotalCents, CARD_RENEWAL_TOLERANCE_DAYS, BILLING_GRACE_DAYS, trialNoticeDue, trialNoticeText, trialDates, type PlanCode } from "@/lib/plans";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -17,7 +17,8 @@ const PIX_PENDING_MAX_DAYS = 4;
 
 /**
  * Rotina diária de cobrança:
- *  1) Teste vencido sem assinatura → "expired" (fica só leitura).
+ *  0) Teste com cartão vencido → assinatura "active" até o fim do teste (a 1ª cobrança é do Pagar.me, no start_at).
+ *  1) Teste vencido sem cartão → "expired" (fica só leitura). 1b) Avisos de fim de teste (2 dias antes e no último dia).
  *  2) Pix da primeira assinatura não pago (pendente há mais de 4 dias) → assinatura cancelada (não dá acesso).
  *  3) Pix: gera o Pix do próximo ciclo 3 dias antes do vencimento e avisa o escritório (com crédito de indicação, usa 1 mês em vez de gerar o Pix).
  *  3b) Cartão com crédito de indicação: usa 1 mês e adia a próxima cobrança no Pagar.me.
@@ -33,10 +34,36 @@ export async function GET(req: Request) {
   const now = new Date();
   const errors: string[] = [];
 
-  // 1) Testes vencidos
-  const { data: expiredTrials, error: e1 } = await sb.from("offices").update({ status: "expired" })
-    .eq("status", "trialing").lt("trial_ends_at", now.toISOString()).select("id");
-  if (e1) errors.push(`trials: ${e1.message}`);
+  // 0) Teste com cartão que terminou: vira assinatura ativa com a 1ª cobrança agendada no Pagar.me (start_at).
+  let trialsSettled: string[] = [];
+  try { trialsSettled = await settleEndedTrials(sb, null, now.getTime()); }
+  catch (e) { errors.push(`teste com cartão: ${(e as Error).message.slice(0, 120)}`); }
+
+  // 1) Testes vencidos sem cartão → expired. Quem ainda tem assinatura de teste viva (o passo 0 falhou) fica para amanhã.
+  const expiredTrials: { id: string }[] = [];
+  {
+    const { data: ended, error: e1 } = await sb.from("offices").select("id").eq("status", "trialing").lt("trial_ends_at", now.toISOString()).limit(5000);
+    if (e1) errors.push(`trials: ${e1.message}`);
+    const endedIds = ((ended ?? []) as { id: string }[]).map((o) => o.id);
+    const comCartao = new Set<string>();
+    for (let i = 0; i < endedIds.length; i += 200) {
+      const { data: live, error } = await sb.from("subscriptions").select("office_id").in("office_id", endedIds.slice(i, i + 200)).eq("status", "trialing");
+      if (error) { errors.push(`trials (cartão): ${error.message}`); endedIds.slice(i, i + 200).forEach((id) => comCartao.add(id)); continue; }
+      for (const r of (live ?? []) as { office_id: string }[]) comCartao.add(r.office_id);
+    }
+    const expirar = endedIds.filter((id) => !comCartao.has(id));
+    for (let i = 0; i < expirar.length; i += 200) {
+      const { data, error } = await sb.from("offices").update({ status: "expired" })
+        .in("id", expirar.slice(i, i + 200)).eq("status", "trialing").lt("trial_ends_at", now.toISOString()).select("id");
+      if (error) errors.push(`trials: ${error.message}`);
+      expiredTrials.push(...((data ?? []) as { id: string }[]));
+    }
+  }
+
+  // 1b) Avisos de fim de teste (2 dias antes e no último dia), uma vez cada (billing_notices é único por escritório/tipo/fim).
+  let trialNotices = 0;
+  try { trialNotices = await sendTrialNotices(sb, now.getTime()); }
+  catch (e) { errors.push(`avisos do teste: ${(e as Error).message.slice(0, 120)}`); }
 
   // 2) Primeiro Pix nunca pago
   const { data: stale, error: e2 } = await sb.from("subscriptions").select("id")
@@ -137,7 +164,47 @@ export async function GET(req: Request) {
 
   if (errors.length) console.error("cron billing", errors);
   return NextResponse.json({
-    expiredTrials: expiredTrials?.length ?? 0, stalePixCanceled: stale?.length ?? 0, pixCreated, referralPix: creditUsed, referralCard: cardCredit,
+    trialsSettled: trialsSettled.length, trialNotices, expiredTrials: expiredTrials.length, stalePixCanceled: stale?.length ?? 0, pixCreated, referralPix: creditUsed, referralCard: cardCredit,
     pastDue: lapsedOffices.length, revoked: revoked.length, errors: errors.length,
   }, { status: errors.length ? 500 : 200 });
+}
+
+type SB = ReturnType<typeof createAdminClient>;
+
+/**
+ * Avisos de fim do teste com cartão: "Seu teste termina em dd/mm; a primeira cobrança de R$ X será em dd/mm."
+ * No sino (notifications) e no celular (push) de titular e sócios, 2 dias antes e no último dia.
+ * Idempotente: grava billing_notices (único por escritório + tipo + dia da cobrança) ANTES de avisar.
+ */
+async function sendTrialNotices(sb: SB, now: number) {
+  const ate = new Date(now + 4 * DAY).toISOString();
+  const { data: subs, error } = await sb.from("subscriptions").select("id, office_id, amount_cents, trial_ends_at")
+    .eq("status", "trialing").gt("trial_ends_at", new Date(now).toISOString()).lte("trial_ends_at", ate).limit(2000);
+  if (error) throw new Error(error.message);
+  const list = (subs ?? []) as { id: string; office_id: string; amount_cents: number; trial_ends_at: string }[];
+  if (!list.length) return 0;
+  const { data: sentRows, error: sErr } = await sb.from("billing_notices").select("office_id, kind, ref")
+    .in("office_id", [...new Set(list.map((s) => s.office_id))]).in("kind", ["trial_d2", "trial_d0"]);
+  if (sErr) throw new Error(sErr.message);
+  let n = 0;
+  for (const s of list) {
+    const ref = trialDates(s.trial_ends_at).chargeDay;
+    const sent = ((sentRows ?? []) as { office_id: string; kind: string; ref: string }[])
+      .filter((r) => r.office_id === s.office_id && r.ref === ref).map((r) => r.kind);
+    const kind = trialNoticeDue(s.trial_ends_at, now, sent);
+    if (!kind) continue;
+    const { error: insErr } = await sb.from("billing_notices").insert({ office_id: s.office_id, subscription_id: s.id, kind, ref });
+    if (insErr) { if (insErr.code !== "23505") console.error("cron billing: aviso do teste", s.office_id, insErr.message); continue; }
+    const { title, body } = trialNoticeText(kind, s.trial_ends_at, s.amount_cents);
+    const link = "/app/escritorio?parte=plano#cancelar";
+    const { data: owners } = await sb.from("office_members").select("user_id").eq("office_id", s.office_id).in("role", ["owner", "admin"]);
+    const ids = ((owners ?? []) as { user_id: string }[]).map((o) => o.user_id);
+    if (ids.length) {
+      const { error: nErr } = await sb.from("notifications").insert(ids.map((user_id) => ({ user_id, office_id: s.office_id, title, body, link })));
+      if (nErr) console.error("cron billing: notificação do teste", s.office_id, nErr.message);
+      await sendPush(ids, { title, body, url: link }).catch((e) => console.error("cron billing: push do teste", (e as Error).message));
+    }
+    n++;
+  }
+  return n;
 }

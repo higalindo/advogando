@@ -1,80 +1,147 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getAllPosts, getPost } from "@/lib/blog";
+import { ArrowRight, Calculator } from "lucide-react";
+import { getAllPosts, getPost, getRelated, postModified } from "@/lib/blog";
 import { JsonLd } from "@/components/json-ld";
 import { FaqList } from "@/components/marketing/faq-list";
+import { Breadcrumb } from "@/components/marketing/section";
 import { SITE, abs } from "@/lib/site";
-import { OG_IMAGE } from "@/lib/seo";
+import { ORG_ID, SITE_ID, breadcrumbLd, pageMeta } from "@/lib/seo";
 
 export function generateStaticParams() { return getAllPosts().map((p) => ({ slug: p.slug })); }
+export const dynamicParams = false;
+
+const ogImage = (slug: string, title: string) => ({ url: abs(`/blog/${slug}/og`), width: 1200, height: 630, alt: title });
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const p = getPost((await params).slug);
   if (!p) return {};
-  return {
-    title: p.title, description: p.description, keywords: p.keywords,
-    alternates: { canonical: `/blog/${p.slug}` },
-    twitter: { card: "summary_large_image", title: p.title, description: p.description, images: [OG_IMAGE.url] },
-    openGraph: { type: "article", locale: SITE.locale, siteName: SITE.name, title: p.title, description: p.description, url: abs(`/blog/${p.slug}`), publishedTime: p.date, modifiedTime: p.updated ?? p.date, authors: [SITE.name], images: [OG_IMAGE] },
-  };
+  return pageMeta({
+    title: p.seoTitle, description: p.description, path: `/blog/${p.slug}`, type: "article", keywords: p.keywords,
+    image: ogImage(p.slug, p.title),
+    publishedTime: `${p.date}T09:00:00-03:00`, modifiedTime: `${postModified(p)}T09:00:00-03:00`,
+    authors: [abs(`/blog/autor/${p.author.slug}`)], section: p.category, tags: p.tags.map((t) => t.label),
+  });
 }
+
+const fmt = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
 
 export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
   const p = getPost((await params).slug);
   if (!p) notFound();
-  const related = getAllPosts().filter((x) => x.slug !== p.slug).slice(0, 3);
+  const related = getRelated(p, 3);
+  const url = abs(`/blog/${p.slug}`);
+  const authorUrl = abs(`/blog/autor/${p.author.slug}`);
   return (
-    <article className="mx-auto max-w-3xl px-4 py-14">
+    <article className="mx-auto max-w-3xl px-4 pt-12">
       <JsonLd data={[
         {
-          "@context": "https://schema.org", "@type": "BlogPosting", headline: p.title, description: p.description,
-          datePublished: p.date, dateModified: p.updated ?? p.date, inLanguage: "pt-BR", mainEntityOfPage: abs(`/blog/${p.slug}`),
-          author: { "@type": "Organization", name: `Equipe ${SITE.name}`, url: SITE.url },
-          publisher: { "@type": "Organization", name: SITE.name, logo: { "@type": "ImageObject", url: abs("/icon-512.png") } },
-          keywords: p.keywords.join(", "), citation: p.sources.map((s) => s.url),
+          "@context": "https://schema.org", "@type": "BlogPosting", "@id": `${url}#artigo`,
+          headline: p.title.length > 110 ? p.seoTitle : p.title, description: p.description,
+          datePublished: `${p.date}T09:00:00-03:00`, dateModified: `${postModified(p)}T09:00:00-03:00`,
+          inLanguage: "pt-BR", url, mainEntityOfPage: { "@type": "WebPage", "@id": url },
+          image: { "@type": "ImageObject", url: abs(`/blog/${p.slug}/og`), width: 1200, height: 630 },
+          // Autor é a equipe editorial (um grupo, não uma pessoa): Organization ligada à empresa.
+          author: { "@type": "Organization", "@id": `${authorUrl}#autor`, name: p.author.name, url: authorUrl, description: p.author.role, parentOrganization: { "@id": ORG_ID } },
+          publisher: { "@id": ORG_ID },
+          isPartOf: { "@type": "Blog", "@id": `${abs("/blog")}#blog`, name: `Blog do ${SITE.name}`, url: abs("/blog"), publisher: { "@id": ORG_ID }, isPartOf: { "@id": SITE_ID } },
+          articleSection: p.category, keywords: p.keywords.join(", "), wordCount: p.wordCount,
+          ...(p.sources.length ? { citation: p.sources.map((s) => ({ "@type": "CreativeWork", name: s.label, url: s.url })) } : {}),
         },
-        {
-          "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-            { "@type": "ListItem", position: 1, name: "Início", item: abs("/") },
-            { "@type": "ListItem", position: 2, name: "Blog", item: abs("/blog") },
-            { "@type": "ListItem", position: 3, name: p.title, item: abs(`/blog/${p.slug}`) },
-          ],
-        },
+        breadcrumbLd([
+          { name: "Blog", path: "/blog" },
+          { name: p.category, path: `/blog/categoria/${p.categorySlug}` },
+          { name: p.title, path: `/blog/${p.slug}` },
+        ]),
       ]} />
-      <nav aria-label="Trilha" className="text-sm text-muted"><Link href="/blog" className="hover:underline">Blog</Link> › {p.category}</nav>
-      <h1 className="mt-3 font-display text-4xl leading-tight sm:text-5xl">{p.title}</h1>
-      <p className="mt-3 text-sm text-muted">Equipe {SITE.name} · <time dateTime={p.updated ?? p.date}>{new Date((p.updated ?? p.date) + "T12:00:00").toLocaleDateString("pt-BR")}</time> · {p.readingMinutes} min de leitura</p>
+      <Breadcrumb items={[{ href: "/", label: "Início" }, { href: "/blog", label: "Blog" }, { href: `/blog/categoria/${p.categorySlug}`, label: p.category }, { label: p.title.length > 48 ? `${p.title.slice(0, 46).trimEnd()}…` : p.title }]} />
+      <h1 className="mt-5 text-display text-ink">{p.title}</h1>
+      {p.description && <p className="mt-4 text-[1.0625rem] leading-7 text-ink-2">{p.description}</p>}
+      <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line pb-6 text-small text-muted">
+        <span>Por <Link href={`/blog/autor/${p.author.slug}`} rel="author" className="font-medium text-ink-2 underline-offset-4 hover:underline">{p.author.name}</Link></span>
+        <span aria-hidden>·</span>
+        <span>Publicado em <time dateTime={p.date} className="mono">{fmt(p.date)}</time></span>
+        {p.updated && p.updated !== p.date && (<><span aria-hidden>·</span><span>Atualizado em <time dateTime={p.updated} className="mono">{fmt(p.updated)}</time></span></>)}
+        <span aria-hidden>·</span>
+        <span><span className="mono">{p.readingMinutes}</span> min de leitura</span>
+      </p>
 
       {p.summary.length > 0 && (
-        <aside className="mt-8 rounded-2xl border border-brand/30 bg-brand-50 p-5">
-          <p className="eyebrow text-brand-700">Em resumo</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6">{p.summary.map((s) => <li key={s}>{s}</li>)}</ul>
+        <aside aria-label="Em resumo" className="mt-8 rounded-2xl border border-brand/25 bg-brand-50 p-5 sm:p-6">
+          <p className="text-overline text-brand-700">Em resumo</p>
+          <ul className="mt-3 space-y-2 text-body text-ink">{p.summary.map((s) => <li key={s} className="flex gap-2.5"><span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand-700" />{s}</li>)}</ul>
         </aside>
       )}
 
-      <div className="prose-adv mt-8" dangerouslySetInnerHTML={{ __html: p.html }} />
+      {p.toc.length >= 4 && (
+        <nav aria-labelledby="sumario" className="mt-8 rounded-2xl border border-line bg-sheet p-5 sm:p-6">
+          <p id="sumario" className="text-overline text-muted">Neste artigo</p>
+          <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-small marker:text-muted">
+            {p.toc.map((h) => <li key={h.id}><a href={`#${h.id}`} className="text-ink-2 underline-offset-4 hover:text-ink hover:underline">{h.text}</a></li>)}
+          </ol>
+        </nav>
+      )}
 
-      <div className="card mt-10 flex flex-col items-start gap-3 p-6 sm:flex-row sm:items-center sm:justify-between">
-        <div><p className="font-semibold">Quer essa conta feita sozinha, todo dia?</p><p className="text-sm text-ink-2">O {SITE.name} lê suas publicações e mostra o prazo contado.</p></div>
+      <div className="prose-adv text-document mt-8" dangerouslySetInnerHTML={{ __html: p.html }} />
+
+      <p role="note" className="mt-10 rounded-lg border border-line bg-sunken px-4 py-3 text-small text-ink-2">
+        <strong className="font-semibold text-ink">Aviso:</strong> este texto é informativo e não é aconselhamento jurídico. Leis, resoluções e entendimentos dos tribunais mudam; confira a norma vigente, o calendário do tribunal e o texto da intimação antes de agir.
+      </p>
+
+      <div className="card mt-10 flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-heading text-ink">Quer essa conta feita sozinha, todo dia?</p>
+          <p className="mt-1 text-small text-ink-2">O {SITE.name} lê suas publicações do DJEN e mostra o prazo contado. Ou confira agora na <Link href="/calculadora-de-prazo-processual" className="font-medium text-brand-700 underline underline-offset-4">calculadora de prazo grátis</Link>.</p>
+        </div>
         <Link href="/comecar" className="btn-primary shrink-0">Testar 7 dias grátis</Link>
       </div>
 
-      {p.faq.length > 0 && (<section className="mt-12"><h2 className="mb-5 font-display text-3xl">Perguntas frequentes</h2><FaqList items={p.faq} /></section>)}
+      {p.faq.length > 0 && (<section aria-labelledby="perguntas" className="mt-12"><h2 id="perguntas" className="mb-6 text-title text-ink">Perguntas frequentes</h2><FaqList items={p.faq} /></section>)}
 
       {p.sources.length > 0 && (
-        <section className="mt-10">
-          <h2 className="font-display text-2xl">Fontes</h2>
-          <ul className="mt-3 list-disc space-y-1 pl-5 text-sm">{p.sources.map((s) => <li key={s.url + s.label}><a href={s.url} rel="noopener nofollow" target="_blank" className="text-brand-700 underline">{s.label}</a></li>)}</ul>
+        <section aria-labelledby="fontes" className="mt-12">
+          <h2 id="fontes" className="text-heading text-ink">Fontes</h2>
+          <ul className="mt-3 list-disc space-y-1.5 pl-5 text-small marker:text-muted">{p.sources.map((s) => <li key={s.url + s.label}><a href={s.url} rel="noopener" target="_blank" className="text-brand-700 underline underline-offset-4">{s.label}</a></li>)}</ul>
         </section>
       )}
 
-      {related.length > 0 && (
-        <section className="mt-12 border-t border-line pt-8">
-          <h2 className="font-display text-2xl">Leia também</h2>
-          <ul className="mt-4 space-y-2">{related.map((r) => <li key={r.slug}><Link href={`/blog/${r.slug}`} className="font-semibold hover:underline">{r.title}</Link></li>)}</ul>
+      {p.tags.length > 0 && (
+        <section aria-label="Assuntos" className="mt-10">
+          <ul className="flex flex-wrap gap-2">
+            {p.tags.map((t) => <li key={t.slug}><Link href={`/blog/tag/${t.slug}`} className="badge border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink">{t.label}</Link></li>)}
+          </ul>
         </section>
+      )}
+
+      <section aria-labelledby="sobre-autor" className="mt-10 flex gap-4 rounded-2xl border border-line bg-sheet p-5">
+        <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-ink text-ui font-semibold text-sheet">{SITE.name.charAt(0).toUpperCase()}</span>
+        <div>
+          <h2 id="sobre-autor" className="text-ui font-semibold text-ink"><Link href={`/blog/autor/${p.author.slug}`} rel="author" className="hover:underline underline-offset-4">{p.author.name}</Link></h2>
+          <p className="mt-1 text-small text-ink-2">{p.author.short}</p>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <nav aria-labelledby="leia-tambem" className="mt-12 border-t border-line pt-8">
+          <h2 id="leia-tambem" className="text-heading text-ink">Leia também</h2>
+          <ul className="mt-4 divide-y divide-line">
+            {related.map((r) => (
+              <li key={r.slug}>
+                <Link href={`/blog/${r.slug}`} className="group block rounded-sm py-3">
+                  <span className="block text-ui font-semibold text-ink group-hover:text-brand-700 group-hover:underline underline-offset-4">{r.title}</span>
+                  <span className="mt-0.5 block text-small text-muted">{r.description}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+            <li><Link href="/calculadora-de-prazo-processual" className="card group flex items-center gap-3 p-4 text-ui text-ink hover:border-line-strong/60"><Calculator className="size-4 shrink-0 text-brand-700" aria-hidden />Calculadora de prazo processual<ArrowRight className="ml-auto size-4 text-muted group-hover:text-brand-700" aria-hidden /></Link></li>
+            <li><Link href="/controle-de-prazos" className="card group flex items-center gap-3 p-4 text-ui text-ink hover:border-line-strong/60">Controle de prazos com a conta à mostra<ArrowRight className="ml-auto size-4 text-muted group-hover:text-brand-700" aria-hidden /></Link></li>
+          </ul>
+        </nav>
       )}
     </article>
   );
 }
+

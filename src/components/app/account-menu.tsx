@@ -81,20 +81,20 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
   };
   const initial = (name || email || "?").trim().slice(0, 1).toUpperCase();
   const papel = role === "owner" ? "Titular" : role === "admin" ? "Sócio" : "Equipe";
-  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm hover:bg-sunken focus:bg-sunken focus:outline-none";
+  const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   const seg = (on: boolean) => `flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold ${on ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken"}`;
 
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700"
+      <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full border border-brand/20 bg-brand-50 text-sm font-semibold text-brand-700"
         aria-label={`Conta de ${name || email}`} title={email}>
         {initial}
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto p-2 shadow-lg">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto p-2 shadow-[var(--shadow-pop)]">
         <div className="border-b border-line px-3 pb-2 pt-1">
-          <p className="truncate text-sm font-semibold">{name || email}</p>
-          {name && <p className="truncate text-xs text-muted">{email}</p>}
-          <p className="mt-1 truncate text-xs text-muted">{officeName} · {papel}</p>
+          <p className="truncate text-ui text-ink">{name || email}</p>
+          {name && <p className="truncate text-small text-muted">{email}</p>}
+          <p className="mt-1.5 truncate text-caption text-muted"><span className="text-ink-2">{officeName}</span> · {papel}</p>
         </div>
 
         <fieldset className="px-3 pt-3">

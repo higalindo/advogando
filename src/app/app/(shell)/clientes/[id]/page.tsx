@@ -127,23 +127,23 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
 
   return (
     <div className="space-y-6">
-      <Link href="/app/clientes" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} />Clientes</Link>
+      <Link href="/app/clientes" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Clientes</Link>
       <header className="flex flex-wrap items-end gap-3">
         <div>
           <p className="eyebrow">Cliente</p>
-          <h1 className="font-display mt-1 text-3xl">{c.name}</h1>
-          <p className="mt-1 text-sm text-ink-2">
+          <h1 className="mt-1 text-title text-ink">{c.name}</h1>
+          <p className="mt-1.5 text-sm tabular text-ink-2">
             {[c.document ? formatDoc(c.document) : "", c.phone ? maskPhone(c.phone) : "", c.email].filter(Boolean).join(" · ") || <span className="text-muted">Sem contato cadastrado</span>}
           </p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-small text-muted">
             {tipo === "pj" ? "Pessoa jurídica" : "Pessoa física"}
             {tipo === "pj" && c.razao_social && c.razao_social !== c.name ? ` · ${c.razao_social}` : ""}
             {tipo === "pf" && [c.nacionalidade, estadoCivilLabel(c.estado_civil)?.toLowerCase(), c.profissao].filter(Boolean).length
               ? ` · ${[c.nacionalidade, estadoCivilLabel(c.estado_civil)?.toLowerCase(), c.profissao].filter(Boolean).join(", ")}` : ""}
           </p>
-          {endereco && <p className="mt-0.5 text-xs text-muted">{endereco}</p>}
+          {endereco && <p className="mt-0.5 text-small text-muted">{endereco}</p>}
           {canal && (
-            <p className={`mt-1 text-xs ${canal === "nenhum" ? "font-semibold text-warn" : "text-muted"}`}>
+            <p className={`mt-1 text-small ${canal === "nenhum" ? "font-semibold text-warn" : "text-muted"}`}>
               {canal === "nenhum" ? "O cliente pediu para não ser contatado." : `Prefere ${CANAL_LABEL[canal] ?? canal}.`}
             </p>
           )}
@@ -163,7 +163,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
       <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
         <div className="space-y-6">
           <section>
-            <h2 className="mb-3 text-lg font-bold">Processos <span className="text-sm font-normal text-muted">({procs.length})</span></h2>
+            <h2 className="mb-3 text-heading text-ink">Processos <span className="font-sans text-sm font-normal tabular text-muted">({procs.length})</span></h2>
             {procs.length ? (
               <ul className="card divide-y divide-line">
                 {procs.map((p) => {
@@ -171,38 +171,43 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                   return (
                     <li key={p.id} className="flex flex-wrap items-center gap-3 p-4">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/app/processos/${p.id}`} className="mono font-semibold hover:underline">{p.numero_mask}</Link>
-                        <span className="block text-xs text-muted">{[p.tribunal, p.classe].filter(Boolean).join(" · ")}{p.status !== "ativo" ? ` · ${p.status}` : ""}</span>
+                        <Link href={`/app/processos/${p.id}`} className="text-data font-semibold text-ink underline-offset-2 hover:underline">{p.numero_mask}</Link>
+                        <span className="mt-0.5 block text-caption text-muted">{[p.tribunal, p.classe].filter(Boolean).join(" · ")}{p.status !== "ativo" ? ` · ${p.status}` : ""}</span>
                       </div>
-                      <span className="text-xs">
+                      <span className="text-small">
                         {d ? <>{d.title}: <VenceEm iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-muted"> · a confirmar</span>}</> : <span className="text-muted">sem prazo aberto</span>}
                       </span>
                     </li>
                   );
                 })}
               </ul>
-            ) : <Empty>Nenhum processo ligado a este cliente. Escolha o cliente na ficha do processo.</Empty>}
+            ) : (
+              <Empty action={<Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost">Cadastrar processo</Link>}>
+                <p className="font-semibold text-ink">Nenhum processo ligado a este cliente.</p>
+                <p className="mt-1">Cadastre um processo já com este cliente ou escolha o cliente na ficha de um processo existente.</p>
+              </Empty>
+            )}
           </section>
 
           <section aria-labelledby="cli-prazos">
-            <h2 id="cli-prazos" className="mb-3 text-lg font-bold">Prazos em aberto <span className="text-sm font-normal text-muted">({dls.length})</span></h2>
+            <h2 id="cli-prazos" className="mb-3 text-heading text-ink">Prazos em aberto <span className="font-sans text-sm font-normal tabular text-muted">({dls.length})</span></h2>
             {dls.length ? (
               <ul className="card divide-y divide-line text-sm">
                 {dls.slice(0, 20).map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center gap-3 p-3">
                     <span className="min-w-0 flex-1">
                       {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="hover:underline">{d.title}</Link> : d.title}
-                      {d.process_id && <span className="mono block text-xs text-muted">{nomeProc.get(d.process_id)}</span>}
+                      {d.process_id && <span className="mt-0.5 block text-data text-muted">{nomeProc.get(d.process_id)}</span>}
                     </span>
-                    <span className="text-xs"><VenceEm iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-muted"> · a confirmar</span>}</span>
+                    <span className="text-small"><VenceEm iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-muted"> · a confirmar</span>}</span>
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted">Nenhum prazo em aberto nos processos deste cliente.</p>}
+            ) : <p className="card border-dashed px-5 py-6 text-sm text-muted">Nenhum prazo em aberto nos processos deste cliente.</p>}
           </section>
 
           <section aria-labelledby="cli-agenda">
-            <h2 id="cli-agenda" className="mb-1 text-lg font-bold">Atendimentos e agenda</h2>
+            <h2 id="cli-agenda" className="mb-1 text-heading text-ink">Atendimentos e agenda</h2>
             <p className="hint mb-3">Compromissos ligados ao cliente ou aos processos dele (últimos 6 meses e próximos).</p>
             {eventos.length ? (
               <div className="card divide-y divide-line text-sm">
@@ -215,7 +220,7 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                           <IconeEvento kind={e.kind} className="mt-1 text-muted" />
                           <span className="min-w-0">
                             <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
-                            <span className="block text-xs text-muted">
+                            <span className="mt-0.5 block text-caption tabular text-muted">
                               {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · {dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` às ${horaBR(e.starts_at)}`}
                               {e.process_id && nomeProc.get(e.process_id) ? <> · <span className="mono">{nomeProc.get(e.process_id)}</span></> : null}
                             </span>
@@ -226,38 +231,38 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                   </div>
                 ))}
               </div>
-            ) : <p className="text-sm text-muted">Nada marcado com este cliente.</p>}
+            ) : <p className="card border-dashed px-5 py-6 text-sm text-muted">Nada marcado com este cliente. Audiências e atendimentos ligados a ele ou aos processos dele aparecem aqui.</p>}
           </section>
 
           <section aria-labelledby="cli-tarefas">
-            <h2 id="cli-tarefas" className="mb-3 text-lg font-bold">Tarefas em aberto <span className="text-sm font-normal text-muted">({tarefas.length})</span></h2>
+            <h2 id="cli-tarefas" className="mb-3 text-heading text-ink">Tarefas em aberto <span className="font-sans text-sm font-normal tabular text-muted">({tarefas.length})</span></h2>
             {tarefas.length ? (
               <ul className="card divide-y divide-line text-sm">
                 {tarefas.slice(0, 20).map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 p-3">
                     <span className="min-w-0 flex-1">
                       <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="hover:underline">{t.title}</Link>
-                      {t.process_id && nomeProc.get(t.process_id) && <span className="mono block text-xs text-muted">{nomeProc.get(t.process_id)}</span>}
+                      {t.process_id && nomeProc.get(t.process_id) && <span className="mt-0.5 block text-data text-muted">{nomeProc.get(t.process_id)}</span>}
                     </span>
-                    <span className="text-xs">{t.due_date ? <VenceEm iso={t.due_date} hoje={hoje} /> : <span className="text-muted">sem data</span>}</span>
+                    <span className="text-small">{t.due_date ? <VenceEm iso={t.due_date} hoje={hoje} /> : <span className="text-muted">sem data</span>}</span>
                   </li>
                 ))}
               </ul>
-            ) : <p className="text-sm text-muted">Nenhuma tarefa em aberto para este cliente.</p>}
+            ) : <p className="card border-dashed px-5 py-6 text-sm text-muted">Nenhuma tarefa em aberto para este cliente.</p>}
           </section>
 
           {verFin && <section>
-            <h2 className="mb-3 text-lg font-bold">A receber</h2>
+            <h2 className="mb-3 text-heading text-ink">A receber</h2>
             <div className="mb-3 grid gap-3 sm:grid-cols-2">
               <div className={`card p-4 ${vencidos.length ? "border-danger/40 bg-danger-50" : ""}`}>
                 <p className="eyebrow">Vencido</p>
-                <p className={`mt-1 text-xl font-bold ${vencidos.length ? "text-danger" : ""}`}>{brl(soma(vencidos))}</p>
-                <p className="hint">{vencidos.length} lançamento{vencidos.length === 1 ? "" : "s"}</p>
+                <p className={`mono mt-1 text-xl font-semibold ${vencidos.length ? "text-danger" : "text-ink"}`}>{brl(soma(vencidos))}</p>
+                <p className="hint tabular">{vencidos.length} lançamento{vencidos.length === 1 ? "" : "s"}</p>
               </div>
               <div className="card p-4">
                 <p className="eyebrow">A vencer</p>
-                <p className="mt-1 text-xl font-bold">{brl(soma(aVencer))}</p>
-                <p className="hint">{aVencer.length} lançamento{aVencer.length === 1 ? "" : "s"}</p>
+                <p className="mono mt-1 text-xl font-semibold text-ink">{brl(soma(aVencer))}</p>
+                <p className="hint tabular">{aVencer.length} lançamento{aVencer.length === 1 ? "" : "s"}</p>
               </div>
             </div>
             {fins.length > 0 && (
@@ -267,8 +272,8 @@ export default async function ClienteDetalhe({ params }: { params: Promise<{ id:
                   return (
                     <li key={f.id} className="flex items-center gap-3 p-3">
                       <span className="min-w-0 flex-1 truncate">{f.description}</span>
-                      <span className={`text-xs ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? `${venc ? "venceu" : "vence"} ${dmy(f.due_date)}` : "sem vencimento"}</span>
-                      <strong>{brl(saldo(f))}</strong>
+                      <span className={`text-caption tabular ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? `${venc ? "venceu" : "vence"} ${dmy(f.due_date)}` : "sem vencimento"}</span>
+                      <strong className="text-data font-semibold text-ink">{brl(saldo(f))}</strong>
                     </li>
                   );
                 })}

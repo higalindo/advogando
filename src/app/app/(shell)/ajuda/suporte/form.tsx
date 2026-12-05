@@ -34,7 +34,7 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
   return (
     <div>
       <div className="flex flex-wrap items-center gap-2">
-        <label htmlFor={id} className={`btn-ghost cursor-pointer px-3 py-1.5 text-xs focus-within:ring-4 focus-within:ring-brand/15 ${disabled || files.length >= ANEXO_MAX_ARQUIVOS ? "pointer-events-none opacity-50" : ""}`}>
+        <label htmlFor={id} className={`btn-ghost cursor-pointer px-3 py-1.5 text-small focus-within:ring-4 focus-within:ring-brand/15 ${disabled || files.length >= ANEXO_MAX_ARQUIVOS ? "pointer-events-none opacity-50" : ""}`}>
           <Paperclip size={14} aria-hidden />Anexar print ou PDF
         <input id={id} ref={inputRef} type="file" multiple accept={ANEXO_ACCEPT} className="sr-only" aria-describedby={`${id}-h`}
           disabled={disabled || files.length >= ANEXO_MAX_ARQUIVOS}
@@ -68,7 +68,7 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
           ))}
         </ul>
       )}
-      {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}
+      {err && <p role="alert" className="mt-1 text-small text-danger">{err}</p>}
     </div>
   );
 }
@@ -82,7 +82,7 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
   const [len, setLen] = useState(defaults.body?.length ?? 0);
   const [files, setFiles] = useState<File[]>([]);
   const cat = CATEGORIAS.some(([k]) => k === defaults.category) ? defaults.category : "duvida";
-  const err = (f: Field) => errors[f] ? <span id={`tk-${f}-erro`} role="alert" className="mt-1 block text-xs text-danger">{errors[f]}</span> : null;
+  const err = (f: Field) => errors[f] ? <span id={`tk-${f}-erro`} role="alert" className="mt-1 block text-small text-danger">{errors[f]}</span> : null;
   const aria = (f: Field) => (errors[f] ? { "aria-invalid": true as const, "aria-describedby": `tk-${f}-erro` } : {});
   return (
     <form className="grid gap-3" noValidate data-dirty={files.length ? "1" : undefined} onReset={() => setFiles([])} onSubmit={(e) => {
@@ -112,17 +112,17 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
     }}>
       {defaults.ref && <input type="hidden" name="ref" value={defaults.ref} />}
       {defaults.page && <input type="hidden" name="page" value={defaults.page} />}
-      <label className="text-sm" htmlFor="tk-subject">Assunto
+      <label className="text-sm font-medium text-ink" htmlFor="tk-subject">Assunto
         <input id="tk-subject" name="subject" className="input mt-1" maxLength={140} required defaultValue={defaults.subject ?? ""} {...aria("subject")} />
         {err("subject")}
       </label>
-      <label className="text-sm" htmlFor="tk-category">Sobre o quê
+      <label className="text-sm font-medium text-ink" htmlFor="tk-category">Sobre o quê
         <select id="tk-category" name="category" className="input mt-1" defaultValue={cat} {...aria("category")}>
           {CATEGORIAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
         {err("category")}
       </label>
-      <label className="text-sm" htmlFor="tk-body">Mensagem
+      <label className="text-sm font-medium text-ink" htmlFor="tk-body">Mensagem
         <textarea id="tk-body" name="body" rows={6} maxLength={5000} required className="input mt-1"
           placeholder="O que aconteceu, onde e o que você esperava. Se for um prazo, diga o número do processo."
           defaultValue={defaults.body ?? ""} onChange={(e) => setLen(e.target.value.length)} {...aria("body")} />
@@ -131,7 +131,7 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
       </label>
       <FilePicker files={files} setFiles={setFiles} disabled={pending} />
       {defaults.ref && <p className="hint">Vamos anexar o item de onde você veio, para o suporte não precisar perguntar.</p>}
-      <p className="rounded-xl bg-sunken p-3 text-xs text-ink-2">
+      <p className="rounded-xl bg-sunken p-3 text-small text-ink-2">
         Envie só o necessário. Evite CPF, dados de saúde ou detalhes sigilosos de clientes; se precisarmos, pedimos.
         O chamado fica visível para você, para os sócios do escritório e para a equipe do Advogando (LGPD).
       </p>
@@ -199,7 +199,7 @@ export function ResolveButton({ id, resolvido }: { id: string; resolvido: boolea
         })}>
         {pending ? "…" : resolvido ? "Reabrir chamado" : "Marcar como resolvido"}
       </button>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
+      {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
     </span>
   );
 }

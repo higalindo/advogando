@@ -32,13 +32,13 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
         {funcoes.map((f) => (
           <li key={f.key} className="card flex flex-col gap-2 p-4 text-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-bold">{f.name}</h3>
+              <h3 className="font-display text-[1.0625rem] text-ink">{f.name}</h3>
               {f.base === "admin" && <span className="badge border-line">gerencia o escritório</span>}
               {f.overridesPreset && <span className="badge border-info/30 bg-info-50 text-info">ajustada</span>}
               {f.custom && <span className="badge border-brand/30 bg-brand-50 text-brand-700">criada pelo escritório</span>}
             </div>
-            <p className="text-xs text-muted">{f.description}</p>
-            <p className="text-xs">{f.membros} {f.membros === 1 ? "pessoa" : "pessoas"} · {f.perms.length} permissões</p>
+            <p className="text-small text-muted">{f.description}</p>
+            <p className="text-small">{f.membros} {f.membros === 1 ? "pessoa" : "pessoas"} · {f.perms.length} permissões</p>
             <div className="mt-auto flex flex-wrap items-start gap-1 pt-1">
               <FunctionPreview f={f} navegar={podeNavegar} />
               {canEdit && <FunctionActions f={f} todas={funcoes} />}
@@ -48,14 +48,14 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
       </ul>
 
       <section aria-labelledby="h-comparar">
-        <h2 id="h-comparar" className="mb-2 font-bold">Comparar funções</h2>
+        <h2 id="h-comparar" className="mb-2 text-heading text-ink">Comparar funções</h2>
         <div className="card relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Permissões de cada função</caption>
-            <thead className="border-b border-line text-left text-xs text-muted">
+            <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
               <tr>
-                <th scope="col" className="sticky left-0 bg-sheet p-3">Permissão</th>
-                {funcoes.map((f) => <th key={f.key} scope="col" className="p-3 text-center">{f.name}</th>)}
+                <th scope="col" className="sticky left-0 bg-sunken px-3 py-2.5">Permissão</th>
+                {funcoes.map((f) => <th key={f.key} scope="col" className="px-3 py-2.5 text-center">{f.name}</th>)}
               </tr>
             </thead>
             {PERM_GROUPS.map((g) => (
@@ -63,15 +63,15 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
                 <tr className="bg-sunken"><th scope="rowgroup" colSpan={funcoes.length + 1} className="eyebrow p-2 text-left">{g.label}</th></tr>
                 {g.perms.filter((p) => !OWNER_ONLY_PERMS.includes(p.key)).map((p) => (
                   <tr key={p.key}>
-                    <th scope="row" className="sticky left-0 bg-sheet p-2 text-left font-normal">
+                    <th scope="row" className="sticky left-0 bg-sheet px-3 py-2 text-left font-normal">
                       {p.label}
                       {p.tags?.map((t) => <span key={t} className={`badge ml-1.5 ${t === "irreversivel" ? "border-danger/30 text-danger" : "border-line text-muted"}`}>{PERM_TAG_LABEL[t]}</span>)}
                     </th>
                     {funcoes.map((f) => {
                       const has = f.perms.includes(p.key);
                       return (
-                        <td key={f.key} className="p-2 text-center">
-                          {has ? <Check size={16} className="inline text-brand" aria-label="Sim" role="img" /> : <Minus size={16} className="inline text-line" aria-label="Não" role="img" />}
+                        <td key={f.key} className="px-3 py-2 text-center">
+                          {has ? <Check size={16} className="inline text-brand" aria-label="Sim" role="img" /> : <Minus size={16} className="inline text-muted" aria-label="Não" role="img" />}
                         </td>
                       );
                     })}
@@ -81,7 +81,7 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
             ))}
           </table>
         </div>
-        <p className="mt-2 text-xs text-muted">Começar do zero é sempre só do titular.</p>
+        <p className="mt-2 text-small text-muted">Começar do zero é sempre só do titular.</p>
       </section>
     </div>
   );

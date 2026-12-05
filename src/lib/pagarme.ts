@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { PLANS, planTotalCents, type PlanCode, EXTRA_OAB_CENTS, subscriptionGrantsAccess, type SubAccessRow } from "@/lib/plans";
+import { PLANS, planTotalCents, normalizePlan, allowsExtraOabs, cardFingerprint, subscriptionStartDate, type PlanCode, EXTRA_OAB_CENTS, subscriptionGrantsAccess, type SubAccessRow } from "@/lib/plans";
 import type { createAdminClient } from "@/lib/supabase/server";
 
 /**
@@ -72,26 +72,101 @@ export async function createCustomer(c: Customer, officeId: string) {
   });
 }
 
-/** Assinatura recorrente mensal no cartão (sem plano pré-cadastrado: itens avulsos). */
+/** Cartão salvo no cliente do Pagar.me (o que a API devolve e usamos). */
+export type PgCard = {
+  id: string; status?: string; brand?: string | null;
+  first_six_digits?: string | null; last_four_digits?: string | null;
+  exp_month?: number | null; exp_year?: number | null;
+};
+
+/**
+ * Salva o cartão (token do navegador) no cliente: POST /customers/{id}/cards.
+ * O token vale uma vez; com o card_id dá para validar (pré-autorização) e criar a assinatura com o mesmo cartão.
+ */
+export async function createCustomerCard(p: { customerId: string; cardToken: string; billingAddress: NonNullable<Customer["address"]> }) {
+  return call<PgCard>(`/customers/${safeId(p.customerId)}/cards`, {
+    method: "POST",
+    idempotencyKey: `card-${p.customerId}-${p.cardToken.slice(-16)}`,
+    body: JSON.stringify({ token: p.cardToken, billing_address: { country: "BR", ...p.billingAddress } }),
+  });
+}
+
+/** Valor da validação do cartão (autorização sem captura, cancelada logo em seguida). */
+export const CARD_PREAUTH_CENTS = 100;
+/** PAGARME_CARD_PREAUTH: "0" desliga a validação de R$ 1,00; qualquer outro valor (ou vazio) liga. */
+export const cardPreauthEnabled = () => (process.env.PAGARME_CARD_PREAUTH ?? "1").trim() !== "0";
+
+/**
+ * Valida o cartão com uma autorização de R$ 1,00 SEM captura (POST /orders, capture=false) e cancela a
+ * autorização em seguida (DELETE /charges/{id}). Nada é cobrado: o valor só fica "reservado" por instantes.
+ * Devolve ok=false quando o banco recusa. Falha ao cancelar a autorização só é registrada (ela expira sozinha).
+ */
+export async function preauthorizeCard(p: { customerId: string; cardId: string; officeId: string; attemptKey: string }) {
+  const order = await call<PgOrder & { charges?: (PgCharge & { last_transaction?: { status?: string } | null })[] }>("/orders", {
+    method: "POST",
+    idempotencyKey: `preauth-${p.officeId}-${p.attemptKey}`,
+    body: JSON.stringify({
+      customer_id: p.customerId,
+      code: `preauth-${p.officeId}`.slice(0, 52),
+      items: [{ amount: CARD_PREAUTH_CENTS, description: "Validação do cartão (não é cobrada)", quantity: 1, code: "validacao" }],
+      payments: [{
+        payment_method: "credit_card",
+        credit_card: { capture: false, installments: 1, statement_descriptor: "ADVOGANDO", card_id: p.cardId },
+      }],
+      metadata: { office_id: p.officeId, kind: "card_preauth" },
+    }),
+  });
+  const ch = order.charges?.[0];
+  const tx = ch?.last_transaction?.status ?? "";
+  const ok = !!ch && !["failed", "canceled"].includes(ch.status) && order.status !== "failed"
+    && (tx === "authorized_pending_capture" || tx === "captured" || ch.status === "paid");
+  if (ch?.id && ch.status !== "failed") {
+    try { await cancelCharge(ch.id); }
+    catch (e) { console.error("pagarme: cancelar pré-autorização", ch.id, (e as Error).message); }
+  }
+  return { ok, chargeId: ch?.id ?? null, status: tx || ch?.status || order.status };
+}
+
+/** Chave do cartão em trial_registry (6 primeiros + 4 últimos + validade, em hash). Null sem os dados. */
+export function cardTrialKey(card: PgCard) {
+  const fp = cardFingerprint(card);
+  return fp ? `card:${createHash("sha256").update(fp, "utf8").digest("hex")}` : null;
+}
+
+/**
+ * Assinatura recorrente mensal no cartão (sem plano pré-cadastrado: itens avulsos).
+ * startAt: 1ª cobrança agendada (teste grátis: fim do teste; reativação: fim do período já pago).
+ * Cartão: cardId (já salvo no cliente) ou cardToken (do navegador).
+ * start_at vai como DATA (AAAA-MM-DD, campo "date" na API v5), ver subscriptionStartDate.
+ * Idempotência: a chave padrão inclui o minuto da tentativa. Sem isso, refazer a MESMA combinação depois
+ * (ex.: reativar no teste, ou trocar de plano A→B→A com o mesmo cartão) receberia do Pagar.me a resposta guardada
+ * da assinatura antiga, já cancelada. Quem precisa de outra regra (reativação) passa idempotencyKey.
+ */
 export async function createCardSubscription(p: {
-  customerId: string; cardToken: string; plan: PlanCode; extraOabs: number; officeId: string;
-  billingAddress: NonNullable<Customer["address"]>;
+  customerId: string; cardToken?: string; cardId?: string; plan: PlanCode; extraOabs: number; officeId: string;
+  billingAddress?: NonNullable<Customer["address"]>; startAt?: Date | string | null; idempotencyKey?: string;
 }) {
+  const plan = normalizePlan(p.plan);
+  const extra = allowsExtraOabs(plan) ? Math.max(0, p.extraOabs) : 0;
+  if (!p.cardId && !p.cardToken) throw new PagarmeError(400, "cartão ausente");
   const items = [{
-    description: `Advogando — plano ${PLANS[p.plan].name}`,
+    description: `Advogando — plano ${PLANS[plan].name}`,
     quantity: 1,
-    pricing_scheme: { scheme_type: "unit", price: PLANS[p.plan].priceCents },
+    pricing_scheme: { scheme_type: "unit", price: PLANS[plan].priceCents },
   }];
-  if (p.plan === "sede" && p.extraOabs > 0) {
+  if (extra > 0) {
     items.push({
       description: "OAB adicional",
-      quantity: p.extraOabs,
+      quantity: extra,
       pricing_scheme: { scheme_type: "unit", price: EXTRA_OAB_CENTS },
     });
   }
-  return call<{ id: string; status: string; next_billing_at?: string; current_cycle?: { end_at: string } }>("/subscriptions", {
+  const startDay = p.startAt ? subscriptionStartDate(p.startAt) : null;
+  const cardRef = p.cardId ?? p.cardToken!;
+  const attempt = new Date().toISOString().slice(0, 16);
+  return call<{ id: string; status: string; start_at?: string; next_billing_at?: string; current_cycle?: { end_at: string } }>("/subscriptions", {
     method: "POST",
-    idempotencyKey: `sub-${p.officeId}-${p.plan}-${p.extraOabs}-${p.cardToken.slice(-8)}`,
+    idempotencyKey: p.idempotencyKey ?? `sub-${p.officeId}-${plan}-${extra}-${cardRef.slice(-8)}-${startDay ?? "now"}-${attempt}`,
     body: JSON.stringify({
       customer_id: p.customerId,
       payment_method: "credit_card",
@@ -101,9 +176,12 @@ export async function createCardSubscription(p: {
       currency: "BRL",
       installments: 1,
       statement_descriptor: "ADVOGANDO",
-      card: { token: p.cardToken, billing_address: { country: "BR", ...p.billingAddress } },
+      ...(p.cardId
+        ? { card_id: p.cardId }
+        : { card: { token: p.cardToken, ...(p.billingAddress ? { billing_address: { country: "BR", ...p.billingAddress } } : {}) } }),
+      ...(startDay ? { start_at: startDay } : {}),
       items,
-      metadata: { office_id: p.officeId, plan: p.plan, extra_oabs: String(p.extraOabs) },
+      metadata: { office_id: p.officeId, plan, extra_oabs: String(extra), ...(startDay ? { start_at: startDay } : {}) },
     }),
   });
 }
@@ -113,7 +191,8 @@ export async function createCardSubscription(p: {
  * Geramos um pedido Pix por ciclo (mensal) e o cron de cobrança cria o próximo antes do vencimento.
  */
 export async function createPixOrder(p: { customerId: string; plan: PlanCode; extraOabs: number; officeId: string; cycleKey: string; idempotencyKey?: string }) {
-  const amount = planTotalCents(p.plan, p.extraOabs);
+  const plan = normalizePlan(p.plan);
+  const amount = planTotalCents(plan, p.extraOabs);
   return call<{
     id: string; status: string;
     charges: { id: string; status: string; last_transaction?: { qr_code?: string; qr_code_url?: string; expires_at?: string } }[];
@@ -123,9 +202,9 @@ export async function createPixOrder(p: { customerId: string; plan: PlanCode; ex
     body: JSON.stringify({
       customer_id: p.customerId,
       code: `${p.officeId}-${p.cycleKey}`,
-      items: [{ amount, description: `Advogando — plano ${PLANS[p.plan].name} (mensal)`, quantity: 1, code: p.plan }],
+      items: [{ amount, description: `Advogando — plano ${PLANS[plan].name} (mensal)`, quantity: 1, code: plan }],
       payments: [{ payment_method: "pix", pix: { expires_in: 60 * 60 * 24 * 3 } }],
-      metadata: { office_id: p.officeId, plan: p.plan, extra_oabs: String(p.extraOabs), cycle: p.cycleKey },
+      metadata: { office_id: p.officeId, plan, extra_oabs: String(p.extraOabs), cycle: p.cycleKey },
     }),
   });
 }
@@ -265,4 +344,34 @@ export async function enforceBillingAccess(sb: SB, officeIds: string[], now = Da
     }
   }
   return revoked;
+}
+
+/**
+ * Fim do teste com cartão: a assinatura "trialing" vira "active" com o período terminando no fim do teste
+ * (dia da 1ª cobrança, start_at no Pagar.me) e o escritório "trialing" vira "active".
+ * Daí em diante vale a mesma regra de uma renovação no cartão: a 1ª fatura paga estende o período (webhook);
+ * recusada → past_due (webhook); sem notícia → past_due pelo cron após a folga e modo leitura após a carência.
+ * Idempotente. officeIds: só esses escritórios; null: todos com teste vencido. Devolve os escritórios ativados.
+ */
+export async function settleEndedTrials(sb: SB, officeIds: string[] | null, now = Date.now()) {
+  const iso = new Date(now).toISOString();
+  let q = sb.from("subscriptions").select("id, office_id, plan, extra_oabs, trial_ends_at")
+    .eq("status", "trialing").not("trial_ends_at", "is", null).lte("trial_ends_at", iso).limit(1000);
+  if (officeIds) q = q.in("office_id", officeIds);
+  const { data, error } = await q;
+  if (error) throw new Error(`settleEndedTrials: ${error.message}`);
+  const settled: string[] = [];
+  for (const s of (data ?? []) as { id: string; office_id: string; plan: string; extra_oabs: number; trial_ends_at: string }[]) {
+    const { data: up, error: upErr } = await sb.from("subscriptions")
+      .update({ status: "active", current_period_end: s.trial_ends_at, updated_at: iso })
+      .eq("id", s.id).eq("status", "trialing").select("id");
+    if (upErr) { console.error("settleEndedTrials: assinatura", s.id, upErr.message); continue; }
+    if (!up?.length) continue; // outro processo (webhook/cron) já resolveu
+    const { error: offErr } = await sb.from("offices")
+      .update({ status: "active", plan: normalizePlan(s.plan), extra_oabs: allowsExtraOabs(s.plan) ? s.extra_oabs : 0 })
+      .eq("id", s.office_id).eq("status", "trialing");
+    if (offErr) console.error("settleEndedTrials: escritório", s.office_id, offErr.message);
+    settled.push(s.office_id);
+  }
+  return settled;
 }

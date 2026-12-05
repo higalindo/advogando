@@ -185,14 +185,14 @@ export function LoginForm() {
   const spin = <Loader2 className="h-4 w-4 animate-spin" aria-hidden />;
 
   return (
-    <div className="card p-7 shadow-xl">
-      <p className="text-xs text-muted">{isNew ? "Etapa 3 de 3 · Criar acesso" : "Bem-vindo de volta"}</p>
-      <h1 className="mt-1 font-display text-3xl">{isNew ? "Falta criar o seu acesso." : `Entrar no ${SITE.name}`}</h1>
-      {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`mt-4 rounded-xl px-3 py-2 text-sm ${msg.type === "error" ? "bg-danger-50 text-danger" : "bg-brand-50 text-ink"}`}>{msg.text}</p>}
-      {slow && <p role="status" className="mt-3 text-sm text-muted">Ainda conectando… a conexão parece lenta, aguarde mais um pouco.</p>}
+    <div className="card p-6 shadow-[var(--shadow-pop)] sm:p-8">
+      <p className="eyebrow">{isNew ? "Etapa 3 de 3 · Criar acesso" : "Bem-vindo de volta"}</p>
+      <h1 className="mt-2 text-title text-ink">{isNew ? "Falta criar o seu acesso." : `Entrar no ${SITE.name}`}</h1>
+      {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`mt-5 rounded-lg border px-3.5 py-2.5 text-small ${msg.type === "error" ? "border-danger/25 bg-danger-50 text-danger" : "border-brand/20 bg-brand-50 text-ink"}`}>{msg.text}</p>}
+      {slow && <p role="status" className="mt-3 text-small text-muted">Ainda conectando… a conexão parece lenta, aguarde mais um pouco.</p>}
 
       {mode !== "code" && (
-        <div className="mt-5">
+        <div className="mt-6">
           <label className="label" htmlFor="email">E-mail do cadastro</label>
           <input id="email" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
         </div>
@@ -206,11 +206,12 @@ export function LoginForm() {
             )}
             {pending === "google" ? "Abrindo o Google…" : "Continuar com o Google"}
           </button>
+          <p aria-hidden className="flex items-center gap-3 text-caption text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">ou</p>
           <button type="submit" disabled={busy || !cleanEmail.includes("@") || !captchaOk || cooldown > 0} aria-busy={pending === "send"} className="btn-ghost w-full py-3">
             {pending === "send" ? <>{spin} Enviando código…</> : cooldown > 0 ? `Aguarde ${cooldown}s para pedir outro código` : "Receber código por e-mail"}
           </button>
           <button type="button" onClick={() => { setMsg(null); setMode("password"); }} disabled={busy} className="btn-link w-full pt-1">Já tenho uma senha cadastrada</button>
-          <p className="pt-2 text-center text-xs leading-5 text-muted">
+          <p className="pt-2 text-center text-caption text-muted">
             Ao continuar, você concorda com os <Link href="/termos" target="_blank" rel="noopener" className="underline">Termos de uso</Link> e a <Link href="/privacidade" target="_blank" rel="noopener" className="underline">Política de privacidade</Link>.
           </p>
         </form>
@@ -219,9 +220,9 @@ export function LoginForm() {
       {mode === "code" && (
         <form onSubmit={verify} className="mt-5 space-y-3">
           <label className="label" htmlFor="code">Código de confirmação</label>
-          <input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="input mono text-center text-2xl tracking-[0.5em]" value={code} disabled={pending === "verify"} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+          <input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="input mono text-center text-2xl! tracking-[0.5em]" value={code} disabled={pending === "verify"} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
           <button disabled={busy || code.length !== 6} aria-busy={pending === "verify"} className="btn-primary w-full py-3">{pending === "verify" ? <>{spin} Entrando…</> : "Confirmar e entrar"}</button>
-          <div className="flex justify-between text-sm">
+          <div className="flex justify-between">
             <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">Trocar e-mail</button>
             <button type="button" disabled={busy || cooldown > 0 || !captchaOk} onClick={() => sendCode()} className="btn-link">
               {pending === "send" ? "Enviando…" : cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}
@@ -235,14 +236,14 @@ export function LoginForm() {
           <label className="label" htmlFor="pw">Senha</label>
           <input id="pw" type="password" autoComplete="current-password" className="input" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
           <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-primary w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar"}</button>
-          <p className="text-xs text-muted">Não tem senha? Use o Google ou o código por e-mail: são as formas principais de entrar e não exigem senha.</p>
+          <p className="text-caption text-muted">Não tem senha? Use o Google ou o código por e-mail: são as formas principais de entrar e não exigem senha.</p>
           <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">← Outras formas de entrar</button>
         </form>
       )}
 
       {needCaptcha && <Turnstile onToken={setCaptcha} resetKey={captchaReset} onError={() => setMsg({ type: "error", text: "A verificação anti-robô não carregou. Recarregue a página." })} />}
 
-      {!isNew && <p className="mt-6 text-center text-sm text-muted">Ainda não testou? <Link href="/comecar" className="font-semibold text-ink underline">Teste 7 dias grátis</Link></p>}
+      {!isNew && <p className="mt-6 border-t border-line pt-5 text-center text-small text-muted">Ainda não testou? <Link href="/comecar" className="font-semibold text-ink underline">Teste 7 dias grátis</Link></p>}
     </div>
   );
 }

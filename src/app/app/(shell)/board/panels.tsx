@@ -199,9 +199,9 @@ export function ProcessPanel(p: {
     <div className="space-y-6">
       {p.sugestao && (
         <section className="rounded-xl bg-info-50 p-3" aria-labelledby="pp-sug">
-          <h3 id="pp-sug" className="flex items-center gap-1 text-sm font-bold"><Sparkles size={14} aria-hidden /> Sugestão de etapa: {p.sugestao.label}</h3>
+          <h3 id="pp-sug" className="flex items-center gap-1 text-sm font-semibold text-ink"><Sparkles size={14} aria-hidden /> Sugestão de etapa: {p.sugestao.label}</h3>
           <p className="mt-1 text-sm text-ink-2">{p.sugestao.ia ? "Leitura com IA: " : ""}{p.sugestao.motivo} Nada muda sem a sua confirmação.</p>
-          {p.sugestao.trecho && <blockquote className="mt-2 border-l-2 border-line pl-3 text-xs italic text-ink-2">“{p.sugestao.trecho}”</blockquote>}
+          {p.sugestao.trecho && <blockquote className="mt-2 border-l-2 border-line pl-3 font-serif text-sm italic text-ink-2">“{p.sugestao.trecho}”</blockquote>}
           <div className="mt-2 flex flex-wrap gap-2">
             <button type="button" className="btn-primary" disabled={sug.pending} onClick={() => sug.run(() => setProcessEtapa(p.id, p.sugestao!.etapa), "Etapa atualizada.")}>Mover para {p.sugestao.label}</button>
             <button type="button" className="btn-ghost" disabled={sug.pending} onClick={() => sug.run(() => ignorarSugestaoEtapa(p.id, p.sugestao!.etapa), "Sugestão dispensada.")}>Agora não</button>
@@ -287,13 +287,13 @@ function SugestaoLinha({ s }: { s: SugestaoItem }) {
   const acao = useAcao();
   return (
     <li className="card p-3 text-sm">
-      <Link href={s.href} scroll={false} className="mono font-semibold hover:underline">{s.numero}</Link>
-      <p className="text-xs text-muted">{s.atual} → <strong className="text-ink">{s.label}</strong></p>
-      <p className="mt-1 text-xs text-ink-2">{s.ia ? "Leitura com IA: " : ""}{s.motivo}</p>
-      {s.trecho && <blockquote className="mt-1 border-l-2 border-line pl-2 text-xs italic text-ink-2">“{s.trecho}”</blockquote>}
+      <Link href={s.href} scroll={false} className="text-data font-semibold text-ink hover:underline">{s.numero}</Link>
+      <p className="text-small text-muted">{s.atual} → <strong className="text-ink">{s.label}</strong></p>
+      <p className="mt-1 text-small text-ink-2">{s.ia ? "Leitura com IA: " : ""}{s.motivo}</p>
+      {s.trecho && <blockquote className="mt-1 border-l-2 border-line pl-3 font-serif text-sm italic text-ink-2">“{s.trecho}”</blockquote>}
       <div className="mt-2 flex gap-2">
-        <button type="button" className="btn-primary px-3 py-1.5 text-xs" disabled={acao.pending} onClick={() => acao.run(() => setProcessEtapa(s.id, s.etapa), "Movido.")}>Mover</button>
-        <button type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={acao.pending} onClick={() => acao.run(() => ignorarSugestaoEtapa(s.id, s.etapa), "Dispensada.")}>Agora não</button>
+        <button type="button" className="btn-primary px-3 py-1.5 text-small" disabled={acao.pending} onClick={() => acao.run(() => setProcessEtapa(s.id, s.etapa), "Movido.")}>Mover</button>
+        <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={acao.pending} onClick={() => acao.run(() => ignorarSugestaoEtapa(s.id, s.etapa), "Dispensada.")}>Agora não</button>
       </div>
       <Feedback msg={acao.msg} />
     </li>

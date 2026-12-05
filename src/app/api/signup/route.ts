@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { rateLimit, sameOrigin, sha256, clientIp } from "@/lib/security";
 import { trialKeys, validarOab } from "@/lib/oab";
-import { UFS } from "@/lib/plans";
+import { UFS, PLAN_CODES, parsePlan, allowsExtraOabs, type PlanCode } from "@/lib/plans";
 
 export const runtime = "nodejs";
 export const preferredRegion = "gru1";
@@ -22,7 +22,8 @@ const step1 = z.object({
 
 const step2 = z.object({
   step: z.literal(2),
-  plan: z.enum(["mesa", "sala", "andar", "sede"]),
+  // Aceita os códigos antigos (mesa, sala, andar, sede) de links e telas abertas antes da troca de nomes.
+  plan: z.preprocess((v) => parsePlan(v) ?? v, z.enum(PLAN_CODES as [PlanCode, ...PlanCode[]], { errorMap: () => ({ message: "Escolha um plano válido." }) })),
   extraOabs: z.number().int().min(0).max(90).default(0),
   oabUf: z.enum(UFS),
   oabNumber: z.string().trim().min(1).max(10),
@@ -71,7 +72,7 @@ export async function POST(req: Request) {
     const trialEligible = !used?.length;
 
     await sb.from("signup_leads").update({
-      plan: p.data.plan, extra_oabs: p.data.plan === "sede" ? p.data.extraOabs : 0,
+      plan: p.data.plan, extra_oabs: allowsExtraOabs(p.data.plan) ? p.data.extraOabs : 0,
       oab_uf: p.data.oabUf, oab_number: p.data.oabNumber.toUpperCase(), oab_verified: oab.verified,
       oab_holder_name: oab.holderName, office_name: p.data.officeName || null,
       accepted_terms_at: new Date().toISOString(), marketing_opt_in: p.data.marketing, step: 3,

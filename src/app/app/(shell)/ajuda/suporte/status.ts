@@ -1,9 +1,12 @@
-/** Rótulos e cores dos chamados de suporte (usados no app e no admin). */
+/**
+ * Rótulos e cores dos chamados de suporte (usados no app e no admin).
+ * Todas as combinações passam AA (texto ≥ 4.5:1) no claro e no escuro; nada de opacity no texto.
+ */
 export const STATUS_LABEL: Record<string, string> = { aberto: "Aguardando suporte", respondido: "Respondido", resolvido: "Resolvido" };
 export const STATUS_CLS: Record<string, string> = {
   aberto: "border-warn/40 bg-warn-50 text-ink",
   respondido: "border-brand/30 bg-brand-50 text-brand-700",
-  resolvido: "border-line bg-sunken text-muted",
+  resolvido: "border-line-strong/40 bg-sunken text-ink-2",
 };
 export const CATEGORIAS: [string, string][] = [
   ["duvida", "Dúvida de uso"],

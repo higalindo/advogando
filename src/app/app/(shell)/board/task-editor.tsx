@@ -230,7 +230,7 @@ function Checklist({ taskId, inicial, bloqueado }: { taskId: string; inicial: Ch
           <button className="btn-ghost" disabled={!novo.trim() || pending}>Incluir</button>
         </form>
       )}
-      {err && <p role="alert" className="mt-1 text-xs text-danger">{err}</p>}
+      {err && <p role="alert" className="mt-1 text-small text-danger">{err}</p>}
     </section>
   );
 }

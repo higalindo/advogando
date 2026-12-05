@@ -58,24 +58,25 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
           <style>{`@media print { body * { visibility: hidden !important; } #relatorio, #relatorio * { visibility: visible !important; } #relatorio { position: absolute; left: 0; top: 0; width: 100%; } #relatorio .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } @page { size: landscape; margin: 12mm; } }`}</style>
           <p className="hidden text-sm print:block">{ctx.office.name}</p>
           <div>
-            <h2 id="rel-titulo" className="text-xl font-semibold">{RELATORIOS[tipo].titulo}</h2>
-            <p className="text-sm text-muted">{RELATORIOS[tipo].desc}</p>
+            <h2 id="rel-titulo" className="text-heading text-ink">{RELATORIOS[tipo].titulo}</h2>
+            <p className="mt-1 text-sm text-ink-2">{RELATORIOS[tipo].desc}</p>
           </div>
           {/* key: as datas não são controladas; sem remontar, os atalhos mudariam o relatório mas não os campos */}
           <form key={`${tipo}|${de}|${ate}`} action="/app/financeiro/relatorios" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
             <input type="hidden" name="r" value={tipo} />
-            <label className="text-sm">De<input type="date" name="de" defaultValue={de} max={hoje} className="input mt-1" /></label>
-            <label className="text-sm">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>
+            <label className="text-sm font-medium text-ink">De<input type="date" name="de" defaultValue={de} max={hoje} className="input mt-1" /></label>
+            <label className="text-sm font-medium text-ink">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>
             <button className="btn-primary">Ver</button>
             <span className="ml-auto flex flex-wrap gap-2">
               <a href={`/api/financeiro/export?r=${tipo}&de=${de}&ate=${ate}`} className="btn-ghost"><Download size={14} aria-hidden className="mr-1 inline" />Baixar CSV</a>
               <PrintButton label="Imprimir ou salvar PDF" />
             </span>
-            <div className="flex w-full flex-wrap gap-2 text-xs">
-              {atalhos.map(([l, d, a]) => <Link key={l} href={q(tipo, d, a)} className="badge border-line bg-sheet px-2 py-1 hover:text-ink">{l}</Link>)}
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <span className="text-small text-muted">Atalhos:</span>
+              {atalhos.map(([l, d, a]) => <Link key={l} href={q(tipo, d, a)} className="badge border-line bg-sheet px-2.5 py-1 text-small text-ink-2 hover:bg-sunken hover:text-ink">{l}</Link>)}
             </div>
           </form>
-          <p className="text-sm text-ink-2">Período: {dmy(de)} a {dmy(ate)}{aviso && <span className="text-warn"> ({aviso})</span>}</p>
+          <p className="text-sm text-ink-2">Período: <span className="mono">{dmy(de)}</span> a <span className="mono">{dmy(ate)}</span>{aviso && <span className="text-warn"> ({aviso})</span>}</p>
 
           {falha || !rel ? (
             <Empty>Não foi possível gerar o relatório. Tente um período menor ou recarregue.</Empty>
@@ -83,24 +84,24 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
             <div className="card relative max-w-full overflow-x-auto">
               <table className="w-full text-sm">
                 <caption className="sr-only">{rel.titulo} de {dmy(de)} a {dmy(ate)}</caption>
-                <thead className="border-b border-line text-left text-xs text-muted">
-                  <tr>{rel.colunas.map((c) => <th key={c.key} scope="col" className={`p-3 ${c.money || c.align === "right" ? "text-right" : ""}`}>{c.label}</th>)}</tr>
+                <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+                  <tr>{rel.colunas.map((c) => <th key={c.key} scope="col" className={`px-3 py-2.5 ${c.money || c.align === "right" ? "text-right" : ""}`}>{c.label}</th>)}</tr>
                 </thead>
                 <tbody className="divide-y divide-line">
                   {rel.linhas.map((l, i) => (
                     <tr key={i}>
                       {rel.colunas.map((c) => (
-                        <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "mono text-right" : ""} ${c.money && typeof l[c.key] === "number" && (l[c.key] as number) < 0 ? "text-danger" : ""}`}>
+                        <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "text-data whitespace-nowrap text-right" : c.date ? "text-data whitespace-nowrap" : ""} ${c.money && typeof l[c.key] === "number" && (l[c.key] as number) < 0 ? "text-danger" : ""}`}>
                           {fmt(c.money, c.date, l[c.key])}
                         </td>
                       ))}
                     </tr>
                   ))}
                 </tbody>
-                <tfoot className="border-t-2 border-line font-semibold">
+                <tfoot className="border-t-2 border-line bg-sunken font-semibold text-ink">
                   <tr>
                     {rel.colunas.map((c, i) => (
-                      <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "mono text-right" : ""}`}>
+                      <td key={c.key} className={`p-3 ${c.money || c.align === "right" ? "text-data whitespace-nowrap text-right font-semibold" : ""}`}>
                         {i === 0 ? `Total (${rel.linhas.length})` : c.key in rel.totais && (c.money || c.key === "pagamentos") ? fmt(c.money, false, rel.totais[c.key]) : ""}
                       </td>
                     ))}
@@ -109,7 +110,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
               </table>
             </div>
           ) : (
-            <Empty>Nada no período. Tente outro intervalo nos atalhos acima.</Empty>
+            <Empty><p className="font-semibold text-ink">Nada neste período.</p><p className="mt-1">Escolha outro intervalo nos atalhos acima ou ajuste as datas.</p></Empty>
           )}
         </section>
       </div>

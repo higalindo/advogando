@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Pencil } from "lucide-react";
-import { PLANS, brl, planTotalCents, EXTRA_OAB_CENTS, UFS, type PlanCode } from "@/lib/plans";
+import { PLANS, brl, planTotalCents, EXTRA_OAB_CENTS, UFS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm, type PlanCode } from "@/lib/plans";
 import { track } from "@/components/tracking";
 import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/doc";
 import { savePushSubscription, updateMetaDias } from "../../actions";
@@ -66,7 +66,7 @@ export function SyncNowButton({ oabId, label, small }: { oabId?: string; label: 
   const ocupado = pending || outraBusca;
   return (
     <span className="inline-flex flex-col items-end">
-      <button type="button" className={small ? "btn-ghost px-3 py-1.5 text-xs" : "btn-primary"} disabled={ocupado} aria-busy={pending}
+      <button type="button" className={small ? "btn-ghost px-3 py-1.5 text-small" : "btn-primary"} disabled={ocupado} aria-busy={pending}
         title={outraBusca && !pending ? "Aguarde a busca em andamento" : undefined}
         onClick={() => {
           if (buscasAtivas > 0) return;
@@ -88,8 +88,8 @@ export function SyncNowButton({ oabId, label, small }: { oabId?: string; label: 
         }}>
         {pending ? "Buscando…" : label}
       </button>
-      {pending && !small && <span className="mt-1 text-xs text-muted">Pode levar até um minuto.</span>}
-      {msg && <span role={msg.ok ? "status" : "alert"} className={`mt-1 max-w-56 text-right text-xs ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
+      {pending && !small && <span className="mt-1 text-small text-muted">Pode levar até um minuto.</span>}
+      {msg && <span role={msg.ok ? "status" : "alert"} className={`mt-1 max-w-56 text-right text-small ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
     </span>
   );
 }
@@ -212,7 +212,15 @@ export function PixBox({ qrCode, qrCodeUrl }: { qrCode: string; qrCodeUrl?: stri
   );
 }
 
-export function Checkout({ publicKey, currentPlan }: { publicKey: string; currentPlan: PlanCode }) {
+/**
+ * Formulário do plano. Com `trial`, o cartão começa o teste grátis (nada é cobrado hoje; 1ª cobrança no fim do
+ * teste) e o Pix fica como "assinar agora, sem teste". Sem `trial`, assina com cobrança agora (cartão ou Pix).
+ */
+export function Checkout({ publicKey, currentPlan, trial = null }: {
+  publicKey: string; currentPlan: PlanCode;
+  /** endsAt: fim do teste já marcado (troca de cartão/plano no teste) ou null (o teste começa agora). */
+  trial?: { endsAt: string | null; preauth: boolean } | null;
+}) {
   const router = useRouter();
   const [plan, setPlan] = useState<PlanCode>(currentPlan);
   const [extra, setExtra] = useState(0);
@@ -221,10 +229,14 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
   const [err, setErr] = useState<string | null>(null);
   const [pix, setPix] = useState<{ qrCode: string; qrCodeUrl?: string; reused?: boolean } | null>(null);
   const [pendente, setPendente] = useState(false);
+  const [testeOk, setTesteOk] = useState<string | null>(null);
+  const [agendado, setAgendado] = useState<string | null>(null);
   const [doc, setDoc] = useState("");
   const [cep, setCep] = useState("");
   const [campoErr, setCampoErr] = useState<{ doc?: string; cep?: string }>({});
   const total = planTotalCents(plan, extra);
+  const comTeste = !!trial && method === "credit_card";
+  const datasTeste = trial ? trialDates(trial.endsAt ?? trialEndsAtFrom()) : null;
   // Sem a chave pública do Pagar.me o cartão não pode ser tokenizado no navegador: avisa antes de enviar.
   const semChaveCartao = method === "credit_card" && !publicKey;
   useEffect(() => { track("InitiateCheckout", { value: total / 100, currency: "BRL" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -264,14 +276,30 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
       const res = await fetch("/api/checkout", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          plan, extraOabs: plan === "sede" ? extra : 0, method, cardToken, document: docD,
+          plan, extraOabs: allowsExtraOabs(plan) ? extra : 0, method, cardToken, document: docD, trial: comTeste,
           address: { line_1: s("line_1"), zip_code: cepD, city: s("city"), state: s("state") },
         }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error ?? "Pagamento não processado.");
-      // Formatos de /api/checkout: { ok, pix } (Pix novo), { ok, reused: true, pix } (mesmo Pix ainda válido)
-      // e { ok, status: "pending" } (cartão aceito, confirmação chega pelo webhook).
+      // Formatos de /api/checkout: { ok, pix } (Pix novo), { ok, reused: true, pix } (mesmo Pix ainda válido),
+      // { ok, status: "pending" } (cartão aceito, confirmação chega pelo webhook) e
+      // { ok, status: "trialing", trialEndsAt } (teste grátis começou; 1ª cobrança no fim do teste) e
+      // { ok, status: "scheduled", message } (reativação no período já pago: 1ª cobrança no fim dele).
+      if (j.status === "scheduled") {
+        setAgendado(String(j.message ?? "Assinatura reativada. A próxima cobrança será no fim do período já pago."));
+        router.refresh();
+        setBusy(false);
+        return;
+      }
+      if (j.status === "trialing") {
+        const d = trialDates(String(j.trialEndsAt ?? trialEndsAtFrom().toISOString()));
+        track("StartTrial", { value: 0, currency: "BRL", predicted_ltv: total / 100 });
+        setTesteOk(`Teste grátis até ${ddmm(d.lastDay)}. A primeira cobrança, de ${brl(total)}, será em ${ddmm(d.chargeDay)}. Cancele antes disso em 1 clique, aqui no Plano.`);
+        router.refresh();
+        setBusy(false);
+        return;
+      }
       if (!j.reused) track("Purchase", { value: total / 100, currency: "BRL", method });
       if (j.pix?.qrCode) setPix({ qrCode: j.pix.qrCode, qrCodeUrl: j.pix.qrCodeUrl, reused: !!j.reused });
       else if (j.status === "pending") { setPendente(true); router.refresh(); }
@@ -282,33 +310,45 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
 
   if (pix) return (
     <div className="card p-5">
-      <h2 className="font-bold">Pague com Pix: {brl(total)}</h2>
+      <h2 className="text-heading text-ink">Pague com Pix: {brl(total)}</h2>
       {pix.reused && <p className="mt-1 text-sm text-ink-2" role="status">Já existia um Pix desta assinatura ainda válido: é o mesmo QR Code de antes. Pague só uma vez.</p>}
       <PixBox qrCode={pix.qrCode} qrCodeUrl={pix.qrCodeUrl} />
     </div>
   );
   if (pendente) return (
     <div className="card p-5" role="status">
-      <h2 className="font-bold">Pagamento em processamento</h2>
+      <h2 className="text-heading text-ink">Pagamento em processamento</h2>
       <p className="mt-1 text-sm text-ink-2">O cartão foi enviado e a confirmação costuma chegar em alguns minutos. Esta página se atualiza com a situação do plano; não é preciso pagar de novo.</p>
+    </div>
+  );
+  if (agendado) return (
+    <div className="card p-5" role="status">
+      <h2 className="text-heading text-ink">Assinatura reativada</h2>
+      <p className="mt-1 text-body text-ink-2">{agendado}</p>
+    </div>
+  );
+  if (testeOk) return (
+    <div className="card p-5" role="status">
+      <h2 className="text-heading text-ink">Cartão cadastrado. Bom teste!</h2>
+      <p className="mt-1 text-body text-ink-2">{testeOk}</p>
     </div>
   );
 
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <fieldset>
-        <legend className="mb-3 font-bold">Escolha o plano</legend>
+        <legend className="mb-3 text-heading text-ink">Escolha o plano</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Object.values(PLANS).map((p) => (
-            <label key={p.code} className={`card cursor-pointer p-4 transition ${plan === p.code ? "border-brand ring-4 ring-brand/15" : "hover:border-ink"}`}>
+            <label key={p.code} className={`card cursor-pointer p-5 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${plan === p.code ? "border-brand ring-4 ring-brand/15" : "hover:border-ink"}`}>
               <input type="radio" name="plan" className="sr-only" checked={plan === p.code} onChange={() => setPlan(p.code)} />
-              <span className="flex items-center justify-between font-bold">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 text-brand">mais escolhido</span>}</span>
-              <span className="mt-1 block text-2xl font-bold">{brl(p.priceCents)}<span className="text-sm font-normal text-muted">/mês</span></span>
-              <span className="block text-sm text-muted">{p.oabs} OAB{p.oabs > 1 ? "s" : ""} · {p.tagline}</span>
+              <span className="flex items-center justify-between gap-2 font-display text-lg text-ink">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 font-sans text-brand-700">mais escolhido</span>}</span>
+              <span className="mono mt-2 block text-2xl font-semibold tracking-[-0.01em] text-ink">{brl(p.priceCents)}<span className="font-sans text-sm font-normal text-muted">/mês</span></span>
+              <span className="mt-1 block text-sm text-ink-2">{p.oabs} OAB{p.oabs > 1 ? "s" : ""} · {p.tagline}</span>
             </label>
           ))}
         </div>
-        {plan === "sede" && (
+        {allowsExtraOabs(plan) && (
           <label className="mt-3 flex items-center gap-3 text-sm">OABs adicionais ({brl(EXTRA_OAB_CENTS)} cada)
             <input type="number" min={0} max={90} value={extra} onChange={(e) => setExtra(Math.max(0, Math.min(90, Number(e.target.value) || 0)))} className="input w-24" />
           </label>
@@ -318,7 +358,7 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
       <fieldset className="card space-y-4 p-5">
         <legend className="sr-only">Pagamento</legend>
         <div className="flex gap-2">
-          {([["credit_card", "Cartão de crédito"], ["pix", "Pix"]] as const).map(([k, l]) => (
+          {([["credit_card", trial ? "Cartão: 7 dias grátis" : "Cartão de crédito"], ["pix", trial ? "Pix: assinar agora, sem teste" : "Pix"]] as const).map(([k, l]) => (
             <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)} className={method === k ? "btn-primary" : "btn-ghost"}>{l}</button>
           ))}
         </div>
@@ -329,14 +369,14 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
         )}
         {method === "credit_card" ? (
           <div className="grid gap-3 sm:grid-cols-4">
-            <label className="text-sm sm:col-span-4">Número do cartão<input name="number" required inputMode="numeric" autoComplete="cc-number" className="input mono mt-1" /></label>
-            <label className="text-sm sm:col-span-2">Nome impresso<input name="holder" required autoComplete="cc-name" className="input mt-1" /></label>
-            <label className="text-sm">Validade<input name="exp" required placeholder="MM/AA" autoComplete="cc-exp" className="input mono mt-1" /></label>
-            <label className="text-sm">CVV<input name="cvv" required inputMode="numeric" autoComplete="cc-csc" maxLength={4} className="input mono mt-1" /></label>
+            <label className="text-sm font-medium text-ink sm:col-span-4">Número do cartão<input name="number" required inputMode="numeric" autoComplete="cc-number" className="input mono mt-1" /></label>
+            <label className="text-sm font-medium text-ink sm:col-span-2">Nome impresso<input name="holder" required autoComplete="cc-name" className="input mt-1" /></label>
+            <label className="text-sm font-medium text-ink">Validade<input name="exp" required placeholder="MM/AA" autoComplete="cc-exp" className="input mono mt-1" /></label>
+            <label className="text-sm font-medium text-ink">CVV<input name="cvv" required inputMode="numeric" autoComplete="cc-csc" maxLength={4} className="input mono mt-1" /></label>
           </div>
-        ) : <p className="text-sm text-ink-2">Geramos um Pix a cada mês. Você recebe o aviso 3 dias antes do vencimento.</p>}
+        ) : <p className="text-sm text-ink-2">{trial ? "No Pix não há teste grátis: a assinatura começa com o pagamento de hoje. " : ""}Geramos um Pix a cada mês. Você recebe o aviso 3 dias antes do vencimento.</p>}
         <div className="grid gap-3 sm:grid-cols-4">
-          <label className="text-sm sm:col-span-2">CPF ou CNPJ do pagador
+          <label className="text-sm font-medium text-ink sm:col-span-2">CPF ou CNPJ do pagador
             <input id="ck-doc" name="document" required inputMode="numeric" autoComplete="off" maxLength={18} className="input mono mt-1"
               value={doc} aria-invalid={!!campoErr.doc} aria-describedby={campoErr.doc ? "ck-doc-erro" : undefined}
               onChange={(e) => {
@@ -344,9 +384,9 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
                 setDoc(d.length <= 11 ? maskCPF(d) : maskCNPJ(d));
                 if (campoErr.doc) setCampoErr((c) => ({ ...c, doc: undefined }));
               }} />
-            {campoErr.doc && <span id="ck-doc-erro" className="mt-1 block text-xs text-danger">{campoErr.doc}</span>}
+            {campoErr.doc && <span id="ck-doc-erro" className="mt-1 block text-small text-danger">{campoErr.doc}</span>}
           </label>
-          <label className="text-sm sm:col-span-2">CEP
+          <label className="text-sm font-medium text-ink sm:col-span-2">CEP
             <input id="ck-cep" name="zip" required inputMode="numeric" autoComplete="postal-code" maxLength={9} className="input mono mt-1"
               value={cep} aria-invalid={!!campoErr.cep} aria-describedby={campoErr.cep ? "ck-cep-erro" : undefined}
               onChange={(e) => {
@@ -354,15 +394,21 @@ export function Checkout({ publicKey, currentPlan }: { publicKey: string; curren
                 setCep(d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
                 if (campoErr.cep) setCampoErr((c) => ({ ...c, cep: undefined }));
               }} />
-            {campoErr.cep && <span id="ck-cep-erro" className="mt-1 block text-xs text-danger">{campoErr.cep}</span>}
+            {campoErr.cep && <span id="ck-cep-erro" className="mt-1 block text-small text-danger">{campoErr.cep}</span>}
           </label>
-          <label className="text-sm sm:col-span-2">Endereço (rua, número)<input name="line_1" required className="input mt-1" /></label>
-          <label className="text-sm">Cidade<input name="city" required className="input mt-1" /></label>
-          <label className="text-sm">UF<select name="state" required className="input mt-1">{UFS.map((u) => <option key={u}>{u}</option>)}</select></label>
+          <label className="text-sm font-medium text-ink sm:col-span-2">Endereço (rua, número)<input name="line_1" required className="input mt-1" /></label>
+          <label className="text-sm font-medium text-ink">Cidade<input name="city" required className="input mt-1" /></label>
+          <label className="text-sm font-medium text-ink">UF<select name="state" required className="input mt-1">{UFS.map((u) => <option key={u}>{u}</option>)}</select></label>
         </div>
         {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
-        <button className="btn-brand w-full" disabled={busy || semChaveCartao}>{busy ? "Processando…" : `Assinar por ${brl(total)}/mês`}</button>
-        <p className="text-center text-xs text-muted">Sem fidelidade. Cancele quando quiser.</p>
+        {comTeste && datasTeste && (
+          <p className="rounded-lg bg-sunken px-3 py-2 text-small text-ink-2" aria-live="polite">
+            Nada é cobrado hoje. Teste até <span className="text-data">{ddmm(datasTeste.lastDay)}</span>; a primeira cobrança, de <span className="text-data">{brl(total)}</span>, será em <span className="text-data">{ddmm(datasTeste.chargeDay)}</span>. Cancele antes disso em 1 clique, aqui no Plano.
+            {trial?.preauth ? " Para validar o cartão, fazemos uma autorização de R$ 1,00 que é cancelada na hora (não vira cobrança)." : ""}
+          </p>
+        )}
+        <button className="btn-brand w-full" disabled={busy || semChaveCartao}>{busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : `Assinar por ${brl(total)}/mês`}</button>
+        <p className="text-center text-small text-muted">Sem fidelidade. Cancele quando quiser.</p>
       </fieldset>
     </form>
   );
@@ -381,7 +427,7 @@ export function EscritorioTabs({ tabs, current }: { tabs: [string, string][]; cu
       <nav ref={ref} aria-label="Partes do escritório" className="relative flex snap-x gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
         {tabs.map(([key, label]) => (
           <Link key={key} href={`/app/escritorio?parte=${key}`} scroll={false} aria-current={current === key ? "page" : undefined}
-            className={`snap-start whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-brand ${current === key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            className={`snap-start whitespace-nowrap border-b-2 px-3 py-2.5 text-ui focus-visible:outline-2 focus-visible:outline-brand ${current === key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
             {label}
           </Link>
         ))}
@@ -414,7 +460,7 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
             if (r.ok) { dlg.current?.close(); router.refresh(); } else setErr({ text: r.error, field: r.field });
           });
         }}>
-          <h2 id="dlg-office-t" className="text-lg font-bold">Nome e cidade do escritório</h2>
+          <h2 id="dlg-office-t" className="text-heading text-ink">Nome e cidade do escritório</h2>
           <div>
             <label className="label" htmlFor="of-nome">Nome</label>
             <input id="of-nome" className="input" value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={120}
@@ -453,7 +499,7 @@ export function OabOwnerSelect({ oabId, value, people, disabled }: { oabId: stri
   return (
     <span className="inline-flex flex-col" data-dirty-ignore>
       <label className="sr-only" htmlFor={`own-${oabId}`}>Pessoa dona desta OAB</label>
-      <select id={`own-${oabId}`} className="input py-1.5 text-xs" value={v} disabled={disabled || pending} aria-busy={pending}
+      <select id={`own-${oabId}`} className="input py-1.5 sm:text-small" value={v} disabled={disabled || pending} aria-busy={pending}
         onChange={(e) => {
           const nv = e.target.value, old = v;
           const nome = people.find((p) => p.id === nv)?.name;
@@ -474,8 +520,8 @@ export function OabOwnerSelect({ oabId, value, people, disabled }: { oabId: stri
         <option value="">Sem pessoa definida</option>
         {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
-      {err && <span role="alert" className="mt-1 text-xs text-danger">{err}</span>}
-      {ok && !err && <span role="status" className="mt-1 text-xs text-brand">Pessoa trocada.</span>}
+      {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
+      {ok && !err && <span role="status" className="mt-1 text-small text-brand">Pessoa trocada.</span>}
     </span>
   );
 }
@@ -507,7 +553,7 @@ export function AiSettingsForm({ value, canEdit }: { value: AiSettings; canEdit:
         aria-describedby={`ai-${k}-d`} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />
       <span>
         <span className="block text-sm font-semibold">{titulo}</span>
-        <span id={`ai-${k}-d`} className="block text-xs text-muted">{v[k] ? desc : desligado}</span>
+        <span id={`ai-${k}-d`} className="block text-small font-normal text-muted">{v[k] ? desc : desligado}</span>
       </span>
     </label>
   );
@@ -580,7 +626,7 @@ export function PersonalPrefsForm({ value }: { value: ProfilePrefs }) {
       <label className="flex items-start gap-3 text-sm">
         <input type="checkbox" role="switch" className="mt-0.5 size-4" checked={v.atalhos} onChange={(e) => setV({ ...v, atalhos: e.target.checked })} aria-describedby="pf-at-h" />
         <span><span className="font-semibold">Atalhos de uma letra</span>
-          <span id="pf-at-h" className="block text-xs text-muted">Ex.: N abre o Novo; G e uma letra trocam de tela. Desligue se usa leitor de tela com atalhos próprios.</span></span>
+          <span id="pf-at-h" className="block text-small font-normal text-muted">Ex.: N abre o Novo; G e uma letra trocam de tela. Desligue se usa leitor de tela com atalhos próprios.</span></span>
       </label>
       {changed && <OQueMuda itens={efeitos} />}
       <div className="flex items-center gap-3">

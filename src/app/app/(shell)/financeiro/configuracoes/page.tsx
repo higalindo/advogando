@@ -41,14 +41,14 @@ export default async function Configuracoes() {
             <SettingsForm s={s} officeName={office.name} officeCity={office.city} />
           ) : (
             <div className="card space-y-2 p-5 text-sm">
-              <p className="font-semibold">Só sócios alteram estas configurações.</p>
+              <p className="font-semibold text-ink">Só sócios alteram estas configurações.</p>
               <p className="text-ink-2">Pix: {s.pix_key ? `${PIX_KEY_LABEL[(s.pix_key_type ?? "aleatoria") as PixKeyType] ?? "Chave"} configurada` : "não configurado"}.</p>
               <p className="text-ink-2">Avisos diários: {s.reminders_enabled ? "ligados" : "desligados"}.</p>
             </div>
           )}
         </div>
         <aside className="card h-fit min-w-0 p-5" aria-labelledby="fin-acesso">
-          <h2 id="fin-acesso" className="font-semibold">Quem acessa o financeiro</h2>
+          <h2 id="fin-acesso" className="text-heading text-ink">Quem acessa o financeiro</h2>
           <p className="hint mt-1">Titular e sócios sempre acessam. Para os demais, a função também precisa permitir &quot;Ver o financeiro&quot; (<Link href="/app/escritorio?parte=funcoes" className="btn-link">Funções</Link>).</p>
           {msErr ? <p className="mt-3 text-sm text-danger">Não foi possível carregar a equipe.</p> : (
             <ul className="mt-3 divide-y divide-line text-sm">
@@ -59,7 +59,7 @@ export default async function Configuracoes() {
                 const liberado = socio || m.can_finance !== false;
                 return (
                   <li key={m.user_id} className="flex items-center gap-2 py-2">
-                    <span className="min-w-0 flex-1 truncate">{nome}<span className="block text-xs text-muted">{ROLE[m.role] ?? m.role}{m.user_id === ctx.user.id ? " · você" : ""}</span></span>
+                    <span className="min-w-0 flex-1 truncate">{nome}<span className="block text-small font-normal text-muted">{ROLE[m.role] ?? m.role}{m.user_id === ctx.user.id ? " · você" : ""}</span></span>
                     {socio ? <span className="badge border-line bg-sunken text-muted">Sempre</span>
                       : ctx.isSocio ? (
                         <ActionButton action={setMemberFinanceAction.bind(null, m.user_id, !liberado)}

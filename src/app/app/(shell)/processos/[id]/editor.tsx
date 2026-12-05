@@ -55,7 +55,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
     setMsg(null);
   };
   const mudou = (Object.keys(v) as Campo[]).filter((k) => v[k] !== base[k]);
-  const err = (k: Campo) => erros[k] ? <span id={`pe-${k}-erro`} role="alert" className="mt-1 block text-xs text-danger">{erros[k]}</span> : null;
+  const err = (k: Campo) => erros[k] ? <span id={`pe-${k}-erro`} role="alert" className="mt-1 block text-small text-danger">{erros[k]}</span> : null;
   const aria = (k: Campo) => ({ "aria-invalid": erros[k] ? true : undefined, "aria-describedby": erros[k] ? `pe-${k}-erro` : undefined });
   const responsavelFora = !!dados.responsible_id && !membros.some((m) => m.id === dados.responsible_id);
 
@@ -82,40 +82,40 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
     }}>
       <h2 className="eyebrow">Dados do processo</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
-        <label className="block text-sm" htmlFor="pe-status">Situação
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-status">Situação
           <select id="pe-status" className="input mt-1" value={v.status} onChange={(e) => set("status", e.target.value)} {...aria("status")}>
             {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {err("status")}
         </label>
-        <label className="block text-sm" htmlFor="pe-fase"><span className="flex items-center gap-2">Fase <OrigemTag o={origem.fase} /></span>
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-fase"><span className="flex items-center gap-2">Fase <OrigemTag o={origem.fase} /></span>
           <select id="pe-fase" className="input mt-1" value={v.fase} onChange={(e) => set("fase", e.target.value)}
             aria-invalid={erros.fase ? true : undefined} aria-describedby={erros.fase ? "pe-fase-erro" : "pe-fase-ajuda"}>
             {FASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {err("fase") ?? <span id="pe-fase-ajuda" className="hint block">É a mesma etapa das colunas de processos do Board.</span>}
         </label>
-        <label className="block text-sm" htmlFor="pe-area"><span className="flex items-center gap-2">Área <OrigemTag o={origem.area} /></span>
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-area"><span className="flex items-center gap-2">Área <OrigemTag o={origem.area} /></span>
           <select id="pe-area" className="input mt-1" value={v.area} onChange={(e) => set("area", e.target.value)} {...aria("area")}>
             <option value="">Não informada</option>
             {AREAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {err("area")}
         </label>
-        <label className="block text-sm" htmlFor="pe-tribunal"><span className="flex items-center gap-2">Tribunal <OrigemTag o={origem.tribunal} /></span>
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-tribunal"><span className="flex items-center gap-2">Tribunal <OrigemTag o={origem.tribunal} /></span>
           <input id="pe-tribunal" className="input mt-1 uppercase" maxLength={20} value={v.tribunal} onChange={(e) => set("tribunal", e.target.value)} {...aria("tribunal")} />
           {err("tribunal")}
           {!erros.tribunal && v.tribunal !== base.tribunal && <span className="hint block">Muda o calendário das próximas contas. Prazos já calculados não mudam: use &quot;Ajustar o prazo&quot;.</span>}
         </label>
-        <label className="block text-sm" htmlFor="pe-classe"><span className="flex items-center gap-2">Classe <OrigemTag o={origem.classe} /></span>
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-classe"><span className="flex items-center gap-2">Classe <OrigemTag o={origem.classe} /></span>
           <input id="pe-classe" className="input mt-1" maxLength={120} value={v.classe} onChange={(e) => set("classe", e.target.value)} {...aria("classe")} />
           {err("classe")}
         </label>
-        <label className="block text-sm sm:col-span-2 lg:col-span-1" htmlFor="pe-orgao"><span className="flex items-center gap-2">Vara ou órgão <OrigemTag o={origem.orgao} /></span>
+        <label className="block text-sm font-medium text-ink sm:col-span-2 lg:col-span-1" htmlFor="pe-orgao"><span className="flex items-center gap-2">Vara ou órgão <OrigemTag o={origem.orgao} /></span>
           <input id="pe-orgao" className="input mt-1" maxLength={200} value={v.orgao} onChange={(e) => set("orgao", e.target.value)} {...aria("orgao")} />
           {err("orgao")}
         </label>
-        <label className="block text-sm" htmlFor="pe-valor"><span className="flex items-center gap-2">Valor da causa <OrigemTag o={origem.valor_causa} /></span>
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-valor"><span className="flex items-center gap-2">Valor da causa <OrigemTag o={origem.valor_causa} /></span>
           <span className="relative mt-1 block">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden>R$</span>
             <input id="pe-valor" className="input pl-9" inputMode="numeric" maxLength={22} placeholder="0,00" value={v.valor_causa}
@@ -123,7 +123,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
           </span>
           {err("valor_causa")}
         </label>
-        <label className="block text-sm" htmlFor="pe-resp">Responsável
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-resp">Responsável
           <select id="pe-resp" className="input mt-1" value={v.responsible_id} onChange={(e) => set("responsible_id", e.target.value)} {...aria("responsible_id")}>
             <option value="">Ninguém</option>
             {responsavelFora && <option value={dados.responsible_id!}>Pessoa que saiu da equipe</option>}
@@ -131,14 +131,14 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
           </select>
           {err("responsible_id")}
         </label>
-        <label className="block text-sm" htmlFor="pe-cliente">Cliente
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-cliente">Cliente
           <select id="pe-cliente" className="input mt-1" value={v.client_id} onChange={(e) => set("client_id", e.target.value)} {...aria("client_id")}>
             <option value="">Sem cliente</option>
             {clients.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
           </select>
           {err("client_id")}
         </label>
-        <label className="block text-sm" htmlFor="pe-polo">Polo do cliente
+        <label className="block text-sm font-medium text-ink" htmlFor="pe-polo">Polo do cliente
           <select id="pe-polo" className="input mt-1" value={v.polo} onChange={(e) => set("polo", e.target.value)} {...aria("polo")}>
             <option value="">Não informado</option>
             {POLOS.filter(([k]) => k !== "outro").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -146,7 +146,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
           {err("polo")}
         </label>
       </div>
-      <label className="block text-sm" htmlFor="pe-notes">Anotações
+      <label className="block text-sm font-medium text-ink" htmlFor="pe-notes">Anotações
         <textarea id="pe-notes" className="input mt-1" rows={4} value={v.notes} onChange={(e) => set("notes", e.target.value)} maxLength={4000} {...aria("notes")} />
         {err("notes")}
       </label>

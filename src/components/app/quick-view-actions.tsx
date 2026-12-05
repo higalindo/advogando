@@ -39,7 +39,7 @@ export function QuickTaskButton({ origem, tituloSugerido, membros, eu, processId
       <button ref={botao} type="button" className="btn-ghost" onClick={() => setAberto(true)} title="Criar tarefa (t)">
         <ListPlus size={15} aria-hidden />Criar tarefa
       </button>
-      {feito && <span role="status" className="mt-1 text-xs text-brand-700">Tarefa criada no Board.</span>}
+      {feito && <span role="status" className="mt-1 text-small text-brand-700">Tarefa criada no Board.</span>}
       {aberto && createPortal(
         <TarefaRapida origem={origem} tituloSugerido={tituloSugerido} membros={membros} eu={eu} processId={processId} descricao={descricao}
           onClose={(ok) => { setAberto(false); if (ok) setFeito(true); botao.current?.focus(); }} />,
@@ -96,9 +96,9 @@ function TarefaRapida({ origem, tituloSugerido, membros, eu, processId, descrica
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/40 p-4 pt-[12vh]" onClick={() => onClose(false)}>
-      <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md p-5 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 id={`${uid}-t`} className="text-lg font-bold">Criar tarefa</h2>
+          <h2 id={`${uid}-t`} className="text-heading text-ink">Criar tarefa</h2>
           <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => onClose(false)}><X size={16} /></button>
         </div>
         <form className="mt-3 space-y-3" onSubmit={(e) => {
@@ -134,9 +134,9 @@ function TarefaRapida({ origem, tituloSugerido, membros, eu, processId, descrica
               </select>
             </div>
           </div>
-          {err && <p id={`${uid}-err`} role="alert" className="text-sm text-danger">{err.text}</p>}
+          {err && <p id={`${uid}-err`} role="alert" className="text-small text-danger">{err.text}</p>}
           <div className="flex items-center justify-end gap-2">
-            <Link href="/app/board?tab=tarefas" className="btn-link mr-auto text-xs">Abrir o Board</Link>
+            <Link href="/app/board?tab=tarefas" className="btn-link mr-auto text-small">Abrir o Board</Link>
             <button type="button" className="btn-ghost" onClick={() => onClose(false)}>Cancelar</button>
             <button className="btn-primary" disabled={pending}>{pending ? "Criando…" : "Criar tarefa"}</button>
           </div>

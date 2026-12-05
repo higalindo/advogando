@@ -203,7 +203,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     gaveta = card.tipo === "t" ? await gavetaTarefa(card.id) : card.tipo === "d" ? await gavetaPrazo(card.id) : await gavetaProcesso(card.id);
   }
 
-  const toggle = (ativo: boolean) => `rounded-lg px-3 py-1.5 font-semibold ${ativo ? "bg-ink text-sheet" : "text-muted hover:text-ink"}`;
+  const toggle = (ativo: boolean) => `rounded-md px-3 py-1.5 text-ui ${ativo ? "bg-ink text-sheet" : "text-muted hover:text-ink"}`;
   return (
     <>
       <PageHeader title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
@@ -250,7 +250,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   function Vazio({ texto, children }: { texto: string; children?: ReactNode }) {
     return (
       <Empty>
-        <p>{texto}</p>
+        <p className="font-medium text-ink-2">{texto}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
       </Empty>
     );
@@ -264,17 +264,17 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const acima = !!limite && limite > 0 && count > limite;
     return (
       <section className="w-72 shrink-0 snap-start rounded-2xl bg-sunken p-2" aria-labelledby={`col-${id}`}>
-        <h2 id={`col-${id}`} className="flex items-center justify-between gap-2 px-2 py-1.5 text-sm font-bold">
+        <h2 id={`col-${id}`} className="flex items-center justify-between gap-2 px-2 py-1.5 text-ui text-ink">
           <span>{label}{oculta && <span className="ml-1 font-normal text-muted">(oculta)</span>}</span>
           {acima
             ? <span className="badge border-warn/40 bg-warn-50 text-ink" title={`Acima do limite de ${limite}`}>{count}/{limite}<span className="sr-only"> (acima do limite)</span></span>
-            : <span className="text-muted">{count}<span className="sr-only"> {count === 1 ? "item" : "itens"}</span></span>}
+            : <span className="tabular text-small text-muted">{count}<span className="sr-only"> {count === 1 ? "item" : "itens"}</span></span>}
         </h2>
-        {nota && <p className="px-2 pb-1 text-xs text-muted">{nota}</p>}
+        {nota && <p className="px-2 pb-1 text-caption text-muted">{nota}</p>}
         <DropZone colKey={dropKey} desligada={semSoltar || oculta}>
           <ul className="space-y-2">
             {children}
-            {count === 0 && <li className="px-2 py-3 text-xs text-muted">Nada aqui.</li>}
+            {count === 0 && <li className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-small text-muted">Nada aqui.</li>}
           </ul>
         </DropZone>
       </section>
@@ -424,7 +424,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       return ordemDesc ? b.fatal.localeCompare(a.fatal) : a.fatal.localeCompare(b.fatal);
     });
     const TOM = { danger: "text-danger font-semibold", warn: "text-warn font-semibold", ok: "text-brand-700", muted: "text-muted" } as const;
-    const th = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-muted";
+    const th = "px-3 py-2.5 text-left text-overline text-muted";
     return (
       <div className="card overflow-x-auto p-0">
         <table className="w-full min-w-[760px] text-sm">
@@ -456,21 +456,21 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
               const r = resp(d.responsavelId);
               return (
                 <tr key={d.id} className={`border-b border-line last:border-0 ${sugerido ? "bg-warn-50/40" : ""}`}>
-                  <td className="whitespace-nowrap px-3 py-2">
-                    <span className={concluido ? "text-muted" : "font-semibold"}>{dmy(d.fatal)}</span>
-                    {d.meta && d.fatal && d.meta < d.fatal && !concluido && <span className="block text-xs text-muted">meta {dmy(d.meta)}</span>}
+                  <td className="whitespace-nowrap px-3 py-2.5">
+                    <span className={`text-data ${concluido ? "text-muted" : "font-semibold text-ink"}`}>{dmy(d.fatal)}</span>
+                    {d.meta && d.fatal && d.meta < d.fatal && !concluido && <span className="block text-small font-normal text-muted">meta {dmy(d.meta)}</span>}
                   </td>
-                  <th scope="row" className="px-3 py-2 text-left font-normal">
+                  <th scope="row" className="px-3 py-2.5 text-left font-normal">
                     <Link href={cardHref("d", d.id)} scroll={false} className={`font-semibold hover:underline ${concluido ? "text-muted line-through" : ""}`}>{d.title}</Link>
                   </th>
-                  <td className="mono whitespace-nowrap px-3 py-2 text-xs text-ink-2">{d.numero ?? "sem processo"}{d.tribunal ? <span className="block text-muted">{d.tribunal}</span> : null}</td>
-                  <td className={`px-3 py-2 text-xs ${concluido ? "text-muted" : TOM[sit.tom]}`}>{concluido ? "Cumprido" : sit.texto}</td>
-                  <td className="px-3 py-2 text-xs">{sugerido ? <span className="badge border-warn/40 bg-warn-50 text-ink">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-xs" title={r?.nome}>{r ? r.curto : <span className="text-muted">sem responsável</span>}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                  <td className="text-data whitespace-nowrap px-3 py-2.5 text-ink-2">{d.numero ?? "sem processo"}{d.tribunal ? <span className="block font-sans text-caption text-muted">{d.tribunal}</span> : null}</td>
+                  <td className={`px-3 py-2.5 text-small ${concluido ? "text-muted" : TOM[sit.tom]}`}>{concluido ? "Cumprido" : sit.texto}</td>
+                  <td className="px-3 py-2.5 text-small">{sugerido ? <span className="badge border-warn/40 bg-warn-50 text-ink">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-small" title={r?.nome}>{r ? r.curto : <span className="text-muted">sem responsável</span>}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     {modo
-                      ? <ConfirmarPrazoButton id={d.id} fatal={d.fatal} modo={modo} className="btn-primary px-2 py-1 text-xs">{modo === "cadastrar" ? "Cadastrar e confirmar" : "Confirmar"}</ConfirmarPrazoButton>
-                      : <Link href={cardHref("d", d.id)} scroll={false} className="btn-ghost px-2 py-1 text-xs">Abrir<span className="sr-only"> {d.title}</span></Link>}
+                      ? <ConfirmarPrazoButton id={d.id} fatal={d.fatal} modo={modo} className="btn-primary px-2.5 py-1 text-small">{modo === "cadastrar" ? "Cadastrar e confirmar" : "Confirmar"}</ConfirmarPrazoButton>
+                      : <Link href={cardHref("d", d.id)} scroll={false} className="btn-ghost px-2.5 py-1 text-small">Abrir<span className="sr-only"> {d.title}</span></Link>}
                   </td>
                 </tr>
               );
@@ -674,8 +674,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   function Campo({ rotulo, children }: { rotulo: string; children: ReactNode }) {
     return (
       <div>
-        <dt className="text-xs text-muted">{rotulo}</dt>
-        <dd className="text-sm">{children}</dd>
+        <dt className="eyebrow">{rotulo}</dt>
+        <dd className="mt-0.5 text-sm text-ink">{children}</dd>
       </div>
     );
   }
@@ -740,11 +740,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       : [{ id: task.process_id, nome: one<{ numero_mask: string | null }>(t.processes)?.numero_mask ?? "Processo atual" }, ...opcoes.processos];
     return (
       <CardDrawer title={task.title} eyebrow={`Tarefa · ${labelTaskCol(cfg, col)}`} closeHref={closeHref}>
-        <p className="mb-4 text-xs text-muted">
+        <p className="mb-4 text-small text-muted">
           Criada {criador ? `por ${criador.nome} ` : ""}em {dmy(diaBR(String(t.created_at)))}
           {t.done_at ? ` · concluída em ${dmy(diaBR(String(t.done_at)))}` : ""}
-          {task.process_id && <> · <Link href={`/app/processos/${task.process_id}`} className="btn-link text-xs">abrir processo</Link></>}
-          {t.deadline_id && <> · <Link href={cardHref("d", String(t.deadline_id))} scroll={false} className="btn-link text-xs">ver o prazo</Link></>}
+          {task.process_id && <> · <Link href={`/app/processos/${task.process_id}`} className="btn-link text-small">abrir processo</Link></>}
+          {t.deadline_id && <> · <Link href={cardHref("d", String(t.deadline_id))} scroll={false} className="btn-link text-small">ver o prazo</Link></>}
         </p>
         <TaskEditor key={task.id} task={task} col={col} cols={colsTarefa} membros={membros} processos={procs} clientes={opcoes.clientes}
           etiquetas={etiquetas.filter((l) => !l.archived || labels.includes(l.id)).map(chip)}
@@ -816,9 +816,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     return (
       <CardDrawer title={String(d.title)} eyebrow={sugerido ? "Prazo · a confirmar" : `Prazo · ${labelEtapaPrazo(cfg, etapa)}`} closeHref={closeHref}>
         <dl className="mb-4 grid grid-cols-2 gap-3">
-          <Campo rotulo="Data fatal">{dmy(d.data_fim as string | null)}{!cumprido && <span className={`block text-xs ${SIT[sit.tom]}`}>{sit.texto}</span>}</Campo>
+          <Campo rotulo="Data fatal"><span className="text-data">{dmy(d.data_fim as string | null)}</span>{!cumprido && <span className={`block text-small ${SIT[sit.tom]}`}>{sit.texto}</span>}</Campo>
           <Campo rotulo="Meta interna">{dmy(d.meta_interna as string | null)}</Campo>
-          <Campo rotulo="Processo">{numero && d.process_id ? <Link href={`/app/processos/${d.process_id}`} className="mono btn-link text-sm">{numero}</Link> : "sem processo"}</Campo>
+          <Campo rotulo="Processo">{numero && d.process_id ? <Link href={`/app/processos/${d.process_id}`} className="text-data btn-link">{numero}</Link> : "sem processo"}</Campo>
           <Campo rotulo="Cliente">{cliente ?? "—"}</Campo>
           {contagem && <Campo rotulo="Contagem">{contagem}</Campo>}
           {tribunal && <Campo rotulo="Tribunal">{tribunal}</Campo>}
@@ -827,7 +827,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           {cumprido && d.done_at && <Campo rotulo="Cumprido em">{dmy(diaBR(String(d.done_at)))}</Campo>}
           <Campo rotulo="No tribunal">{d.conferido_tribunal ? "Data conferida no tribunal" : "Ainda não conferida no tribunal"}</Campo>
         </dl>
-        {resumo && <p className="mb-4 rounded-xl bg-sunken p-3 text-sm text-ink-2">{resumo}</p>}
+        {resumo && <p className="mb-4 rounded-lg bg-sunken p-4 font-serif text-[0.9375rem] leading-relaxed text-ink-2">{resumo}</p>}
         <div className="mb-6 flex flex-wrap items-start gap-2">
           {modoSug && <ConfirmarPrazoButton id={String(d.id)} fatal={d.data_fim as string | null} modo={modoSug}>{modoSug === "cadastrar" ? "Cadastrar processo e confirmar" : "Confirmar prazo"}</ConfirmarPrazoButton>}
           {d.publication_id && <Link href={`/app/publicacoes/${d.publication_id}`} className={sugerido && !modoSug ? "btn-primary" : "btn-ghost"}>{sugerido ? (modoSug ? "Conferir na publicação" : "Conferir e confirmar na publicação") : "Abrir publicação"}</Link>}
@@ -890,7 +890,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
               Tarefas abertas ({abertas ?? 0})
             </Link>
           ) : (
-            <span className="btn-ghost pointer-events-none opacity-70">Tarefas abertas ({abertas ?? 0})</span>
+            <span className="btn-ghost pointer-events-none text-muted">Tarefas abertas ({abertas ?? 0})</span>
           )}
         </div>
         <section className="mb-6" aria-labelledby="pp-prox">
@@ -900,7 +900,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
               {(prox ?? []).map((x) => (
                 <li key={String(x.id)} className="flex items-center gap-2 text-sm">
                   <Link href={cardHref("d", String(x.id))} scroll={false} className="min-w-0 flex-1 truncate hover:underline">{String(x.title)}</Link>
-                  <span className="text-xs text-muted">{dmy(x.data_fim as string | null)}{x.status === "sugerido" ? " · a confirmar" : ""}</span>
+                  <span className="text-data text-muted">{dmy(x.data_fim as string | null)}{x.status === "sugerido" ? " · a confirmar" : ""}</span>
                 </li>
               ))}
             </ul>

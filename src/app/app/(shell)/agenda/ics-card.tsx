@@ -35,10 +35,10 @@ export function IcsCard({ feeds, socio, disponivel }: { feeds: FeedInfo[]; socio
     });
   };
 
-  if (!disponivel) return <p className="text-sm text-muted">A assinatura de calendário ainda não está ativa neste ambiente.</p>;
+  if (!disponivel) return <p className="text-small text-muted">A assinatura de calendário ainda não está ativa neste ambiente.</p>;
 
   return (
-    <div className="space-y-3 text-sm">
+    <div className="space-y-3 text-small">
       <p className="text-ink-2">
         Veja prazos e compromissos no Google Agenda, Outlook ou Apple. É de mão única: o que mudar aqui aparece lá em até algumas horas.
         Vão só data, tipo, título e número do processo. Observações e textos de publicação não saem do sistema.
@@ -51,31 +51,31 @@ export function IcsCard({ feeds, socio, disponivel }: { feeds: FeedInfo[]; socio
       {err && <p role="alert" className="text-danger">{err}</p>}
       {aviso && !err && <p role="status" className="text-brand-700">{aviso}</p>}
       {novo && (
-        <div className="rounded-xl border border-brand/40 bg-brand-50 p-3" role="status">
+        <div className="rounded-lg border border-brand/40 bg-brand-50 p-4" role="status">
           <p className="font-semibold">Link {novo.scope === "escritorio" ? "do escritório" : "da sua agenda"} criado. Copie agora: ele não aparece de novo.</p>
           <div className="mt-2 flex gap-2">
-            <input readOnly value={novo.url} className="input mono text-xs" aria-label="Link do calendário" onFocus={(e) => e.currentTarget.select()} />
+            <input readOnly value={novo.url} className="input text-data" aria-label="Link do calendário" onFocus={(e) => e.currentTarget.select()} />
             <button type="button" className="btn-ghost shrink-0" onClick={async () => { try { await navigator.clipboard.writeText(novo.url); setCopiado(true); } catch { setCopiado(false); } }}>
               {copiado ? <><Check size={15} aria-hidden />Copiado</> : <><Copy size={15} aria-hidden />Copiar</>}
             </button>
           </div>
-          <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-ink-2">
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-small text-ink-2">
             <li>Google Agenda: Outras agendas → + → Do URL → cole o link.</li>
             <li>Outlook: Adicionar calendário → Assinar da Web → cole o link.</li>
-            <li>Apple (iPhone/Mac): <a href={novo.webcal} className="btn-link text-xs">abrir direto</a> ou Arquivo → Nova assinatura.</li>
+            <li>Apple (iPhone/Mac): <a href={novo.webcal} className="btn-link text-small">abrir direto</a> ou Arquivo → Nova assinatura.</li>
           </ul>
-          <p className="mt-2 text-xs text-muted">Quem tiver o link vê esses itens. Não compartilhe; se vazar, gere outro.</p>
+          <p className="mt-2 text-caption text-muted">Quem tiver o link vê esses itens. Não compartilhe; se vazar, gere outro.</p>
         </div>
       )}
       {lista.length > 0 && (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="divide-y divide-line rounded-lg border border-line">
           {lista.map((f) => (
             <li key={f.id} className="flex flex-wrap items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{f.scope === "escritorio" ? "Escritório inteiro" : f.mine ? "Minha agenda" : "Agenda pessoal"}{!f.mine && f.owner ? ` · ${f.owner}` : ""}{f.hint ? <span className="mono font-normal text-muted"> ···{f.hint}</span> : null}</p>
-                <p className="text-xs text-muted">Criado em {quando(f.createdAt)} · {f.lastUsedAt ? `último acesso ${quando(f.lastUsedAt)}` : "ainda não usado"}</p>
+                <p className="mt-0.5 text-caption tabular-nums text-muted">Criado em {quando(f.createdAt)} · {f.lastUsedAt ? `último acesso ${quando(f.lastUsedAt)}` : "ainda não usado"}</p>
               </div>
-              <button type="button" className="btn-link text-xs text-danger" disabled={pending}
+              <button type="button" className="btn-link text-small text-danger" disabled={pending}
                 onClick={() => {
                   if (!window.confirm("Revogar este link? Os calendários que usam ele param de atualizar.")) return;
                   setErr(null);

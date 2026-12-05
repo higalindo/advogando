@@ -98,65 +98,65 @@ export async function CapturaFontes({ ctx, oabs }: { ctx: EscCtx; oabs: OabSaude
   return (
     <div className="space-y-4">
       <section aria-labelledby="h-saude" className="card p-5 text-sm">
-        <h2 id="h-saude" className="flex items-center gap-2 font-bold"><Activity size={17} className="text-brand" aria-hidden /> Saúde por fonte</h2>
+        <h2 id="h-saude" className="flex items-center gap-2 text-heading text-ink"><Activity size={17} className="text-brand" aria-hidden /> Saúde por fonte</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
           <li className="rounded-xl border border-line p-3">
             <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">DJEN (publicações)</span><span className={`badge ${ESTADO[djenEstado].cls}`}>{ESTADO[djenEstado].label}</span></p>
-            <p className="mt-1 text-xs text-muted">Busca pelas OABs do escritório.</p>
-            <p className="mt-2 text-xs">
+            <p className="mt-1 text-small text-muted">Busca pelas OABs do escritório.</p>
+            <p className="mt-2 text-small">
               {ativas.length ? <>{ativas.length} {ativas.length === 1 ? "OAB ativa" : "OABs ativas"} · última busca {djenUltima ? haQuanto(djenUltima) : "ainda não feita"}</> : "Nenhuma OAB ativa."}
             </p>
-            {djenErro.length > 0 && <p className="mt-1 text-xs text-danger">Erro na última busca: {djenErro.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.</p>}
+            {djenErro.length > 0 && <p className="mt-1 text-small text-danger">Erro na última busca: {djenErro.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.</p>}
           </li>
           <li className="rounded-xl border border-line p-3">
             <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">DataJud (andamentos)</span><span className={`badge ${ESTADO[datajudEstado].cls}`}>{ESTADO[datajudEstado].label}</span></p>
-            <p className="mt-1 text-xs text-muted">Consulta pública do CNJ, por processo, uma vez por dia.</p>
-            <p className="mt-2 text-xs">
+            <p className="mt-1 text-small text-muted">Consulta pública do CNJ, por processo, uma vez por dia.</p>
+            <p className="mt-2 text-small">
               {!datajudLigado ? "Leitura de andamentos desligada no momento."
                 : linhas.length ? `${cont.ok} ok · ${cont.falhando} falhando · ${cont.sem} sem leitura (por tribunal)${parcial ? `, considerando os primeiros ${LIMITE.toLocaleString("pt-BR")} processos` : ""}` : "Nenhum processo ativo para consultar."}
             </p>
-            {datajudLigado && geralFalhando && <p className="mt-1 text-xs text-danger">A consulta pública parou na última rodada{geral?.last_error_at ? ` (${quando(geral.last_error_at)})` : ""}. Tentamos de novo na próxima.</p>}
+            {datajudLigado && geralFalhando && <p className="mt-1 text-small text-danger">A consulta pública parou na última rodada{geral?.last_error_at ? ` (${quando(geral.last_error_at)})` : ""}. Tentamos de novo na próxima.</p>}
           </li>
         </ul>
       </section>
 
       <section aria-labelledby="h-tribunais" className="card p-5 text-sm">
-        <h2 id="h-tribunais" className="flex items-center gap-2 font-bold"><Landmark size={17} className="text-brand" aria-hidden /> Consulta pública dos tribunais</h2>
-        <p className="mt-1 text-xs text-muted">Tribunais dos processos ativos do escritório e como está a leitura de andamentos em cada um.</p>
-        {parcial && <p role="note" className="mt-1 text-xs text-muted">O escritório tem muitos processos: esta tabela considera os primeiros {LIMITE.toLocaleString("pt-BR")}.</p>}
+        <h2 id="h-tribunais" className="flex items-center gap-2 text-heading text-ink"><Landmark size={17} className="text-brand" aria-hidden /> Consulta pública dos tribunais</h2>
+        <p className="mt-1 text-small text-muted">Tribunais dos processos ativos do escritório e como está a leitura de andamentos em cada um.</p>
+        {parcial && <p role="note" className="mt-1 text-small text-muted">O escritório tem muitos processos: esta tabela considera os primeiros {LIMITE.toLocaleString("pt-BR")}.</p>}
         {!comColunas || semTabela ? (
-          <p role="status" className="mt-3 rounded-lg bg-warn-50 p-3 text-xs">A situação por tribunal fica disponível após a atualização do sistema.</p>
+          <p role="status" className="mt-3 rounded-lg bg-warn-50 p-3 text-small text-ink">A situação por tribunal fica disponível após a atualização do sistema.</p>
         ) : !linhas.length ? (
           <p className="mt-3 text-muted">Nenhum processo ativo ainda. Quando houver, os tribunais aparecem aqui.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto">
+          <div className="mt-3 overflow-x-auto rounded-lg border border-line">
             <table className="w-full min-w-[520px] text-sm">
               <caption className="sr-only">Situação da consulta pública por tribunal</caption>
-              <thead className="border-b border-line text-left text-xs text-muted">
+              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
                 <tr>
-                  <th scope="col" className="py-2 pr-3">Tribunal</th>
-                  <th scope="col" className="py-2 pr-3">Situação</th>
-                  <th scope="col" className="py-2 pr-3">Última leitura</th>
-                  <th scope="col" className="py-2 text-right">Processos</th>
+                  <th scope="col" className="px-3 py-2.5">Tribunal</th>
+                  <th scope="col" className="px-3 py-2.5">Situação</th>
+                  <th scope="col" className="px-3 py-2.5">Última leitura</th>
+                  <th scope="col" className="px-3 py-2.5 text-right">Processos</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {linhas.map((l) => (
                   <tr key={l.tribunal}>
-                    <th scope="row" className="mono py-2 pr-3 text-left font-semibold">{l.tribunal === "?" ? "Não identificado" : l.tribunal}</th>
-                    <td className="py-2 pr-3">
+                    <th scope="row" className="mono px-3 py-2.5 text-left font-semibold">{l.tribunal === "?" ? "Não identificado" : l.tribunal}</th>
+                    <td className="px-3 py-2.5">
                       <span className={`badge ${ESTADO[l.estado].cls}`}>{ESTADO[l.estado].label}</span>
-                      {l.erro && <span className="mt-1 block max-w-xs truncate text-xs text-danger" title={l.erro}>{l.erro.slice(0, 120)}</span>}
+                      {l.erro && <span className="mt-1 block max-w-xs truncate text-small text-danger" title={l.erro}>{l.erro.slice(0, 120)}</span>}
                     </td>
-                    <td className="py-2 pr-3 text-xs">{l.ultima ? quando(l.ultima) : "—"}</td>
-                    <td className="py-2 text-right text-xs">{l.processos}{l.comErro ? <span className="text-danger"> · {l.comErro} com erro</span> : null}</td>
+                    <td className="text-data whitespace-nowrap px-3 py-2.5">{l.ultima ? quando(l.ultima) : "—"}</td>
+                    <td className="text-data px-3 py-2.5 text-right">{l.processos}{l.comErro ? <span className="text-danger"> · {l.comErro} com erro</span> : null}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <p className="mt-2 text-xs text-muted">Falha na consulta pública não afeta as publicações do DJEN: só atrasa os andamentos daquele tribunal.</p>
+        <p className="mt-3 text-small text-muted">Falha na consulta pública não afeta as publicações do DJEN: só atrasa os andamentos daquele tribunal.</p>
       </section>
     </div>
   );

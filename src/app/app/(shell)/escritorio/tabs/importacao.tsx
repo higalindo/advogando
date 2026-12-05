@@ -21,12 +21,12 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="card p-5">
-        <h2 className="font-bold">Importar planilha</h2>
+        <h2 className="text-heading text-ink">Importar planilha</h2>
         <p className="mt-1 text-sm text-ink-2">Traga clientes ou processos de outro sistema ou de uma planilha (.xlsx ou .csv). Você confere a prévia antes de gravar e pode desfazer por 7 dias.</p>
         {error ? <p role="status" className="mt-3 rounded-lg bg-warn-50 p-3 text-sm">A importação fica disponível após a atualização do banco.</p> : <div className="mt-4"><ImportPanel /></div>}
       </div>
       <div className="card p-5 lg:col-start-1">
-        <h2 className="font-bold">Vindo do Astrea? Traga o backup inteiro</h2>
+        <h2 className="text-heading text-ink">Vindo do Astrea? Traga o backup inteiro</h2>
         <p className="mt-1 text-sm text-ink-2">Envie o arquivo .zip do backup como ele veio. Achamos sozinhos as planilhas de contatos e de processos, mostramos a prévia de cada uma e você confirma.</p>
         <details className="mt-3 rounded-xl border border-line px-3 py-2 text-sm">
           <summary className="cursor-pointer font-semibold">Como gerar o backup no Astrea</summary>
@@ -37,13 +37,13 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
             <li>Quando o arquivo ficar pronto, baixe o .zip. Não precisa abrir nem descompactar.</li>
             <li>Volte aqui, escolha o .zip abaixo e importe primeiro os contatos, depois os processos.</li>
           </ol>
-          <p className="mt-2 text-xs text-muted">Os nomes das telas no Astrea podem mudar. Se não achar a opção, o suporte deles gera o backup. Também dá para exportar só as listas de contatos e de processos e usar a importação de planilha acima.</p>
+          <p className="mt-2 text-small text-muted">Os nomes das telas no Astrea podem mudar. Se não achar a opção, o suporte deles gera o backup. Também dá para exportar só as listas de contatos e de processos e usar a importação de planilha acima.</p>
         </details>
         {error ? null : <div className="mt-4"><AstreaImport /></div>}
       </div>
       <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="card p-5 text-sm">
-          <h3 className="font-bold">O que entra</h3>
+          <h3 className="font-display text-[1.0625rem] text-ink">O que entra</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Clientes: nome, CPF/CNPJ (validado), e-mail, telefone, observações e, se houver a coluna, tipo de pessoa, RG, estado civil, profissão, nacionalidade e endereço.</li>
             <li>Processos: número CNJ (validado), cliente, tribunal, classe, vara, polo, situação, área, valor da causa, observações.</li>
@@ -51,18 +51,18 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
             <li>Processos já cadastrados e clientes repetidos ficam de fora.</li>
             <li>Publicações que já chegaram do mesmo processo são ligadas a ele.</li>
           </ul>
-          <h3 className="mt-4 font-bold">O que não entra</h3>
+          <h3 className="mt-4 font-display text-[1.0625rem] text-ink">O que não entra</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Prazos, agenda, tarefas, atendimentos, andamentos e financeiro (inclusive do Astrea). Os prazos nascem das publicações; o resto, cadastre no app.</li>
             <li>Documentos, PDFs e imagens do backup.</li>
             <li>Usuários e permissões do outro sistema (convide a equipe em Escritório › Equipe).</li>
             <li>Outras abas do .xlsx (só a primeira é lida), fórmulas (vale o último valor salvo) e arquivos .xls antigos.</li>
           </ul>
-          <p className="mt-3 text-xs text-muted">Só tem a lista de números? Use <Link className="underline" href="/app/processos">Processos › Cadastrar vários</Link> e cole.</p>
+          <p className="mt-3 text-small text-muted">Só tem a lista de números? Use <Link className="underline" href="/app/processos">Processos › Cadastrar vários</Link> e cole.</p>
         </div>
         {batches.length > 0 && (
           <section aria-labelledby="h-lotes" className="card p-5 text-sm">
-            <h3 id="h-lotes" className="font-bold">Importações recentes</h3>
+            <h3 id="h-lotes" className="font-display text-[1.0625rem] text-ink">Importações recentes</h3>
             <ul className="mt-2 divide-y divide-line">
               {batches.map((b) => {
                 const podeDesfazer = !b.undone_at && new Date(b.created_at).getTime() > semanaAtras && b.created_count + b.clients_created > 0;
@@ -70,8 +70,8 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
                   <li key={b.id} className="flex items-start gap-2 py-2">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{b.kind === "clientes" ? "Clientes" : "Processos"} · {b.created_count} criado(s){b.clients_created ? ` + ${b.clients_created} cliente(s)` : ""}</p>
-                      <p className="truncate text-xs text-muted">{b.file_name ?? "planilha"} · {quando(b.created_at)} · {nome(b.created_by)}</p>
-                      {b.undone_at && <p className="text-xs text-muted">Desfeita em {quando(b.undone_at)}</p>}
+                      <p className="truncate text-small text-muted">{b.file_name ?? "planilha"} · {quando(b.created_at)} · {nome(b.created_by)}</p>
+                      {b.undone_at && <p className="text-small text-muted">Desfeita em {quando(b.undone_at)}</p>}
                     </div>
                     {podeDesfazer && <UndoImportButton id={b.id} />}
                   </li>

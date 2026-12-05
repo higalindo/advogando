@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { JsonLd } from "@/components/json-ld";
 
 export function FaqList({ items, withSchema = true }: { items: { q: string; a: string }[]; withSchema?: boolean }) {
@@ -10,11 +11,12 @@ export function FaqList({ items, withSchema = true }: { items: { q: string; a: s
         }} />
       )}
       {items.map((f) => (
-        <details key={f.q} className="group p-5">
-          <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
-            {f.q}<span aria-hidden="true" className="text-xl leading-none text-muted transition group-open:rotate-45">+</span>
+        <details key={f.q} className="group px-5 py-4 sm:px-6">
+          <summary className="flex cursor-pointer list-none items-start justify-between gap-4 rounded-sm py-1 text-[0.9375rem] font-semibold leading-snug text-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand [&::-webkit-details-marker]:hidden">
+            {f.q}
+            <Plus aria-hidden className="mt-0.5 size-4 shrink-0 text-muted transition-transform group-open:rotate-45" />
           </summary>
-          <p className="mt-3 text-sm leading-6 text-ink-2">{f.a}</p>
+          <p className="mt-2 max-w-[68ch] pb-1 text-body text-ink-2">{f.a}</p>
         </details>
       ))}
     </div>

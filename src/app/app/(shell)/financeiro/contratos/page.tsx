@@ -91,21 +91,21 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
               const cl = one(c.clients), pr = one(c.processes), p = parc.get(c.id);
               const [stLabel, stCls] = STATUS[c.status] ?? STATUS.ativo;
               return (
-                <li key={c.id} className="card p-4">
+                <li key={c.id} className="card p-5">
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{c.description} <span className={`badge ml-1 align-middle ${stCls}`}>{stLabel}</span></p>
-                      <p className="text-xs text-muted">
+                      <p className="font-semibold text-ink">{c.description} <span className={`badge ml-1 align-middle ${stCls}`}>{stLabel}</span></p>
+                      <p className="mt-0.5 text-small tabular text-muted">
                         {TIPO_CONTRATO[c.kind] ?? c.kind} · {valorTexto(c)}
                         {cl && <> · <Link href={`/app/clientes/${cl.id}`} className="hover:text-ink">{cl.name}</Link></>}
                         {pr && <> · <Link href={`/app/processos/${pr.id}`} className="mono hover:text-ink">{pr.numero_mask ?? pr.numero}</Link></>}
                       </p>
                     </div>
                     {c.kind !== "exito" && p && (
-                      <dl className="grid grid-cols-3 gap-x-4 text-right text-xs">
-                        <div><dt className="text-muted">Recebido</dt><dd className="mono text-sm text-brand-700">{brl(p.pago)}</dd></div>
-                        <div><dt className="text-muted">Em aberto</dt><dd className="mono text-sm">{brl(p.aberto)}</dd></div>
-                        <div><dt className="text-muted">Vencido</dt><dd className={`mono text-sm ${p.vencido ? "font-semibold text-danger" : ""}`}>{brl(p.vencido)}</dd></div>
+                      <dl className="grid grid-cols-3 gap-x-5 text-right text-caption">
+                        <div><dt className="text-muted">Recebido</dt><dd className="text-data mt-0.5 text-brand-700">{brl(p.pago)}</dd></div>
+                        <div><dt className="text-muted">Em aberto</dt><dd className="text-data mt-0.5 text-ink">{brl(p.aberto)}</dd></div>
+                        <div><dt className="text-muted">Vencido</dt><dd className={`text-data mt-0.5 ${p.vencido ? "font-semibold text-danger" : "text-ink"}`}>{brl(p.vencido)}</dd></div>
                       </dl>
                     )}
                   </div>
@@ -113,28 +113,28 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                     {c.kind === "exito" ? (
                       <span className="text-muted">O honorário é calculado ao registrar o levantamento do processo.</span>
                     ) : p ? (
-                      <span className="text-muted">
+                      <span className="tabular text-muted">
                         {p.pagas} de {p.n} {p.n === 1 ? "parcela paga" : "parcelas pagas"}{p.proxima ? ` · próxima ${dmy(p.proxima)}` : ""}
                       </span>
                     ) : <span className="text-muted">Sem parcelas geradas.</span>}
                     <span className="ml-auto flex flex-wrap gap-1">
-                      {c.kind !== "exito" && <Link href={`/app/financeiro?tab=receber&situacao=todos&contrato=${c.id}`} className="btn-ghost px-2 py-1 text-xs">Ver parcelas</Link>}
-                      {c.kind === "exito" && pr && <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${pr.id}`} className="btn-ghost px-2 py-1 text-xs">Registrar levantamento</Link>}
+                      {c.kind !== "exito" && <Link href={`/app/financeiro?tab=receber&situacao=todos&contrato=${c.id}`} className="btn-ghost px-2 py-1 text-small">Ver parcelas</Link>}
+                      {c.kind === "exito" && pr && <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${pr.id}`} className="btn-ghost px-2 py-1 text-small">Registrar levantamento</Link>}
                       {ctx.fin.lancar && c.status === "ativo" && (
                         <>
                           {c.kind === "mensal" && (
-                            <ActionButton action={setContractStatusAction.bind(null, c.id, "encerrado")} className="btn-ghost px-2 py-1 text-xs"
+                            <ActionButton action={setContractStatusAction.bind(null, c.id, "encerrado")} className="btn-ghost px-2 py-1 text-small"
                               confirm="Encerrar o contrato? Paramos de gerar novas mensalidades; as já lançadas continuam.">Encerrar</ActionButton>
                           )}
-                          <ActionButton action={setContractStatusAction.bind(null, c.id, "cancelado")} className="btn-ghost px-2 py-1 text-xs"
+                          <ActionButton action={setContractStatusAction.bind(null, c.id, "cancelado")} className="btn-ghost px-2 py-1 text-small"
                             confirm="Cancelar o contrato? As parcelas sem pagamento são canceladas (dá para reativar depois).">Cancelar</ActionButton>
                         </>
                       )}
                       {ctx.fin.lancar && c.status !== "ativo" && (
-                        <ActionButton action={setContractStatusAction.bind(null, c.id, "ativo")} className="btn-ghost px-2 py-1 text-xs">Reativar</ActionButton>
+                        <ActionButton action={setContractStatusAction.bind(null, c.id, "ativo")} className="btn-ghost px-2 py-1 text-small">Reativar</ActionButton>
                       )}
                       {ctx.fin.excluir && (!p || p.pago === 0) && (
-                        <ActionButton action={deleteContractAction.bind(null, c.id)} className="btn-ghost px-2 py-1 text-xs text-danger"
+                        <ActionButton action={deleteContractAction.bind(null, c.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                           confirm="Excluir o contrato e todas as parcelas? Não dá para desfazer.">Excluir</ActionButton>
                       )}
                     </span>
@@ -144,9 +144,9 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             })}
           </ul>
         ) : (
-          <Empty>
-            {status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}{" "}
-            {ctx.fin.lancar && <Link href="/app/financeiro/contratos?novo=1" className="btn-link">Criar contrato de honorários</Link>}
+          <Empty action={ctx.fin.lancar ? <Link href="/app/financeiro/contratos?novo=1" className="btn-brand">Criar contrato de honorários</Link> : undefined}>
+            <p className="font-semibold text-ink">{status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}</p>
+            <p className="mt-1">Com um contrato, as mensalidades ou parcelas entram sozinhas em A receber.</p>
           </Empty>
         )}
       </div>

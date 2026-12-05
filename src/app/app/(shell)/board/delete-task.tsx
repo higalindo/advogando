@@ -46,12 +46,12 @@ export function DeleteTaskButton({ id, title, depoisHref, compacto = false }: { 
       onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelar(); } }}>
       <p id={avisoId}>Excluir “{title}” de vez? A tarefa, o checklist e os dados dela somem e não dá para desfazer. Para só tirar do quadro, prefira arquivar.</p>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className="btn bg-danger px-3 py-1.5 text-xs text-white hover:opacity-90" disabled={pending} aria-busy={pending || undefined} onClick={excluir}>
+        <button type="button" className="btn bg-danger px-3 py-1.5 text-xs text-on-danger hover:opacity-90" disabled={pending} aria-busy={pending || undefined} onClick={excluir}>
           {pending ? "Excluindo…" : "Excluir de vez"}
         </button>
-        <button ref={cancelarRef} type="button" className="btn-ghost px-3 py-1.5 text-xs" disabled={pending} onClick={cancelar}>Cancelar</button>
+        <button ref={cancelarRef} type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending} onClick={cancelar}>Cancelar</button>
       </div>
-      {err && <p role="alert" className="mt-2 text-xs text-danger">{err}</p>}
+      {err && <p role="alert" className="mt-2 text-small text-danger">{err}</p>}
     </div>
   );
 }

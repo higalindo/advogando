@@ -27,8 +27,8 @@ export default async function AdminHome() {
 
   return (
     <>
-      <H1>Visão geral</H1>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <H1 desc="Números de toda a plataforma. Valores em reais vêm das assinaturas ativas; o custo de IA é do mês corrente.">Visão geral</H1>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="MRR (assinaturas ativas)" value={brl(mrr)} />
         <Stat label="Escritórios" value={offices} sub={`${active} pagantes · ${trialing} em teste · ${pastDue} inadimplentes`} />
         <Stat label="Conversão teste → pago" value={`${conv}%`} />
@@ -38,11 +38,11 @@ export default async function AdminHome() {
         <Stat label="Processos / clientes" value={`${procs} / ${clients}`} />
         <Stat label="Prazos" value={deadlines} />
       </div>
-      <div className="card mt-6 p-5 text-sm">
-        <h2 className="font-bold">Última captura do DJEN</h2>
+      <div className="card mt-6 p-5">
+        <h2 className="text-heading text-ink">Última captura do DJEN</h2>
         {lastRun ? (
-          <p className="mt-1 text-ink-2">{dt(lastRun.started_at)} · {lastRun.oabs_checked} OABs · {lastRun.new_publications} novas · {(lastRun.errors as unknown[]).length} erros {lastRun.finished_at ? "" : "· em andamento"}</p>
-        ) : <p className="mt-1 text-muted">Nenhuma execução ainda.</p>}
+          <p className="mt-2 text-body text-ink-2"><time className="text-data text-ink">{dt(lastRun.started_at)}</time> · <span className="tabular">{lastRun.oabs_checked}</span> OABs · <span className="tabular">{lastRun.new_publications}</span> novas · <span className={(lastRun.errors as unknown[]).length ? "font-semibold text-danger" : ""}><span className="tabular">{(lastRun.errors as unknown[]).length}</span> erros</span>{lastRun.finished_at ? "" : <span className="badge ml-2 border-warn/30 bg-warn-50 text-warn">em andamento</span>}</p>
+        ) : <p className="mt-2 text-body text-muted">Nenhuma execução ainda.</p>}
       </div>
     </>
   );

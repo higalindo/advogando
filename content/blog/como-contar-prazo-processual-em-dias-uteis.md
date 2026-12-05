@@ -1,10 +1,14 @@
 ---
 title: "Como contar prazo processual em dias úteis (CPC), passo a passo"
+seoTitle: "Como contar prazo processual em dias úteis"
 description: "Do DJEN ao vencimento: como achar a data da publicação, o dia 1 e a data fatal de um prazo em dias úteis, com exemplos e as armadilhas mais comuns."
 date: "2026-12-04"
+updated: "2026-12-05"
 order: 3
 category: "Prazos"
+tags: ["Dias úteis", "DJEN", "Feriados"]
 keywords: ["contagem de prazo processual", "prazo em dias úteis", "art. 219 CPC", "como contar prazo", "prazo DJEN"]
+related: ["prazos-recursais-no-cpc-tabela", "prazo-processual-x-prazo-material-dias-uteis", "feriado-local-como-comprovar-no-recurso"]
 summary:
   - "No CPC, prazos processuais contam só dias úteis (art. 219)."
   - "Pelo DJEN, a publicação é o 1º dia útil depois da disponibilização, e o prazo começa no dia útil seguinte à publicação."
@@ -69,7 +73,7 @@ Uma intimação para manifestação em **15 dias úteis**, disponibilizada numa 
 | Suspensão (art. 220) | 20/12 a 20/01 |
 | Dia 15 (vencimento) | 21/01/2027 (quinta) |
 
-Repare que 08/12 (Dia da Justiça) **conta** num processo da Justiça Estadual: esse feriado vem da Lei 5.010/1966 e vale para a Justiça Federal.
+O exemplo considera um tribunal com expediente em 08/12 (Dia da Justiça). Essa data é feriado da Justiça Federal (Lei 5.010/1966, art. 62, IV). Na Justiça Estadual, depende do calendário do tribunal: muitos TJs não têm expediente nesse dia. Se o seu tribunal fecha em 08/12, o dia 14 cai em 21/01/2027 e o vencimento passa para sexta, 22/01/2027.
 
 ## Quando o prazo dobra
 
@@ -79,7 +83,7 @@ Fazenda Pública, Ministério Público e Defensoria têm prazo em dobro (CPC, ar
 
 1. **Contar o dia da publicação.** Ele não entra.
 2. **Esquecer o recesso.** Uma intimação de meados de dezembro só vence em janeiro.
-3. **Aplicar feriado federal em processo estadual.** Datas como 11/08 e 08/12 valem para a Justiça Federal.
+3. **Aplicar feriado federal em processo estadual sem conferir.** Datas como 11/08 e 08/12 são feriados da Justiça Federal por lei. Na Justiça Estadual, valem só se o calendário do tribunal as incluir, o que é comum no caso de 08/12.
 4. **Contar dias úteis no processo penal.** O CPP manda contar dias corridos (art. 798).
 
 > No Advogando, cada prazo sugerido mostra essa conta dia a dia, com o motivo de cada dia que ficou de fora. A data só vira definitiva quando você confere e confirma.

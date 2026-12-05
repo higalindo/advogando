@@ -26,7 +26,7 @@ function PermChecklist({ value, onChange, base }: { value: Set<Perm>; onChange: 
                     <span>
                       {p.label}
                       {p.tags?.map((t) => <span key={t} className={`badge ml-1.5 ${t === "irreversivel" ? "border-danger/30 text-danger" : "border-line text-muted"}`}>{PERM_TAG_LABEL[t]}</span>)}
-                      {off && <span className="block text-xs text-muted">Só para funções de sócio.</span>}
+                      {off && <span className="block text-small font-normal text-muted">Só para funções de sócio.</span>}
                     </span>
                   </label>
                 </li>
@@ -82,11 +82,11 @@ function Editor({ inicial, modelos, onDone }: { inicial: Editavel | null; modelo
           <input id={idDesc} className="input" value={desc} onChange={(e) => setDesc(e.target.value)} maxLength={240} />
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted">{modelo?.base === "admin" ? "Função de sócio: gerencia o escritório." : "Função de equipe: não gerencia equipe, funções nem plano."}</p>
+      <p className="mt-2 text-small text-muted">{modelo?.base === "admin" ? "Função de sócio: gerencia o escritório." : "Função de equipe: não gerencia equipe, funções nem plano."}</p>
       <div className="mt-4"><PermChecklist value={perms} onChange={setPerms} base={modelo?.base ?? "member"} /></div>
       <div className="sticky bottom-0 mt-4 flex items-center justify-end gap-2 bg-sheet py-2">
         {msg && <p id={idErr} role="alert" className="text-sm text-danger">{msg.text}</p>}
-        <span className="text-xs text-muted">{perms.size} permissão(ões)</span>
+        <span className="text-small tabular text-muted">{perms.size} permissão(ões)</span>
         <button className="btn-primary" disabled={pending || name.trim().length < 2}>{pending ? "Salvando…" : "Salvar função"}</button>
       </div>
     </form>
@@ -116,15 +116,15 @@ export function FunctionActions({ f, todas }: { f: Editavel; todas: Editavel[] }
   const [pending, start] = useTransition();
   return (
     <div className="flex flex-wrap gap-1">
-      <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={(e) => { setK((x) => x + 1); abrirModal(ref.current, e.currentTarget); }}>Editar</button>
+      <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={(e) => { setK((x) => x + 1); abrirModal(ref.current, e.currentTarget); }}>Editar</button>
       {f.overridesPreset && (
-        <button type="button" className="btn-ghost px-2.5 py-1 text-xs" disabled={pending}
+        <button type="button" className="btn-ghost px-2.5 py-1 text-small" disabled={pending}
           onClick={() => { if (!window.confirm(`Restaurar o padrão de "${f.name}"? Os ajustes feitos nesta função se perdem.`)) return; setErr(null); start(async () => { const r = await deleteFunction(f.key); if (r.ok) router.refresh(); else setErr(r.error); }); }}>
           Restaurar o padrão
         </button>
       )}
-      {f.custom && <button type="button" className="btn-ghost px-2.5 py-1 text-xs text-danger" onClick={(e) => { setErr(null); abrirModal(delRef.current, e.currentTarget); }}>Excluir</button>}
-      {err && <span role="alert" className="w-full text-xs text-danger">{err}</span>}
+      {f.custom && <button type="button" className="btn-ghost px-2.5 py-1 text-small text-danger" onClick={(e) => { setErr(null); abrirModal(delRef.current, e.currentTarget); }}>Excluir</button>}
+      {err && <span role="alert" className="w-full text-small text-danger">{err}</span>}
       <Modal dref={ref} title={`Editar "${f.name}"`} wide>
         <Editor key={k} inicial={f} modelos={todas} onDone={() => ref.current?.close()} />
       </Modal>
@@ -143,7 +143,7 @@ export function FunctionActions({ f, todas }: { f: Editavel; todas: Editavel[] }
             {err && <p role="alert" className="mt-2 text-sm text-danger">{err}</p>}
             <div className="mt-4 flex justify-end gap-2">
               <button type="button" className="btn-ghost" onClick={() => delRef.current?.close()}>Voltar</button>
-              <button className="btn bg-danger text-white hover:opacity-90" disabled={pending}>{pending ? "Excluindo…" : "Excluir função"}</button>
+              <button className="btn bg-danger text-on-danger hover:opacity-90" disabled={pending}>{pending ? "Excluindo…" : "Excluir função"}</button>
             </div>
           </form>
         </Modal>
@@ -176,7 +176,7 @@ export function FunctionPreview({ f, navegar = false }: { f: Editavel; navegar?:
   });
   return (
     <>
-      <button type="button" className="btn-ghost px-2.5 py-1 text-xs" onClick={(e) => abrirModal(ref.current, e.currentTarget)}>Ver como esta função</button>
+      <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={(e) => abrirModal(ref.current, e.currentTarget)}>Ver como esta função</button>
       <Modal dref={ref} title={`Visualizando como ${f.name}`} wide>
         <p className="rounded-xl bg-info-50 p-3 text-sm text-info">
           É o que uma pessoa com a função {f.name} pode fazer. Ajustes feitos só para uma pessoa (Equipe › Ajustar acessos) podem mudar isto.
@@ -196,14 +196,14 @@ export function FunctionPreview({ f, navegar = false }: { f: Editavel; navegar?:
             </section>
           ))}
         </div>
-        <p className="mt-4 text-xs text-muted">{f.base === "admin" ? "Função de sócio: também gerencia equipe, funções e plano." : "Função de equipe: não gerencia equipe, funções nem plano."} Começar do zero é só do titular.</p>
+        <p className="mt-4 text-small text-muted">{f.base === "admin" ? "Função de sócio: também gerencia equipe, funções e plano." : "Função de equipe: não gerencia equipe, funções nem plano."} Começar do zero é só do titular.</p>
         {navegar && (
           <div className="mt-4 rounded-xl border border-line p-3 text-sm">
             <p className="font-semibold">Navegar pelo app como {f.name}</p>
-            <p className="mt-1 text-xs text-muted">Você vê as telas, menus e botões que esta função vê, por 30 minutos. Nada é salvo enquanto isso; uma faixa no rodapé mostra como sair.</p>
+            <p className="mt-1 text-small text-muted">Você vê as telas, menus e botões que esta função vê, por 30 minutos. Nada é salvo enquanto isso; uma faixa no rodapé mostra como sair.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <button type="button" className="btn-primary px-3 py-1.5 text-xs" onClick={abrirApp} disabled={pending}>{pending ? "Abrindo…" : "Abrir o app como esta função"}</button>
-              {erro && <span role="alert" className="text-xs text-danger">{erro}</span>}
+              <button type="button" className="btn-primary px-3 py-1.5 text-small" onClick={abrirApp} disabled={pending}>{pending ? "Abrindo…" : "Abrir o app como esta função"}</button>
+              {erro && <span role="alert" className="text-small text-danger">{erro}</span>}
             </div>
           </div>
         )}

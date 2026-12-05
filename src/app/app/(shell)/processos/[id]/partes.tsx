@@ -45,12 +45,12 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
 
   return (
     <section aria-labelledby="partes-titulo" className="space-y-3">
-      <h2 id="partes-titulo" className="text-lg font-bold">Partes</h2>
+      <h2 id="partes-titulo" className="text-heading text-ink">Partes</h2>
 
       {sugeridas.length > 0 && (
         <div className="rounded-xl border border-warn/40 bg-warn-50 px-3 py-3 text-sm">
           <p className="font-semibold">Quem é o seu cliente?</p>
-          <p className="text-xs text-ink-2">Escolha a parte que você representa. Se já for cliente, ligamos ao cadastro; senão, cadastramos com o nome.</p>
+          <p className="text-small text-ink-2">Escolha a parte que você representa. Se já for cliente, ligamos ao cadastro; senão, cadastramos com o nome.</p>
           <ul className="mt-2 space-y-1.5">
             {sugeridas.slice(0, 8).map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
@@ -85,9 +85,9 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
                     {p.client_id && p.client_id === clienteId && <span className="badge border-brand/30 bg-brand-50 text-ink">Seu cliente</span>}
                     <OrigemTag o={p.origem} />
                     {temCliente && !p.client_id && p.igual && p.igual.id !== clienteId && (
-                      <span className="text-xs text-muted">mesmo nome do cliente {p.igual.name}</span>
+                      <span className="text-small text-muted">mesmo nome do cliente {p.igual.name}</span>
                     )}
-                    <button type="button" className="btn-link text-xs" disabled={pending} aria-label={`Remover ${nomeExibicao(p.nome)}`}
+                    <button type="button" className="btn-link text-small" disabled={pending} aria-label={`Remover ${nomeExibicao(p.nome)}`}
                       onClick={() => { if (window.confirm(`Remover ${nomeExibicao(p.nome)} das partes?`)) run(() => removeParteAction(p.id), "Parte removida."); }}>
                       <X size={14} aria-hidden />
                     </button>
@@ -116,17 +116,17 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
               else setErro(r.error);
             });
           }}>
-          <label className="text-sm" htmlFor="parte-nome">Nome
+          <label className="text-sm font-medium text-ink" htmlFor="parte-nome">Nome
             <input id="parte-nome" className="input mt-1" value={nome} maxLength={200} onChange={(e) => setNome(e.target.value)}
               aria-invalid={nomeErro ? true : undefined} aria-describedby={nomeErro ? "parte-nome-erro" : undefined} />
-            {nomeErro && <span id="parte-nome-erro" role="alert" className="mt-1 block text-xs text-danger">{nomeErro}</span>}
+            {nomeErro && <span id="parte-nome-erro" role="alert" className="mt-1 block text-small text-danger">{nomeErro}</span>}
           </label>
-          <label className="text-sm" htmlFor="parte-polo">Polo
+          <label className="text-sm font-medium text-ink" htmlFor="parte-polo">Polo
             <select id="parte-polo" className="input mt-1" value={polo} onChange={(e) => setPolo(e.target.value as Polo)}>
               {POLOS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
             </select>
           </label>
-          <label className="text-sm" htmlFor="parte-doc">CPF/CNPJ <span className="text-muted">(opcional)</span>
+          <label className="text-sm font-medium text-ink" htmlFor="parte-doc">CPF/CNPJ <span className="font-normal text-muted">(opcional)</span>
             <MaskedInput mask="doc" id="parte-doc" name="documento" className="input mt-1" error={docErro} />
           </label>
           <button className="btn-primary" disabled={pending || nome.trim().length < 2}>{pending ? "Incluindo…" : "Incluir"}</button>

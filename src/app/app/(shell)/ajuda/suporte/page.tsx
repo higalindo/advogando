@@ -65,7 +65,7 @@ export default async function Suporte({ searchParams }: {
       {wa && (
         <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
           <a href={wa.href} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle size={15} aria-hidden />Falar no WhatsApp</a>
-          {wa.horario && <span className="text-xs text-muted">Atendimento: {wa.horario}</span>}
+          {wa.horario && <span className="text-small text-muted">Atendimento: {wa.horario}</span>}
         </p>
       )}
       <div className="mb-6">
@@ -77,7 +77,7 @@ export default async function Suporte({ searchParams }: {
         <nav className="mb-4 flex gap-2" aria-label="Quais chamados">
           {([["minhas", "Meus chamados", "/app/ajuda/suporte"], ["escritorio", "Do escritório", "/app/ajuda/suporte?ver=escritorio"]] as const).map(([k, l, h]) => (
             <Link key={k} href={h} aria-current={ver === k ? "page" : undefined}
-              className={`badge px-3 py-1 text-sm ${ver === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
+              className={`badge px-3 py-1 text-ui ${ver === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
           ))}
         </nav>
       )}
@@ -87,8 +87,8 @@ export default async function Suporte({ searchParams }: {
             <li key={t.id}>
               <Link href={`/app/ajuda/suporte/${t.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-sunken">
                 <div className="min-w-0 flex-1">
-                  <p className={`truncate text-sm ${t.status === "respondido" ? "font-bold" : "font-semibold"}`}>{t.subject}</p>
-                  <p className="text-xs text-muted">
+                  <p className={`truncate text-sm ${t.status === "respondido" ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{t.subject}</p>
+                  <p className="text-small text-muted">
                     {CATEGORIA_LABEL[t.category] ?? t.category}
                     {ver === "escritorio" && <> · {nomes.get(t.user_id) ?? "Equipe"}</>}
                     {" · "}atualizado {relTime(t.last_message_at, now)}

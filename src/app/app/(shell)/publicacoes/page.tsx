@@ -53,12 +53,12 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
   return (
     <>
       <PageHeader title="Publicações" sub="Comunicações do DJEN para as OABs do escritório, com resumo, categoria e prazo sugerido.">
-        <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={15} aria-hidden />Possíveis publicações por nome
-          {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 text-ink">{possiveis}<span className="sr-only"> a revisar</span></span>}
+        <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={16} aria-hidden />Possíveis publicações por nome
+          {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 font-mono tabular-nums text-warn">{possiveis}<span className="sr-only"> a revisar</span></span>}
         </Link>
       </PageHeader>
       {semPublicar.length > 0 && (
-        <p role="note" className="mb-4 rounded-xl border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-ink">
+        <p role="note" className="mb-5 rounded-lg border border-warn/40 bg-warn-50 px-4 py-2.5 text-small text-ink">
           {semPublicar.map(avisoSemPublicar).join(" · ")}. Pode ser feriado local ou falha do tribunal; confira no site do tribunal se esperava algo.
         </p>
       )}
@@ -71,7 +71,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
             {primeiro ? (
               <PubDetalhe ctx={ctx} id={primeiro} qs={qs} proximoId={ids[1] ?? null} embutido />
             ) : (
-              <div className="card border-dashed px-6 py-16 text-center text-sm text-muted">
+              <div className="card border-dashed px-6 py-16 text-center text-body text-muted">
                 <Inbox size={28} aria-hidden className="mx-auto" />
                 <p className="mt-2">Nenhuma publicação nesta lista. Troque de aba ou limpe os filtros para ver outras.</p>
               </div>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { Logo } from "@/components/logo";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isUserBlocked, sha256 } from "@/lib/security";
 import { logActivity } from "@/lib/auth";
@@ -84,11 +86,18 @@ export default async function Convite({ params, searchParams }: { params: Promis
 
 function Msg({ title, text, cta }: { title: string; text: string; cta?: boolean }) {
   return (
-    <main className="grid min-h-dvh place-items-center bg-canvas px-4">
-      <div className="card max-w-md p-8 text-center">
-        <h1 className="font-display text-3xl">{title}</h1>
-        <p className="mt-2 text-ink-2">{text}</p>
-        <Link href={cta ? "/app/hoje" : "/"} className="btn-primary mt-6">{cta ? "Abrir o app" : "Voltar"}</Link>
+    <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-6 flex justify-center"><Logo /></div>
+        <div className="card p-8 text-center">
+          <span aria-hidden className={`mx-auto grid size-12 place-items-center rounded-full ${cta ? "bg-brand-50 text-brand-700" : "bg-warn-50 text-warn"}`}>
+            {cta ? <CircleCheck className="size-6" /> : <CircleAlert className="size-6" />}
+          </span>
+          <p className="eyebrow mt-5">Convite para o escritório</p>
+          <h1 className="mt-2 text-title text-ink">{title}</h1>
+          <p className="mx-auto mt-3 max-w-sm text-body text-ink-2">{text}</p>
+          <Link href={cta ? "/app/hoje" : "/"} className={`${cta ? "btn-brand" : "btn-primary"} mt-7 w-full sm:w-auto sm:px-6`}>{cta ? "Abrir o app" : "Voltar ao início"}</Link>
+        </div>
       </div>
     </main>
   );

@@ -52,7 +52,7 @@ export function PubMenu({ id, status, tituloSugerido, membros, eu, whatsapp, pro
     });
   };
 
-  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-sunken focus:bg-sunken focus:outline-none disabled:opacity-50";
+  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none disabled:opacity-50";
 
   return (
     <div className="relative" ref={menuRef}>
@@ -61,7 +61,7 @@ export function PubMenu({ id, status, tituloSugerido, membros, eu, whatsapp, pro
         <MoreHorizontal size={17} aria-hidden />
       </button>
       {aberto && (
-        <div ref={painelRef} id={menuId} role="menu" aria-label="Mais ações" className="card absolute right-0 z-40 mt-2 w-64 p-1.5 shadow-lg"
+        <div ref={painelRef} id={menuId} role="menu" aria-label="Mais ações" className="card absolute right-0 z-40 mt-2 w-64 p-1.5 shadow-[var(--shadow-pop)]"
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();
@@ -119,9 +119,9 @@ export function TarefaDialog({ pubId, tituloSugerido, membros, eu, onClose }: { 
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[12vh]" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md p-5 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 id={`${uid}-t`} className="text-lg font-bold">Criar tarefa</h2>
+          <h2 id={`${uid}-t`} className="text-heading text-ink">Criar tarefa</h2>
           <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
         </div>
         <form className="mt-3 space-y-3" onSubmit={(e) => {
@@ -154,9 +154,9 @@ export function TarefaDialog({ pubId, tituloSugerido, membros, eu, onClose }: { 
               </select>
             </div>
           </div>
-          {err && <p id={`${uid}-err`} role="alert" className="text-sm text-danger">{err.text}</p>}
+          {err && <p id={`${uid}-err`} role="alert" className="text-small text-danger">{err.text}</p>}
           <div className="flex items-center justify-end gap-2">
-            <Link href="/app/board" className="btn-link mr-auto text-xs">Abrir o Board</Link>
+            <Link href="/app/board" className="btn-link mr-auto text-small">Abrir o Board</Link>
             <button type="button" className="btn-ghost" onClick={onClose}>Cancelar</button>
             <button className="btn-primary" disabled={pending}>{pending ? "Criando…" : "Criar tarefa"}</button>
           </div>

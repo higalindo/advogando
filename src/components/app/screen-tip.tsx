@@ -110,16 +110,16 @@ export function ScreenTip({ seen }: { seen: string[] }) {
 
   return (
     <aside ref={boxRef} aria-label="Dica desta tela"
-      className="card fixed bottom-4 right-4 z-30 w-[min(22rem,calc(100vw-2rem))] border-brand/30 p-4 shadow-lg">
+      className="card fixed bottom-4 right-4 z-30 w-[min(22rem,calc(100vw-2rem))] border-brand/30 p-4 shadow-[var(--shadow-pop)]">
       <div className="flex items-start gap-3">
         <Lightbulb size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">{tip.title}</p>
-          <p className="mt-1 text-sm text-ink-2">{tip.text}</p>
+          <p className="text-ui text-ink">{tip.title}</p>
+          <p className="mt-1 text-small text-ink-2">{tip.text}</p>
           <div className="mt-3 flex items-center gap-3">
-            <button type="button" className="btn-primary px-3 py-1.5 text-xs" onClick={dismiss}>Entendi</button>
-            {tip.link && <Link href={tip.link[1]} className="btn-link text-xs">{tip.link[0]}</Link>}
-            <Link href="/app/ajuda" className="btn-link text-xs">Ver ajuda</Link>
+            <button type="button" className="btn-primary px-3 py-1.5 text-small" onClick={dismiss}>Entendi</button>
+            {tip.link && <Link href={tip.link[1]} className="btn-link text-small text-brand-700">{tip.link[0]}</Link>}
+            <Link href="/app/ajuda" className="btn-link text-small font-medium text-muted">Ver ajuda</Link>
           </div>
         </div>
         <button type="button" className="btn-ghost px-1.5 py-1" aria-label="Fechar dica (Esc)" title="Fechar (Esc)" onClick={dismiss}><X size={14} /></button>

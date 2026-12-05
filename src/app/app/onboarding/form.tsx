@@ -49,7 +49,8 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
       }
       ok = true;
       track("CompleteRegistration", { trial: j.trialEligible });
-      router.replace(j.trialEligible === false ? "/app/escritorio?parte=plano&semteste=1" : "/app/hoje?bemvindo=1");
+      // Com teste: os 7 dias só começam quando o cartão é cadastrado em Escritório › Plano.
+      router.replace(j.trialEligible === false ? "/app/escritorio?parte=plano&semteste=1" : "/app/escritorio?parte=plano#trocar-plano");
     } catch {
       setErr("Sem conexão. Confira sua internet e tente de novo.");
     } finally {
@@ -58,8 +59,9 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
   }
 
   return (
-    <div className="card mt-6 p-6">
-      <ol className="mb-6 flex gap-2" aria-label="Progresso">
+    <div className="card mt-6 p-6 sm:p-7">
+      <p className="eyebrow mb-2 tabular" aria-hidden>Passo {step} de 3</p>
+      <ol className="mb-6 flex gap-2" aria-label={`Progresso: passo ${step} de 3`}>
         {[1, 2, 3].map((n) => <li key={n} className={`h-1.5 flex-1 rounded-full ${n <= step ? "bg-brand" : "bg-line"}`} aria-current={n === step ? "step" : undefined} />)}
       </ol>
 
@@ -67,8 +69,8 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
         <form onSubmit={step1} noValidate className="space-y-4">
           <div>
             <label className="label" htmlFor="office">Nome do escritório</label>
-            <input id="office" className="input" required minLength={2} maxLength={120} value={officeName} onChange={(e) => setOfficeName(e.target.value)} placeholder="Ex.: Souza Advocacia" />
-            <p className="hint">Se atua sozinho, pode usar o seu nome.</p>
+            <input id="office" className="input" aria-describedby="office-h" required minLength={2} maxLength={120} value={officeName} onChange={(e) => setOfficeName(e.target.value)} placeholder="Ex.: Souza Advocacia" />
+            <p id="office-h" className="hint">Se atua sozinho, pode usar o seu nome.</p>
           </div>
           <div>
             <label className="label" htmlFor="city">Cidade</label>
@@ -77,8 +79,8 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
           {askName && (
             <div>
               <label className="label" htmlFor="fullName">Nome completo do titular da OAB</label>
-              <input id="fullName" className="input" required autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Como aparece na carteira da OAB" />
-              <p className="hint">Usamos para conferir a inscrição.</p>
+              <input id="fullName" className="input" aria-describedby="fullName-h" required autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Como aparece na carteira da OAB" />
+              <p id="fullName-h" className="hint">Usamos para conferir a inscrição.</p>
             </div>
           )}
           {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
@@ -88,11 +90,11 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
 
       {step === 2 && (
         <fieldset className="space-y-3">
-          <legend className="label">Como você trabalha?</legend>
+          <legend className="mb-1 text-heading text-ink">Como você trabalha?</legend>
           {[{ v: true, t: "Sozinho", d: "Só eu uso o sistema." }, { v: false, t: "Com equipe", d: "Sócios, associados, estagiários ou secretária." }].map((o) => (
             <button key={o.t} type="button" onClick={() => { setWorksAlone(o.v); setStep(3); }}
               className={`card w-full p-4 text-left transition hover:border-brand ${worksAlone === o.v ? "border-brand ring-4 ring-brand/15" : ""}`}>
-              <span className="font-semibold">{o.t}</span><span className="block text-sm text-muted">{o.d}</span>
+              <span className="font-semibold text-ink">{o.t}</span><span className="mt-0.5 block text-sm text-ink-2">{o.d}</span>
             </button>
           ))}
           <button type="button" className="btn-link" onClick={() => setStep(1)}>Voltar</button>
@@ -101,7 +103,10 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
 
       {step === 3 && (
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
-          <p className="text-sm text-ink-2">Qual OAB vamos monitorar no DJEN? Conferimos a inscrição antes de começar.</p>
+          <div>
+            <h2 className="text-heading text-ink">Qual OAB vamos monitorar?</h2>
+            <p className="mt-1 text-sm text-ink-2">Buscamos as publicações dela no DJEN. Conferimos a inscrição antes de começar.</p>
+          </div>
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <div>
               <label className="label" htmlFor="uf">UF</label>

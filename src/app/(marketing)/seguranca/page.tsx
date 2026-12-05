@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Lock, KeyRound, History, EyeOff, Download, CreditCard, ServerCog, UserCheck } from "lucide-react";
+import { Lock, KeyRound, History, EyeOff, Download, CreditCard, ServerCog, UserCheck, CircleAlert } from "lucide-react";
 import { FaqList } from "@/components/marketing/faq-list";
+import { Breadcrumb, CtaBand, IconTile, SectionHeader } from "@/components/marketing/section";
 import { JsonLd } from "@/components/json-ld";
-import { SITE, abs } from "@/lib/site";
-import { pageMeta } from "@/lib/seo";
+import { SITE } from "@/lib/site";
+import { breadcrumbLd, pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
   title: "Segurança, sigilo e LGPD",
-  description: `Como o ${SITE.name} protege os dados do escritório: isolamento por escritório, acesso por função, trilha de auditoria, IA sem uso para treino, exportação completa e LGPD.`,
+  description: `Como o ${SITE.name} protege os dados do escritório: isolamento, acesso por função, trilha de auditoria, IA sem uso para treino, exportação e LGPD.`,
   path: "/seguranca",
 });
 
@@ -32,45 +33,47 @@ const FAQ = [
 
 export default function SegurancaPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-16">
-      <JsonLd data={{
-        "@context": "https://schema.org", "@type": "BreadcrumbList",
-        itemListElement: [{ "@type": "ListItem", position: 1, name: "Início", item: abs("/") }, { "@type": "ListItem", position: 2, name: "Segurança e LGPD", item: abs("/seguranca") }],
-      }} />
-      <nav aria-label="Trilha" className="text-sm text-muted"><Link href="/" className="hover:underline">Início</Link> › <span aria-current="page">Segurança e LGPD</span></nav>
-      <h1 className="mt-4 max-w-3xl font-display text-5xl leading-tight">Segurança, sigilo e LGPD</h1>
-      <p className="mt-5 max-w-3xl text-lg leading-8 text-ink-2">
+    <div className="mx-auto max-w-6xl px-4 pt-10">
+      <JsonLd data={breadcrumbLd([{ name: "Segurança e LGPD", path: "/seguranca" }])} />
+      <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Segurança e LGPD" }]} />
+      <h1 className="mt-6 max-w-3xl text-display text-ink">Segurança, sigilo e LGPD</h1>
+      <p className="mt-5 max-w-2xl text-[1.0625rem] leading-7 text-ink-2">
         Advogado lida com informação sensível todo dia. Por isso explicamos aqui, sem letra miúda, como os dados do escritório são guardados, quem pode ver e o que vai para a IA.
       </p>
-      <ul className="mt-12 grid gap-4 sm:grid-cols-2">
-        {ITEMS.map(({ icon: Icon, t, d }) => (
-          <li key={t} className="card flex gap-4 p-6">
-            <Icon className="mt-1 h-6 w-6 shrink-0 text-brand-700" aria-hidden />
+
+      <ul className="mt-12 grid gap-x-10 gap-y-8 border-t border-line pt-10 sm:grid-cols-2">
+        {ITEMS.map(({ icon, t, d }) => (
+          <li key={t} className="flex gap-4">
+            <IconTile icon={icon} />
             <div>
-              <h2 className="font-semibold">{t}</h2>
-              <p className="mt-1 text-sm leading-6 text-ink-2">{d}</p>
+              <h2 className="text-ui font-semibold text-ink">{t}</h2>
+              <p className="mt-1.5 max-w-[60ch] text-small text-ink-2">{d}</p>
             </div>
           </li>
         ))}
       </ul>
 
-      <section aria-labelledby="limites" className="mt-12 rounded-2xl border border-line bg-sheet p-6">
-        <h2 id="limites" className="font-display text-3xl">Limites que preferimos dizer antes</h2>
-        <ul className="mt-4 list-disc space-y-2 pl-6 text-sm leading-6 text-ink-2">
-          <li>O serviço depende da disponibilidade do DJEN. Se o diário ficar fora do ar, o app mostra a hora da última consulta bem-sucedida.</li>
-          <li>Não capturamos o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal.</li>
-          <li>O provedor de IA pode processar o texto fora do Brasil. Se preferir, desligue a IA.</li>
+      <section aria-labelledby="limites" className="mt-14 rounded-2xl border border-warn/40 bg-warn-50 p-6 sm:p-8">
+        <h2 id="limites" className="flex items-center gap-2.5 text-heading text-ink"><CircleAlert className="size-5 shrink-0 text-warn" aria-hidden />Limites que preferimos dizer antes</h2>
+        <ul className="mt-4 space-y-2.5 text-small text-ink-2">
+          {[
+            "O serviço depende da disponibilidade do DJEN. Se o diário ficar fora do ar, o app mostra a hora da última consulta bem-sucedida.",
+            "Não capturamos o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal.",
+            "O provedor de IA pode processar o texto fora do Brasil. Se preferir, desligue a IA.",
+          ].map((x) => <li key={x} className="flex gap-2.5"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" />{x}</li>)}
         </ul>
       </section>
 
-      <section aria-labelledby="faq-seg" className="mx-auto mt-16 max-w-3xl">
-        <h2 id="faq-seg" className="mb-6 font-display text-3xl">Perguntas sobre dados</h2>
+      <section aria-labelledby="faq-seg" className="mt-20 grid gap-10 lg:grid-cols-[1fr_2fr]">
+        <div>
+          <SectionHeader id="faq-seg" eyebrow="LGPD" title="Perguntas sobre dados" />
+          <p className="mt-4 text-small text-ink-2">Detalhes completos na <Link href="/privacidade" className="font-semibold text-brand-700 underline underline-offset-4">Política de privacidade</Link> e nos <Link href="/termos" className="font-semibold text-brand-700 underline underline-offset-4">Termos de uso</Link>.</p>
+        </div>
         <FaqList items={FAQ} />
-        <p className="mt-6 text-sm text-ink-2">Detalhes completos na <Link href="/privacidade" className="font-semibold text-brand-700 underline">Política de privacidade</Link> e nos <Link href="/termos" className="font-semibold text-brand-700 underline">Termos de uso</Link>.</p>
       </section>
 
-      <div className="mt-16 text-center">
-        <Link href="/comecar" className="btn-primary px-6 py-3 text-base">Testar 7 dias grátis, sem cartão</Link>
+      <div className="mt-20">
+        <CtaBand title="Comece o dia sabendo o que chegou e o que vence." note="Sem fidelidade · cancele quando quiser" />
       </div>
     </div>
   );

@@ -1,19 +1,38 @@
 import { Children, type ReactNode } from "react";
+import { Inbox } from "lucide-react";
 
+/** Indicador do painel: rótulo curto, número grande tabular e uma linha de contexto opcional. */
 export const Stat = ({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) => (
-  <div className="card p-4"><p className="text-xs text-muted">{label}</p><p className="mt-1 text-2xl font-bold">{value}</p>{sub && <p className="text-xs text-muted">{sub}</p>}</div>
+  <div className="card flex flex-col p-5">
+    <p className="text-small font-medium text-muted">{label}</p>
+    <p className="mt-2 text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums text-ink">{value}</p>
+    {sub && <p className="mt-2 text-caption text-muted">{sub}</p>}
+  </div>
 );
 
-export const H1 = ({ children }: { children: ReactNode }) => <h1 className="mb-5 font-display text-3xl">{children}</h1>;
+/** Título da página (serifa) com descrição opcional logo abaixo. */
+export const H1 = ({ children, desc }: { children: ReactNode; desc?: ReactNode }) => (
+  <header className="mb-6">
+    <h1 className="text-title text-ink">{children}</h1>
+    {desc && <p className="mt-1.5 max-w-3xl text-body text-ink-2">{desc}</p>}
+  </header>
+);
 
 export function Table({ head, children, empty = "Nada por aqui ainda." }: { head: string[]; children: ReactNode; empty?: string }) {
   const vazio = Children.toArray(children).length === 0;
   return (
     <div className="card relative overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead className="border-b border-line text-left text-xs text-muted"><tr>{head.map((h) => <th key={h} scope="col" className="whitespace-nowrap p-3">{h}</th>)}</tr></thead>
-        <tbody className="divide-y divide-line">
-          {vazio ? <tr><td colSpan={head.length} className="p-6 text-center text-sm text-muted">{empty}</td></tr> : children}
+      <table className="data-table">
+        <thead><tr>{head.map((h, i) => <th key={h || i} scope="col" className="whitespace-nowrap">{h || <span className="sr-only">Ações</span>}</th>)}</tr></thead>
+        <tbody>
+          {vazio ? (
+            <tr>
+              <td colSpan={head.length} className="py-10 text-center">
+                <Inbox className="mx-auto size-6 text-muted" aria-hidden />
+                <p className="mt-2 text-small text-muted">{empty}</p>
+              </td>
+            </tr>
+          ) : children}
         </tbody>
       </table>
     </div>

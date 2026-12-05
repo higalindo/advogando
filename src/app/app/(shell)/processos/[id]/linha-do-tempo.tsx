@@ -80,9 +80,9 @@ export function LinhaDoTempo({ itens, avisos = [] }: { itens: ItemLinha[]; aviso
             const on = ativos.has(t);
             return (
               <button key={t} type="button" aria-pressed={on} onClick={() => alternar(t)}
-                className={`badge cursor-pointer px-3 py-1 text-sm ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
+                className={`badge cursor-pointer px-3 py-1 text-ui ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
                 <span aria-hidden className={`mr-1 inline-block size-2 rounded-full ${COR[t]}`} />{label}
-                <span className={on ? "opacity-80" : "text-muted"}>{contagem(t)}</span>
+                <span className={`tabular ${on ? "" : "text-muted"}`}>{contagem(t)}</span>
               </button>
             );
           })}
@@ -91,33 +91,33 @@ export function LinhaDoTempo({ itens, avisos = [] }: { itens: ItemLinha[]; aviso
           )}
         </div>
       )}
-      {avisos.map((a) => <p key={a} className="mb-2 text-xs text-muted">{a}</p>)}
+      {avisos.map((a) => <p key={a} className="mb-2 text-small text-muted">{a}</p>)}
       {visiveis.length ? (
         <ol className="relative space-y-3 border-l-2 border-line pl-5">
           {visiveis.slice(0, limite).map((x) => {
             const corpo = (
               <>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span className="mono text-muted">{fmt(x.quando, x.comHora)}</span>
-                  <span className="text-muted">{ROTULO[x.tipo]}</span>
+                <div className="flex flex-wrap items-center gap-2 text-caption">
+                  <span className="text-data text-ink-2">{fmt(x.quando, x.comHora)}</span>
+                  <span className="text-overline text-muted">{ROTULO[x.tipo]}</span>
                   {x.selos?.map((s) => <span key={s.texto} className={`badge ${TOM[s.tom]}`}>{s.texto}</span>)}
                 </div>
-                <p className={`mt-1 font-semibold ${x.riscado ? "line-through" : ""}`}>{x.titulo}</p>
-                {x.detalhe && <p className="line-clamp-2 text-sm text-ink-2">{x.detalhe}</p>}
+                <p className={`mt-1 font-semibold ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</p>
+                {x.detalhe && <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{x.detalhe}</p>}
               </>
             );
             return (
               <li key={`${x.tipo}-${x.id}`} className="relative">
-                <span aria-hidden className={`absolute -left-[27px] top-1.5 size-3 rounded-full border-2 border-sheet ${COR[x.tipo]}`} />
+                <span aria-hidden className={`absolute -left-[27px] top-4 size-3 rounded-full border-2 border-sheet ${COR[x.tipo]}`} />
                 {x.href
-                  ? <Link href={x.href} className={`card block p-3 hover:bg-sunken ${x.riscado ? "opacity-70" : ""}`}>{corpo}</Link>
-                  : <div className={`card p-3 ${x.riscado ? "opacity-70" : ""}`}>{corpo}</div>}
+                  ? <Link href={x.href} className="card block px-4 py-3 hover:bg-sunken">{corpo}</Link>
+                  : <div className="card px-4 py-3">{corpo}</div>}
               </li>
             );
           })}
         </ol>
       ) : (
-        <p className="text-sm text-muted">{itens.length ? "Nada com esses filtros." : "Nada registrado ainda. Publicações, andamentos, prazos, agenda e tarefas deste processo aparecem aqui."}</p>
+        <p className="card border-dashed px-5 py-6 text-sm text-muted">{itens.length ? "Nada com esses filtros." : "Nada registrado ainda. Publicações, andamentos, prazos, agenda e tarefas deste processo aparecem aqui."}</p>
       )}
       {visiveis.length > limite && (
         <button type="button" className="btn-ghost mt-3" onClick={() => setLimite((l) => l + PASSO)}>

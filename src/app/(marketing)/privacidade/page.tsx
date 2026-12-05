@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { SITE, legalIdentity } from "@/lib/site";
-import { pageMeta } from "@/lib/seo";
+import { breadcrumbLd, pageMeta } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
+import { Breadcrumb } from "@/components/marketing/section";
 
 export const metadata: Metadata = pageMeta({
   title: "Política de privacidade",
@@ -14,9 +16,17 @@ export const metadata: Metadata = pageMeta({
 export default function Privacidade() {
   const dpo = SITE.legal.dpoNome ? `${SITE.legal.dpoNome}, ` : "";
   return (
-    <article className="prose-adv mx-auto max-w-3xl px-4 py-16">
-      <h1 className="font-display text-5xl">Política de privacidade</h1>
-      <p><em>Versão de 05/12/2026. Controlador dos dados do site e do cadastro: {legalIdentity()}. Encarregado (DPO): {dpo}<a href={`mailto:${SITE.legal.dpoEmail}`}>{SITE.legal.dpoEmail}</a>.</em></p>
+    <article className="mx-auto max-w-3xl px-4 pt-10">
+      <JsonLd data={breadcrumbLd([{ name: "Política de privacidade", path: "/privacidade" }])} />
+      <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Política de privacidade" }]} />
+      <p className="eyebrow mt-6">Institucional</p>
+      <h1 className="mt-3 text-display text-ink">Política de privacidade</h1>
+      <dl className="mt-6 grid gap-x-6 gap-y-2 rounded-2xl border border-line bg-sheet p-5 text-small sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted">Versão</dt><dd className="mono text-ink">05/12/2026</dd>
+        <dt className="text-muted">Controlador</dt><dd className="text-ink">{legalIdentity()} (dados do site e do cadastro)</dd>
+        <dt className="text-muted">Encarregado (DPO)</dt><dd className="text-ink">{dpo}<a href={`mailto:${SITE.legal.dpoEmail}`} className="break-all font-medium text-brand-700 underline underline-offset-4">{SITE.legal.dpoEmail}</a></dd>
+      </dl>
+      <div className="prose-adv text-document mt-4">
 
       <h2>Papéis</h2>
       <p>Para os dados de cadastro, cobrança e do site, somos controladores. Para o conteúdo que o escritório guarda no app (processos, clientes, prazos e lançamentos), o escritório é o controlador e o {SITE.name} atua como operador, tratando esses dados só para prestar o serviço.</p>
@@ -57,6 +67,7 @@ export default function Privacidade() {
 
       <h2>Seus direitos</h2>
       <p>Confirmação, acesso, correção, portabilidade, eliminação, informação sobre compartilhamento e revogação de consentimento, pelo e-mail <a href={`mailto:${SITE.legal.dpoEmail}`}>{SITE.legal.dpoEmail}</a>. O sócio do escritório também pode exportar os dados em Escritório › Exportar.</p>
+      </div>
     </article>
   );
 }

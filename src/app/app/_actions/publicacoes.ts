@@ -5,6 +5,7 @@
  * tarefa a partir da publicação e cadastro do processo com formulário completo.
  * Todas devolvem { ok } e nunca lançam.
  */
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
@@ -24,6 +25,7 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 const uuid = z.string().uuid();
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
 async function ctxWithAccess() {
   const ctx = await requireOffice();
   return { ...ctx, blocked: !officeHasAccess(ctx.office) };
@@ -104,7 +106,7 @@ const LOG: Record<PubStatus, string> = { nova: "publication.unread", lida: "publ
  */
 export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ ok: true; anterior: PubStatus; prazosDescartados: string[] } | Fail> {
   return safe("marcarPublicacao", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
     if (!uuid.safeParse(id).success || !STATUS.includes(para)) return fail("Publicação não encontrada.");
@@ -133,7 +135,7 @@ export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ o
 /** Desfaz `marcarPublicacao`: volta a situação anterior e reabre os prazos que ela descartou (com o evento provisório). */
 export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: string[] = []): Promise<R> {
   return safe("desfazerMarcacao", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
     if (!uuid.safeParse(id).success || !STATUS.includes(anterior)) return fail("Não foi possível desfazer.");
@@ -162,7 +164,7 @@ export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: 
 /** Muda a categoria (Leia e decida, Só ciência…). `null` limpa. */
 export async function definirCategoria(id: string, categoria: Categoria | null): Promise<R> {
   return safe("definirCategoria", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(id).success) return fail("Publicação não encontrada.");
     if (categoria !== null && !isCategoria(categoria)) return fail("Categoria inválida.", "categoria");
@@ -188,7 +190,7 @@ export async function definirCategoria(id: string, categoria: Categoria | null):
  */
 export async function recalcularPrazo(id: string, input: { dias: number; contagem: "uteis" | "corridos"; dobro: DobroMotivo | null }): Promise<{ ok: true; dataFim: string } | Fail> {
   return safe("recalcularPrazo", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const p = z.object({
@@ -257,7 +259,7 @@ export async function recalcularPrazo(id: string, input: { dias: number; contage
  */
 export async function marcarConferido(id: string, value: boolean): Promise<{ ok: true; em: string | null } | Fail> {
   return safe("marcarConferido", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
@@ -282,7 +284,7 @@ export async function marcarConferido(id: string, value: boolean): Promise<{ ok:
  */
 export async function marcarSegundaConferencia(id: string, value: boolean): Promise<{ ok: true; em: string | null } | Fail> {
   return safe("marcarSegundaConferencia", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(id).success || typeof value !== "boolean") return fail("Prazo não encontrado.");
     if (!(await pode(ctx, "prazo.confirmar"))) return fail("Sua função não confere prazos. Quem tem a permissão \"Confirmar prazo\" faz a segunda conferência.");
@@ -329,7 +331,7 @@ const LOTE_MAX = 100;
  */
 export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): Promise<{ ok: true; alteradas: number; prazosDescartados: number } | Fail> {
   return safe("marcarPublicacoesEmLote", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
     const p = z.object({
@@ -365,7 +367,7 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): P
 
 export async function criarTarefaDaPublicacao(pubId: string, input: { title: string; due_date?: string | null; assigned_to?: string | null }): Promise<{ ok: true; id: string } | Fail> {
   return safe("criarTarefaDaPublicacao", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
     if (!(await pode(ctx, "tarefa.editar"))) return fail(SEM_PERMISSAO);
@@ -399,7 +401,7 @@ export async function criarTarefaDaPublicacao(pubId: string, input: { title: str
  */
 export async function cadastrarProcessoDaPublicacao(pubId: string, form: FormData): Promise<{ ok: true; processId: string; jaExistia: boolean; confirmado: boolean; aviso?: string } | Fail> {
   return safe("cadastrarProcessoDaPublicacao", async () => {
-    const ctx = await ctxWithAccess(); if (ctx.blocked) return BLOCKED;
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
     if (!(await pode(ctx, "processo.criar"))) return fail(SEM_PERMISSAO);

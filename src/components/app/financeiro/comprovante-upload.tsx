@@ -14,7 +14,7 @@ export function ComprovanteUpload({ expenseId, label = "Anexar" }: { expenseId: 
   return (
     <span className="inline-flex flex-col items-end">
       <label htmlFor={id} className={`btn-ghost cursor-pointer px-2 py-1 text-xs ${state.busy ? "pointer-events-none opacity-60" : ""}`}>
-        <Upload size={12} aria-hidden className="mr-1 inline" />{state.busy ? "Enviando…" : label}
+        <Upload size={12} aria-hidden className="shrink-0" />{state.busy ? "Enviando…" : label}
       </label>
       <input id={id} ref={input} type="file" className="sr-only" accept={ACEITA_COMPROVANTE} disabled={state.busy}
         onChange={async (e) => {
@@ -27,7 +27,7 @@ export function ComprovanteUpload({ expenseId, label = "Anexar" }: { expenseId: 
           if (!erro) router.refresh();
           if (input.current) input.current.value = "";
         }} />
-      {state.err && <span role="alert" className="mt-1 text-xs text-danger">{state.err}</span>}
+      {state.err && <span role="alert" className="mt-1 text-caption text-danger">{state.err}</span>}
     </span>
   );
 }

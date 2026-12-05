@@ -67,7 +67,7 @@ export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
     start(async () => { await marcarComDesfazer(id, para); });
   };
 
-  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-sunken focus:bg-sunken focus:outline-none";
+  const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   const nova = status === "nova";
   const fora = status === "descartada" || status === "arquivada";
 
@@ -82,7 +82,7 @@ export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
       {aberto && createPortal(
         <div ref={painel} id={menuId} role="menu" aria-label={`Ações: ${titulo}`}
           style={{ position: "fixed", top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: 224 }}
-          className="card z-50 p-1.5 shadow-lg"
+          className="card z-50 p-1.5 shadow-[var(--shadow-pop)]"
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();

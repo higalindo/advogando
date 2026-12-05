@@ -1,4 +1,5 @@
 "use server";
+import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -23,7 +24,7 @@ export async function confirmarPrazosEmLote(itens: { id: string; conferi: boolea
     return { ok: false, error: Array.isArray(itens) && itens.length > MAX ? `Confirme no máximo ${MAX} prazos por vez.` : "Marque \"Conferi\" em cada prazo antes de confirmar." };
   }
   const ctx = await requireOffice();
-  if (!officeHasAccess(ctx.office)) return { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
+  if (!officeHasAccess(ctx.office)) return { ok: false, error: ctx.preview ? PREVIEW_BLOCKED_MSG : "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
   const socio = ctx.role === "owner" || ctx.role === "admin";
   if (!socio && !(await can(ctx, "prazo.confirmar"))) return { ok: false, error: "Sua função não confirma prazos." };
 

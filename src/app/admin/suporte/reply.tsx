@@ -13,7 +13,7 @@ export function StaffReply({ id }: { id: string }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   return (
-    <form className="card p-4" onSubmit={(e) => {
+    <form className="card p-5" onSubmit={(e) => {
       e.preventDefault();
       const body = ref.current?.value ?? "";
       if (!body.trim()) { setMsg({ ok: false, text: "Escreva a resposta." }); return; }
@@ -32,7 +32,7 @@ export function StaffReply({ id }: { id: string }) {
       <textarea id="staff-reply" ref={ref} rows={5} maxLength={5000} className="input" />
       <div className="mt-3 flex items-center gap-3">
         <button className="btn-primary" disabled={pending}>{pending ? "Enviando…" : "Enviar resposta"}</button>
-        {msg && <span role="status" className={`text-sm ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</span>}
+        {msg && <span role="status" className={`text-small font-medium ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</span>}
       </div>
     </form>
   );
@@ -48,7 +48,7 @@ export function StaffStatus({ id, status }: { id: string; status: string }) {
     <div className="space-y-2">
       <p><span className={`badge ${STATUS_CLS[atual] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[atual] ?? atual}</span></p>
       <span className="inline-flex flex-wrap items-center gap-2">
-        <label htmlFor="staff-status" className="text-sm">Situação</label>
+        <label htmlFor="staff-status" className="text-ui text-ink">Situação</label>
         <select id="staff-status" className="input w-44" value={atual} disabled={pending}
           onChange={(e) => {
             const anterior = atual;
@@ -70,7 +70,7 @@ export function StaffStatus({ id, status }: { id: string; status: string }) {
           <option value="respondido">Respondido</option>
           <option value="resolvido">Resolvido</option>
         </select>
-        {err && <span role="alert" className="text-xs text-danger">{err}</span>}
+        {err && <span role="alert" className="text-caption text-danger">{err}</span>}
       </span>
     </div>
   );
