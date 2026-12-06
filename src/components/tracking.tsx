@@ -1,6 +1,6 @@
 "use client";
 import Script from "next/script";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 declare global {
@@ -8,6 +8,9 @@ declare global {
 }
 
 const KEY = "adv-consent";
+
+/** Evento (e atributo data-cookie-banner no <body>) que avisa quando o banner de cookies aparece ou some. */
+export const COOKIE_BANNER_EVENT = "adv-cookie-banner";
 
 /** Dispara evento nos dois pixels (quando houver consentimento). */
 export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout" | "StartTrial" | "Purchase" | "Contact", params: Record<string, unknown> = {}) {
@@ -38,8 +41,33 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
     if (adsConversion && /^AW-\d+\/[\w-]+$/.test(adsConversion)) window.__advAdsConversion = adsConversion;
   }, [adsConversion]);
 
+  // Visitante que já decidiu em outra visita: reaplica a escolha no Consent Mode (o padrão é "denied").
+  // O script inline também lê o localStorage; isto cobre o caso de o gtag já existir quando o efeito roda.
+  useEffect(() => {
+    if (consent) window.gtag?.("consent", "update", { ad_storage: consent, analytics_storage: consent, ad_user_data: consent, ad_personalization: consent });
+  }, [consent]);
+
+  // Meta Pixel: o PageView do init só vale para a primeira página; navegações no cliente disparam um novo.
+  const ultimoPath = useRef<string | null>(null);
+  useEffect(() => {
+    if (consent !== "granted") return;
+    if (ultimoPath.current === null) { ultimoPath.current = path; return; }
+    if (ultimoPath.current !== path) { ultimoPath.current = path; window.fbq?.("track", "PageView"); }
+  }, [path, consent]);
+
+  const fora = !!(path?.startsWith("/admin") || path?.startsWith("/app"));
+  const bannerVisivel = !fora && !!(metaPixelId || googleTagId) && consent === null;
+  // Avisa o chat quando o banner aparece/some, sem que ele precise observar o DOM inteiro.
+  useEffect(() => {
+    try {
+      if (bannerVisivel) document.body.setAttribute("data-cookie-banner", "1");
+      else document.body.removeAttribute("data-cookie-banner");
+      window.dispatchEvent(new CustomEvent(COOKIE_BANNER_EVENT, { detail: bannerVisivel }));
+    } catch { /* ok */ }
+  }, [bannerVisivel]);
+
   // Painel admin e app logado nunca carregam pixel (defesa extra; o layout já não o renderiza lá)
-  if (path?.startsWith("/admin") || path?.startsWith("/app")) return null;
+  if (fora) return null;
 
   const decide = (v: "granted" | "denied") => {
     try { localStorage.setItem(KEY, v); } catch { /* ok */ }
@@ -57,7 +85,8 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
         <>
           <Script id="gtag-consent" strategy="afterInteractive" nonce={nonce}>{`
             window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)};window.gtag=gtag;
-            gtag('consent','default',{ad_storage:'denied',analytics_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',wait_for_update:500});
+            var c='denied';try{if(localStorage.getItem('${KEY}')==='granted')c='granted'}catch(e){}
+            gtag('consent','default',{ad_storage:c,analytics_storage:c,ad_user_data:c,ad_personalization:c,wait_for_update:500});
             gtag('js',new Date());gtag('config','${validGtag}');
           `}</Script>
           {consent === "granted" && <Script src={`https://www.googletagmanager.com/gtag/js?id=${validGtag}`} strategy="afterInteractive" nonce={nonce} />}

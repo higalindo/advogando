@@ -90,7 +90,7 @@ export function LoteBarra() {
       {res && !open && <p role="status" className={`flex w-full flex-wrap items-center gap-2 text-sm ${res.ok ? "text-brand-700" : "text-danger"}`}>{res.ok && <Carimbo>Confirmado</Carimbo>}{res.text}</p>}
 
       <dialog ref={ref} aria-labelledby={titleId} onClose={fechar} onClick={(e) => { if (e.target === ref.current) fechar(); }}
-        className="card m-auto w-[calc(100%-2rem)] max-w-[640px] p-0 text-left shadow-overlay backdrop:bg-ink/40">
+        className="card m-auto w-[calc(100%-2rem)] max-w-[640px] p-0 text-left shadow-overlay backdrop:bg-scrim">
         {open && (
           <div className="p-5">
             <div className="mb-3 flex items-start gap-3">

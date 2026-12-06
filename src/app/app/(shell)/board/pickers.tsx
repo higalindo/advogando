@@ -393,7 +393,7 @@ function Calendario({ valor, hoje, onEscolher, onFechar }: { valor: string; hoje
       </div>
       <div ref={grade} role="grid" aria-label={`${MESES[m - 1]} de ${y}`}>
         <div role="row" className="grid grid-cols-7 gap-0.5">
-          {SEMANA.map((s, i) => <span key={s} role="columnheader" aria-label={SEMANA_LONGA[i]} className={`py-1 text-center text-[0.6875rem] font-semibold tracking-wide ${i === 0 || i === 6 ? "text-muted/70" : "text-muted"}`}>{s}</span>)}
+          {SEMANA.map((s, i) => <span key={s} role="columnheader" aria-label={SEMANA_LONGA[i]} className={`py-1 text-center text-[0.6875rem] tracking-wide text-muted ${i === 0 || i === 6 ? "font-medium" : "font-semibold"}`}>{s}</span>)}
         </div>
         {Array.from({ length: celulas.length / 7 }, (_, r) => (
           <div key={r} role="row" className="grid grid-cols-7 gap-0.5">
@@ -408,7 +408,7 @@ function Calendario({ valor, hoje, onEscolher, onFechar }: { valor: string; hoje
                   <button type="button" data-dia={iso} tabIndex={iso === foco ? 0 : -1}
                     aria-label={`${d} de ${MESES[m - 1]} de ${y}${ehHoje ? ", hoje" : ""}`} aria-current={ehHoje ? "date" : undefined}
                     className={`grid h-8 w-full place-items-center rounded-md font-mono text-sm tabular-nums transition-quick
-                      ${escolhido ? "bg-ink text-sheet" : fimDeSemana ? "text-muted/70 hover:bg-sunken" : "text-ink hover:bg-sunken"}
+                      ${escolhido ? "bg-ink text-sheet" : fimDeSemana ? "bg-sunken/40 text-muted hover:bg-sunken" : "text-ink hover:bg-sunken"}
                       ${ehHoje && !escolhido ? "ring-1 ring-ink/50" : ""}`}
                     onClick={() => onEscolher(iso)} onFocus={() => iso !== foco && setFoco(iso)}>
                     {d}

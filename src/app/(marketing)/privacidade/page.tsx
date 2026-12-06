@@ -23,7 +23,7 @@ export default function Privacidade() {
       <h1 className="mt-5 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">Política de privacidade</h1>
       <p className="mt-4 font-serif text-[1.1875rem] leading-[1.75rem] italic text-brand-700">Quais dados tratamos, por quê e por quanto tempo.</p>
       <dl className="mt-8 grid gap-x-6 gap-y-2 rounded-[14px] border border-line bg-sheet p-5 text-small shadow-sheet sm:grid-cols-[auto_1fr] sm:p-6">
-        <dt className="text-muted">Versão</dt><dd className="mono text-ink">05/12/2026</dd>
+        <dt className="text-muted">Versão</dt><dd className="mono text-ink">06/12/2026</dd>
         <dt className="text-muted">Controlador</dt><dd className="text-ink">{legalIdentity()} (dados do site e do cadastro)</dd>
         <dt className="text-muted">Encarregado (DPO)</dt><dd className="text-ink">{dpo}<a href={`mailto:${SITE.legal.dpoEmail}`} className="break-all font-medium text-brand-700 underline underline-offset-4">{SITE.legal.dpoEmail}</a></dd>
       </dl>
@@ -59,6 +59,13 @@ export default function Privacidade() {
 
       <h2>Com quem compartilhamos</h2>
       <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Pagar.me), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional. Não vendemos dados.</p>
+      <p>Também usamos:</p>
+      <ul>
+        <li><strong>Cloudflare Turnstile:</strong> verificação contra robôs nas telas de entrada e cadastro. A Cloudflare recebe dados técnicos do navegador e da conexão (como o endereço IP) só para confirmar que o acesso é de uma pessoa (legítimo interesse: segurança e prevenção de abuso).</li>
+        <li><strong>Entrar com o Google:</strong> só se você escolher essa opção. O Google confirma a sua identidade e nos informa nome e e-mail da conta; não recebemos a sua senha do Google.</li>
+        <li><strong>WhatsApp:</strong> os botões de WhatsApp do app abrem o aplicativo com uma mensagem pronta (links wa.me); a mensagem só é enviada se você confirmar no próprio WhatsApp, que a trata conforme as regras dele. Se você consentir no cadastro, nossa equipe também pode mandar novidades e ofertas por WhatsApp e e-mail; você pode pedir para parar a qualquer momento.</li>
+      </ul>
+      <p>Alguns desses fornecedores (como Vercel, Supabase, Cloudflare, Google, OpenRouter e WhatsApp) podem tratar dados fora do Brasil. Nesses casos, a transferência internacional segue o art. 33 da LGPD, com base em cláusulas contratuais e nas garantias oferecidas por esses fornecedores.</p>
 
       <h2>Segurança</h2>
       <p>Isolamento por escritório no banco de dados (Row Level Security), criptografia em trânsito (TLS) e em repouso, controle de acesso por função e registro de atividades. Veja mais em <Link href="/seguranca">Segurança e LGPD</Link>.</p>

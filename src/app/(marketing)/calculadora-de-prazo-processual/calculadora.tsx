@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { calcularPrazo, fmtBR, type Contagem, type Holiday } from "@/lib/prazos";
+import { calcularPrazo, fmtBR, feriadosNacionaisDoAno, feriadosJFDoAno, type Contagem, type Holiday } from "@/lib/prazos";
 import { FERIADOS_NACIONAIS, FERIADOS_JF } from "@/lib/feriados-nacionais";
 import { PrazoExplicacao } from "@/components/prazo-explicacao";
 
@@ -10,36 +10,13 @@ function hojeBrasilia() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-const iso = (d: Date) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
-
-/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), em UTC. */
-function pascoa(y: number) {
-  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
-  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
-  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
-  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
-  return new Date(Date.UTC(y, month - 1, day));
-}
-const shift = (d: Date, n: number) => iso(new Date(d.getTime() + n * 86_400_000));
-
-/** Feriados gerados por regra, para anos fora da tabela fixa. */
+/**
+ * Feriados gerados por regra para anos fora da tabela fixa (mesma regra do app, em @/lib/prazos):
+ * fixos + móveis pela Páscoa (Carnaval, Paixão e Corpus Christi como nacionais) e Consciência Negra
+ * só a partir de 2024 (Lei 14.759/2023).
+ */
 function feriadosDoAno(y: number, federal: boolean): Holiday[] {
-  const p = pascoa(y);
-  const nac: [string, string][] = [
-    [`${y}-01-01`, "Confraternização Universal"], [shift(p, -48), "Carnaval"], [shift(p, -47), "Carnaval"],
-    [shift(p, -2), "Sexta-feira da Paixão"], [`${y}-04-21`, "Tiradentes"], [`${y}-05-01`, "Dia do Trabalho"],
-    [shift(p, 60), "Corpus Christi"], [`${y}-09-07`, "Independência"], [`${y}-10-12`, "N. Sra. Aparecida"],
-    [`${y}-11-02`, "Finados"], [`${y}-11-15`, "Proclamação da República"], [`${y}-11-20`, "Consciência Negra"], [`${y}-12-25`, "Natal"],
-  ];
-  const jf: [string, string][] = federal ? [
-    [shift(p, -4), "Semana Santa (Lei 5.010/66)"], [shift(p, -3), "Semana Santa (Lei 5.010/66)"],
-    [`${y}-08-11`, "Lei 5.010/66"], [`${y}-11-01`, "Todos os Santos (Lei 5.010/66)"], [`${y}-12-08`, "Dia da Justiça (Lei 5.010/66)"],
-  ] : [];
-  return [
-    ...nac.map(([day, name]) => ({ day, name, scope: "NACIONAL" })),
-    ...jf.map(([day, name]) => ({ day, name, scope: "JF" })),
-  ];
+  return [...feriadosNacionaisDoAno(y), ...(federal ? feriadosJFDoAno(y) : [])];
 }
 
 const ANOS_TABELA = new Set(FERIADOS_NACIONAIS.map((h) => h.day.slice(0, 4)));

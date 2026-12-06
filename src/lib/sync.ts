@@ -9,8 +9,11 @@ import { cortarNaPalavra } from "@/lib/ai-guard";
 import {
   calcularPrazo, dataPublicacaoDJEN, fromISO, toISO, preClassificarPublicacao, categoriaPelaLeitura,
   isParaQuem, regraDobro, ehJuizado, type Holiday,
+  completarFeriados, anosEntre,
 } from "@/lib/prazos";
 import { sendPush } from "@/lib/push";
+import { planOabLimit } from "@/lib/plans";
+import { resolvePerms, funcaoPadrao, defaultFunctionKey, type MemberRole, type Perm } from "@/lib/permissions";
 import { buscarProcessoDatajud, datajudDisponivel, normalizarAndamentos, resumoDatajud } from "@/lib/datajud";
 import { tribunalFromCNJ } from "@/lib/cnj";
 import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
@@ -65,6 +68,7 @@ type OabRow = {
   djen_stuck_runs: number | null;
   djen_stuck_page: number | null;
   djen_dias_pulados: string[] | null;
+  created_at?: string | null;
   offices: unknown;
 };
 
@@ -146,7 +150,7 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
   const oabs: OabRow[] = [];
   for (let from = 0; ; from += 1000) {
     let q = sb.from("oabs")
-      .select("id, office_id, uf, number, first_backfill_done, last_synced_at, synced_until, djen_stuck_day, djen_stuck_runs, djen_stuck_page, djen_dias_pulados, offices!inner(status, trial_ends_at)")
+      .select("id, office_id, uf, number, first_backfill_done, last_synced_at, synced_until, djen_stuck_day, djen_stuck_runs, djen_stuck_page, djen_dias_pulados, created_at, offices!inner(status, trial_ends_at, plan, extra_oabs)")
       .eq("active", true);
     if (o.oabId) q = q.eq("id", o.oabId);
     if (o.officeId) q = q.eq("office_id", o.officeId);
@@ -160,11 +164,33 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
   }
 
   const now = Date.now();
-  const valid = oabs.filter((x) => {
+  const ativos = oabs.filter((x) => {
     const f = x.offices as { status: string; trial_ends_at: string | null };
     return f.status === "active" || f.status === "past_due" ||
       (f.status === "trialing" && !!f.trial_ends_at && new Date(f.trial_ends_at).getTime() > now);
   });
+  // Limite do plano (downgrade sem pausar as OABs a mais): por escritório, só as mais antigas que cabem no plano.
+  // Mesma ordem de enforceOabLimit (src/lib/billing.ts). Com oabId (sincronizar uma OAB), vale o mesmo corte.
+  const porEscritorio = new Map<string, OabRow[]>();
+  for (const x of ativos) porEscritorio.set(x.office_id, [...(porEscritorio.get(x.office_id) ?? []), x]);
+  let valid = ativos;
+  if (o.oabId) {
+    const alvo = ativos[0];
+    if (alvo) {
+      const f = alvo.offices as { plan?: string | null; extra_oabs?: number | null };
+      const { data: todas } = await sb.from("oabs").select("id, created_at").eq("office_id", alvo.office_id).eq("active", true)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).limit(1000);
+      const permitidas = ((todas ?? []) as { id: string }[]).slice(0, planOabLimit(f.plan ?? "", f.extra_oabs ?? 0)).map((r) => r.id);
+      if (todas && !permitidas.includes(alvo.id)) valid = [];
+    }
+  } else {
+    valid = [...porEscritorio.values()].flatMap((lista) => {
+      const f = lista[0].offices as { plan?: string | null; extra_oabs?: number | null };
+      const limite = planOabLimit(f.plan ?? "", f.extra_oabs ?? 0);
+      if (lista.length <= limite) return lista;
+      return [...lista].sort((a, b) => (a.created_at ?? "").localeCompare(b.created_at ?? "") || a.id.localeCompare(b.id)).slice(0, limite);
+    });
+  }
 
   // Agrupa por OAB (UF + dígitos sem zeros à esquerda: o DJEN ignora os zeros)
   const groups = new Map<string, OabRow[]>();
@@ -316,7 +342,7 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
     const title = pubs.length === 1
       ? `Nova publicação · ${pubs[0].numero_processo_mask ?? pubs[0].tribunal ?? "DJEN"}`
       : `${pubs.length} novas publicações`;
-    await notificarEscritorio(sb, officeId, title, "Abra o Advogando para ver o resumo e o prazo sugerido.", "/app/publicacoes", "publicacao", true);
+    await notificarEscritorio(sb, officeId, title, "Abra o Advogando para ver o resumo e o prazo sugerido.", "/app/publicacoes", "publicacao", true, ["pub.ver"]);
   }
 
   await finish({ oabs_checked: checked, new_publications: created, errors });
@@ -621,19 +647,47 @@ async function aplicarCancelamentos(sb: SB, officeId: string, itens: DjenItem[])
       confirmados ? "Havia prazo confirmado: confira se algum trabalho já feito precisa de outro destino." : "",
     ].filter(Boolean);
     await notificarEscritorio(sb, officeId, `Publicação cancelada no DJEN · ${p0.numero_processo_mask ?? p0.tribunal ?? ""}`.trim(),
-      partes.join(" "), `/app/publicacoes/${p0.id}`, "prazo");
+      partes.join(" "), `/app/publicacoes/${p0.id}`, "prazo", false, ["pub.ver"]);
   }
   return total;
 }
 
 /**
- * Sino + push para todos do escritório. `kind` vira a categoria do aviso (notifications.kind, 20261206000007).
+ * Membros do escritório que têm TODAS as permissões de `exigir` (mesma resolução de permissions.ts:
+ * função padrão ou ajustada + exceções da pessoa). Sem a coluna function_key ou as tabelas de funções
+ * (migração pendente), usa a função padrão de cada papel.
+ */
+export async function membrosComPermissao(sb: SB, officeId: string, exigir: Perm[]): Promise<string[]> {
+  let m = await sb.from("office_members").select("user_id, role, function_key").eq("office_id", officeId);
+  if (m.error) m = await sb.from("office_members").select("user_id, role").eq("office_id", officeId) as typeof m;
+  const membros = (m.data ?? []) as { user_id: string; role: string; function_key?: string | null }[];
+  if (!exigir.length) return membros.map((x) => x.user_id);
+  const [rolesR, excR] = await Promise.all([
+    sb.from("office_roles").select("key, perms").eq("office_id", officeId),
+    sb.from("member_permissions").select("user_id, perm, allowed").eq("office_id", officeId),
+  ]);
+  const funcoes = new Map(((rolesR.error ? [] : rolesR.data) ?? []).map((r: { key: string; perms: string[] | null }) => [r.key, r.perms ?? []]));
+  const excecoes = new Map<string, { perm: string; allowed: boolean }[]>();
+  for (const e of ((excR.error ? [] : excR.data) ?? []) as { user_id: string; perm: string; allowed: boolean }[]) {
+    excecoes.set(e.user_id, [...(excecoes.get(e.user_id) ?? []), e]);
+  }
+  return membros.filter((x) => {
+    const role = (x.role === "owner" || x.role === "admin" ? x.role : "member") as MemberRole;
+    const key = x.function_key || defaultFunctionKey(role);
+    const functionPerms = funcoes.get(key) ?? funcaoPadrao(key)?.perms ?? funcaoPadrao(defaultFunctionKey(role))!.perms;
+    const perms = resolvePerms({ role, functionPerms, exceptions: excecoes.get(x.user_id) ?? [] });
+    return exigir.every((p) => perms.has(p));
+  }).map((x) => x.user_id);
+}
+
+/**
+ * Sino + push para o escritório. `kind` vira a categoria do aviso (notifications.kind, 20261206000007).
  * `opcional`: aviso que a pessoa pode desligar em Avisos › Preferências ("Publicação nova" → profiles.notify_publications).
  * A preferência desliga só o push: o sino continua recebendo tudo.
+ * `exigir`: só recebe quem tem essas permissões (ex.: "pub.ver"; "cliente.ver" quando o texto traz o nome do cliente).
  */
-export async function notificarEscritorio(sb: SB, officeId: string, title: string, body: string, link: string, kind?: string, opcional = false) {
-  const { data: members } = await sb.from("office_members").select("user_id").eq("office_id", officeId);
-  const userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+export async function notificarEscritorio(sb: SB, officeId: string, title: string, body: string, link: string, kind?: string, opcional = false, exigir: Perm[] = []) {
+  const userIds = await membrosComPermissao(sb, officeId, exigir);
   if (!userIds.length) return;
   let pushIds = userIds;
   if (opcional) {
@@ -918,11 +972,20 @@ export function isJusticaFederal(tribunal?: string | null) {
   return !!tribunal && /^(TRF\d|STJ|STF|CJF|STM)$/i.test(tribunal.trim());
 }
 
+/**
+ * Feriados do tribunal (nacionais + do tribunal + JF). Plano B: todo ano de 3 anos atrás até 3 à frente
+ * sem nenhum feriado NACIONAL cadastrado (a tabela costuma ir só até o ano seguinte) recebe os nacionais
+ * por regra (fixos + móveis pela Páscoa, com Carnaval, Paixão e Corpus Christi); na Justiça Federal,
+ * também os da Lei 5.010/66. Assim um prazo que entra num ano ainda não cadastrado não ignora feriado.
+ * O motor avisa no prazo quando usou feriado gerado (Holiday.gerado).
+ */
 export async function holidaysFor(tribunal?: string | null): Promise<Holiday[]> {
   const sb = createAdminClient();
-  const scopes = ["NACIONAL", ...(tribunal ? [tribunal.toUpperCase()] : []), ...(isJusticaFederal(tribunal) ? ["JF"] : [])];
+  const federal = isJusticaFederal(tribunal);
+  const scopes = ["NACIONAL", ...(tribunal ? [tribunal.toUpperCase()] : []), ...(federal ? ["JF"] : [])];
   const { data } = await sb.from("holidays").select("day, name, scope").in("scope", scopes);
-  return (data ?? []) as Holiday[];
+  const ano = Number(hojeBR().slice(0, 4));
+  return completarFeriados((data ?? []) as Holiday[], anosEntre(ano - 3, ano + 3), { federal });
 }
 
 // ---------------------------------------------------------------------

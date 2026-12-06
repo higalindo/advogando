@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, CalendarDays, KanbanSquare, Timer } from "lucide-react";
+import { Check, CalendarDays, KanbanSquare, Timer, Pause, Play, RotateCcw } from "lucide-react";
 import { DEMO } from "./demo-data";
 
 /**
@@ -8,7 +8,8 @@ import { DEMO } from "./demo-data";
  * - PrazoContagem: os 15 dias úteis do exemplo sendo contados, pulando fim de semana e a suspensão do art. 220.
  * - AgendaSemana: semana com prazos confirmados (moldura cheia) e sugeridos (tracejados).
  * - QuadroMini: um cartão de prazo andando entre as colunas do Board.
- * Animam só quando aparecem na tela; com "reduzir movimento" mostram o estado final.
+ * Animam só quando aparecem na tela, uma vez só (sem laço infinito), e têm botão de pausar / ver de novo (WCAG 2.2.2);
+ * com "reduzir movimento" mostram o estado final.
  */
 
 function useNaTela<T extends HTMLElement>() {
@@ -38,12 +39,30 @@ function useSemMovimento() {
 }
 
 /** Moldura comum dos exemplos: folha com cantos de 14px, cabeçalho em overline e ícone de traço fino. */
-function Moldura({ icone, rotulo, children, label }: { icone: React.ReactNode; rotulo: string; label: string; children: React.ReactNode }) {
+function Moldura({ icone, rotulo, children, label, acao }: { icone: React.ReactNode; rotulo: string; label: string; acao?: React.ReactNode; children: React.ReactNode }) {
   return (
     <figure aria-label={label} className="rounded-[14px] border border-line bg-sheet p-4 shadow-sheet sm:p-5">
-      <p className="flex items-center gap-2 text-overline text-muted">{icone}{rotulo}</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex items-center gap-2 text-overline text-muted">{icone}{rotulo}</p>
+        {acao}
+      </div>
       <div className="mt-4">{children}</div>
     </figure>
+  );
+}
+
+/** Botão pequeno de controle da animação: pausar, retomar ou ver de novo. */
+function ControleAnimacao({ estado, onClick }: { estado: "andando" | "pausado" | "fim"; onClick: () => void }) {
+  const txt = estado === "andando" ? "Pausar" : estado === "pausado" ? "Retomar" : "Ver de novo";
+  const Icone = estado === "andando" ? Pause : estado === "pausado" ? Play : RotateCcw;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="inline-flex shrink-0 items-center gap-1 rounded-sm text-caption text-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+    >
+      <Icone className="size-3.5" aria-hidden />{txt}<span className="sr-only"> a animação</span>
+    </button>
   );
 }
 
@@ -67,21 +86,33 @@ export function PrazoContagem() {
   const [ref, naTela] = useNaTela<HTMLDivElement>();
   const semMov = useSemMovimento();
   const [n, setN] = useState(0);
+  const [parado, setParado] = useState(false);
   const total = DIAS.length;
   const fim = semMov ? total : n;
 
+  // Uma passada só: para no estado final em vez de recomeçar.
   useEffect(() => {
-    if (semMov || !naTela) return;
-    const t = setTimeout(() => setN((x) => (x >= total + 6 ? 0 : x + 1)), n >= total ? 900 : PASSO);
+    if (semMov || !naTela || parado || n >= total) return;
+    const t = setTimeout(() => setN((x) => x + 1), PASSO);
     return () => clearTimeout(t);
-  }, [n, naTela, semMov, total]);
+  }, [n, naTela, semMov, parado, total]);
 
   let contados = 0;
   for (let i = 0; i < Math.min(fim, total); i++) if (DIAS[i].tipo === "util" || DIAS[i].tipo === "fatal") contados++;
   const pronto = fim >= total;
 
   return (
-    <Moldura icone={<Timer className="size-3.5" aria-hidden />} rotulo="Contagem do prazo" label="Exemplo animado da contagem de um prazo de 15 dias úteis, com dados fictícios">
+    <Moldura
+      icone={<Timer className="size-3.5" aria-hidden />}
+      rotulo="Contagem do prazo"
+      label="Exemplo animado da contagem de um prazo de 15 dias úteis, com dados fictícios"
+      acao={semMov ? undefined : (
+        <ControleAnimacao
+          estado={n >= total ? "fim" : parado ? "pausado" : "andando"}
+          onClick={() => { if (n >= total) { setN(0); setParado(false); } else setParado((p) => !p); }}
+        />
+      )}
+    >
       <div ref={ref}>
         <div className="flex items-baseline justify-between gap-3">
           <p className="font-display text-[2.5rem] leading-none font-semibold text-ink tabular-nums" aria-hidden>
@@ -108,7 +139,7 @@ export function PrazoContagem() {
               );
             }
             return (
-              <li key={x.d} className={`${base} w-8 ${x.tipo === "fds" ? (vis ? "border-transparent text-muted line-through" : "border-transparent text-muted/40") : vis ? "border-brand-100 bg-brand-50 text-brand-700" : "border-line text-muted/60"}`}>
+              <li key={x.d} className={`${base} w-8 ${x.tipo === "fds" ? (vis ? "border-transparent bg-sunken text-muted line-through" : "border-transparent text-muted") : vis ? "border-brand-100 bg-brand-50 text-brand-700" : "border-line text-muted"}`}>
                 {x.tipo === "fds" && <span className="sr-only">Fim de semana, não conta: </span>}{x.d}
               </li>
             );
@@ -129,7 +160,7 @@ export function PrazoContagem() {
 const SEMANA: { dia: string; n: string; itens: { h?: string; t: string; tipo: "prazo" | "sugerido" | "audiencia" | "tarefa" }[] }[] = [
   { dia: "seg", n: "11", itens: [{ h: "09:30", t: "Reunião · cliente novo", tipo: "tarefa" }] },
   { dia: "ter", n: "12", itens: [{ t: "Réplica · TJSP", tipo: "sugerido" }] },
-  { dia: "qua", n: "13", itens: [{ t: "Contestação · TJMG", tipo: "prazo" }, { h: "16:00", t: "Ligar para o perito", tipo: "tarefa" }] },
+  { dia: "qua", n: "13", itens: [{ t: "Manifestação · TJMG", tipo: "prazo" }, { h: "16:00", t: "Ligar para o perito", tipo: "tarefa" }] },
   { dia: "qui", n: "14", itens: [{ h: "14:00", t: "Audiência · TRT2", tipo: "audiencia" }] },
   { dia: "sex", n: "15", itens: [{ t: "Embargos · TRF4", tipo: "prazo" }] },
 ];
@@ -178,7 +209,7 @@ export function AgendaSemana() {
 const COLUNAS = ["A fazer", "Fazendo", "Em revisão", "Feito"] as const;
 const FIXOS: Record<string, { t: string; p: string; resp: string }[]> = {
   "A fazer": [{ t: "Memoriais", p: "fatal 22/12", resp: "RS" }],
-  "Fazendo": [{ t: "Réplica", p: "fatal 18/12", resp: "JP" }],
+  "Fazendo": [{ t: "Contrarrazões", p: "fatal 18/12", resp: "JP" }],
   "Em revisão": [],
   "Feito": [{ t: "Recurso inominado", p: "protocolado", resp: "AL" }],
 };
@@ -187,16 +218,29 @@ export function QuadroMini() {
   const [ref, naTela] = useNaTela<HTMLDivElement>();
   const semMov = useSemMovimento();
   const [col, setCol] = useState(0);
+  const [parado, setParado] = useState(false);
   const atual = semMov ? 2 : col;
+  const ultima = COLUNAS.length - 1;
 
+  // Uma passada só, de "A fazer" até "Feito".
   useEffect(() => {
-    if (semMov || !naTela) return;
-    const t = setTimeout(() => setCol((c) => (c + 1) % COLUNAS.length), col === COLUNAS.length - 1 ? 2200 : 1500);
+    if (semMov || !naTela || parado || col >= ultima) return;
+    const t = setTimeout(() => setCol((c) => c + 1), 1500);
     return () => clearTimeout(t);
-  }, [col, naTela, semMov]);
+  }, [col, naTela, semMov, parado, ultima]);
 
   return (
-    <Moldura icone={<KanbanSquare className="size-3.5" aria-hidden />} rotulo="Board · prazos" label="Exemplo animado de um prazo andando pelas colunas do Board, com dados fictícios">
+    <Moldura
+      icone={<KanbanSquare className="size-3.5" aria-hidden />}
+      rotulo="Board · prazos"
+      label="Exemplo animado de um prazo andando pelas colunas do Board, com dados fictícios"
+      acao={semMov ? undefined : (
+        <ControleAnimacao
+          estado={col >= ultima ? "fim" : parado ? "pausado" : "andando"}
+          onClick={() => { if (col >= ultima) { setCol(0); setParado(false); } else setParado((p) => !p); }}
+        />
+      )}
+    >
       <div ref={ref} className="grid grid-cols-4 gap-1.5">
         {COLUNAS.map((c, ci) => (
           <div key={c} className="min-w-0 rounded-[10px] bg-sunken p-1.5">
@@ -204,7 +248,7 @@ export function QuadroMini() {
             <ul className="space-y-1.5">
               {ci === atual && (
                 <li key={`m-${atual}`} className={`rounded-md border border-brand-100 bg-sheet p-1.5 shadow-raised ${semMov ? "" : "animate-assenta"}`}>
-                  <p className="truncate text-[0.75rem] leading-tight font-semibold text-ink">Contestação</p>
+                  <p className="truncate text-[0.75rem] leading-tight font-semibold text-ink">{DEMO.ato}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-1 text-[0.625rem] text-ink-2">
                     <span className="font-mono tabular-nums">{ci === 3 ? "feito" : "fatal 21/01"}</span>
                     <span aria-hidden className="grid size-4 place-items-center rounded-full bg-ink text-[0.5rem] font-semibold text-sheet">MC</span>
@@ -225,7 +269,7 @@ export function QuadroMini() {
         ))}
       </div>
       <p className="mt-4 text-caption text-muted">
-        <span className="sr-only">Cartão Contestação na coluna </span><span className="font-medium text-ink-2">{COLUNAS[atual]}</span> · cada mudança fica registrada com quem fez.
+        <span className="sr-only">Cartão {DEMO.ato} na coluna </span><span className="font-medium text-ink-2">{COLUNAS[atual]}</span> · cada mudança fica registrada com quem fez.
       </p>
     </Moldura>
   );

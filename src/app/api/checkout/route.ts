@@ -4,7 +4,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { requireOffice, logActivity } from "@/lib/auth";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { can } from "@/lib/permissions";
-import { sameOrigin } from "@/lib/security";
+import { rateLimitKey, sameOrigin } from "@/lib/security";
+import { enforceOabLimit } from "@/lib/billing";
 import {
   createCustomer, createCardSubscription, createPixOrder, cancelSubscription, cancelPendingPixPayments, cancelCharge, getSubscription,
   createCustomerCard, preauthorizeCard, cardPreauthEnabled, cardTrialKey,
@@ -110,6 +111,14 @@ export async function POST(req: Request) {
   if (!p.success) return json({ error: p.error.issues[0]?.message ?? "Dados inválidos." }, 400);
   if (p.data.method === "credit_card" && !p.data.cardToken) return json({ error: "Cartão não informado." }, 400);
   if (p.data.trial && p.data.method !== "credit_card") return json({ error: "O teste grátis é só com cartão. No Pix, a assinatura começa com o pagamento." }, 400);
+
+  // A27: limite de tentativas (teste de cartões roubados, pedidos em massa). Fail-closed: se o limitador falhar, bloqueia.
+  const limites = p.data.method === "credit_card"
+    ? [rateLimitKey("checkout-card-user", ctx.user.id, 6, 3600, { failClosed: true }), rateLimitKey("checkout-card-office", ctx.office.id, 12, 86_400, { failClosed: true })]
+    : [rateLimitKey("checkout-pix-office", ctx.office.id, 20, 3600, { failClosed: true })];
+  if ((await Promise.all(limites)).some((ok) => !ok)) {
+    return json({ error: "Muitas tentativas de pagamento. Aguarde um pouco e tente de novo." }, 429);
+  }
 
   const sb = createAdminClient();
   const officeId = ctx.office.id;
@@ -286,6 +295,8 @@ export async function POST(req: Request) {
       .update({ plan, extra_oabs: extra, ...(startsNow ? { trial_ends_at: endsAt.toISOString() } : {}) })
       .eq("id", officeId).eq("status", "trialing");
     if (offErr) console.error("checkout: escritório do teste", offErr.message);
+    // Troca para um plano menor no teste: só as OABs que cabem continuam monitoradas (as mais novas são pausadas).
+    else await enforceOabLimit(sb, officeId, plan, extra);
     await logActivity(officeId, ctx.user.id, "trial.started", "subscription", sub.id, {
       plan, extra_oabs: extra, trial_ends_at: endsAt.toISOString(), first_charge_cents: amount, preauth: cardPreauthEnabled(), replaced: !startsNow,
     });

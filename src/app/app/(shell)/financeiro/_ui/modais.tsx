@@ -39,11 +39,13 @@ export function ContratoModal({ triggerClass, defaultOpen, hoje }: Base) {
   );
 }
 
-export function DespesaModal({ triggerClass, defaultOpen, hoje, defaultProcess, reembolsoPadrao }: Base & { defaultProcess?: FinOption | null; reembolsoPadrao: string }) {
+export function DespesaModal({ triggerClass, defaultOpen, hoje, defaultProcess, reembolsoPadrao, podeReembolso = true }: Base & {
+  defaultProcess?: FinOption | null; reembolsoPadrao: string; podeReembolso?: boolean;
+}) {
   return (
     <FinModal label="Lançar despesa" title="Lançar despesa" triggerClass={triggerClass} defaultOpen={defaultOpen}
-      intro="Custas e gastos do processo. Se o escritório adiantou, dá para cobrar o reembolso do cliente.">
-      {(api) => <DespesaForm api={api} hoje={hoje} defaultProcess={defaultProcess} reembolsoPadrao={reembolsoPadrao} />}
+      intro={podeReembolso ? "Custas e gastos do processo. Se o escritório adiantou, dá para cobrar o reembolso do cliente." : "Custas e gastos do processo, com o comprovante."}>
+      {(api) => <DespesaForm api={api} hoje={hoje} defaultProcess={defaultProcess} reembolsoPadrao={reembolsoPadrao} podeReembolso={podeReembolso} />}
     </FinModal>
   );
 }

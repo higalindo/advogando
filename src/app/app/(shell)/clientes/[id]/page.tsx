@@ -27,7 +27,7 @@ import { SemAcesso } from "../../publicacoes/_components/sem-acesso";
 export const metadata: Metadata = { title: "Cliente" };
 
 /** Caixa tracejada para listas vazias dentro de uma seção (mais leve que o estado vazio com desenho). */
-const VAZIO_LEVE = "rounded-[14px] border border-dashed border-line px-5 py-5 font-voice text-[0.9375rem] leading-6";
+const VAZIO_LEVE = "break-words rounded-[14px] border border-dashed border-line px-5 py-5 font-voice text-[0.9375rem] leading-6";
 
 type Cliente = {
   id: string; name: string; document: string | null; email: string | null; phone: string | null; notes: string | null;
@@ -420,7 +420,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   return (
     <div className="space-y-6">
       {cabecalho}
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] [&>*]:min-w-0">
         <div className="space-y-6">
           <section aria-labelledby="cli-contato">
             <SectionHeader id="cli-contato" title="Contato" action={podeEditar ? <Link href={editarHref} className="btn-link">Editar</Link> : undefined} />
@@ -436,7 +436,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
               )}
             </dl>
             {semContato && !anonimizadoEm && (
-              <p className="mt-2 font-voice text-[0.9375rem] leading-6">Sem telefone e sem e-mail. Complete o contato para conseguir avisar este cliente.</p>
+              <p className="mt-2 break-words font-voice text-[0.9375rem] leading-6">Sem telefone e sem e-mail. Complete o contato para conseguir avisar este cliente.</p>
             )}
           </section>
 

@@ -1,5 +1,7 @@
 /**
  * Exemplo fictício usado nas demonstrações do site (hero e "veja funcionando").
+ * O ato é a intimação do advogado do autor para a réplica (CPC, arts. 350 e 351): esse prazo corre,
+ * de fato, da intimação publicada no DJEN.
  * Conta conferida: disponibilizada sex 27/11/2026 → publicação seg 30/11 → dia 1 ter 01/12
  * → 14 dias úteis até sex 18/12 → suspensão do art. 220 (20/12 a 20/01) → dia 15 = qui 21/01/2027.
  * Meta interna: 2 dias úteis antes do fatal, pulando a suspensão = qui 17/12.
@@ -9,12 +11,16 @@ export const DEMO = {
   processo: "1000123-45.2026.8.26.0100",
   orgao: "3ª Vara Cível",
   disponibilizacao: "27/11/2026",
-  titulo: "Réu tem 15 dias para contestar a ação de cobrança",
-  textoAntes: "Vistos. Recebo a inicial. Cite-se a parte ré para, querendo, oferecer contestação no prazo de ",
+  titulo: "Autor tem 15 dias para a réplica à contestação",
+  textoAntes: "Vistos. Manifeste-se a parte autora, em ",
   trecho: "15 (quinze) dias",
-  textoDepois: ", sob pena de revelia. Dispensada a audiência de conciliação, diante do desinteresse declarado pelo autor. Intime-se.",
-  resumo: "O juiz recebeu a petição inicial e mandou citar o réu para contestar em 15 dias úteis, sob pena de revelia. Não haverá audiência de conciliação.",
-  providencia: "Acompanhar a citação e preparar a réplica quando a contestação chegar.",
+  textoDepois: ", sobre a contestação e os documentos juntados pela ré (CPC, arts. 350 e 351). Intime-se.",
+  textoCurto: ", sobre a contestação e documentos. Intime-se.",
+  resumo: "A ré contestou a ação de cobrança e juntou documentos. O juiz abriu prazo de 15 dias úteis para o autor se manifestar (réplica).",
+  resumoCurto: "O autor deve apresentar a réplica à contestação em 15 dias úteis.",
+  providencia: "Preparar a réplica, rebatendo a contestação e os documentos da ré.",
+  providenciaCurta: "preparar a réplica.",
+  ato: "Réplica",
   fatal: "21/01/2027",
   meta: "17/12/2026",
   conta: [

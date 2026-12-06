@@ -31,7 +31,7 @@ export function abrirModal(d: HTMLDialogElement | null, volta?: HTMLElement | nu
 export function Modal({ dref, title, children, wide }: { dref: RefObject<HTMLDialogElement | null>; title: string; children: ReactNode; wide?: boolean }) {
   const id = useId();
   return (
-    <dialog ref={dref} aria-labelledby={id} className={`m-auto max-h-[90dvh] overflow-y-auto rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-ink/35 backdrop:backdrop-blur-[2px] ${wide ? "w-[min(94vw,720px)]" : "w-[min(92vw,460px)]"}`}>
+    <dialog ref={dref} aria-labelledby={id} className={`m-auto max-h-[90dvh] overflow-y-auto rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[2px] ${wide ? "w-[min(94vw,720px)]" : "w-[min(92vw,460px)]"}`}>
       <div className="p-6">
         <div className="mb-4 flex items-start justify-between gap-3">
           <h2 id={id} className="text-title-3 text-ink">{title}</h2>

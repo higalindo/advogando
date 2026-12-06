@@ -181,7 +181,7 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
   const inv = (c: Campo) => ({ "aria-invalid": erros[c] ? true : undefined, "aria-describedby": erros[c] ? id(`${c}-erro`) : undefined });
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 sm:pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) fechar.current(); }}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 sm:pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) fechar.current(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby={id("titulo")} aria-describedby={id("desc")} className="card w-full max-w-[640px] p-6 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
           <div>

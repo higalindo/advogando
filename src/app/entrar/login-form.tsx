@@ -194,12 +194,13 @@ export function LoginForm() {
       {mode !== "code" && (
         <div className="mt-6">
           <label className="label" htmlFor="email">E-mail do cadastro</label>
-          <input id="email" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
+          {/* form="login-form": o campo fica fora do <form> no layout, mas pertence a ele (Enter envia; gerenciador de senha associa) */}
+          <input id="email" name="email" form="login-form" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
         </div>
       )}
 
       {mode === "email" && (
-        <form onSubmit={sendCode} className="mt-4 space-y-3">
+        <form id="login-form" onSubmit={sendCode} className="mt-4 space-y-3">
           <button type="button" onClick={google} disabled={busy} aria-busy={pending === "google"} className="btn-primary w-full py-3">
             {pending === "google" ? spin : (
               <svg aria-hidden width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
@@ -232,9 +233,9 @@ export function LoginForm() {
       )}
 
       {mode === "password" && (
-        <form onSubmit={withPassword} className="mt-4 space-y-3">
+        <form id="login-form" onSubmit={withPassword} className="mt-4 space-y-3">
           <label className="label" htmlFor="pw">Senha</label>
-          <input id="pw" type="password" autoComplete="current-password" className="input" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
+          <input id="pw" name="password" type="password" autoComplete="current-password" className="input" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
           <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-primary w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar"}</button>
           <p className="text-caption text-muted">Não tem senha ou esqueceu? Entre pelo código enviado ao e-mail (ou pelo Google) e crie uma nova no menu da conta, em Senha e acesso.</p>
           <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">← Outras formas de entrar</button>

@@ -446,7 +446,8 @@ export async function moveEventAction(id: string, date: string, hora?: number | 
     if (cur.kind === "prazo" || cur.deadline_id) return fail("Prazo não se remarca arrastando. Abra o prazo e use Ajustar o prazo.");
 
     const allDay = h === null ? !!cur.all_day : false;
-    const hm = h !== null ? `${String(h).padStart(2, "0")}:00` : allDay ? "12:00" : hmDe(cur.starts_at as string);
+    // Solto numa hora: mantém os minutos de antes (14:30 solto às 10h vira 10:30, não 10:00).
+    const hm = h !== null ? `${String(h).padStart(2, "0")}:${cur.all_day ? "00" : hmDe(cur.starts_at as string).slice(3, 5)}` : allDay ? "12:00" : hmDe(cur.starts_at as string);
     const inicio = new Date(`${date}T${hm}:00-03:00`);
     const dur = !cur.all_day && cur.ends_at ? new Date(cur.ends_at as string).getTime() - new Date(cur.starts_at as string).getTime() : null;
     const fim = !allDay && dur !== null && dur > 0 ? new Date(inicio.getTime() + dur).toISOString() : null;

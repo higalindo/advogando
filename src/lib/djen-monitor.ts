@@ -133,7 +133,7 @@ export async function monitorarProcessosManuais(opts?: { budgetMs?: number; limi
         ? `Nova publicação · ${pubs[0].numero_processo_mask ?? pubs[0].tribunal ?? "DJEN"}`
         : `${pubs.length} novas publicações em processos acompanhados`;
       await notificarEscritorio(sb, officeId, title, "Achamos pelo número do processo. Abra para ver o resumo e o prazo sugerido.",
-        "/app/publicacoes", "publicacao", true);
+        "/app/publicacoes", "publicacao", true, ["pub.ver"]);
     }
     return { skipped: false as const, verificados, inseridas, erros, cobertosPorOab: cobertos.length, pendentes: Math.max(0, fila.length - verificados - erros), parada };
   } catch (e) {
@@ -323,7 +323,8 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
             await notificarEscritorio(sb, alvo.office_id, `Possível citação de ${(alvo.nomeCliente ?? b.nome).slice(0, 80)}`,
               n === 1 ? "Uma comunicação no DJEN cita o nome do cliente. Confira e aceite ou descarte."
                 : `${n} comunicações no DJEN citam o nome do cliente. Confira e aceite ou descarte.`,
-              "/app/publicacoes/possiveis", "publicacao");
+              // O título traz o nome do cliente: só quem vê publicações e clientes recebe.
+              "/app/publicacoes/possiveis", "publicacao", false, ["pub.ver", "cliente.ver"]);
           }
         }
         consultados++;
@@ -340,7 +341,7 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
       await notificarEscritorio(sb, officeId,
         n === 1 ? "1 possível publicação pelo nome do advogado" : `${n} possíveis publicações pelo nome do advogado`,
         "O DJEN trouxe comunicações com o nome, mas sem a OAB cadastrada. Confira se são do escritório.",
-        "/app/publicacoes/possiveis", "publicacao");
+        "/app/publicacoes/possiveis", "publicacao", false, ["pub.ver"]);
     }
     return { skipped: false as const, nomes: montadas.length, consultados, novas, ignorados, pendentes: Math.max(0, devidas.length - consultados), parada };
   } catch (e) {
@@ -630,7 +631,7 @@ export async function conferirCadernos(opts?: { budgetMs?: number }) {
     }
     for (const [officeId, n] of novasPorEscritorio) {
       await notificarEscritorio(sb, officeId, n === 1 ? "Nova publicação após republicação do diário" : `${n} novas publicações após republicação do diário`,
-        "O tribunal reprocessou o diário e conferimos o dia de novo.", "/app/publicacoes", "publicacao", true);
+        "O tribunal reprocessou o diário e conferimos o dia de novo.", "/app/publicacoes", "publicacao", true, ["pub.ver"]);
     }
     return { skipped: false as const, tribunais: tribunais.length, conferidos, reprocessados: reprocessar.length, reconsultas, inseridas, canceladas, parada };
   } catch (e) {

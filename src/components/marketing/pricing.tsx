@@ -63,7 +63,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
           ))}
         </ul>
       </div>
-      <p className="mt-4 text-center text-small text-muted">7 dias grátis · 1ª cobrança só no 8º dia · Cartão ou Pix · Sem fidelidade · Cancele em 1 clique</p>
+      <p className="mt-4 text-center text-small text-muted">7 dias grátis no cartão · 1ª cobrança só no 8º dia · ou assine direto no Pix · Sem fidelidade · Cancele em 1 clique</p>
     </div>
   );
 }

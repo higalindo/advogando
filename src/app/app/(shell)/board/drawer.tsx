@@ -46,7 +46,7 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
   }, [close]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" onClick={close}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-scrim" onClick={close}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gaveta-titulo"
         className="flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none"
         onClick={(e) => e.stopPropagation()}>

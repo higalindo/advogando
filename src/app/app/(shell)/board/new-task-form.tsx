@@ -152,7 +152,7 @@ function Janela({ userId, hoje, amanha, membros, processos, clientes, etiquetas,
   const nomeCli = clientes.find((c) => c.id === cliId);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-3 sm:items-center sm:p-6"
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-3 sm:items-center sm:p-6"
       onMouseDown={(e) => { if (e.target === e.currentTarget) fechar(); }}>
       <form ref={formRef} id="nova-tarefa" role="dialog" aria-modal="true" aria-labelledby="nova-tarefa-titulo" aria-describedby="nova-tarefa-sub"
         className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-2xl flex-col rounded-[16px] border border-line bg-sheet shadow-overlay sm:max-h-[calc(100dvh-3rem)]"

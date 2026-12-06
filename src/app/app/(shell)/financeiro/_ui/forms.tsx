@@ -244,7 +244,11 @@ export function ContratoForm({ api, hoje }: { api: ModalApi; hoje: string }) {
 
 const QUEM_PAGOU_FORM: [string, string][] = [["escritorio", "Escritório adiantou"], ["cliente", "Cliente pagou direto"], ["advogado", "Advogado(a) adiantou"]];
 
-export function DespesaForm({ api, hoje, defaultProcess, reembolsoPadrao }: { api: ModalApi; hoje: string; defaultProcess?: FinOption | null; reembolsoPadrao: string }) {
+export function DespesaForm({ api, hoje, defaultProcess, reembolsoPadrao, podeReembolso = true }: {
+  api: ModalApi; hoje: string; defaultProcess?: FinOption | null; reembolsoPadrao: string;
+  /** false: quem só lança despesas ("fin.despesas") não cria o título de reembolso em A receber. */
+  podeReembolso?: boolean;
+}) {
   const [proc, setProc] = useState<FinOption | null>(defaultProcess ?? null);
   const [paidBy, setPaidBy] = useState("escritorio");
   const [reembolsa, setReembolsa] = useState(true);
@@ -279,7 +283,9 @@ export function DespesaForm({ api, hoje, defaultProcess, reembolsoPadrao }: { ap
           {QUEM_PAGOU_FORM.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </label>
-      {paidBy !== "cliente" ? (
+      {paidBy !== "cliente" && !podeReembolso ? (
+        <p className="hint sm:col-span-6">Se o cliente for reembolsar, quem cuida do financeiro lança a cobrança do reembolso.</p>
+      ) : paidBy !== "cliente" ? (
         <div className="grid grid-cols-1 gap-3 sm:col-span-6 sm:grid-cols-6 [&>*]:min-w-0">
           <label className="inline-flex items-center gap-2 text-sm sm:col-span-3">
             <input type="checkbox" name="reimbursable" checked={reembolsa} onChange={(e) => setReembolsa(e.target.checked)} />

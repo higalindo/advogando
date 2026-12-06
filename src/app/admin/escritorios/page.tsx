@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { planName } from "@/lib/plans";
 import { ActionButton } from "@/components/app/action";
 import { extendTrial } from "../actions";
-import { H1, Table, usd, dt } from "../ui";
+import { H1, Table, usd, dt, LoadError } from "../ui";
 import { PlanEditor } from "./plan-editor";
 
 export const metadata = { title: "Escritórios" };
@@ -13,18 +13,31 @@ const SITUACAO: Record<string, string> = { trialing: "Em teste", active: "Ativo"
 export default async function Escritorios({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
   await requirePlatformAdmin();
   const sp = await searchParams;
-  let q = createAdminClient().from("admin_office_overview").select("*");
+  const sb = createAdminClient();
+  let q = sb.from("admin_office_overview").select("*");
   // Object.hasOwn: "in" aceitaria chaves do protótipo (?status=toString) e quebraria a consulta.
   const status = typeof sp.status === "string" && Object.hasOwn(SITUACAO, sp.status) ? sp.status : "";
   if (status) q = q.eq("status", status);
   // Busca literal: % e _ do usuário não viram curinga.
   const busca = typeof sp.q === "string" ? sp.q.slice(0, 60).replace(/[\\%_]/g, (c) => `\\${c}`) : "";
   if (busca) q = q.ilike("name", `%${busca}%`);
-  const { data } = await q.order("created_at", { ascending: false }).limit(500);
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(500);
+  // Escritórios com assinatura viva no Pagar.me: o ajuste manual avisa que a cobrança continua lá.
+  const ids = (data ?? []).map((o) => o.id as string);
+  const comCobranca = new Set<string>();
+  let subsErr = false;
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data: subs, error: e } = await sb.from("subscriptions").select("office_id")
+      .in("office_id", ids.slice(i, i + 200)).not("pagarme_subscription_id", "is", null)
+      .in("status", ["active", "paid", "past_due", "trialing", "pending", "future"]);
+    if (e) subsErr = true;
+    for (const s of subs ?? []) comCobranca.add(s.office_id as string);
+  }
 
   return (
     <>
       <H1 desc={<><span className="tabular">{data?.length ?? 0}</span> escritório(s){status ? ` com situação "${SITUACAO[status]}"` : ""}{busca ? " na busca" : ""}. Mostra até 500, do mais novo ao mais antigo.</>}>Escritórios</H1>
+      <LoadError show={error || subsErr} />
       <form className="mb-5 flex flex-wrap gap-2">
         <input name="q" defaultValue={typeof sp.q === "string" ? sp.q : ""} className="input w-64" placeholder="Buscar por nome" aria-label="Buscar escritório por nome" />
         <select name="status" defaultValue={status} className="input w-44" aria-label="Situação">
@@ -45,7 +58,7 @@ export default async function Escritorios({ searchParams }: { searchParams: Prom
                 const pagante = o.status === "active" || o.status === "past_due";
                 const emTeste = o.status === "trialing" && !!o.trial_ends_at && new Date(o.trial_ends_at).getTime() > Date.now();
                 const confirmar = emTeste
-                  ? `Somar 7 dias ao teste (hoje vai até ${dt(o.trial_ends_at)})? Se o teste tem cartão, a 1ª cobrança no Pagar.me continua na data antiga.`
+                  ? `Somar 7 dias ao teste (hoje vai até ${dt(o.trial_ends_at)})? Se o teste tem cartão, a 1ª cobrança no Pagar.me também é adiada para o novo fim (a assinatura é refeita no mesmo cartão). Se não der para mover a cobrança, nada é alterado.`
                   : o.status === "trialing" ? "O teste já venceu. Reabrir por 7 dias a partir de agora?"
                   : `Este escritório está ${SITUACAO[o.status] ?? o.status}. Reabrir como teste por 7 dias a partir de agora?`;
                 return (
@@ -56,7 +69,7 @@ export default async function Escritorios({ searchParams }: { searchParams: Prom
                   </>
                 );
               })()}
-              <PlanEditor key={o.id} id={o.id} plan={o.plan} status={o.status} />
+              <PlanEditor key={o.id} id={o.id} plan={o.plan} status={o.status} cobranca={subsErr ? null : comCobranca.has(o.id)} />
             </td>
           </tr>
         ))}

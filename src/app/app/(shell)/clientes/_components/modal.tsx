@@ -20,7 +20,7 @@ export function ConfirmarDescarte({ open, onContinuar, onDescartar }: { open: bo
   return (
     <dialog ref={ref} role="alertdialog" aria-labelledby={titleId} aria-describedby={`${titleId}-d`}
       onCancel={(e) => { e.preventDefault(); onContinuar(); }}
-      className="card m-auto w-[calc(100%-2rem)] max-w-[420px] p-6 text-left text-ink shadow-overlay backdrop:bg-ink/40">
+      className="card m-auto w-[calc(100%-2rem)] max-w-[420px] p-6 text-left text-ink shadow-overlay backdrop:bg-scrim">
       {open && (
         <>
           <h2 id={titleId} className="text-title-3 text-ink">Descartar o que você preencheu?</h2>
@@ -83,7 +83,7 @@ export function Modal({ open, onClose, title, sub, children, wide = false }: {
     <dialog ref={ref} aria-labelledby={titleId}
       onCancel={(e) => { e.preventDefault(); if (!perguntar) fechar(); }}
       onClick={(e) => { if (e.target === ref.current) fechar(); }}
-      className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40 ${wide ? "max-w-[720px]" : "max-w-[560px]"}`}>
+      className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-scrim ${wide ? "max-w-[720px]" : "max-w-[560px]"}`}>
       {open && (
         <div className="p-6 max-sm:p-5">
           <div className="mb-4 flex items-start gap-3">

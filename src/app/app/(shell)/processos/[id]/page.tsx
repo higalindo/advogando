@@ -389,7 +389,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       </nav>
 
       {aba === "geral" && (
-        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
           <div className="space-y-6">
             <ResumoIACard processId={id} resumo={verPubs ? (p.resumo_ia as ResumoIA | null | undefined) ?? null : null} geradoEm={(p.resumo_ia_em as string | null | undefined) ?? null}
               conferidoEm={(p.resumo_conferido_em as string | null | undefined) ?? null} desligada={!!p.ia_desligada} iaEscritorio={iaEscritorio && verPubs}

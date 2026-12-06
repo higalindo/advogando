@@ -2,6 +2,7 @@ import "server-only";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { PLANS, planTotalCents, normalizePlan, allowsExtraOabs, cardFingerprint, subscriptionStartDate, type PlanCode, EXTRA_OAB_CENTS, subscriptionGrantsAccess, type SubAccessRow } from "@/lib/plans";
 import type { createAdminClient } from "@/lib/supabase/server";
+import { enforceOabLimit } from "@/lib/billing";
 
 /**
  * Pagar.me API v5 — https://docs.pagar.me/reference
@@ -190,9 +191,13 @@ export async function createCardSubscription(p: {
  * Pix: o Pagar.me não renova assinatura em Pix automaticamente.
  * Geramos um pedido Pix por ciclo (mensal) e o cron de cobrança cria o próximo antes do vencimento.
  */
-export async function createPixOrder(p: { customerId: string; plan: PlanCode; extraOabs: number; officeId: string; cycleKey: string; idempotencyKey?: string }) {
+export async function createPixOrder(p: {
+  customerId: string; plan: PlanCode; extraOabs: number; officeId: string; cycleKey: string; idempotencyKey?: string;
+  /** Valor contratado (subscriptions.amount_cents) na renovação; sem ele, o preço atual da tabela (assinatura nova). */
+  amountCents?: number | null;
+}) {
   const plan = normalizePlan(p.plan);
-  const amount = planTotalCents(plan, p.extraOabs);
+  const amount = p.amountCents != null && Number.isInteger(p.amountCents) && p.amountCents > 0 ? p.amountCents : planTotalCents(plan, p.extraOabs);
   return call<{
     id: string; status: string;
     charges: { id: string; status: string; last_transaction?: { qr_code?: string; qr_code_url?: string; expires_at?: string } }[];
@@ -371,6 +376,7 @@ export async function settleEndedTrials(sb: SB, officeIds: string[] | null, now 
       .update({ status: "active", plan: normalizePlan(s.plan), extra_oabs: allowsExtraOabs(s.plan) ? s.extra_oabs : 0 })
       .eq("id", s.office_id).eq("status", "trialing");
     if (offErr) console.error("settleEndedTrials: escritório", s.office_id, offErr.message);
+    else await enforceOabLimit(sb, s.office_id, normalizePlan(s.plan), allowsExtraOabs(s.plan) ? s.extra_oabs : 0);
     settled.push(s.office_id);
   }
   return settled;

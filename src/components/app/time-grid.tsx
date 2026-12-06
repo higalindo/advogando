@@ -66,7 +66,7 @@ function place(items: GridItem[], startHour: number, endHour: number): Placed[] 
   let groupEnd = -1;
   const flush = () => {
     const lanes = Math.max(1, ...group.map((g) => g.lane + 1));
-    for (const g of group) out.push({ item: g.item, top: ((g.s - min0) / 60) * HOUR_PX, height: Math.max(22, ((g.e - g.s) / 60) * HOUR_PX - 2), lane: g.lane, lanes });
+    for (const g of group) out.push({ item: g.item, top: ((g.s - min0) / 60) * HOUR_PX, height: Math.max(24, ((g.e - g.s) / 60) * HOUR_PX - 2), lane: g.lane, lanes });
     group = []; groupEnd = -1;
   };
   for (const r of rows) {
@@ -108,7 +108,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
 
   const body = (
     <div className={`grid ${minW}`} style={cols}>
-      <div aria-hidden className="relative border-r border-line">
+      <div aria-hidden className="sticky left-0 z-20 border-r border-line bg-sheet">
         {hours.map((h) => (
           <div key={h} style={{ height: HOUR_PX }} className="relative pr-1.5 text-right font-mono text-[11px] tabular-nums text-muted">
             <span className="relative -top-2">{String(h).padStart(2, "0")}h</span>
@@ -134,7 +134,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
             {placed.map((p) => (
               <Link key={p.item.id} href={p.item.href} scroll={false} title={p.item.tip} aria-label={p.item.tip} data-grid-item=""
                 draggable={!!p.item.moveId} data-move-id={p.item.moveId ?? undefined} data-move-title={p.item.moveId ? p.item.tip : undefined}
-                className={`absolute z-10 overflow-hidden rounded-md border px-1.5 py-0.5 text-[11px] leading-tight shadow-sheet ${p.item.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${p.item.className}`}
+                className={`absolute z-10 overflow-hidden rounded-md border px-1.5 py-0.5 text-xs leading-tight shadow-sheet ${p.item.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${p.item.className}`}
                 style={{ top: p.top + 1, height: p.height, left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}>
                 {p.item.content}
               </Link>
@@ -149,7 +149,8 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
     <GridDnd className="card relative overflow-x-auto">
       {/* Cabeçalho dos dias */}
       <div className={`grid border-b border-line bg-sunken ${minW}`} style={cols}>
-        <div />
+        {/* Coluna das horas fixa à esquerda: na semana em tela estreita a grade rola de lado sem perder as horas. */}
+        <div className="sticky left-0 z-20 border-r border-line bg-sunken" />
         {days.map((d) => (
           <div key={d.iso} className={`border-r border-line px-1.5 py-2 text-center text-xs tabular-nums last:border-r-0 ${d.weekend ? "text-muted" : "text-ink"}`}>
             {d.dayHref ? (
@@ -159,14 +160,14 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
             ) : (
               <span className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${d.today ? "bg-brand text-on-brand" : ""}`} aria-current={d.today ? "date" : undefined}>{d.label}</span>
             )}
-            {d.holiday && <span className="mt-0.5 block truncate text-[11px] font-medium text-warn" title={d.holiday}>{d.holiday}</span>}
+            {d.holiday && <span className="mt-0.5 block truncate text-[11px] font-medium text-warn-700" title={d.holiday}>{d.holiday}</span>}
           </div>
         ))}
       </div>
 
       {/* Dia inteiro */}
       <div className={`grid border-b border-line ${minW}`} style={cols}>
-        <div className="flex items-start justify-end border-r border-line px-1.5 py-1.5 text-right text-[11px] font-semibold leading-tight text-muted">Dia inteiro</div>
+        <div className="sticky left-0 z-20 flex items-start justify-end border-r border-line bg-sheet px-1.5 py-1.5 text-right text-[11px] font-semibold leading-tight text-muted">Dia inteiro</div>
         {days.map((d) => {
           const list = byDay.get(d.iso)?.allDay ?? [];
           return (
@@ -174,7 +175,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
               {list.map((it) => (
                 <Link key={it.id} href={it.href} scroll={false} title={it.tip} aria-label={it.tip} data-grid-item=""
                   draggable={!!it.moveId} data-move-id={it.moveId ?? undefined} data-move-title={it.moveId ? it.tip : undefined}
-                  className={`block rounded-md border px-1.5 py-0.5 text-[11px] ${it.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${it.className}`}>{it.content}</Link>
+                  className={`block rounded-md border px-1.5 py-1 text-xs ${it.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${it.className}`}>{it.content}</Link>
               ))}
               {extraAllDay?.[d.iso]}
             </section>

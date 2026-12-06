@@ -2,8 +2,12 @@
 import Link from "next/link";
 import { useId, useState, useTransition } from "react";
 import { linkDeadlineProcessAction } from "../../_actions/agenda";
+import { ProcessoCombobox } from "./processo-combobox";
 
-/** Liga um prazo lançado sem processo a um processo já cadastrado (necessário para confirmar). */
+/**
+ * Liga um prazo lançado sem processo a um processo já cadastrado (necessário para confirmar).
+ * A lista recebida é só o começo: o campo busca em todos os processos do escritório.
+ */
 export function VincularProcesso({ deadlineId, processos }: { deadlineId: string; processos: { id: string; label: string }[] }) {
   const id = useId();
   const [processId, setProcessId] = useState("");
@@ -33,17 +37,12 @@ export function VincularProcesso({ deadlineId, processos }: { deadlineId: string
           }
         });
       }}>
-      <label htmlFor={id} className="min-w-0 flex-1 text-sm">
-        <span className="label">Ligar a um processo</span>
-        <select id={id} className="input" value={processId} onChange={(e) => setProcessId(e.target.value)}
-          aria-invalid={err ? true : undefined} aria-describedby={err ? `${id}-err` : undefined}>
-          <option value="">Escolha o processo</option>
-          {processos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-        </select>
-      </label>
+      <div className="min-w-0 flex-1 text-sm">
+        <ProcessoCombobox processos={processos} value={processId} onChange={(v) => { setProcessId(v); setErr(null); }} id={`${id}-proc`} name="process_id_ligar"
+          label="Ligar a um processo" obrigatorio error={err ?? undefined} />
+      </div>
       <button className="btn-ghost" disabled={pending}>{pending ? "Ligando…" : "Ligar"}</button>
-      {err && <p id={`${id}-err`} role="alert" className="w-full text-xs text-danger">{err}</p>}
-      <p className="hint w-full">A data não muda. Se o tribunal do processo tiver feriado diferente, confira a contagem.</p>
+      <p className="hint w-full">Digite o número, uma parte ou o cliente. A data não muda. Se o tribunal do processo tiver feriado diferente, confira a contagem.</p>
     </form>
   );
 }

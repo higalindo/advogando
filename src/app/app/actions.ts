@@ -260,7 +260,8 @@ export async function markDeadlineDone(id: string): Promise<R> {
 
 /**
  * Descarta um prazo (não vale para este caso). Tira da Agenda os eventos ligados e
- * apaga as tarefas abertas dele. Prazo já confirmado só sócio descarta.
+ * apaga as tarefas abertas dele. Exige "prazo.descartar" em qualquer situação (sugerido ou
+ * confirmado), a mesma regra que a tela usa para mostrar o botão.
  */
 export async function discardDeadline(id: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
@@ -268,7 +269,7 @@ export async function discardDeadline(id: string): Promise<R> {
   const { data: d } = await ctx.supabase.from("deadlines").select("id, status, publication_id, explanation").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
   if (!d) return fail("Prazo não encontrado.");
   if (d.status === "descartado") return { ok: true };
-  if (d.status !== "sugerido" && !(await pode(ctx, "prazo.descartar"))) return fail("Sua função não descarta prazo já confirmado.");
+  if (!(await pode(ctx, "prazo.descartar"))) return fail(d.status === "sugerido" ? "Sua função não descarta prazo." : "Sua função não descarta prazo já confirmado.");
   const { error } = await ctx.supabase.from("deadlines").update({ status: "descartado" }).eq("id", id).eq("office_id", ctx.office.id);
   if (error) return fail("Não foi possível descartar.");
   await ctx.supabase.from("events").delete().eq("deadline_id", id).eq("office_id", ctx.office.id);
@@ -292,54 +293,8 @@ export async function discardDeadline(id: string): Promise<R> {
   return { ok: true };
 }
 
-export async function setDeadlineConferido(id: string, value: boolean): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
-  const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
-    .eq("id", id).eq("office_id", ctx.office.id).select("id");
-  if (error) return fail("Não foi possível salvar.");
-  if (!upd?.length) return fail("Prazo não encontrado.");
-  await logActivity(ctx.office.id, ctx.user.id, value ? "deadline.conferido" : "deadline.conferido_desfeito", "deadline", id);
-  revalidatePath("/app", "layout");
-  return { ok: true };
-}
-
-/**
- * Recalcula com outro nº de dias, contagem ou dobro (a regra de data continua determinística).
- * Só vale para prazo em aberto; prazo já confirmado só sócio altera. Mudou a data → desfaz o "conferido no tribunal".
- */
-export async function recalcDeadline(id: string, input: { dias: number; contagem: "uteis" | "corridos"; emDobro: boolean }): Promise<R> {
-  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
-  const p = z.object({ dias: z.number().int().min(1).max(365), contagem: z.enum(["uteis", "corridos"]), emDobro: z.boolean() }).safeParse(input);
-  if (!p.success) return fail("Informe de 1 a 365 dias e a forma de contagem.", "dias");
-  const { data: d } = await ctx.supabase.from("deadlines").select("id, status, data_fim, explanation, publications(data_disponibilizacao, tribunal)").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
-  if (!d) return fail("Prazo não encontrado.");
-  const status = String(d.status);
-  if (status === "cancelado") return fail("Este prazo foi cancelado no DJEN e não pode ser recalculado.");
-  if (status === "descartado") return fail("Este prazo foi descartado. Não dá para recalcular.");
-  if (status === "cumprido") return fail("Este prazo já foi cumprido. Reabra a tarefa antes de recalcular.");
-  if (status !== "sugerido" && status !== "confirmado") return fail("Este prazo não pode ser recalculado.");
-  if (status === "confirmado" && !(await pode(ctx, "prazo.ajustar"))) return fail("Sua função não altera prazo já confirmado.");
-  const exp = (d.explanation && typeof d.explanation === "object" && !Array.isArray(d.explanation) ? d.explanation : {}) as Record<string, unknown>;
-  const trecho = typeof exp.trecho === "string" ? exp.trecho : null;
-  const pub = d.publications as unknown as { data_disponibilizacao: string; tribunal: string | null } | null;
-  if (!pub?.data_disponibilizacao) return fail("Prazo sem publicação de origem.");
-  const calc = calcularPrazo({ dataDisponibilizacao: pub.data_disponibilizacao, dias: p.data.dias, contagem: p.data.contagem, emDobro: p.data.emDobro, holidays: await holidaysFor(pub.tribunal), metaDiasUteis: metaDias(ctx) });
-  const mudouData = String(d.data_fim ?? "") !== calc.dataFim;
-  const { data: upd, error } = await ctx.supabase.from("deadlines").update({
-    prazo_dias: p.data.dias, contagem: p.data.contagem, em_dobro: p.data.emDobro, data_inicio: calc.dataInicio, data_fim: calc.dataFim, meta_interna: calc.metaInterna,
-    explanation: { ...exp, steps: calc.steps, resumo: calc.resumo, avisos: calc.avisos, trecho },
-    ...(mudouData ? { conferido_tribunal: false } : {}),
-  }).eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
-  if (error) return fail("Não foi possível recalcular.");
-  if (!upd?.length) return fail("O prazo mudou de situação enquanto você editava. Atualize a página.");
-  await ctx.supabase.from("events").update({ starts_at: `${calc.dataFim}T12:00:00-03:00` }).eq("deadline_id", id).eq("office_id", ctx.office.id);
-  await ctx.supabase.from("tasks").update({ due_date: calc.dataFim }).eq("deadline_id", id).eq("office_id", ctx.office.id);
-  await logActivity(ctx.office.id, ctx.user.id, "deadline.recalculated", "deadline", id, { ...p.data, de: d.data_fim ?? null, para: calc.dataFim });
-  revalidatePath("/app", "layout");
-  return { ok: true };
-}
+// setDeadlineConferido e recalcDeadline saíram daqui: não conferiam permissão e não tinham uso.
+// Use marcarConferido e recalcularPrazo de ./_actions/publicacoes, que conferem as permissões.
 
 /**
  * Quando a IA não achou prazo: informa a data fatal manualmente.

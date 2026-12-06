@@ -51,7 +51,7 @@ const INBOX: {
 }[] = [
   {
     data: "14/01", nova: true, urg: "media", cat: { label: "Intimação com prazo", cls: "border-warn/40 bg-warn-50 text-ink" },
-    titulo: "Réu tem 15 dias para contestar a ação de cobrança", partes: "Marina Duarte x Construtora Horizonte Ltda.",
+    titulo: "Autor tem 15 dias para a réplica à contestação", partes: "Construtora Horizonte Ltda. x Banco Exemplo S.A.",
     trib: "TJSP", cnj: "1000123-45.2026.8.26.0100",
     prazo: { status: "sugerido", fim: "04/02", sit: "faltam 15 dias úteis", tom: "ok" },
   },
@@ -133,7 +133,7 @@ const BOARD: { col: string; cards: Cartao[] }[] = [
     { t: "Apelação", cnj: "0804512-33.2026.8.19.0001", fatal: "21/01", sit: "Faltam 2 dias úteis", tom: "danger", resp: "sem responsável", sugerido: true },
   ] },
   { col: "A fazer", cards: [
-    { t: "Contestação", cnj: "1000123-45.2026.8.26.0100", meta: "30/01", fatal: "04/02", sit: "Em dia · faltam 15 dias úteis", tom: "ok", resp: "Ana R." },
+    { t: "Réplica", cnj: "1000123-45.2026.8.26.0100", meta: "30/01", fatal: "04/02", sit: "Em dia · faltam 15 dias úteis", tom: "ok", resp: "Ana R." },
     { t: "Manifestação sobre laudo", cnj: "1023456-78.2026.8.26.0224", fatal: "27/01", sit: "Em dia · faltam 8 dias úteis", tom: "ok", resp: "João P." },
   ] },
   { col: "Em andamento", cards: [

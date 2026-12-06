@@ -15,7 +15,8 @@
 
 export type Contagem = "uteis" | "corridos";
 
-export type Holiday = { day: string; name: string; scope?: string };
+/** `gerado`: veio da regra (feriadosNacionaisDoAno), não da tabela cadastrada. */
+export type Holiday = { day: string; name: string; scope?: string; gerado?: boolean };
 
 export type PrazoInput = {
   dataDisponibilizacao: string; // YYYY-MM-DD
@@ -140,8 +141,16 @@ export function calcularPrazo(input: PrazoInput): PrazoResult {
     fim = x;
     if (calExp.reason(fim)) {
       steps.push({ date: toISO(fim), label: "Vencimento cairia sem expediente", detail: calExp.reason(fim)!, kind: "pulado" });
-      fim = calExp.nextBusiness(fim);
-      avisos.push("Vencimento prorrogado para o 1º dia útil seguinte (CPP art. 798, §3º).");
+      // Com a suspensão do art. 798-A, a prorrogação também não pode cair entre 20/12 e 20/01:
+      // vai para o 1º dia útil depois da suspensão (ex.: vence sáb 19/12 → 1º dia útil após 20/01).
+      const prorrogado = calExp.nextBusiness(fim);
+      if (suspende && isRecesso(prorrogado)) {
+        fim = makeCalendar(input.holidays, true).nextBusiness(fim);
+        avisos.push("Vencimento prorrogado para o 1º dia útil depois da suspensão de 20/12 a 20/01 (CPP arts. 798, §3º, e 798-A).");
+      } else {
+        fim = prorrogado;
+        avisos.push("Vencimento prorrogado para o 1º dia útil seguinte (CPP art. 798, §3º).");
+      }
     }
     if (input.reuPreso) avisos.push("Réu preso / medida urgente: o prazo corre durante o recesso.");
   }
@@ -158,6 +167,11 @@ export function calcularPrazo(input: PrazoInput): PrazoResult {
   }
   if (meta < inicio) meta = inicio;
 
+  const de = toISO(disp), ate = toISO(fim);
+  const anosGerados = [...new Set(input.holidays.filter((h) => h.gerado && h.day >= de && h.day <= ate).map((h) => h.day.slice(0, 4)))].sort();
+  if (anosGerados.length) {
+    avisos.push(`Feriados nacionais de ${anosGerados.join(" e ")} calculados por regra (datas fixas e as móveis pela Páscoa: Carnaval, Paixão e Corpus Christi), porque ainda não estão cadastrados. Confira no calendário do tribunal.`);
+  }
   avisos.push("Feriados municipais e suspensões de expediente de uma vara específica não estão na conta — eles só podem prorrogar a data. Confira no tribunal.");
 
   return {
@@ -170,6 +184,77 @@ export function calcularPrazo(input: PrazoInput): PrazoResult {
     resumo: `Disponibilizada em ${fmtBR(input.dataDisponibilizacao)}, publicada em ${fmtBR(toISO(pub))}. Contagem de ${dias} dias ${input.contagem === "uteis" ? "úteis" : "corridos"} a partir de ${fmtBR(toISO(inicio))}. Vence em ${fmtBR(toISO(fim))}.`,
     avisos,
   };
+}
+
+// ---------------------------------------------------------------------
+// Feriados por regra (plano B para anos sem feriado cadastrado)
+// ---------------------------------------------------------------------
+
+/** Domingo de Páscoa (algoritmo de Meeus/Jones/Butcher), em UTC. */
+export function pascoa(y: number): Date {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31), day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(Date.UTC(y, month - 1, day));
+}
+
+/**
+ * Feriados de âmbito NACIONAL do ano, por regra. Carnaval (seg e ter), Sexta-feira da Paixão e
+ * Corpus Christi entram como nacionais (decisão do produto: o foro não tem expediente nesses dias).
+ * Consciência Negra (20/11) só a partir de 2024 (Lei 14.759/2023).
+ */
+export function feriadosNacionaisDoAno(y: number): Holiday[] {
+  const p = pascoa(y);
+  const sh = (n: number) => toISO(addDays(p, n));
+  const lista: [string, string][] = [
+    [`${y}-01-01`, "Confraternização Universal"], [sh(-48), "Carnaval"], [sh(-47), "Carnaval"],
+    [sh(-2), "Sexta-feira da Paixão"], [`${y}-04-21`, "Tiradentes"], [`${y}-05-01`, "Dia do Trabalho"],
+    [sh(60), "Corpus Christi"], [`${y}-09-07`, "Independência"], [`${y}-10-12`, "N. Sra. Aparecida"],
+    [`${y}-11-02`, "Finados"], [`${y}-11-15`, "Proclamação da República"],
+    ...(y >= 2024 ? [[`${y}-11-20`, "Consciência Negra"] as [string, string]] : []),
+    [`${y}-12-25`, "Natal"],
+  ];
+  return lista.map(([day, name]) => ({ day, name, scope: "NACIONAL", gerado: true }));
+}
+
+/** Feriados da Justiça Federal (Lei 5.010/66, art. 62) do ano, por regra. */
+export function feriadosJFDoAno(y: number): Holiday[] {
+  const p = pascoa(y);
+  const sh = (n: number) => toISO(addDays(p, n));
+  const lista: [string, string][] = [
+    [sh(-4), "Semana Santa (Lei 5.010/66)"], [sh(-3), "Semana Santa (Lei 5.010/66)"],
+    [`${y}-08-11`, "Lei 5.010/66"], [`${y}-11-01`, "Todos os Santos (Lei 5.010/66)"], [`${y}-12-08`, "Dia da Justiça (Lei 5.010/66)"],
+  ];
+  return lista.map(([day, name]) => ({ day, name, scope: "JF", gerado: true }));
+}
+
+/**
+ * Completa a lista com os feriados por regra de cada ano em `anos` que não tem nenhuma linha do
+ * âmbito NACIONAL (e, com `federal`, nenhuma linha JF). Anos já cadastrados ficam como estão.
+ * Não repete datas que já estão na lista.
+ */
+export function completarFeriados(holidays: Holiday[], anos: number[], opts?: { federal?: boolean }): Holiday[] {
+  const comNac = new Set(holidays.filter((h) => (h.scope ?? "NACIONAL") === "NACIONAL").map((h) => h.day.slice(0, 4)));
+  const comJF = new Set(holidays.filter((h) => h.scope === "JF").map((h) => h.day.slice(0, 4)));
+  const dias = new Set(holidays.map((h) => h.day));
+  const extra: Holiday[] = [];
+  for (const y of [...new Set(anos)]) {
+    if (!Number.isInteger(y) || y < 1900 || y > 2200) continue;
+    const novos = [
+      ...(comNac.has(String(y)) ? [] : feriadosNacionaisDoAno(y)),
+      ...(opts?.federal && !comJF.has(String(y)) ? feriadosJFDoAno(y) : []),
+    ];
+    for (const h of novos) if (!dias.has(h.day)) { dias.add(h.day); extra.push(h); }
+  }
+  return extra.length ? [...holidays, ...extra] : holidays;
+}
+
+/** Anos de `de` a `ate` (inclusive). */
+export function anosEntre(de: number, ate: number): number[] {
+  const out: number[] = [];
+  for (let y = de; y <= ate; y++) out.push(y);
+  return out;
 }
 
 /** Conjunto de datas (YYYY-MM-DD) a partir da lista de feriados, para `diasUteisAte`. */

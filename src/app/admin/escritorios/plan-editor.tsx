@@ -10,8 +10,11 @@ const PLANOS: [Plano, string][] = Object.values(PLANS).map((p) => [p.code, p.nam
 const SITUACOES: [Situacao, string][] = [["trialing", "Em teste"], ["active", "Ativo"], ["past_due", "Inadimplente"], ["expired", "Expirado"], ["canceled", "Cancelado"]];
 const rotulo = (lista: [string, string][], v: string) => lista.find(([k]) => k === v)?.[1] ?? v;
 
-/** Ajuste manual de plano/situação (cortesia, correção). A cobrança continua no Pagar.me. */
-export function PlanEditor({ id, plan: planRaw, status }: { id: string; plan: string; status: string }) {
+/**
+ * Ajuste manual de plano/situação (cortesia, correção). Não mexe no Pagar.me: a cobrança continua lá,
+ * e a confirmação diz isso. `cobranca`: tem assinatura viva no Pagar.me (null = não deu para saber).
+ */
+export function PlanEditor({ id, plan: planRaw, status, cobranca = null }: { id: string; plan: string; status: string; cobranca?: boolean | null }) {
   const plan = normalizePlan(planRaw); // linha ainda não migrada pode trazer mesa/sala/andar/sede
   const [p, setP] = useState<string>(plan);
   // Situação desconhecida fica como está (opção extra), nunca cai em "Em teste" sozinha.
@@ -41,7 +44,13 @@ export function PlanEditor({ id, plan: planRaw, status }: { id: string; plan: st
         <button type="button" className="btn-ghost w-full px-2 py-1 text-caption" disabled={pending} onClick={() => {
           if (p === plan && s === status) { setMsg({ ok: true, t: "Nada mudou." }); return; }
           if (!SITUACOES.some(([k]) => k === s)) { setMsg({ ok: false, t: "Escolha uma situação válida." }); return; }
-          if (!confirm(`Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?`)) return;
+          const corta = s === "canceled" || s === "expired";
+          const aviso = cobranca === false
+            ? "Isto só muda o Advogando; nada é alterado no Pagar.me."
+            : `Isto NÃO altera a assinatura no Pagar.me${cobranca === null ? " (se houver)" : ""}: a cobrança continua no valor atual${corta ? ", mesmo com o acesso cortado" : ""}, e o próximo pagamento confirmado volta o escritório para Ativo no plano da assinatura.`;
+          if (!confirm(`Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?
+
+${aviso}`)) return;
           setMsg(null);
           start(async () => {
             try { const r = await setOfficePlan(id, p as Plano, s as Situacao); setMsg(r.ok ? { ok: true, t: "Salvo." } : { ok: false, t: r.error }); }

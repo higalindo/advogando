@@ -72,7 +72,7 @@ function dadosWhatsApp(phone: string | null | undefined, cliente: string, numero
 export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: { ctx: Ctx; id: string; qs: string; proximoId: string | null; embutido?: boolean }) {
   const { supabase, office, user } = ctx;
   // Botões seguem a permissão da pessoa (sócio sempre pode; a ação confere de novo no servidor)
-  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir] = await Promise.all([
+  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar] = await Promise.all([
     can({ supabase, office, user }, "pub.ver"),
     can({ supabase, office, user }, "cliente.ver"),
     can({ supabase, office, user }, "prazo.confirmar"),
@@ -80,7 +80,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     can({ supabase, office, user }, "prazo.descartar"),
     can({ supabase, office, user }, "pub.triar"),
     can({ supabase, office, user }, "pub.decidir"),
+    can({ supabase, office, user }, "prazo.ajustar"),
   ]);
+  // Mesma regra de recalcularPrazo: a confirmar → prazo.ajustar ou pub.triar; confirmado → só prazo.ajustar.
+  const podeRecalcSugerido = podeAjustar || podeTriar;
   const socio = podeConfirmar;
   const ehSocio = ctx.role === "owner" || ctx.role === "admin";
   const suf = qs ? `?${qs}` : "";
@@ -476,7 +479,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                         ) : (
                           <div role="status" className="rounded-lg border border-warn/30 bg-warn-50 p-3 text-small">
                             <p className="text-ui text-warn">Aguardando confirmação</p>
-                            <p className="mt-1 text-small text-ink">Sua função não confirma prazos. Quem tem a permissão &quot;Confirmar prazo&quot; (sócios sempre têm) confirma. Você pode conferir no tribunal e ajustar a contagem abaixo.</p>
+                            <p className="mt-1 text-small text-ink">Sua função não confirma prazos. Quem tem a permissão &quot;Confirmar prazo&quot; (sócios sempre têm) confirma.{podeRecalcSugerido ? " Você pode conferir no tribunal e ajustar a contagem abaixo." : ""}</p>
                           </div>
                         )}
                         {podeBaixar && (
@@ -486,7 +489,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                               confirm="Marcar este prazo como já cumprido? Ele sai dos prazos a confirmar e não vai para a Agenda.">Já foi cumprido</ActionButton>
                           </div>
                         )}
-                        {ex.steps?.length ? (
+                        {podeRecalcSugerido && ex.steps?.length ? (
                           <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
                         ) : null}
                         {podeDescartar && (
@@ -497,7 +500,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                         )}
                       </>
                     )}
-                    {d.status === "confirmado" && (podeBaixar || podeDescartar ? (
+                    {d.status === "confirmado" && (podeBaixar || podeDescartar || podeAjustar ? (
                       <div className="space-y-2 [&>span]:flex [&>span]:w-full">
                         {podeBaixar && (
                           <div id={primeiroAberto?.id === d.id ? "pub-cumprido" : undefined} className="[&>span]:flex [&>span]:w-full">
@@ -506,7 +509,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                           </div>
                         )}
                         {podeBaixar && semProc && <p id={legendaId} className="text-caption text-muted">Cadastre o processo antes de dar baixa.</p>}
-                        {ex.steps?.length ? (
+                        {podeAjustar && ex.steps?.length ? (
                           <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
                         ) : null}
                         {podeDescartar && (

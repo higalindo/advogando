@@ -326,7 +326,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         <SelecaoProcessos chave={`${aba}|${pagina}|${f.busca}|${f.trib}|${f.area}|${f.fase}|${f.resp}|${f.semCliente}|${f.ordem}|${f.desc}`}>
           <BarraLote membros={membros} userId={user.id} podeEditar={podeEditar} podeTrocarResponsavel={podeTrocarResp} />
           <p className="mb-2 text-small text-muted" aria-live="polite"><span className="font-mono tabular-nums text-ink-2">{total}</span> processo{total === 1 ? "" : "s"}</p>
-          <div className="card overflow-x-auto">
+          <div className="card relative overflow-x-auto">
             <table className="data-table">
               <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
               <thead>

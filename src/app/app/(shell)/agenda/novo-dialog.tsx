@@ -94,11 +94,11 @@ export function NovoDialog({ tipoInicial, kindInicial, userId, closeHref, doneBa
       onClose={fechar}
       onMouseDown={(e) => { desceuFora.current = e.target === ref.current; }}
       onClick={(e) => { if (e.target === ref.current && desceuFora.current) fechar(); desceuFora.current = false; }}
-      className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40 ${tipo === "prazo" ? "max-w-[960px]" : "max-w-[720px]"}`}>
+      className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-scrim ${tipo === "prazo" ? "max-w-[960px]" : "max-w-[720px]"}`}>
       <div className="p-5 sm:p-6">
         <div className="mb-1 flex items-start gap-3">
           <h2 id={tituloId} className="text-title-2 text-ink">{atual.titulo}</h2>
-          <button type="button" className="-mr-1 ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
+          <button type="button" className="-my-2 -mr-2 ml-auto grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:-my-1 sm:-mr-1.5 sm:size-9" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
         </div>
         <p className="mb-4 text-small text-ink-2">Fica na agenda de quem for o responsável. Se fechar sem salvar, o que você digitou continua aqui na próxima vez.</p>
 

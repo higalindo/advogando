@@ -2,46 +2,61 @@ import "server-only";
 import { requireOffice } from "@/lib/auth";
 import { permsFor } from "@/lib/permissions";
 
-export type FinPerms = { lancar: boolean; baixar: boolean; excluir: boolean; contratos: boolean; exportar: boolean; configurar: boolean };
+/**
+ * Permissões do financeiro. `despesas` ("fin.despesas"): lançar e ver as PRÓPRIAS despesas de processo,
+ * sem abrir o resto do financeiro (não depende de "fin.ver"). Quem tem "fin.lancar" também lança despesas.
+ */
+export type FinPerms = { lancar: boolean; baixar: boolean; excluir: boolean; contratos: boolean; exportar: boolean; configurar: boolean; despesas: boolean };
 export type FinCtx = Awaited<ReturnType<typeof requireOffice>> & { canFinance: boolean; isSocio: boolean; fin: FinPerms };
+
+type Ctx = Awaited<ReturnType<typeof requireOffice>>;
+
+/**
+ * office_members.can_finance da pessoa. Fail-closed: erro na leitura = sem acesso.
+ * Exceção: coluna ausente (migração do financeiro não aplicada, código 42703) vale o padrão (acesso liberado).
+ */
+async function flagFinanceiro(ctx: Ctx): Promise<boolean> {
+  const { data, error } = await ctx.supabase.from("office_members").select("can_finance").eq("office_id", ctx.office.id).eq("user_id", ctx.user.id).maybeSingle();
+  if (error) {
+    const msg = error.message ?? "";
+    if (error.code === "42703" || (/can_finance/i.test(msg) && /column|does not exist|schema cache/i.test(msg))) return true;
+    console.error("[financeiro] leitura de can_finance falhou; acesso negado", error.code, error.message);
+    return false;
+  }
+  return (data as { can_finance?: boolean | null } | null)?.can_finance !== false;
+}
 
 /**
  * Contexto do financeiro: usuário, escritório e o que a pessoa pode fazer no financeiro.
  *  - Titular e sócios (owner/admin) sempre acessam e podem tudo.
  *  - Demais: precisam de office_members.can_finance (padrão: sim; o banco aplica o mesmo via RLS can_finance())
  *    e da permissão "fin.ver" da função; lançar/baixar/excluir seguem "fin.lancar"/"fin.baixar"/"fin.excluir".
- * Sem a migração aplicada (coluna ausente), vale o padrão (acesso liberado).
+ *  - "fin.despesas" (com can_finance) libera só as despesas de processo da própria pessoa, mesmo sem "fin.ver".
  */
 /**
  * Só a pergunta "esta pessoa vê o financeiro?", para quem já tem o contexto (layout, Clientes).
  * Mesma regra de finContext: sócio sempre; demais precisam de can_finance e de "fin.ver".
  */
-export async function podeVerFinanceiro(ctx: Awaited<ReturnType<typeof requireOffice>>): Promise<boolean> {
+export async function podeVerFinanceiro(ctx: Ctx): Promise<boolean> {
   if (ctx.role === "owner" || ctx.role === "admin") return true;
-  const [{ data, error }, perms] = await Promise.all([
-    ctx.supabase.from("office_members").select("can_finance").eq("office_id", ctx.office.id).eq("user_id", ctx.user.id).maybeSingle(),
-    permsFor(ctx),
-  ]);
-  const flag = error ? true : (data as { can_finance?: boolean | null } | null)?.can_finance !== false;
+  const [flag, perms] = await Promise.all([flagFinanceiro(ctx), permsFor(ctx)]);
   return flag && perms.has("fin.ver");
 }
 
 export async function finContext(): Promise<FinCtx> {
   const ctx = await requireOffice();
   const isSocio = ctx.role === "owner" || ctx.role === "admin";
-  if (isSocio) return { ...ctx, canFinance: true, isSocio, fin: { lancar: true, baixar: true, excluir: true, contratos: true, exportar: true, configurar: true } };
-  const [{ data, error }, perms] = await Promise.all([
-    ctx.supabase.from("office_members").select("can_finance").eq("office_id", ctx.office.id).eq("user_id", ctx.user.id).maybeSingle(),
-    permsFor(ctx),
-  ]);
-  const flag = error ? true : (data as { can_finance?: boolean | null } | null)?.can_finance !== false;
+  if (isSocio) return { ...ctx, canFinance: true, isSocio, fin: { lancar: true, baixar: true, excluir: true, contratos: true, exportar: true, configurar: true, despesas: true } };
+  const [flag, perms] = await Promise.all([flagFinanceiro(ctx), permsFor(ctx)]);
   const canFinance = flag && perms.has("fin.ver");
+  const lancar = canFinance && perms.has("fin.lancar");
   return {
     ...ctx, canFinance, isSocio,
     fin: {
-      lancar: canFinance && perms.has("fin.lancar"), baixar: canFinance && perms.has("fin.baixar"), excluir: canFinance && perms.has("fin.excluir"),
+      lancar, baixar: canFinance && perms.has("fin.baixar"), excluir: canFinance && perms.has("fin.excluir"),
       // Permissões finas (Escritório › Funções): contratos/levantamentos, exportar relatórios, configurar o financeiro.
       contratos: canFinance && perms.has("fin.contratos"), exportar: canFinance && perms.has("fin.exportar"), configurar: canFinance && perms.has("fin.configurar"),
+      despesas: lancar || (flag && perms.has("fin.despesas")),
     },
   };
 }

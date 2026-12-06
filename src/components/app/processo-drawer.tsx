@@ -95,7 +95,7 @@ function Gaveta({ fechar, dados, gaveta }: { fechar: () => void; dados: Processo
   const ok = dados && dados.ok ? dados : null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <div className="absolute inset-0 bg-ink/30" onClick={fechar} aria-hidden />
+      <div className="absolute inset-0 bg-scrim" onClick={fechar} aria-hidden />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="qv-title" aria-busy={!dados || undefined}
         className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none">
         <div className="flex items-center gap-2 border-b border-line px-6 py-4">

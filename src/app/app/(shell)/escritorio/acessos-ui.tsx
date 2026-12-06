@@ -14,7 +14,7 @@ export function Drawer({ dref, title, eyebrow, children, footer }: {
   const id = useId();
   return (
     <dialog ref={dref} aria-labelledby={id}
-      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-xl border-0 border-l border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-ink/30 backdrop:backdrop-blur-[1px]">
+      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-xl border-0 border-l border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[1px]">
       <div className="flex h-full flex-col">
         <div className="flex items-start gap-3 border-b border-line px-6 py-5">
           <div className="min-w-0 flex-1">

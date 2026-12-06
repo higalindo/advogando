@@ -27,7 +27,7 @@ type Col = [string, (c: ClienteLista) => Celula, boolean?];
  */
 export async function GET(req: Request) {
   const ctx = await requireOffice();
-  const voltar = (motivo: "negado" | "limite" | "falha") =>
+  const voltar = (motivo: "negado" | "limite" | "falha" | "grande") =>
     NextResponse.redirect(new URL(`/app/clientes?exportar=${motivo}`, req.url), 303);
   if (!(await can(ctx, "cliente.ver")) || !(await can(ctx, "dados.exportar"))) return voltar("negado");
   if (!(await rateLimit(`export-clientes:${ctx.user.id}`, 20, 3600))) return voltar("limite");
@@ -36,8 +36,11 @@ export async function GET(req: Request) {
   const filtro = lerFiltro({ f: url.searchParams.get("f") ?? undefined });
   const q = (url.searchParams.get("q") ?? "").slice(0, 60);
 
-  const { rows, verFin, erro } = await listarClientes(ctx, { q, filtro, extras: true });
+  // Exportação lê a carteira inteira em blocos de 1.000 (até 50.000). Passou disso: recusa em vez de
+  // entregar uma planilha incompleta sem aviso (o arquivo costuma servir de backup).
+  const { rows, verFin, erro, truncado } = await listarClientes(ctx, { q, filtro, extras: true, limite: 50_000 });
   if (erro) return voltar("falha");
+  if (truncado) return voltar("grande");
 
   const cols: Col[] = [
     ["Nome", (c) => c.name],

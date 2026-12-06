@@ -12,7 +12,7 @@ import { PrazoExplicacao } from "@/components/prazo-explicacao";
 import { DatePicker, feriadosPara, type FeriadoDia } from "@/components/app/date-picker";
 import { DOBRO_OPCOES, type DobroPara, type Marco, type ModoPrazo, type PrazoManualResult } from "./prazo-manual";
 import { createPrazoManualAction, previewPrazoManualAction } from "../../_actions/agenda";
-import { ProcessoCombobox, type ProcessoOpcao } from "./processo-combobox";
+import { ProcessoCombobox, acharProcesso, type ProcessoOpcao } from "./processo-combobox";
 import { useRascunho, AvisoRascunho, chaveRascunho } from "./rascunho";
 
 type MembroOpcao = { id: string; label: string };
@@ -57,7 +57,7 @@ export function PrazoForm({ processos, membros, userId, socio, defaults = {}, do
       if (defaults.processId) n.processId = o.processId;
       if (defaults.dataBase) n.dataBase = o.dataBase;
       // Rascunho com processo apagado ou responsável que saiu da equipe: volta ao padrão.
-      if (n.processId && !processos.some((x) => x.id === n.processId)) n.processId = o.processId;
+      if (n.processId && !acharProcesso(processos, n.processId)) n.processId = o.processId;
       if (!membros.some((m) => m.id === n.assignedTo)) n.assignedTo = o.assignedTo;
       return n;
     });
@@ -83,7 +83,7 @@ export function PrazoForm({ processos, membros, userId, socio, defaults = {}, do
   const pronto = !motivo;
   const tituloRef = useRef<HTMLInputElement>(null);
   useEffect(() => { tituloRef.current?.focus({ preventScroll: true }); }, []);
-  const procTribunal = processos.find((p) => p.id === processId)?.tribunal ?? null;
+  const procTribunal = acharProcesso(processos, processId)?.tribunal ?? null;
   const fer = feriadosPara(feriados, processId ? procTribunal : tribunal || null);
 
   useEffect(() => {

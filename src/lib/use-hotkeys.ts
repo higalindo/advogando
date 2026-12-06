@@ -6,8 +6,11 @@ import { useEffect, useRef, type RefObject } from "react";
  * - `keys`: "?" | "n" | "Escape" | "g h" (sequência separada por espaço, até 1 s entre as teclas).
  * - Ignora teclas com Ctrl, Cmd ou Alt (o Ctrl K fica com a busca) e, salvo `allowInInputs`,
  *   quando o foco está em input, textarea, select ou contenteditable.
+ * - Com um modal aberto (<dialog> modal, role="dialog"/"alertdialog" com aria-modal), só valem os atalhos com `inModal`
+ *   e os de Escape. Exceção: quem registra um Escape está com o próprio modal aberto (ex.: a lista de atalhos),
+ *   então os atalhos dele continuam valendo.
  */
-export type Hotkey = { keys: string; handler: (e: KeyboardEvent) => void; allowInInputs?: boolean };
+export type Hotkey = { keys: string; handler: (e: KeyboardEvent) => void; allowInInputs?: boolean; inModal?: boolean };
 
 /** Eventos globais para abrir o modal de atalhos, o menu "+ Novo" e outras peças do shell de qualquer lugar. */
 export const SHORTCUTS_EVENT = "advogando:atalhos";
@@ -63,6 +66,22 @@ export function isTypingTarget(t: EventTarget | null): boolean {
   return !!t.closest("[contenteditable='true'], [contenteditable='']");
 }
 
+const MODAIS = 'dialog[open], [role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]';
+const naCamadaDoTopo = (el: Element) => { try { return el.matches(":modal"); } catch { return false; } };
+
+/**
+ * Modal aberto por cima de tudo (ou null). <dialog> aberto com showModal() fica na camada do topo e vale mais;
+ * entre os demais, o último no documento. <dialog open> sem showModal e sem aria-modal (não modal) não conta.
+ */
+export function modalNoTopo(): Element | null {
+  if (typeof document === "undefined") return null;
+  const todos = [...document.querySelectorAll(MODAIS)]
+    .filter((el) => el.tagName !== "DIALOG" || naCamadaDoTopo(el) || el.getAttribute("aria-modal") === "true");
+  const topo = todos.filter(naCamadaDoTopo);
+  const lista = topo.length ? topo : todos;
+  return lista.length ? lista[lista.length - 1] : null;
+}
+
 const norm = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 const SEQ_MS = 1000;
 
@@ -81,7 +100,9 @@ export function useHotkeys(bindings: Hotkey[], enabled = true): void {
       const typing = isTypingTarget(e.target);
       const key = e.key === "?" ? "?" : norm(e.key);
       const now = Date.now();
-      const list = ref.current;
+      // Com um modal aberto que não é o de quem registrou os atalhos: só Escape e os marcados `inModal`.
+      const dono = ref.current.some((b) => norm(b.keys) === "Escape");
+      const list = !dono && modalNoTopo() ? ref.current.filter((b) => b.inModal || norm(b.keys) === "Escape") : ref.current;
 
       // 2ª tecla de uma sequência
       if (prefix && now - prefixAt <= SEQ_MS) {

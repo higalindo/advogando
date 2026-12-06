@@ -30,6 +30,7 @@ const ERRO_EXPORTAR: Record<string, string> = {
   negado: "Sua função não permite baixar a planilha. Fale com um sócio.",
   limite: "Muitas planilhas baixadas nesta hora. Tente de novo mais tarde.",
   falha: "Não foi possível gerar a planilha agora. Tente de novo em instantes.",
+  grande: "A carteira passou de 50.000 clientes e não cabe numa planilha só. Baixe por partes, usando a busca ou um filtro.",
 };
 
 export default async function Clientes({ searchParams }: { searchParams: Promise<{ q?: string; c?: string; sem?: string; f?: string; novo?: string; exportar?: string }> }) {
@@ -39,7 +40,9 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   const ctx = await requireOffice();
   if (!(await can(ctx, "cliente.ver"))) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um sócio." />;
   const filtro: Filtro = lerFiltro(sp);
-  const { rows, contagem, verFin, hoje, q, erro } = await listarClientes(ctx, { q: sp.q ?? "", filtro });
+  const { rows, contagem, verFin, hoje, q, erro, truncado, limite } = await listarClientes(ctx, { q: sp.q ?? "", filtro });
+  // Mais clientes que o limite da tela: os números valem para os primeiros (por nome) e ganham "+".
+  const mais = truncado ? "+" : "";
   const podeExportar = await can(ctx, "dados.exportar");
 
   const href = (f: Filtro, comBusca = true) => {
@@ -70,7 +73,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Clientes"
-        overline={<>Carteira <span className="font-mono font-medium tracking-normal">· {contagem.todos} {contagem.todos === 1 ? "cliente" : "clientes"}</span></>}
+        overline={<>Carteira <span className="font-mono font-medium tracking-normal">· {contagem.todos}{mais} {contagem.todos === 1 && !mais ? "cliente" : "clientes"}</span></>}
         sub={<>Quem o escritório representa, com processos, prazos e valores em aberto. <span className="font-voice">Cada ficha num lugar só.</span></>}>
         {podeExportar && rows.length > 0 && (
           <div className="flex flex-wrap gap-2 max-sm:order-2">
@@ -88,6 +91,11 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         <p role="alert" className="mb-4 rounded-[14px] border border-danger/30 bg-danger-50 px-4 py-3 text-small text-danger-700">{ERRO_EXPORTAR[sp.exportar]}</p>
       )}
       {erro && <p role="alert" className="mb-4 rounded-[14px] border border-danger/30 bg-danger-50 px-4 py-3 text-small text-danger-700">Não foi possível carregar a lista de clientes agora. Atualize a página em instantes.</p>}
+      {truncado && (
+        <p role="status" className="mb-4 rounded-[14px] border border-warn/30 bg-warn-50 px-4 py-3 text-small text-ink">
+          A carteira tem mais de <span className="font-mono tabular-nums">{limite.toLocaleString("pt-BR")}</span> clientes. A lista, os filtros e os números consideram os primeiros <span className="font-mono tabular-nums">{limite.toLocaleString("pt-BR")}</span> em ordem alfabética. Use a busca para achar os demais. A planilha baixada traz todos.
+        </p>
+      )}
       <BuscaClientes q={q} filtro={filtro} />
       <nav className={`mb-3 ${segTrilho}`} aria-label="Filtrar clientes">
         {FILTROS.filter(([k]) => verFin || k !== "vencido").map(([k, label]) => (
@@ -97,7 +105,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         ))}
       </nav>
       <p className="mb-3 text-small text-muted" role="status" aria-live="polite">
-        <span className="font-mono tabular-nums">{rows.length}</span> {rows.length === 1 ? "cliente" : "clientes"}{q ? <> para “{q}”</> : null}
+        <span className="font-mono tabular-nums">{rows.length}{mais}</span> {rows.length === 1 && !mais ? "cliente" : "clientes"}{q ? <> para “{q}”</> : null}
       </p>
       {rows.length ? (
         <ul className="card divide-y divide-line overflow-hidden">

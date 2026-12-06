@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
-import { Check, Copy, Quote, ShieldCheck } from "lucide-react";
+import { Check, ChevronDown, Copy, Quote, ShieldCheck } from "lucide-react";
 import { setManualDeadline } from "../../../actions";
 import { recalcularPrazo, marcarConferido, definirCategoria, marcarSegundaConferencia } from "@/app/app/_actions/publicacoes";
 import { regraDobro } from "@/lib/prazos";
@@ -173,19 +173,23 @@ export function CategoriaSelect({ id, valor }: { id: string; valor: string | nul
   return (
     <span className="inline-flex items-center gap-1">
       <label htmlFor={uid} className="sr-only">Categoria da publicação</label>
-      <select id={uid} value={v} disabled={pending}
-        className={`badge cursor-pointer appearance-none pr-2 ${cat ? cat.cls : "border-dashed border-line text-muted"}`}
-        title={cat?.desc ?? "Escolha a categoria"}
-        onChange={(e) => {
-          const nv = e.target.value;
-          const prev = v;
-          const novo: Categoria | null = isCategoria(nv) ? nv : null;
-          setV(novo ?? ""); setErr(null);
-          start(async () => { const r = await definirCategoria(id, novo); if (!r.ok) { setV(prev); setErr(r.error); } });
-        }}>
-        <option value="">Sem categoria</option>
-        {CATEGORIA_ORDEM.map((c) => <option key={c} value={c}>{CATEGORIAS[c].label}</option>)}
-      </select>
+      {/* Seta + altura de alvo de toque: sem elas o seletor parece só uma etiqueta. */}
+      <span className="relative inline-flex">
+        <select id={uid} value={v} disabled={pending}
+          className={`badge min-h-8 cursor-pointer appearance-none pr-6 pointer-coarse:min-h-10 disabled:cursor-wait ${cat ? cat.cls : "border-dashed border-line text-muted"}`}
+          title={cat?.desc ?? "Escolha a categoria"}
+          onChange={(e) => {
+            const nv = e.target.value;
+            const prev = v;
+            const novo: Categoria | null = isCategoria(nv) ? nv : null;
+            setV(novo ?? ""); setErr(null);
+            start(async () => { const r = await definirCategoria(id, novo); if (!r.ok) { setV(prev); setErr(r.error); } });
+          }}>
+          <option value="">Sem categoria</option>
+          {CATEGORIA_ORDEM.map((c) => <option key={c} value={c}>{CATEGORIAS[c].label}</option>)}
+        </select>
+        <ChevronDown size={14} aria-hidden className={`pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 ${cat?.cls.split(" ").find((k) => k.startsWith("text-")) ?? "text-muted"}`} />
+      </span>
       {err && <span role="alert" className="text-xs text-danger">{err}</span>}
     </span>
   );

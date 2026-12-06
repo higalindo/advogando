@@ -11,3 +11,4 @@ next-env.d.ts
 supabase/.temp
 *.local.json
 !.env.example
+*.local.sql

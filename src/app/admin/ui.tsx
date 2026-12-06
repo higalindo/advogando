@@ -43,3 +43,10 @@ export function Table({ head, children, empty = "Nada por aqui ainda." }: { head
 export const usd = (n: number) => `US$ ${Number(n).toFixed(2)}`;
 export const dt = (s?: string | null) => (s ? new Date(s).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "short" }) : "—");
 export const monthStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)).toISOString(); };
+
+/** Aviso de falha ao ler o banco: sem ele, um erro viraria lista vazia ou número zerado. */
+export const LoadError = ({ show, children = "Não foi possível carregar todos os dados desta página. Os números e listas abaixo podem estar incompletos. Atualize a página." }: { show: unknown; children?: ReactNode }) =>
+  show ? <p role="alert" className="mb-4 rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">{children}</p> : null;
+
+/** Lê o parâmetro da URL só quando é texto (?q=a&q=b chega como array). */
+export const param = (v: unknown) => (typeof v === "string" ? v : "");

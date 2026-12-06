@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/server";
-import { createPixOrder, cancelPendingPixPayments, settleEndedTrials } from "@/lib/pagarme";
+import { createPixOrder, cancelPendingPixPayments, settleEndedTrials, cancelCharge } from "@/lib/pagarme";
 import { revokeUnpaidOffices } from "@/lib/auth";
 import { referralCredits, consumeCredit, cycleKeyOf, notifyCreditUsed, applyCardReferralCredits } from "@/lib/indicacao-credito";
 import { sendPush } from "@/lib/push";
@@ -79,13 +79,13 @@ export async function GET(req: Request) {
   // 3) Pix do próximo ciclo
   const in3days = new Date(now.getTime() + 3 * DAY).toISOString();
   const { data: pixSubs, error: e3 } = await sb.from("subscriptions")
-    .select("id, office_id, status, plan, extra_oabs, pagarme_customer_id, current_period_end, offices(status)")
+    .select("id, office_id, status, plan, extra_oabs, amount_cents, pagarme_customer_id, current_period_end, offices(status)")
     .eq("payment_method", "pix").in("status", ["active", "past_due"]).lt("current_period_end", in3days)
     .gt("current_period_end", new Date(now.getTime() - BILLING_GRACE_DAYS * DAY).toISOString());
   if (e3) errors.push(`pix ciclo: ${e3.message}`);
   let pixCreated = 0, creditUsed = 0;
   const creditos = await referralCredits(sb, [...new Set(((pixSubs ?? []) as { office_id: string }[]).map((s) => s.office_id))]);
-  for (const s of (pixSubs ?? []) as unknown as { id: string; office_id: string; status: string; plan: PlanCode; extra_oabs: number; pagarme_customer_id: string | null; current_period_end: string | null; offices: { status: string } | null }[]) {
+  for (const s of (pixSubs ?? []) as unknown as { id: string; office_id: string; status: string; plan: PlanCode; extra_oabs: number; amount_cents: number | null; pagarme_customer_id: string | null; current_period_end: string | null; offices: { status: string } | null }[]) {
     if (!s.pagarme_customer_id || !s.current_period_end) continue;
     if (s.offices && !["active", "past_due"].includes(s.offices.status)) continue;
     const cycleKey = s.current_period_end.slice(0, 10);
@@ -106,18 +106,33 @@ export async function GET(req: Request) {
       }
     }
     try {
+      // Valor CONTRATADO da assinatura (como no cartão, que mantém o preço gravado no Pagar.me). Reajuste de tabela
+      // só vale com mudança explícita da assinatura, com aviso. Linhas antigas sem valor: preço da tabela.
+      const valor = s.amount_cents && s.amount_cents > 0 ? s.amount_cents : planTotalCents(s.plan, s.extra_oabs);
       const order = await createPixOrder({
-        customerId: s.pagarme_customer_id, plan: s.plan, extraOabs: s.extra_oabs, officeId: s.office_id, cycleKey,
+        customerId: s.pagarme_customer_id, plan: s.plan, extraOabs: s.extra_oabs, officeId: s.office_id, cycleKey, amountCents: valor,
         idempotencyKey: `pix-${s.office_id}-${cycleKey}-${now.toISOString().slice(0, 10)}`,
       });
       const ch = order.charges?.[0];
+      const qr = ch?.last_transaction?.qr_code;
+      // Mesma validação do checkout: sem cobrança, sem QR ou com pedido recusado não grava nem avisa (tenta amanhã).
+      if (!ch || !qr || ["failed", "canceled"].includes(ch.status) || ["failed", "canceled"].includes(order.status)) {
+        if (ch?.id && !["failed", "canceled"].includes(ch.status)) await cancelCharge(ch.id).catch((e) => console.error("cron billing: desfazer Pix sem QR", ch.id, (e as Error).message));
+        errors.push(`pix ${s.id}: pedido sem cobrança ou QR (${ch?.status ?? order.status})`);
+        continue;
+      }
       const { error: insErr } = await sb.from("payments").insert({
-        office_id: s.office_id, subscription_id: s.id, pagarme_order_id: order.id, pagarme_charge_id: ch?.id,
-        amount_cents: planTotalCents(s.plan, s.extra_oabs), method: "pix", status: ch?.status ?? "pending",
-        pix_qr_code: ch?.last_transaction?.qr_code, pix_qr_code_url: ch?.last_transaction?.qr_code_url,
-        pix_expires_at: ch?.last_transaction?.expires_at,
+        office_id: s.office_id, subscription_id: s.id, pagarme_order_id: order.id, pagarme_charge_id: ch.id,
+        amount_cents: valor, method: "pix", status: ch.status ?? "pending",
+        pix_qr_code: qr, pix_qr_code_url: ch.last_transaction?.qr_code_url,
+        pix_expires_at: ch.last_transaction?.expires_at,
       });
-      if (insErr) { errors.push(`pix ${s.id}: ${insErr.message}`); continue; }
+      if (insErr) {
+        // Já gravado por outra execução (mesma cobrança): segue sem cancelar. Senão, o pedido não ficaria órfão no Pagar.me.
+        if (insErr.code !== "23505") await cancelCharge(ch.id).catch((e) => console.error("cron billing: desfazer Pix", ch.id, (e as Error).message));
+        errors.push(`pix ${s.id}: ${insErr.message}`);
+        continue;
+      }
       const { data: owners } = await sb.from("office_members").select("user_id").eq("office_id", s.office_id).in("role", ["owner", "admin"]);
       await sb.from("notifications").insert((owners ?? []).map((o) => ({
         user_id: o.user_id, office_id: s.office_id, title: "Pix da mensalidade disponível", body: "Pague em Escritório › Plano para não interromper a captura.", link: "/app/escritorio?parte=plano",

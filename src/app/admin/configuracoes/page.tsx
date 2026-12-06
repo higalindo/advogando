@@ -15,9 +15,13 @@ const PRECOS_TEXTO = `${Object.values(PLANS).map((p) => `${p.name} ${brl(p.price
 
 export const metadata = { title: "Configurações" };
 
-export default async function Configuracoes({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
+const ABAS: [string, string][] = [["marketing", "Pixel e Google Tag"], ["ia", "IA"], ["chat", "Respostas do chat"], ["feriados", "Feriados"], ["djen", "Captura DJEN"]];
+
+export default async function Configuracoes({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   await requirePlatformAdmin();
-  const { tab = "marketing" } = await searchParams;
+  // Aba desconhecida (link antigo, ?tab=xyz ou ?tab=a&tab=b) cai na primeira, em vez de página em branco.
+  const tabRaw = (await searchParams).tab;
+  const tab = typeof tabRaw === "string" && ABAS.some(([k]) => k === tabRaw) ? tabRaw : "marketing";
   const sb = createAdminClient();
   const { data: settings } = await sb.from("site_settings").select("key, value");
   const get = <T,>(k: string) => (settings?.find((s) => s.key === k)?.value ?? {}) as T;
@@ -25,7 +29,7 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
   return (
     <>
       <H1 desc="Valem para todo o site e todos os escritórios. Cada aba salva separadamente.">Configurações</H1>
-      <Tabs base="/admin/configuracoes" current={tab} tabs={[["marketing", "Pixel e Google Tag"], ["ia", "IA"], ["chat", "Respostas do chat"], ["feriados", "Feriados"], ["djen", "Captura DJEN"]]} />
+      <Tabs base="/admin/configuracoes" current={tab} tabs={ABAS} />
 
       {tab === "marketing" && (
         <div className="max-w-2xl space-y-4">

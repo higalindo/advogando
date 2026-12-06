@@ -95,7 +95,7 @@ function TarefaRapida({ origem, tituloSugerido, membros, eu, processId, descrica
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-ink/40 p-4 pt-[12vh]" onClick={() => onClose(false)}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-scrim p-4 pt-[12vh]" onClick={() => onClose(false)}>
       <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-[480px] p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id={`${uid}-t`} className="text-heading text-ink">Criar tarefa</h2>

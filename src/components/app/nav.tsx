@@ -182,7 +182,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-0 bg-scrim" onClick={() => setOpen(false)} />
           <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-canvas px-4 py-5 shadow-overlay">
             <div className="flex items-center justify-between px-2">
               <Logo href="/app/hoje" size="sm" />
@@ -252,7 +252,7 @@ function StepsDrawer({ steps, view, onView, onClose }: {
   const instalar = view === "instalar";
   return (
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
-      <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
+      <div className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
         className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
@@ -686,7 +686,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
       </button>
       <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10vh]" onClick={() => setOpen(false)}>
           <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
             <div className="flex items-center gap-2 px-2">

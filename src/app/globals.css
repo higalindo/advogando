@@ -23,6 +23,9 @@
   --color-canvas: #f7f4ee;       /* fundo da página: papel quente */
   --color-sheet: #fffdf9;        /* folhas, cartões, painéis */
   --color-sunken: #efe9df;       /* áreas rebaixadas, cabeçalho de tabela, hover */
+  /* Véu de modal/gaveta (bg-scrim, backdrop:bg-scrim): já traz a opacidade e fica escuro nos dois temas.
+     Não usar bg-ink/NN como véu: no escuro o ink é claro e o véu vira um cinza lavado. */
+  --color-scrim: rgb(20 20 20 / 0.4);
 
   /* Ação principal: preto com texto papel (18:1); hover grafite. */
   --color-primary: #0a0a0a;
@@ -132,7 +135,8 @@ html.dark {
   --color-ink-2: #b5b5b5;        /* 9.6:1 no sheet */
   --color-muted: #8f8f8f;        /* 6.1:1 no sheet, 5.6:1 no sunken */
   --color-line: #262626;
-  --color-line-strong: #6b6b6b;  /* 3.6:1 no sheet (borda de controle) */
+  --color-line-strong: #7d7d7d;  /* 4.6:1 no sheet; com a /80 do .input fica 3.3:1 (borda de controle ≥ 3:1) */
+  --color-scrim: rgb(0 0 0 / 0.6);
   --color-canvas: #0a0a0a;
   --color-sheet: #111111;
   --color-sunken: #171717;
@@ -185,9 +189,14 @@ html.dark {
   --shadow-landing: 0 0 0 1px rgb(255 255 255 / 0.07), 0 32px 64px -24px rgb(0 0 0 / 0.85);
 }
 
+/* ::backdrop só herda variáveis do <dialog> em navegadores recentes; repete o véu para os demais. */
+::backdrop { --color-scrim: rgb(20 20 20 / 0.4); }
+html.dark ::backdrop { --color-scrim: rgb(0 0 0 / 0.6); }
+
 /* Site público e telas de cadastro/login: sempre no tema claro, mesmo se o app estiver no escuro. */
 html.dark .force-light {
   color-scheme: light;
+  --color-scrim: rgb(20 20 20 / 0.4);
   --color-ink: #141414;
   --color-ink-2: #4d4d4d;
   --color-muted: #5c5c5c;

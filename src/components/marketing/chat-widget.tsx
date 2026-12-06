@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MessageCircle, X, Send } from "lucide-react";
-import { track } from "@/components/tracking";
+import { track, COOKIE_BANNER_EVENT } from "@/components/tracking";
 import { SITE } from "@/lib/site";
 import { TRIAL_DAYS } from "@/lib/plans";
 
@@ -48,7 +48,10 @@ export function ChatWidget() {
   useEffect(() => {
     if (open && !suggestions.length) fetch("/api/chat").then((r) => r.json()).then((d) => setSuggestions(d.suggestions ?? [])).catch(() => {});
   }, [open, suggestions.length]);
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [msgs, loading]);
+  useEffect(() => {
+    const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    endRef.current?.scrollIntoView({ behavior: semMovimento ? "auto" : "smooth", block: "nearest" });
+  }, [msgs, loading]);
 
   // Foco no campo ao abrir; Esc fecha e devolve o foco ao botão
   useEffect(() => {
@@ -60,12 +63,12 @@ export function ChatWidget() {
   }, [open]);
 
   // Sobe o botão enquanto o aviso de cookies estiver na tela, para não ficar escondido atrás dele
+  // (o Tracking avisa por evento e pelo atributo data-cookie-banner do <body>; nada de observar o DOM inteiro)
   useEffect(() => {
-    const check = () => setBannerUp(!!document.querySelector(BANNER_SELECTOR));
-    check();
-    const mo = new MutationObserver(check);
-    mo.observe(document.body, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    setBannerUp(document.body.hasAttribute("data-cookie-banner") || !!document.querySelector(BANNER_SELECTOR));
+    const onBanner = (e: Event) => setBannerUp(!!(e as CustomEvent<boolean>).detail);
+    window.addEventListener(COOKIE_BANNER_EVENT, onBanner);
+    return () => window.removeEventListener(COOKIE_BANNER_EVENT, onBanner);
   }, []);
 
   async function send(text: string) {

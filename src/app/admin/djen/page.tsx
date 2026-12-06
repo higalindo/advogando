@@ -73,7 +73,8 @@ export default async function AdminDjen() {
                   : "Todas as publicações lidas têm categoria."}
               </p>
             </div>
-            <ActionButton action={classificarSemCategoriaLote} disabled={(semCategoria ?? 0) === 0}>Classificar agora</ActionButton>
+            <ActionButton action={classificarSemCategoriaLote} disabled={(semCategoria ?? 0) === 0}
+              confirm={`Classificar até ${Math.min(semCategoria ?? 0, 1000).toLocaleString("pt-BR")} de ${(semCategoria ?? 0).toLocaleString("pt-BR")} publicação(ões) sem categoria, em todos os escritórios? A categoria muda a triagem que os advogados veem.`}>Classificar agora</ActionButton>
           </div>
         </div>
 

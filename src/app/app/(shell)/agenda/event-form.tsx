@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { saveEventAction } from "../../_actions/agenda";
 import { ClienteCombobox } from "../processos/cliente-combobox";
 import { DatePicker, feriadosPara, type FeriadoDia } from "@/components/app/date-picker";
-import { ProcessoCombobox, type ProcessoOpcao } from "./processo-combobox";
+import { ProcessoCombobox, acharProcesso, type ProcessoOpcao } from "./processo-combobox";
 import { useRascunho, AvisoRascunho, chaveRascunho } from "./rascunho";
 
 export type Opcao = { id: string; label: string };
@@ -127,7 +127,7 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
       // Processo vindo da URL (?proc=) vale mais que o do rascunho.
       if (defaults.processId) n.processId = o.processId;
       // Rascunho com valores fora das opções (processo apagado, membro que saiu): volta ao padrão.
-      if (n.processId && !processos.some((p) => p.id === n.processId)) n.processId = o.processId;
+      if (n.processId && !acharProcesso(processos, n.processId)) n.processId = o.processId;
       if (!membros.some((m) => m.id === n.assignedTo)) n.assignedTo = o.assignedTo;
       if (clientes && n.clientId && !clientes.some((x) => x.id === n.clientId)) n.clientId = o.clientId;
       return n;
@@ -145,7 +145,7 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
     if (!editing) form.current?.querySelector<HTMLInputElement>("input[name=title]")?.focus({ preventScroll: true });
   }, [editing]);
 
-  const tribunal = processos.find((p) => p.id === c.processId)?.tribunal ?? null;
+  const tribunal = acharProcesso(processos, c.processId)?.tribunal ?? null;
   const fer = feriados ? feriadosPara(feriados, tribunal) : [];
 
   const obrig = kind === "audiencia";
@@ -162,6 +162,8 @@ export function EventForm({ processos, membros, clientes = null, defaults = {}, 
 
   return (
     <form ref={form} className="grid gap-3 sm:grid-cols-2" noValidate
+      // Editando na gaveta (sem rascunho): o Esc da gaveta pergunta antes de descartar.
+      data-dirty={editing && dirty ? "true" : undefined}
       onChange={() => { setDirty(true); setOk(null); }}
       onSubmit={(e) => {
         e.preventDefault();

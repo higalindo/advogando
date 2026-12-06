@@ -56,7 +56,7 @@ export function DescartarDialog({ titulo = "Descartar o que você preencheu?", t
   }, []);
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-ink/40 p-4 pt-[18vh]" onClick={() => resp.current(false)}>
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-scrim p-4 pt-[18vh]" onClick={() => resp.current(false)}>
       <div ref={caixa} role="alertdialog" aria-modal="true" aria-labelledby={`${id}-t`} aria-describedby={`${id}-d`}
         className="card w-full max-w-[420px] p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
         <h2 id={`${id}-t`} className="text-title-3 text-ink">{titulo}</h2>

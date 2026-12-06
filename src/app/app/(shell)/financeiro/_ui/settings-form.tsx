@@ -151,7 +151,7 @@ export function SettingsForm({ s, officeName, officeCity, temColunasNovas }: { s
               hint="Desligado, o aviso traz os nomes dos clientes e os valores.">Aviso só com contagens</Chave>
             <label className="mt-2 text-sm">Outros dias depois do vencimento
               <input name="remind_after_extra" defaultValue={extras.join(", ")} className="input mt-1 max-w-xs" placeholder="Ex.: 30, 60" aria-describedby="extra-hint" />
-              <span id="extra-hint" className="hint mt-1 block">Além de 1, 7 e 15. Separe por vírgula.</span>
+              <span id="extra-hint" className="hint mt-1 block">Além de 1, 7 e 15. Dias de 1 a 120, separados por vírgula.</span>
             </label>
           </div>
         </details>

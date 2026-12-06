@@ -174,7 +174,7 @@ function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar
         onFechar(); router.refresh();
       });
     }}>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full text-ui">
           <thead><tr className="text-left text-caption text-muted"><th className="pb-2 font-medium">Nome</th><th className="pb-2 font-medium">Papel</th><th className="pb-2 font-medium">É nosso cliente</th><th className="pb-2"><span className="sr-only">Remover</span></th></tr></thead>
           <tbody>

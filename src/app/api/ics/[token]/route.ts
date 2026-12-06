@@ -2,10 +2,10 @@
  * Assinatura de calendário (ICS de mão única) — item 98.
  * GET /api/ics/<token>.ics  → VCALENDAR com prazos (fatal + meta interna) e compromissos,
  * de 30 dias atrás até 1 ano à frente. Sem observações nem textos de publicação (sigilo).
- * O token é conferido pelo hash; link revogado ou pessoa fora do escritório → 404.
+ * O token é conferido pelo hash; link revogado, pessoa fora do escritório ou bloqueada → 404.
  */
 import { createAdminClient } from "@/lib/supabase/server";
-import { sha256 } from "@/lib/security";
+import { isUserBlocked, sha256 } from "@/lib/security";
 import { SITE } from "@/lib/site";
 import { hojeBR } from "@/lib/sync";
 import { fromISO, toISO } from "@/lib/prazos";
@@ -69,6 +69,8 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
 
   const { data: member } = await admin.from("office_members").select("role").eq("office_id", feed.office_id).eq("user_id", feed.user_id).maybeSingle();
   if (!member) return notFound();
+  // Pessoa bloqueada pela plataforma não recebe mais dados, mesmo com o link ainda ativo.
+  if (await isUserBlocked(feed.user_id)) return notFound();
   const escritorio = feed.scope === "escritorio" && (member.role === "owner" || member.role === "admin");
 
   // Rate limit por link (calendários consultam de tempos em tempos; isso evita abuso)

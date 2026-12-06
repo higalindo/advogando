@@ -1,13 +1,13 @@
 ---
 title: "Contagem de prazo por rito: comparativo entre CPC, Juizados, Justiça do Trabalho e processo penal"
 seoTitle: "Contagem de prazo por rito: comparativo"
-description: "Quadro comparativo de contagem de prazo por rito: dias úteis ou corridos, prazo em dobro e recesso no CPC, JEC, JEF, Justiça do Trabalho e penal, com link para cada guia."
+description: "Comparativo da contagem de prazo por rito: dias úteis ou corridos, prazo em dobro e recesso no CPC, JEC, JEF, Justiça do Trabalho e processo penal."
 date: "2026-12-04"
 updated: "2026-12-05"
 order: 5
 category: "Prazos"
 tags: ["Juizados Especiais", "Justiça do Trabalho", "Processo penal", "Dias úteis"]
-keywords: ["comparativo contagem de prazo", "contagem de prazo por rito", "dias úteis ou corridos", "prazo juizado trabalhista penal"]
+keywords: ["comparativo contagem de prazo", "contagem de prazo por rito", "dias úteis ou corridos", "prazo no processo do trabalho e penal"]
 related: ["prazos-no-juizado-especial-civel", "prazos-na-justica-do-trabalho-apos-a-reforma", "prazos-penais-em-dias-corridos-cpp-798"]
 summary:
   - "JEC, JEF e Justiça do Trabalho contam prazos em dias úteis."

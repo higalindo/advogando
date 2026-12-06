@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type MouseEvent, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { confirmarDescarte } from "@/components/app/descartar";
+import { modalNoTopo } from "@/lib/use-hotkeys";
 
 /**
  * Botão de ação que, dando certo, fecha a gaveta (ex.: Excluir compromisso). Sem isso a gaveta
@@ -39,9 +41,10 @@ export function AcaoEFecha({ action, closeHref, confirm: confirmMsg, children, c
 }
 
 /**
- * Casca da visão rápida em gaveta: foco ao abrir, Esc fecha, j/k (ou setas) navegam entre itens,
- * Tab fica preso dentro da gaveta. O conteúdo vem pronto do servidor.
- * `letras = false` (Escritório › Preferências › "Atalhos de uma letra" desligado): j/k não agem, só as setas.
+ * Casca da visão rápida em gaveta: foco ao abrir, Esc fecha (pergunta antes se um formulário dentro dela tem
+ * alterações não salvas: [data-dirty="true"]), j/k ou Alt+setas navegam entre itens, Tab fica preso dentro da gaveta.
+ * As setas sozinhas rolam o texto (não trocam de item). O conteúdo vem pronto do servidor.
+ * `letras = false` (Escritório › Preferências › "Atalhos de uma letra" desligado): j/k não agem, só Alt+setas.
  * `teclas`: atalhos de uma letra que valem no item aberto (c, l, t), mostrados no rodapé.
  */
 export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos, letras = true, teclas = [], children }: {
@@ -79,12 +82,28 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
   useEffect(() => {
     const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "Escape") { e.preventDefault(); router.push(closeHref, { scroll: false }); return; }
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey) return;
+      // Outro modal por cima (lista de atalhos, "Descartar?", diálogo da Agenda): a tecla é dele.
+      const topo = modalNoTopo();
+      if (topo && topo !== panel.current) return;
+      // Alt+↓ / Alt+↑ trocam de item; setas sozinhas rolam o texto da gaveta.
+      if (e.altKey) {
+        if (typing(e.target)) return;
+        if (e.key === "ArrowDown" && nextHref) { e.preventDefault(); irRef.current(nextHref); }
+        else if (e.key === "ArrowUp" && prevHref) { e.preventDefault(); irRef.current(prevHref); }
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        // Formulário com alteração (ex.: "Editar" o compromisso): pergunta antes de perder o que foi digitado.
+        if (!panel.current?.querySelector('[data-dirty="true"]')) { router.push(closeHref, { scroll: false }); return; }
+        void confirmarDescarte({ titulo: "Descartar o que foi alterado e fechar?" }).then((sim) => { if (sim) router.push(closeHref, { scroll: false }); });
+        return;
+      }
       if (typing(e.target)) return;
       const j = letrasRef.current && e.key === "j", k = letrasRef.current && e.key === "k";
-      if ((j || e.key === "ArrowDown") && nextHref) { e.preventDefault(); irRef.current(nextHref); }
-      else if ((k || e.key === "ArrowUp") && prevHref) { e.preventDefault(); irRef.current(prevHref); }
+      if (j && nextHref) { e.preventDefault(); irRef.current(nextHref); }
+      else if (k && prevHref) { e.preventDefault(); irRef.current(prevHref); }
       else if (e.key === "Tab" && panel.current) {
         const f = panel.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])');
         if (!f.length) return;
@@ -99,7 +118,7 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
-      <Link href={closeHref} scroll={false} aria-label="Fechar a visão rápida" tabIndex={-1} className="absolute inset-0 bg-ink/30" />
+      <Link href={closeHref} scroll={false} aria-label="Fechar a visão rápida" tabIndex={-1} className="absolute inset-0 bg-scrim" />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="qv-title" aria-busy={navegando || undefined}
         className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none">
         {navegando && <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-brand" aria-hidden />}
@@ -119,7 +138,7 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
         </div>
         <div className={`flex-1 overflow-y-auto px-6 py-5 transition-opacity ${navegando ? "opacity-60" : ""}`}>{children}</div>
         <p className="border-t border-line bg-sunken px-6 py-2.5 text-caption text-muted">
-          Esc fecha{pos && pos.total > 1 ? (letras ? " · j / k passam de item" : " · setas passam de item") : ""}
+          Esc fecha{pos && pos.total > 1 ? (letras ? " · j / k passam de item" : " · Alt + setas passam de item") : ""}
           {letras && teclas.map(([k, l]) => <span key={k}> · <kbd className="mono rounded-sm border border-line bg-sheet px-1 text-ink-2">{k}</kbd> {l}</span>)}
         </p>
       </div>

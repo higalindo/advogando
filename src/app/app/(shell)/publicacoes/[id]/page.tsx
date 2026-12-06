@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
@@ -27,9 +27,10 @@ export default async function PublicacaoDetalhe({ params, searchParams }: {
   const filtros = lerFiltros(sp);
   const ctx = await requireOffice();
   if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
-  // Publicação inexistente (ou de outro escritório) responde 404 de verdade, antes de renderizar.
+  // Publicação que não existe mais (ou de outro escritório): links antigos, como os do sino de avisos,
+  // voltam para a caixa com o aviso de que o item foi removido, em vez de cair numa página 404.
   const { data: existe } = await ctx.supabase.from("publications").select("id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
-  if (!existe) notFound();
+  if (!existe) redirect("/app/publicacoes?removida=1");
   const [lista, podeTriar] = await Promise.all([carregarLista(ctx, filtros), can(ctx, "pub.triar")]);
   const qs = qsDe({ ...filtros, p: lista.pagina });
   const ids = lista.itens.map((i) => i.id);

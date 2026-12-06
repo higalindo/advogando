@@ -20,7 +20,7 @@ export default async function SenhaPage() {
         <h2 id="senha-t" className="text-title-3 text-ink">{temSenha ? "Trocar a senha" : "Criar uma senha"}</h2>
         <p className="mt-1 font-voice text-[1.0625rem] leading-6">
           {temSenha && definidaEm
-            ? `Última troca em ${definidaEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`
+            ? `Última troca em ${definidaEm.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}. Para trocar, confirme a senha atual; as sessões em outros aparelhos serão encerradas.`
             : "Opcional: você continua podendo entrar pelo código enviado ao e-mail."}
         </p>
         <div className="mt-5"><SenhaForm email={email} temSenha={temSenha} /></div>

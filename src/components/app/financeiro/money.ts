@@ -152,12 +152,23 @@ export const mesCurto = (mes: string) => MESES_CURTOS[Number(mes.slice(5, 7)) - 
 export const dataExtenso = (iso: string) => { const [y, m, d] = iso.split("-").map(Number); return `${d} de ${MESES[m - 1]} de ${y}`; };
 
 /**
+ * Vencimento da parcela `i` (0 = primeira) de um contrato que começa em `first`, no `day` informado
+ * (ou no dia de `first`). A 1ª parcela nunca vence antes de `first`: se o dia escolhido já passou no mês
+ * de `first` (ex.: 1º vencimento 20/12 com dia 5), a série começa no mês seguinte (05/01).
+ */
+export function vencimentoParcela(first: string, i: number, day?: number | null): string {
+  const d = day ?? undefined;
+  const pula = addMonthsISO(first, 0, d) < first ? 1 : 0;
+  return addMonthsISO(first, i + pula, d);
+}
+
+/**
  * Datas das parcelas de um contrato: `n` vencimentos a partir de `first`, um por mês,
- * no `day` informado (ou no dia de `first`).
+ * no `day` informado (ou no dia de `first`), nunca antes de `first`.
  */
 export function parcelas(first: string, n: number, day?: number | null): string[] {
   const out: string[] = [];
-  for (let i = 0; i < n; i++) out.push(addMonthsISO(first, i, day ?? undefined));
+  for (let i = 0; i < n; i++) out.push(vencimentoParcela(first, i, day));
   return out;
 }
 

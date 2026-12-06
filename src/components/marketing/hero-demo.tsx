@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Check, Sparkles, FileText, CalendarCheck2 } from "lucide-react";
+import { Check, Sparkles, FileText, CalendarCheck2, Pause, Play } from "lucide-react";
 import { DEMO } from "./demo-data";
 
 /**
  * Cartão animado do hero: percorre sozinho as 4 etapas (publicação → resumo da IA → prazo sugerido → confirmação).
- * Pausa com o mouse em cima ou com foco; as etapas também são botões. Com "reduzir movimento" não avança sozinho.
+ * Pausa com o mouse em cima ou com foco, e tem botão visível de pausar (WCAG 2.2.2). As etapas também são botões;
+ * escolher uma etapa também pausa a animação. Enquanto anda sozinho, o painel não é anunciado (aria-live="off"), para o leitor
+ * de tela não ficar repetindo a demo. Com "reduzir movimento" não avança sozinho.
  * Dados fictícios (mesmo exemplo de demo-data.ts).
  */
 const ETAPAS = ["Publicação", "IA lê e resume", "Prazo sugerido", "Você confirma"] as const;
@@ -15,6 +17,8 @@ const PARTES = "Construtora Horizonte Ltda. x Banco Exemplo S.A.";
 export function HeroDemo() {
   const [i, setI] = useState(0);
   const [pausado, setPausado] = useState(false);
+  // Parada pelo usuário (botão de pausa ou clique numa etapa). Só então o painel vira região viva.
+  const [parado, setParado] = useState(false);
   const [semMovimento, setSemMovimento] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -27,16 +31,16 @@ export function HeroDemo() {
   }, []);
 
   useEffect(() => {
-    if (pausado || semMovimento) return;
+    if (pausado || parado || semMovimento) return;
     const t = setTimeout(() => setI((n) => (n + 1) % ETAPAS.length), i === ETAPAS.length - 1 ? DURACAO + 1200 : DURACAO);
     return () => clearTimeout(t);
-  }, [i, pausado, semMovimento]);
+  }, [i, pausado, parado, semMovimento]);
 
-  const anda = !pausado && !semMovimento;
+  const anda = !pausado && !parado && !semMovimento;
 
   return (
-    <figure className="relative">
-      <div aria-hidden className="pointer-events-none absolute -inset-10 -z-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_70%_30%,color-mix(in_srgb,var(--color-brand)_10%,transparent),transparent_70%)]" />
+    <figure className="relative min-w-0">
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -inset-y-10 -z-10 lg:-inset-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_70%_30%,color-mix(in_srgb,var(--color-brand)_10%,transparent),transparent_70%)]" />
       <div
         ref={ref}
         onMouseEnter={() => setPausado(true)}
@@ -51,24 +55,24 @@ export function HeroDemo() {
         </div>
         <p className="mt-3 font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">{PARTES}</p>
 
-        <div className="relative mt-5 min-h-[9.5rem]" aria-live="polite">
+        <div className="relative mt-5 min-h-[9.5rem]" aria-live={parado || semMovimento ? "polite" : "off"}>
           {i === 0 && (
             <Painel key="p0" icone={<FileText className="size-3.5" aria-hidden />} rotulo="Publicação no DJEN">
               <p className="text-document border-l-2 border-line pl-4 text-ink-2">
-                {DEMO.textoAntes}<mark className="hl-prazo">{DEMO.trecho}</mark>, sob pena de revelia. Intime-se.
+                {DEMO.textoAntes}<mark className="hl-prazo">{DEMO.trecho}</mark>{DEMO.textoCurto}
               </p>
             </Painel>
           )}
           {i === 1 && (
             <Painel key="p1" icone={<Sparkles className="size-3.5" aria-hidden />} rotulo="Resumo da IA">
-              <p className="font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">O réu deve contestar a ação de cobrança em 15 dias úteis.</p>
-              <p className="mt-2 text-small text-muted">Providência: acompanhar a citação e preparar a réplica.</p>
+              <p className="font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">{DEMO.resumoCurto}</p>
+              <p className="mt-2 text-small text-muted">Providência: {DEMO.providenciaCurta}</p>
             </Painel>
           )}
           {i === 2 && (
             <Painel key="p2" destaque="pendente" rotulo="Prazo sugerido">
               <p className="font-display text-[2.5rem] leading-none font-semibold tabular-nums text-ink">{DEMO.fatal}</p>
-              <p className="mt-2 text-small text-ink-2">15 dias úteis a partir de 01/12, pulando o recesso (CPC, art. 220).</p>
+              <p className="mt-2 text-small text-ink-2">Réplica: 15 dias úteis a partir de 01/12, pulando o recesso (CPC, art. 220).</p>
             </Painel>
           )}
           {i === 3 && (
@@ -81,14 +85,13 @@ export function HeroDemo() {
           )}
         </div>
 
-        <div className="mt-6 grid grid-cols-4 gap-2" role="tablist" aria-label="Etapas do exemplo">
+        <div className="mt-6 grid grid-cols-4 gap-2" role="group" aria-label="Etapas do exemplo">
           {ETAPAS.map((e, n) => (
             <button
               key={e}
               type="button"
-              role="tab"
-              aria-selected={n === i}
-              onClick={() => setI(n)}
+              aria-current={n === i ? "step" : undefined}
+              onClick={() => { setI(n); setParado(true); }}
               className="group text-left focus-visible:outline-none"
             >
               <span className="block h-[2px] overflow-hidden rounded-full bg-line">
@@ -103,7 +106,20 @@ export function HeroDemo() {
           ))}
         </div>
       </div>
-      <figcaption className="mt-3 text-right text-caption text-muted">Exemplo com dados fictícios.</figcaption>
+      <figcaption className="mt-3 flex items-center justify-between gap-3 text-caption text-muted">
+        {semMovimento ? <span /> : (
+          <button
+            type="button"
+            onClick={() => setParado((p) => !p)}
+            aria-pressed={parado}
+            className="inline-flex items-center gap-1.5 rounded-sm text-ink-2 underline decoration-line-strong/40 underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            {parado ? <Play className="size-3.5" aria-hidden /> : <Pause className="size-3.5" aria-hidden />}
+            {parado ? "Retomar animação" : "Pausar animação"}
+          </button>
+        )}
+        <span>Exemplo com dados fictícios.</span>
+      </figcaption>
     </figure>
   );
 }

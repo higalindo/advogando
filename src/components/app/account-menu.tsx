@@ -24,6 +24,21 @@ function applyDensity(v: Density) {
   document.documentElement.classList.toggle("dense", v === "compacta");
 }
 
+/**
+ * Ao sair, apaga do navegador o que tem dados de cliente/processo: rascunhos da Agenda e itens recentes.
+ * Tema e densidade ficam (são do aparelho, não da pessoa).
+ */
+function limparDadosLocais() {
+  try {
+    const apagar: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && (k.startsWith("advogando:agenda:rascunho:") || k === "adv-recentes")) apagar.push(k);
+    }
+    apagar.forEach((k) => localStorage.removeItem(k));
+  } catch { /* ok */ }
+}
+
 /** Menu da conta: tema, densidade, avisos, plano, trocar escritório e sair. */
 export function AccountMenu({ name, email, officeName, role, initialDensity, officeId, offices = [] }: {
   name: string; email: string; officeName: string; role: "owner" | "admin" | "member"; initialDensity?: Density | null;
@@ -162,7 +177,7 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
           <Link href="/app/conta/senha" onClick={close} className={item}><KeyRound size={15} strokeWidth={1.5} aria-hidden />Senha e acesso</Link>
           <Link href="/app/escritorio?parte=indique" onClick={close} className={item}><Gift size={15} strokeWidth={1.5} aria-hidden />Indique um colega</Link>
           <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} strokeWidth={1.5} aria-hidden />Escritório</Link>
-          <form action="/auth/sair" method="post">
+          <form action="/auth/sair" method="post" onSubmit={limparDadosLocais}>
             <button type="submit" className={`${item} text-danger`}><LogOut size={15} strokeWidth={1.5} aria-hidden />Sair</button>
           </form>
         </div>

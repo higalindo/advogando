@@ -63,6 +63,12 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
         </Link>
         <AtalhosBotao />
       </PageHeader>
+      {sp.removida === "1" && (
+        <p role="status" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
+          <TriangleAlert size={16} aria-hidden className="mt-px shrink-0 text-warn" />
+          <span>Esta publicação não está mais disponível. Ela pode ter sido removida ou o aviso era antigo.</span>
+        </p>
+      )}
       {semPublicar.length > 0 && (
         <p role="note" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
           <TriangleAlert size={16} aria-hidden className="mt-px shrink-0 text-warn" />

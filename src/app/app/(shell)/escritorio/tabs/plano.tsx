@@ -70,8 +70,8 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
   const podeCancelar = socio && gerencia && outcome.kind !== "none";
   const publicKey = process.env.NEXT_PUBLIC_PAGARME_PUBLIC_KEY ?? "";
   const preauth = (process.env.PAGARME_CARD_PREAUTH ?? "1").trim() !== "0";
-  const checkout = <Checkout publicKey={publicKey} currentPlan={office.plan} />;
-  const checkoutTeste = <Checkout publicKey={publicKey} currentPlan={office.plan} trial={{ endsAt: testeReservado ? null : office.trial_ends_at, preauth }} />;
+  const checkout = <Checkout publicKey={publicKey} currentPlan={office.plan} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} />;
+  const checkoutTeste = <Checkout publicKey={publicKey} currentPlan={office.plan} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} trial={{ endsAt: testeReservado ? null : office.trial_ends_at, preauth }} />;
   const planoTeste = subTeste ? normalizePlan(subTeste.plan) : office.plan;
 
   return (

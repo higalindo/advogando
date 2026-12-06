@@ -32,12 +32,12 @@ export function CalendarioDialog({ feeds, socio, disponivel, abrirJa = false }: 
       <dialog ref={ref} aria-labelledby={tituloId} onClose={() => setAberto(false)}
         onMouseDown={(e) => { desceuFora.current = e.target === ref.current; }}
         onClick={(e) => { if (e.target === ref.current && desceuFora.current) fechar(); desceuFora.current = false; }}
-        className="card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-[600px] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40">
+        className="card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-1.5rem)] max-w-[600px] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-scrim">
         {/* Sempre montado: o link recém-gerado (mostrado uma vez só) não some se o diálogo for fechado e reaberto. */}
         <div className="p-6">
             <div className="mb-3 flex items-start gap-3">
               <h2 id={tituloId} className="text-title-2 text-ink">Ver a agenda no seu calendário</h2>
-              <button type="button" className="-mr-1 ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
+              <button type="button" className="-my-2 -mr-2 ml-auto grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:-my-1 sm:-mr-1.5 sm:size-9" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
             </div>
             <ul className="mb-4 list-disc space-y-1.5 pl-5 text-small text-ink-2">
               <li>Gera um endereço de assinatura para o Google Agenda, o Outlook ou o iPhone/Mac.</li>

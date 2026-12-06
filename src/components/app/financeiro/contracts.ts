@@ -1,5 +1,5 @@
 import "server-only";
-import { addDaysISO, addMonthsISO, dividir, mesCurto, parcelas } from "./money";
+import { addDaysISO, addMonthsISO, dividir, mesCurto, parcelas, vencimentoParcela } from "./money";
 
 /** Cliente Supabase mínimo (serve o do usuário, com RLS, e o da service role, no cron). */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -55,17 +55,23 @@ export async function gerarParcelas(sb: Sb, c: ContractRow, hoje: string): Promi
     }
   } else if (c.kind === "mensal") {
     if (!c.monthly_cents) return { ok: true, criadas: 0 };
-    const { data: last, error } = await sb.from("financial_entries").select("installment_no")
+    const { data: last, error } = await sb.from("financial_entries").select("installment_no, due_date")
       .eq("contract_id", c.id).not("installment_no", "is", null).order("installment_no", { ascending: false }).limit(1).maybeSingle();
     if (error) return { ok: false, error: String(error.message) };
-    let no = (last as { installment_no: number } | null)?.installment_no ?? 0;
-    // A parcela k vence k-1 meses depois do 1º vencimento (no dia escolhido; sem dia, no dia do 1º, limitado ao fim do mês)
-    const vencimento = (k: number) => addMonthsISO(c.first_due as string, k - 1, c.due_day ?? undefined);
+    const ultima = last as { installment_no: number; due_date: string | null } | null;
+    let no = ultima?.installment_no ?? 0;
+    // 1ª parcela: nunca antes do 1º vencimento (vencimentoParcela). As seguintes: 1 mês depois da anterior, no dia
+    // escolhido (sem dia, no dia do 1º, limitado ao fim do mês). Partir da última gerada mantém a série dos
+    // contratos antigos sem pular nem repetir mês.
+    const first = c.first_due;
+    const dia = c.due_day ?? Number(first.slice(8, 10));
+    let anterior: string | null = ultima?.due_date ? String(ultima.due_date).slice(0, 10) : null;
     const horizonte = addDaysISO(hoje, HORIZONTE_MENSAL_DIAS);
     for (let i = 0; i < 60; i++) {
-      const next = vencimento(no + 1);
+      const next = anterior ? addMonthsISO(anterior, 1, dia) : vencimentoParcela(first, no, c.due_day);
       if (next > horizonte || (c.end_date && next > c.end_date)) break;
       no += 1;
+      anterior = next;
       rows.push({ ...base, description: `${c.description} — ${mesCurto(next.slice(0, 7))}/${next.slice(0, 4)}`, amount_cents: c.monthly_cents, due_date: next, installment_no: no, installments_total: null });
     }
   }

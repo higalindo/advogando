@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
-import { PLANS, brl, planTotalCents, EXTRA_OAB_CENTS, UFS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm, type PlanCode } from "@/lib/plans";
+import { PLANS, brl, planTotalCents, planOabLimit, EXTRA_OAB_CENTS, UFS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm, type PlanCode } from "@/lib/plans";
 import { track } from "@/components/tracking";
 import { CidadeUf } from "@/components/cidade-uf";
 import { separarCidadeUf } from "@/lib/municipios";
@@ -218,14 +218,21 @@ export function PixBox({ qrCode, qrCodeUrl }: { qrCode: string; qrCodeUrl?: stri
  * Formulário do plano. Com `trial`, o cartão começa o teste grátis (nada é cobrado hoje; 1ª cobrança no fim do
  * teste) e o Pix fica como "assinar agora, sem teste". Sem `trial`, assina com cobrança agora (cartão ou Pix).
  */
-export function Checkout({ publicKey, currentPlan, trial = null }: {
+export function Checkout({ publicKey, currentPlan, trial = null, initialExtra = 0, ativas = null }: {
   publicKey: string; currentPlan: PlanCode;
   /** endsAt: fim do teste já marcado (troca de cartão/plano no teste) ou null (o teste começa agora). */
   trial?: { endsAt: string | null; preauth: boolean } | null;
+  /** OABs adicionais contratadas hoje (offices.extra_oabs): o campo começa com elas, para não derrubá-las sem querer. */
+  initialExtra?: number;
+  /** OABs ativas hoje: avisa e pede confirmação quando o novo plano monitora menos que isso. */
+  ativas?: number | null;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<PlanCode>(currentPlan);
-  const [extra, setExtra] = useState(0);
+  const extraAtual = allowsExtraOabs(currentPlan) ? Math.max(0, Math.min(90, Math.trunc(initialExtra) || 0)) : 0;
+  const [extra, setExtra] = useState(extraAtual);
+  const limiteNovo = planOabLimit(plan, allowsExtraOabs(plan) ? extra : 0);
+  const excedentes = ativas != null && ativas > limiteNovo ? ativas - limiteNovo : 0;
   const [method, setMethod] = useState<"credit_card" | "pix">(publicKey ? "credit_card" : "pix");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -260,6 +267,7 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
       return;
     }
     if (semChaveCartao) { setErr("Pagamento com cartão ainda não configurado. Use o Pix ou fale com o suporte."); return; }
+    if (excedentes > 0 && !window.confirm(`O plano ${PLANS[plan].name} monitora até ${limiteNovo} ${limiteNovo === 1 ? "OAB" : "OABs"} e hoje há ${ativas} ativas. Quando o plano passar a valer, ${excedentes === 1 ? "a OAB mais recente será pausada" : `as ${excedentes} OABs mais recentes serão pausadas`}. Continuar?`)) return;
     setBusy(true);
     try {
       let cardToken: string | undefined;
@@ -352,8 +360,14 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
         </div>
         {allowsExtraOabs(plan) && (
           <label className="mt-3 flex items-center gap-3 text-sm">OABs adicionais ({brl(EXTRA_OAB_CENTS)} cada)
-            <input type="number" min={0} max={90} value={extra} onChange={(e) => setExtra(Math.max(0, Math.min(90, Number(e.target.value) || 0)))} className="input w-24" />
+            <input type="number" min={0} max={90} value={extra} onChange={(e) => setExtra(Math.max(0, Math.min(90, Number(e.target.value) || 0)))} className="input w-24" aria-describedby="ck-extra-hint" />
+            <span id="ck-extra-hint" className="text-caption text-muted">Total de adicionais{extraAtual > 0 ? ` (hoje: ${extraAtual})` : ""}</span>
           </label>
+        )}
+        {excedentes > 0 && (
+          <p role="status" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-ink">
+            Este plano monitora até {limiteNovo} {limiteNovo === 1 ? "OAB" : "OABs"} e hoje há {ativas} ativas. {excedentes === 1 ? "A OAB mais recente será pausada" : `As ${excedentes} OABs mais recentes serão pausadas`} quando o plano passar a valer. Você escolhe quais ficam ativas em Escritório › Captura.
+          </p>
         )}
       </fieldset>
 
@@ -471,7 +485,7 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
   return (
     <>
       <button type="button" className="btn-ghost" onClick={open}><Pencil size={15} aria-hidden /> Corrigir nome e cidade</button>
-      <dialog ref={dlg} aria-labelledby="dlg-office-t" className="m-auto w-[min(92vw,440px)] rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]">
+      <dialog ref={dlg} aria-labelledby="dlg-office-t" className="m-auto w-[min(92vw,440px)] rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[2px]">
         <form className="space-y-4 p-6" onSubmit={(e) => {
           e.preventDefault();
           setErr(null);

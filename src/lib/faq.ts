@@ -14,7 +14,7 @@ export const FAQ: FaqItem[] = [
   { q: "Feriados locais entram na conta?", a: "Entram os feriados nacionais, os da Justiça Federal e os calendários de tribunal cadastrados. Feriado municipal e suspensão de uma vara específica só podem prorrogar a data; por isso o prazo mostra um aviso para conferir no tribunal." },
   { q: "Os processos precisam ser cadastrados um a um?", a: "Não. Quando chega uma publicação de processo novo, ele é criado automaticamente, com número e tribunal. Você liga o cliente e escreve anotações quando quiser. Ao cadastrar um processo à mão, buscamos as publicações dos últimos 30 dias." },
   { q: "Preciso instalar algo?", a: "Não. Funciona no navegador. No celular, toque em \"Adicionar à tela inicial\" para usar como app e receber os avisos." },
-  { q: "Como pago e como cancelo?", a: "Cartão de crédito ou Pix, mensal, sem fidelidade. Cancele em Escritório › Plano, em 1 clique e sem multa. No teste, nada é cobrado; depois, o acesso continua até o fim do período pago." },
+  { q: "Como pago e como cancelo?", a: "Cartão de crédito ou Pix, mensal, sem fidelidade. O teste de 7 dias é no cartão: nada é cobrado até o 8º dia. No Pix não há teste; a assinatura começa com o pagamento. Cancele em Escritório › Plano, em 1 clique e sem multa; o acesso continua até o fim do período pago." },
   { q: "Meus dados estão seguros?", a: "Cada escritório só enxerga os próprios dados (isolamento no banco), as conexões são criptografadas, o acesso é por função e as ações ficam numa trilha de auditoria. Você exporta tudo em Escritório › Exportar. Tratamos dados conforme a LGPD." },
   { q: "Posso desligar a IA?", a: "Sim. O sócio pode desligar os resumos em Escritório › IA. A captura e a contagem de prazo continuam funcionando." },
 ];

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Flag, Hourglass, Plus, SlidersHorizontal } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
@@ -19,6 +20,8 @@ import { NovoDialog } from "./novo-dialog";
 import { isTipoNovo, type TipoNovo } from "./tipo-novo";
 import { MenuBarra } from "./menu-barra";
 import type { ProcessoOpcao } from "./processo-combobox";
+import { opcoesDeProcessos, PROC_COLS, type ProcRow } from "./processos-opcoes";
+import { FiltroProcesso } from "./filtro-processo";
 import type { EtiquetaOpcao } from "./tarefa-form";
 import { TIPOS, tipo, IconeTipo, plural, FEITO_CLS } from "./tipos";
 
@@ -47,6 +50,8 @@ const TIPO_OPCOES: { v: string; label: string; icone?: string; sub?: boolean }[]
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
+/** Quantos processos recentes vão para os campos "Processo" (o resto vem da busca no servidor). */
+const RECENTES = 20;
 
 const addDays = (iso: string, n: number) => toISO(new Date(fromISO(iso).getTime() + n * 86_400_000));
 const dow = (iso: string) => fromISO(iso).getUTCDay();
@@ -79,16 +84,6 @@ function tituloPeriodo(view: View, start: string, end: string, ref: string) {
   return `${prefixo}${fmt(start, { day: "numeric", month: "long", year: "numeric" })} a ${fmt(end, { day: "numeric", month: "long", year: "numeric" })}`;
 }
 
-/** "Fulano x Beltrano e outros" a partir das partes do processo (polo ativo primeiro). */
-function partesTexto(ps: { nome: string; polo: string }[]): string | null {
-  if (!ps.length) return null;
-  const ativos = ps.filter((p) => p.polo === "ativo"), passivos = ps.filter((p) => p.polo === "passivo");
-  const a = ativos[0]?.nome, b = passivos[0]?.nome;
-  const base = a && b ? `${a} x ${b}` : (a ?? b ?? ps[0].nome);
-  const usados = (a ? 1 : 0) + (b ? 1 : 0) || 1;
-  return ps.length > usados ? `${base} e outros` : base;
-}
-
 export default async function Agenda({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const one = (k: string) => { const v = sp[k]; return Array.isArray(v) ? v[v.length - 1] : v; };
@@ -96,20 +91,24 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
   const { supabase, office, user, role } = await requireOffice();
   const socio = role === "owner" || role === "admin";
-  // Formulário de prazo: oferece "confirmar já" para quem tem a permissão (o servidor confere de novo)
-  const podeConfirmar = await can({ supabase, office, user }, "prazo.confirmar");
-  // Campo "Cliente" do compromisso: só para quem vê clientes (nomes são dados pessoais)
-  const verClientes = await can({ supabase, office, user }, "cliente.ver");
-  const clientes = verClientes
-    ? (((await supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").limit(2000)).data ?? []) as { id: string; name: string }[])
-      .map((c) => ({ id: c.id, label: c.name }))
-    : null;
+  // Formulário de prazo: oferece "confirmar já" para quem tem a permissão (o servidor confere de novo).
+  // Campo "Cliente" do compromisso e nome do cliente nos processos: só para quem vê clientes (dados pessoais).
+  const [podeConfirmar, verClientes] = await Promise.all([
+    can({ supabase, office, user }, "prazo.confirmar"),
+    can({ supabase, office, user }, "cliente.ver"),
+  ]);
   const hoje = hojeBR();
 
   // ---------- Estado na URL ----------
   // visao/data são os nomes atuais; v/d (nomes antigos) continuam valendo em links já espalhados pelo app.
   const vRaw = one("visao") ?? one("v");
-  const view: View = vRaw === "dia" || vRaw === "mes" || vRaw === "lista" ? vRaw : "semana";
+  // Sem visão na URL: Semana no computador; Lista no celular (a grade da semana não cabe em 390px).
+  // Detecta pelo cabeçalho Client Hints (Chromium) ou, na falta dele, pelo user-agent (Safari/Firefox).
+  const h = await headers();
+  const chMobile = h.get("sec-ch-ua-mobile");
+  const celular = chMobile ? chMobile === "?1" : /Mobi|Android|iPhone|iPod/i.test(h.get("user-agent") ?? "");
+  const padrao: View = celular ? "lista" : "semana";
+  const view: View = vRaw === "dia" || vRaw === "semana" || vRaw === "mes" || vRaw === "lista" ? vRaw : padrao;
   const dataOk = (s: string | undefined) => !!s && ISO.test(s) && toISO(fromISO(s)) === s;
   const dRaw = one("d"), dataRaw = one("data");
   const ref = dataOk(dRaw) ? dRaw! : dataOk(dataRaw) ? dataRaw! : hoje;
@@ -130,7 +129,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const abrir = one("abrir");
 
   const estado: Record<string, string> = {
-    ...(view !== "semana" ? { visao: view } : {}), data: ref,
+    ...(view !== padrao ? { visao: view } : {}), data: ref,
     ...(tipoSel.length ? { tipo: tipoSel.join(",") } : {}),
     ...(respRaw === "meus" || resp ? { resp: respRaw === "meus" ? "meus" : resp } : {}),
     ...(proc ? { proc } : {}), ...(semFds ? { fds: "0" } : {}), ...(cumpridos ? { cumpridos: "1" } : {}), ...(!comTarefas ? { tarefas: "0" } : {}),
@@ -177,7 +176,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     return q;
   };
 
-  const [evRes0, aConfirmar, metasRes, tarefasRes, membrosRes, procRes, feedsRes] = await Promise.all([
+  // Processos e clientes só vão para a tela quando o diálogo "Novo" ou a gaveta estão abertos (antes: até 500/2000
+  // em toda troca de semana). Os campos "Processo" buscam o resto no servidor (buscar-processos.ts).
+  const novoAberto = !!novo;
+  const precisaOpcoes = novoAberto || !!abrir;
+  const [evRes0, aConfirmar, metasRes, tarefasRes, membrosRes, procRes, feedsRes, tribRes, clientesRes] = await Promise.all([
     eventsQuery(evCols),
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido"),
     verPrazos
@@ -204,8 +207,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         })()
       : Promise.resolve({ data: [] as { id: string; title: string; due_date: string; col: string; assigned_to: string | null }[] }),
     supabase.from("office_members").select("user_id, role, profiles(full_name, email)").eq("office_id", office.id),
-    supabase.from("processes").select("id, numero, numero_mask, tribunal, clients(name)").eq("office_id", office.id).order("created_at", { ascending: false }).limit(novo ? 2000 : 500),
+    // Só os mais recentes (o começo da lista dos campos "Processo"), e só com diálogo ou gaveta abertos.
+    precisaOpcoes
+      ? supabase.from("processes").select(PROC_COLS).eq("office_id", office.id).order("created_at", { ascending: false }).limit(RECENTES)
+      : Promise.resolve({ data: [] as ProcRow[] }),
     supabase.from("calendar_feeds").select("id, scope, created_at, last_used_at, token_hint, user_id").eq("office_id", office.id).is("revoked_at", null).order("created_at", { ascending: false }).limit(50),
+    // Tribunais dos processos do escritório (só a coluna, fica no servidor): feriados da grade e do calendário dos formulários.
+    supabase.from("processes").select("tribunal").eq("office_id", office.id).not("tribunal", "is", null).order("created_at", { ascending: false }).limit(1000),
+    precisaOpcoes && verClientes
+      ? supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").limit(2000)
+      : Promise.resolve({ data: null }),
   ]);
   const evRes = evRes0.error ? await eventsQuery(evCols.replace(", location", "")) : evRes0; // migração da Agenda ainda não aplicada
 
@@ -225,42 +236,29 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const membros = ((membrosRes.data ?? []) as unknown as Membro[]).map((m) => ({ id: m.user_id, label: m.profiles?.full_name || m.profiles?.email || "Membro" }))
     .sort((a, b) => a.label.localeCompare(b.label, "pt-BR"));
   if (!membros.some((m) => m.id === user.id)) membros.unshift({ id: user.id, label: "Você" });
-  type Proc = { id: string; numero: string; numero_mask: string | null; tribunal: string | null; clients: { name: string | null } | null };
-  const procs = (procRes.data ?? []) as unknown as Proc[];
-  // A lista traz os 500 mais recentes; o processo do filtro entra mesmo se for mais antigo
+  const procs = (procRes.data ?? []) as ProcRow[];
+  // O processo do filtro (?proc=) entra sempre, mesmo fora dos recentes: aparece no filtro e vem escolhido no "Novo".
   if (proc && !procs.some((p) => p.id === proc)) {
-    const { data: um } = await supabase.from("processes").select("id, numero, numero_mask, tribunal, clients(name)").eq("id", proc).eq("office_id", office.id).maybeSingle();
-    if (um) procs.unshift(um as unknown as Proc);
+    const { data: um } = await supabase.from("processes").select(PROC_COLS).eq("id", proc).eq("office_id", office.id).maybeSingle();
+    if (um) procs.unshift(um as ProcRow);
   }
-  const processos = procs.map((p) => ({ id: p.id, label: `${p.numero_mask ?? p.numero}${p.clients?.name ? ` · ${p.clients.name}` : ""}`, tribunal: p.tribunal }));
+  const processos: ProcessoOpcao[] = await opcoesDeProcessos(supabase, office.id, verClientes, procs);
+  const procFiltro = proc ? processos.find((p) => p.id === proc) ?? null : null;
+  const clientes = verClientes && clientesRes.data
+    ? (clientesRes.data as { id: string; name: string }[]).map((c) => ({ id: c.id, label: c.name }))
+    : null;
+  const tribOffice = [...new Set(((tribRes.data ?? []) as { tribunal: string | null }[]).map((p) => p.tribunal).filter(Boolean))] as string[];
 
   // ---------- Dados só do diálogo "Novo na agenda" ----------
-  const novoAberto = !!novo;
-  let processosNovo: ProcessoOpcao[] = processos;
   let feriadosPicker: FeriadoDia[] = [];
   let etiquetas: EtiquetaOpcao[] = [];
   let modelos: Template[] = [];
   if (novoAberto) {
-    const tribs = [...new Set(procs.map((p) => p.tribunal).filter(Boolean))] as string[];
-    const [partesRes, ferPickRes, lbRes, mdRes] = await Promise.all([
-      supabase.from("process_parties").select("process_id, nome, polo").eq("office_id", office.id).limit(8000),
-      supabase.from("holidays").select("day, scope, name").in("scope", escoposDe(tribs)).gte("day", addDays(hoje, -400)).lte("day", addDays(hoje, 550)).order("day").limit(4000),
+    const [ferPickRes, lbRes, mdRes] = await Promise.all([
+      supabase.from("holidays").select("day, scope, name").in("scope", escoposDe(tribOffice)).gte("day", addDays(hoje, -400)).lte("day", addDays(hoje, 550)).order("day").limit(4000),
       supabase.from("task_labels").select("id, name, color, archived_at").eq("office_id", office.id).is("archived_at", null).order("name").limit(500),
       supabase.from("checklist_templates").select("id, name, steps, keywords, archived_at").eq("office_id", office.id).is("archived_at", null).order("name").limit(200),
     ]);
-    const partesPor = new Map<string, { nome: string; polo: string }[]>();
-    if (!partesRes.error) {
-      for (const r of (partesRes.data ?? []) as { process_id: string; nome: string; polo: string }[]) {
-        partesPor.set(r.process_id, [...(partesPor.get(r.process_id) ?? []), { nome: r.nome, polo: r.polo }]);
-      }
-    }
-    processosNovo = procs.map((p) => {
-      const ps = partesPor.get(p.id) ?? [];
-      return {
-        id: p.id, label: `${p.numero_mask ?? p.numero}${p.clients?.name ? ` · ${p.clients.name}` : ""}`, tribunal: p.tribunal,
-        numero: p.numero_mask ?? p.numero, partes: partesTexto(ps), busca: [p.numero, p.clients?.name, ...ps.map((x) => x.nome)].filter(Boolean).join(" "),
-      };
-    });
     feriadosPicker = ferPickRes.error ? [] : ((ferPickRes.data ?? []) as FeriadoDia[]);
     etiquetas = lbRes.error ? [] : ((lbRes.data ?? []) as { id: string; name: string; color: string }[])
       .map((l) => ({ id: String(l.id), name: String(l.name), color: isLabelColor(l.color) ? l.color : "slate" }));
@@ -277,7 +275,6 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
   // Feriados: dos tribunais dos prazos na tela e dos processos do escritório (para pintar a grade)
   const tribPrazos = events.map((e) => e.deadlines?.processes?.tribunal ?? e.deadlines?.publications?.tribunal ?? null);
-  const tribOffice = [...new Set(procs.map((p) => p.tribunal).filter(Boolean))] as string[];
   const lo = hoje < start ? hoje : start, hi = hoje > end ? hoje : end;
   const { data: ferRows } = await supabase.from("holidays").select("day, scope, name")
     .in("scope", escoposDe([...tribPrazos, ...tribOffice])).gte("day", addDays(lo, -30)).lte("day", addDays(hi, 30));
@@ -368,6 +365,24 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
   const allDays = Array.from({ length: view === "mes" ? 42 : view === "semana" ? 7 : view === "lista" ? 30 : 1 }, (_, i) => addDays(start, i));
   const days = semFds && (view === "semana" || view === "mes") ? allDays.filter((d) => dow(d) !== 0 && dow(d) !== 6) : allDays;
+  // "Ocultar fim de semana": itens que ficaram de fora da grade (no mês, só os dias do mês, como o resumo) para avisar.
+  const fdsOcultos = days.length < allDays.length
+    ? allDays.filter((d) => (dow(d) === 0 || dow(d) === 6) && (view !== "mes" || fromISO(d).getUTCMonth() === refD.getUTCMonth()))
+      .reduce((n, d) => n + (byDay.get(d)?.length ?? 0) + (metasByDay.get(d)?.length ?? 0) + (tarefasByDay.get(d)?.length ?? 0), 0)
+    : 0;
+
+  // Faixa de horas da grade: 7h às 20h, ampliada para caber compromissos mais cedo ou mais tarde (sem desenhar na hora errada).
+  const minBR = (ts: string) => { const [h, m] = brTime(ts).split(":").map(Number); return h * 60 + m; };
+  let gradeIni = 7, gradeFim = 20;
+  for (const d of days) {
+    for (const e of byDay.get(d) ?? []) {
+      if (e.all_day || e.kind === "prazo") continue;
+      const s = minBR(e.starts_at);
+      const f = e.ends_at && brDay(e.ends_at) === d ? minBR(e.ends_at) : s + 60;
+      gradeIni = Math.min(gradeIni, Math.floor(s / 60));
+      gradeFim = Math.max(gradeFim, Math.min(24, Math.ceil(Math.max(f, s + 30) / 60)));
+    }
+  }
 
   // Lista para "N de M" na gaveta (ordem da tela)
   const lista: string[] = [];
@@ -393,8 +408,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         <span className="block text-ink">{label}</span>
         {hint && <span className="block text-caption text-muted">{hint}</span>}
       </span>
-      <span aria-hidden className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong/40"}`}>
-        <span className={`absolute top-0.5 size-4 rounded-full bg-sheet shadow-sheet transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />
+      {/* Desligada: trilho com borda line-strong e botão muted (≥ 3:1 nos dois temas, WCAG 1.4.11); ligada: verde com botão on-brand. */}
+      <span aria-hidden className={`relative inline-flex h-5 w-9 shrink-0 rounded-full border transition-colors ${on ? "border-brand bg-brand" : "border-line-strong bg-sunken"}`}>
+        <span className={`absolute top-px size-4 rounded-full shadow-sheet transition-transform ${on ? "translate-x-[17px] bg-on-brand" : "translate-x-px bg-muted"}`} />
       </span>
     </Link>
   );
@@ -418,7 +434,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       {/* ---------- Novo (diálogo) ---------- */}
       {novoAberto && (
         <NovoDialog key={novo} tipoInicial={tipoNovo} kindInicial={kindNovo} userId={user.id} closeHref={href({ novo: null, hora: null })} doneBase={semD}
-          processos={processosNovo} membros={membros} clientes={clientes} socio={podeConfirmar} feriados={feriadosPicker}
+          processos={processos} membros={membros} clientes={clientes} socio={podeConfirmar} feriados={feriadosPicker}
           hoje={hoje} amanha={addDays(hoje, 1)} etiquetas={etiquetas} modelos={modelos}
           defaults={{
             date: novoData,
@@ -437,8 +453,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         <h2 aria-live="polite" className="ml-1 text-title-2 tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
         <nav aria-label="Visão da agenda" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
           {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["lista", "Lista"]] as const).map(([k, l]) => (
-            <Link key={k} href={href({ visao: k === "semana" ? null : k })} aria-current={view === k ? "page" : undefined}
-              className={`transition-quick rounded-full px-3.5 py-1.5 ${view === k ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
+            <Link key={k} href={href({ visao: k === padrao ? null : k })} aria-current={view === k ? "page" : undefined}
+              className={`transition-quick inline-flex items-center rounded-full px-3.5 py-1.5 pointer-coarse:min-h-10 ${view === k ? "bg-ink font-medium text-sheet shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
           ))}
         </nav>
       </div>
@@ -475,7 +491,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         <MenuBarra titulo="Responsável e processo" ativo={!!resp || !!proc} alinhar="right"
           botao={<><SlidersHorizontal size={16} aria-hidden /><span className="max-sm:sr-only">Mais filtros</span>{(resp || proc) ? <span className="badge border-ink/20 bg-sheet text-ink">{(resp ? 1 : 0) + (proc ? 1 : 0)}</span> : null}</>}>
           <GetForm action="/app/agenda" className="grid w-72 gap-3 p-1.5 text-small">
-            {view !== "semana" && <input type="hidden" name="visao" value={view} />}
+            {view !== padrao && <input type="hidden" name="visao" value={view} />}
             <input type="hidden" name="data" value={ref} />
             {tipoSel.length > 0 && <input type="hidden" name="tipo" value={tipoSel.join(",")} />}
             {semFds && <input type="hidden" name="fds" value="0" />}
@@ -489,13 +505,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                 {membros.filter((m) => m.id !== user.id).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
               </select>
             </label>
-            <label className="block">
-              <span className="label">Processo</span>
-              <select name="proc" className="input" defaultValue={proc}>
-                <option value="">Todos</option>
-                {processos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-              </select>
-            </label>
+            <FiltroProcesso inicial={procFiltro} />
             <button className="btn-primary justify-self-start">Aplicar</button>
           </GetForm>
         </MenuBarra>
@@ -506,6 +516,13 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         </Link>
         {filtrosAtivos > 0 && <Link href={href({ tipo: null, resp: null, proc: null })} className="btn-link text-small">Limpar filtros</Link>}
       </div>
+
+      {fdsOcultos > 0 && (
+        <p role="status" className="mb-3 flex flex-wrap items-center gap-x-2 text-small text-ink-2">
+          <span><strong className="font-semibold tabular-nums text-ink">{plural(fdsOcultos, "item", "itens")}</strong> no fim de semana, que está oculto.</span>
+          <Link href={href({ fds: null })} scroll={false} className="btn-link">Mostrar o fim de semana</Link>
+        </p>
+      )}
 
       {/* ---------- Grade ---------- */}
       {view === "semana" || view === "dia" ? (
@@ -525,6 +542,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           })}
           extraAllDay={Object.fromEntries(days.map((d) => [d, <>{(metasByDay.get(d) ?? []).map(metaChip)}{(tarefasByDay.get(d) ?? []).map(tarefaChip)}</>]))}
           slotHref={(d, h) => href({ novo: "compromisso", data: d, hora: `${String(h).padStart(2, "0")}:00` })}
+          startHour={gradeIni} endHour={gradeFim}
         />
       ) : view === "mes" ? (
         <div className="card relative overflow-x-auto">

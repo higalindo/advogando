@@ -12,7 +12,7 @@ import { caminhoLevantamentoValido, pastaLevantamento } from "@/app/app/(shell)/
 import { gerarParcelas, CONTRACT_COLS, type ContractRow } from "@/components/app/financeiro/contracts";
 import {
   CANAL_CONTATO, CATEGORIA_DESPESA, METODO, QUEM_PAGOU, TIPO_CONTRATO, TIPO_LEVANTAMENTO, TIPO_RECEITA,
-  addDaysISO, addMonthsISO, brl, parseMoney, parsePct,
+  addDaysISO, addMonthsISO, brl, parseMoney, parsePct, vencimentoParcela,
 } from "@/components/app/financeiro/money";
 
 /* =====================================================================
@@ -50,7 +50,19 @@ const SEM_PERM: Record<keyof FinPerms, Fail> = {
   contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um sócio." },
   exportar: { ok: false, error: "Sua função não permite exportar relatórios do financeiro. Peça a um sócio." },
   configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um sócio." },
+  despesas: { ok: false, error: "Sua função não permite lançar despesas de processo. Peça a um sócio." },
 };
+
+/**
+ * Despesas de processo: "fin.despesas" ou "fin.lancar" (não exige "fin.ver").
+ * `proprias`: sem "fin.lancar", a pessoa só mexe nas despesas que ela mesma lançou (igual à RLS).
+ */
+async function gateDespesa(): Promise<{ ok: true; ctx: Ctx; proprias: boolean } | Fail> {
+  const ctx = await ctxFin();
+  if (!ctx.fin.despesas) return ctx.canFinance ? SEM_PERM.despesas : NO_ACCESS;
+  if (ctx.blocked) return bloqueio(ctx);
+  return { ok: true, ctx, proprias: !ctx.fin.lancar };
+}
 
 /** Contexto para escrita: acesso ao financeiro, permissão da função e escritório fora do modo leitura. */
 async function gate(perm: keyof FinPerms): Promise<{ ok: true; ctx: Ctx } | Fail> {
@@ -305,8 +317,21 @@ export async function registerPaymentAction(entryId: string, form: FormData): Pr
     const { data, error } = await ctx.supabase.from("fin_payments").insert({
       office_id: ctx.office.id, entry_id: entryId, amount_cents: amount, paid_on: paidOn, method, notes, created_by: ctx.user.id,
     }).select("id").single();
+    // A trava do banco (fin_payments_saldo_guard, migração 20261211000200_1) recusa com 23514 quando outra baixa
+    // simultânea já consumiu o saldo.
+    if (error?.code === "23514" || (error && /saldo em aberto/i.test(error.message))) {
+      if (/cancelado/i.test(error.message)) return fail("Título cancelado. Reabra antes de registrar pagamento.");
+      const agora = await getEntry(ctx, entryId);
+      return fail(agora && agora.open_cents > 0 ? `Maior que o saldo em aberto (${brl(agora.open_cents)}).` : "Este título já está quitado.", "amount");
+    }
     if (error || !data) return fail(ERRO);
     const paymentId = String((data as { id: string }).id);
+    // Rede de segurança sem a migração: se duas baixas simultâneas passaram da conta, desfaz esta.
+    const depois = await getEntry(ctx, entryId);
+    if (depois && depois.paid_cents > depois.amount_cents) {
+      await ctx.supabase.from("fin_payments").delete().eq("id", paymentId).eq("office_id", ctx.office.id);
+      return fail("Outro pagamento deste título foi registrado ao mesmo tempo. Confira o saldo e tente de novo.", "amount");
+    }
     await log(ctx, "fin.payment.created", "financial_entry", entryId, { payment_id: paymentId, amount_cents: amount, method, parcial: amount < cur.open_cents });
     reval(cur.process_id);
     return { ok: true, paymentId };
@@ -342,7 +367,8 @@ export async function undoPaymentAction(paymentId: string): Promise<R> {
 
 /** Registra que o cliente foi cobrado (canal + nota opcional). */
 export async function logContactAction(entryId: string, channel: string, note?: string): Promise<R> {
-  const g = await gate("lancar"); if (!g.ok) return g;
+  // "fin.baixar": registrar recebimentos, mensagens e contatos de cobrança (Escritório › Funções).
+  const g = await gate("baixar"); if (!g.ok) return g;
   const ctx = g.ctx;
   try {
     if (!(channel in CANAL_CONTATO)) return fail("Canal inválido.");
@@ -427,7 +453,8 @@ export async function createContractAction(form: FormData): Promise<{ ok: true; 
         const end = txt(form, "end_date");
         if (end) {
           if (!isISO(end)) return fail("Data final inválida.", "end_date");
-          if (end < first) return fail("A data final é anterior ao primeiro vencimento.", "end_date");
+          // Compara com a 1ª parcela de verdade (o dia do vencimento pode empurrá-la para o mês seguinte).
+          if (end < vencimentoParcela(first, 0, dueDay)) return fail("A data final é anterior ao primeiro vencimento.", "end_date");
           row.end_date = end;
         }
       }
@@ -520,7 +547,8 @@ export async function deleteContractAction(id: string): Promise<R> {
  * reimbursable ("on"), reimburse_due. O comprovante é enviado depois para /api/financeiro/comprovante.
  */
 export async function createExpenseAction(form: FormData): Promise<{ ok: true; id: string } | Fail> {
-  const g = await gate("lancar"); if (!g.ok) return g;
+  // "fin.despesas" basta para lançar a despesa; o título de reembolso em A receber continua exigindo "fin.lancar".
+  const g = await gateDespesa(); if (!g.ok) return g;
   const ctx = g.ctx;
   try {
     const processId = opt(form, "process_id");
@@ -545,7 +573,7 @@ export async function createExpenseAction(form: FormData): Promise<{ ok: true; i
     const paidOn = novoFormato ? paidOnRaw : spentOn;
     const paidBy = txt(form, "paid_by") || "escritorio";
     if (!(paidBy in QUEM_PAGOU)) return fail("Quem pagou?", "paid_by");
-    const reimbursable = paidBy !== "cliente" && form.get("reimbursable") === "on";
+    const reimbursable = paidBy !== "cliente" && form.get("reimbursable") === "on" && ctx.fin.lancar;
     const due = txt(form, "reimburse_due") || addDaysISO(hoje, 10);
     if (reimbursable && !isISO(due)) return fail("Vencimento do reembolso inválido.", "reimburse_due");
 
@@ -600,7 +628,11 @@ async function removerComprovantes(officeId: string, expenseId: string, atual: s
   }
 }
 
-/** Exclui a despesa, o reembolso ainda não pago e o comprovante. */
+/**
+ * Exclui a despesa, o reembolso ainda não pago e o comprovante.
+ * Ordem: a despesa sai primeiro (se falhar, nada mudou); o reembolso (FK expense_id ON DELETE SET NULL) sai
+ * depois, pelos ids lidos antes. Se o reembolso não puder ser apagado, ele é cancelado para não ficar cobrável.
+ */
 export async function deleteExpenseAction(id: string): Promise<R> {
   const g = await gate("excluir"); if (!g.ok) return g;
   const ctx = g.ctx;
@@ -609,14 +641,30 @@ export async function deleteExpenseAction(id: string): Promise<R> {
     const { data } = await ctx.supabase.from("fin_expenses").select("id, process_id, receipt_path").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     const exp = data as { id: string; process_id: string | null; receipt_path: string | null } | null;
     if (!exp) return fail("Despesa não encontrada.");
-    const { count } = await ctx.supabase.from("financial_entries").select("id", { count: "exact", head: true })
-      .eq("office_id", ctx.office.id).eq("expense_id", id).gt("paid_cents", 0);
-    if ((count ?? 0) > 0) return fail("O reembolso já tem pagamento. Desfaça o pagamento antes.");
-    await ctx.supabase.from("financial_entries").delete().eq("office_id", ctx.office.id).eq("expense_id", id);
+    const { data: reembs, error: rErr } = await ctx.supabase.from("financial_entries").select("id, paid_cents")
+      .eq("office_id", ctx.office.id).eq("expense_id", id);
+    if (rErr) return fail("Não foi possível excluir.");
+    const reembolsos = (reembs ?? []) as { id: string; paid_cents: number }[];
+    if (reembolsos.some((r) => r.paid_cents > 0)) return fail("O reembolso já tem pagamento. Desfaça o pagamento antes.");
     const { error } = await ctx.supabase.from("fin_expenses").delete().eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível excluir.");
+    let reembolsoPendente = false;
+    if (reembolsos.length) {
+      const ids = reembolsos.map((r) => r.id);
+      const { error: dErr } = await ctx.supabase.from("financial_entries").delete().eq("office_id", ctx.office.id).in("id", ids).eq("paid_cents", 0);
+      if (dErr) {
+        const { error: cErr } = await ctx.supabase.from("financial_entries")
+          .update({ canceled_at: new Date().toISOString(), cancel_reason: "Despesa excluída" })
+          .eq("office_id", ctx.office.id).in("id", ids).is("canceled_at", null);
+        reembolsoPendente = !!cErr;
+      }
+    }
     await removerComprovantes(ctx.office.id, id, exp.receipt_path);
-    await log(ctx, "fin.expense.deleted", "fin_expense", id);
+    await log(ctx, "fin.expense.deleted", "fin_expense", id, reembolsoPendente ? { reembolso_restante: reembolsos.map((r) => r.id) } : {});
+    if (reembolsoPendente) {
+      reval(exp.process_id);
+      return fail("Despesa excluída, mas o reembolso ligado a ela não pôde ser removido. Cancele-o em A receber.");
+    }
     reval(exp.process_id);
     return { ok: true };
   } catch {
@@ -626,15 +674,17 @@ export async function deleteExpenseAction(id: string): Promise<R> {
 
 /** Marca a despesa como paga (com a data) ou volta para "não paga" (date = null). */
 export async function setExpensePaidAction(id: string, date: string | null): Promise<R> {
-  const g = await gate("lancar"); if (!g.ok) return g;
+  const g = await gateDespesa(); if (!g.ok) return g;
   const ctx = g.ctx;
   try {
     if (!UUID.test(id)) return fail("Despesa não encontrada.");
     const hoje = hojeBR();
     const d = date === null ? null : (date || hoje);
     if (d !== null && (!isISO(d) || d > hoje)) return fail("Data do pagamento inválida (não pode ser futura).");
-    const { data, error } = await ctx.supabase.from("fin_expenses").update({ paid_on: d })
-      .eq("id", id).eq("office_id", ctx.office.id).select("process_id").maybeSingle();
+    let q = ctx.supabase.from("fin_expenses").update({ paid_on: d }).eq("id", id).eq("office_id", ctx.office.id);
+    // Só "fin.despesas": apenas as despesas que a própria pessoa lançou.
+    if (g.proprias) q = q.eq("created_by", ctx.user.id);
+    const { data, error } = await q.select("process_id").maybeSingle();
     if (error) return fail(/paid_on|column|schema cache/i.test(error.message) ? "Aplique a migração do financeiro para marcar despesas como pagas." : ERRO);
     if (!data) return fail("Despesa não encontrada.");
     await log(ctx, d ? "fin.expense.paid" : "fin.expense.unpaid", "fin_expense", id, { paid_on: d });
@@ -866,9 +916,12 @@ export async function deleteLevantamentoAction(id: string): Promise<R> {
   if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     if (!UUID.test(id)) return fail("Levantamento não encontrado.");
-    const { data } = await ctx.supabase.from("fin_levantamentos").select("id, process_id, gross_cents").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
-    const lev = data as { id: string; process_id: string | null; gross_cents: number } | null;
+    const { data } = await ctx.supabase.from("fin_levantamentos").select("id, process_id, gross_cents, transfer_status").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    const lev = data as { id: string; process_id: string | null; gross_cents: number; transfer_status: string | null } | null;
     if (!lev) return fail("Levantamento não encontrado.");
+    // Repassado: o dinheiro já foi ao cliente (o histórico e as retenções precisam ficar). Desfeito: fica no histórico.
+    if (lev.transfer_status === "repassado") return fail("O repasse já foi feito. Desfaça o repasse antes de excluir o levantamento.");
+    if (lev.transfer_status === "desfeito") return fail("Levantamento desfeito fica no histórico e não pode ser excluído.");
     // Baixas primeiro (reabre os reembolsos pelo trigger), depois o levantamento (cascata no título de honorário)
     await ctx.supabase.from("fin_payments").delete().eq("office_id", ctx.office.id).eq("levantamento_id", id);
     await ctx.supabase.from("financial_entries").delete().eq("office_id", ctx.office.id).eq("levantamento_id", id);
@@ -918,14 +971,20 @@ export async function saveFinSettingsAction(form: FormData): Promise<R> {
     const before = v2 && form.get("remind_before_on") !== "on" ? 0 : Math.trunc(Number(txt(form, "remind_before_days") || "3"));
     if (!Number.isFinite(before) || before < 0 || before > 30) return fail("Antes do vencimento: de 0 a 30 dias.", "remind_before_days");
     const afterRaw = v2 ? txt(form, "remind_after_extra") : txt(form, "remind_after_days");
+    const afterField = v2 ? "remind_after_extra" : "remind_after_days";
+    // Só números inteiros separados por vírgula/espaço; qualquer valor fora de 1–120 é recusado (nada é descartado em silêncio).
+    if (afterRaw && /[^\d,;\s]/.test(afterRaw)) return fail("Depois do vencimento: use só números de dias (1 a 120), separados por vírgula.", afterField);
     const extra = afterRaw.split(/[^\d]+/).filter(Boolean).map(Number);
-    if (afterRaw && !extra.some((n) => n >= 1 && n <= 120)) return fail("Depois do vencimento: dias entre 1 e 120, separados por vírgula.", v2 ? "remind_after_extra" : "remind_after_days");
+    const foraDaFaixa = extra.filter((n) => !(n >= 1 && n <= 120));
+    if (foraDaFaixa.length) {
+      return fail(`Depois do vencimento: ${foraDaFaixa.join(", ")} ${foraDaFaixa.length === 1 ? "não vale" : "não valem"}. Use dias entre 1 e 120, separados por vírgula.`, afterField);
+    }
     const fixos = v2 ? [1, 7, 15].filter((n) => form.get(`after_${n}`) === "on") : [];
     const after = [...new Set([...fixos, ...extra])].filter((n) => n >= 1 && n <= 120).sort((a, b) => a - b).slice(0, 8);
     const chargeSignature = opt(form, "charge_signature");
     if (chargeSignature && chargeSignature.length > 120) return fail("Assinatura da mensagem: até 120 caracteres.", "charge_signature");
     const transferDays = v2 && form.get("remind_transfer_on") !== "on" ? 0 : Math.trunc(Number(txt(form, "remind_transfer_days") || "5"));
-    if (!Number.isFinite(transferDays) || transferDays < 0 || transferDays > 60) return fail("Repasse a fazer: de 1 a 60 dias.", "remind_transfer_days");
+    if (!Number.isFinite(transferDays) || transferDays < 0 || transferDays > 60) return fail("Repasse a fazer: de 0 a 60 dias (0 desliga o lembrete).", "remind_transfer_days");
 
     const baseRow = {
       office_id: ctx.office.id, pix_key: pixKey, pix_key_type: pixType, pix_name: pixName, pix_city: pixCity,
@@ -983,7 +1042,8 @@ export type FinOption = { id: string; label: string; sub?: string | null; client
 export async function searchFinTargets(kind: "clients" | "processes", q: string, opts?: { clientId?: string | null }): Promise<FinOption[]> {
   try {
     const ctx = await ctxFin();
-    if (!ctx.canFinance) return [];
+    // Só "fin.despesas" (sem "fin.ver"): pode buscar processos (para lançar a despesa), não clientes.
+    if (!ctx.canFinance && !(kind === "processes" && ctx.fin.despesas)) return [];
     const term = String(q ?? "").replace(/[%_,()*\\"]/g, " ").trim().slice(0, 60);
     if (kind === "clients") {
       let query = ctx.supabase.from("clients").select("id, name, document").eq("office_id", ctx.office.id).order("name").limit(12);

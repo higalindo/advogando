@@ -6,7 +6,7 @@ import { createTaskV2 } from "../../_actions/board";
 import { TIPOS_TAREFA, RECORRENCIAS, LABEL_CLASS, MAX_LABELS_POR_TAREFA, MAX_APOIOS, sugerirModelo, type Template, type LabelColor } from "../board/board-config";
 import { ClienteCombobox } from "../processos/cliente-combobox";
 import { DatePicker, type FeriadoDia } from "@/components/app/date-picker";
-import { ProcessoCombobox, type ProcessoOpcao } from "./processo-combobox";
+import { ProcessoCombobox, acharProcesso, type ProcessoOpcao } from "./processo-combobox";
 import { useRascunho, AvisoRascunho, chaveRascunho } from "./rascunho";
 
 type Opcao = { id: string; label: string };
@@ -50,7 +50,7 @@ export function TarefaForm({ userId, hoje, amanha, membros, processos, clientes,
     // Processo e data vindos da URL / do clique na grade valem mais que os do rascunho.
     setC((o) => ({ ...o, ...v,
       due: defaults.due ? o.due : (v.due ?? o.due),
-      processId: defaults.processId ? o.processId : v.processId &&!processos.some((x) => x.id === v.processId) ? o.processId : (v.processId ?? o.processId),
+      processId: defaults.processId ? o.processId : v.processId && !acharProcesso(processos, v.processId) ? o.processId : (v.processId ?? o.processId),
       clientId: v.clientId && !(clientes ?? []).some((x) => x.id === v.clientId) ? o.clientId : (v.clientId ?? o.clientId),
       assignedTo: v.assignedTo && membros.some((m) => m.id === v.assignedTo) ? v.assignedTo : o.assignedTo,
       pediu: v.pediu && !membros.some((m) => m.id === v.pediu) ? o.pediu : (v.pediu ?? o.pediu),

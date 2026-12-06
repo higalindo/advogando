@@ -6,6 +6,7 @@ import {
 } from "@/lib/pagarme";
 import { addOneMonth, LIVE_SUB_STATUSES, BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS, normalizePlan, allowsExtraOabs } from "@/lib/plans";
 import { qualifyReferral } from "@/lib/indicacao";
+import { enforceOabLimit, recordBillingIssue } from "@/lib/billing";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -40,7 +41,10 @@ function minimalRaw(c: PgCharge | null | undefined, extra: Record<string, unknow
 async function activateOffice(sb: SB, sub: LocalSub) {
   // O plano vem da NOSSA linha de assinatura (gravada no checkout com o valor calculado no servidor), não dos metadados.
   const plan = normalizePlan(sub.plan);
-  must(await sb.from("offices").update({ status: "active", plan, extra_oabs: allowsExtraOabs(plan) ? sub.extra_oabs : 0 }).eq("id", sub.office_id), "offices.activate");
+  const extra = allowsExtraOabs(plan) ? sub.extra_oabs : 0;
+  must(await sb.from("offices").update({ status: "active", plan, extra_oabs: extra }).eq("id", sub.office_id), "offices.activate");
+  // Downgrade: só as OABs que cabem no plano continuam monitoradas (as mais novas são pausadas).
+  await enforceOabLimit(sb, sub.office_id, plan, extra);
 }
 
 /** P1-11: confirmada a assinatura nova, as outras vivas do escritório são canceladas (sem cobrança paralela). */
@@ -141,22 +145,29 @@ async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "failed") {
     if (!canceledInTrial && sub.canceled_at && inv.cycle?.end_at && Number.isFinite(cycleStart) && cycleStart <= Date.parse(sub.canceled_at)) {
       if (typeof inv.amount === "number" && inv.amount !== sub.amount_cents) {
         console.error("webhook: valor da fatura diverge da assinatura cancelada", sub.id, inv.amount, sub.amount_cents);
+        await recordBillingIssue(sb, { kind: "valor_divergente", ref: inv.charge?.id ?? inv.id, officeId: sub.office_id, subscriptionId: sub.id,
+          amountCents: inv.amount, expectedCents: sub.amount_cents, detail: `Fatura ${inv.id} de assinatura cancelada com valor diferente do contratado.` });
         return "valor divergente";
       }
       const end = maxISO(sub.current_period_end, inv.cycle.end_at);
       if (Date.parse(end) > Date.now()) {
         must(await sb.from("subscriptions").update({ current_period_end: end, updated_at: nowISO() }).eq("id", sub.id).eq("status", "canceled"), "subscriptions.paidAfterCancel");
-        must(await sb.from("offices").update({ status: "active", plan: normalizePlan(sub.plan), extra_oabs: allowsExtraOabs(sub.plan) ? sub.extra_oabs : 0 })
-          .eq("id", sub.office_id).in("status", ["canceled", "expired", "past_due"]), "offices.paidAfterCancel");
+        const reativado = must(await sb.from("offices").update({ status: "active", plan: normalizePlan(sub.plan), extra_oabs: allowsExtraOabs(sub.plan) ? sub.extra_oabs : 0 })
+          .eq("id", sub.office_id).in("status", ["canceled", "expired", "past_due"]).select("id"), "offices.paidAfterCancel") as { id: string }[] | null;
+        if (reativado?.length) await enforceOabLimit(sb, sub.office_id, normalizePlan(sub.plan), allowsExtraOabs(sub.plan) ? sub.extra_oabs : 0);
         await qualifyReferral(sub.office_id);
         return "cancelada: ciclo pago antes do cancelamento vale até o fim";
       }
     }
     console.error("webhook: fatura paga de assinatura cancelada (revisar/estornar)", sub.id, inv.id);
+    await recordBillingIssue(sb, { kind: "pago_apos_cancelamento", ref: inv.charge?.id ?? inv.id, officeId: sub.office_id, subscriptionId: sub.id,
+      amountCents: inv.charge?.paid_amount ?? inv.amount ?? null, expectedCents: sub.amount_cents, detail: `Fatura ${inv.id} paga depois do cancelamento da assinatura (cartão). Ativar ou estornar.` });
     return "pagamento após cancelamento: revisar";
   }
   if (typeof inv.amount === "number" && inv.amount !== sub.amount_cents) {
     console.error("webhook: valor da fatura diverge da assinatura", sub.id, inv.amount, sub.amount_cents);
+    await recordBillingIssue(sb, { kind: "valor_divergente", ref: inv.charge?.id ?? inv.id, officeId: sub.office_id, subscriptionId: sub.id,
+      amountCents: inv.amount, expectedCents: sub.amount_cents, detail: `Fatura ${inv.id} com valor diferente do contratado (cartão).` });
     return "valor divergente";
   }
   const end = maxISO(sub.current_period_end, inv.cycle?.end_at ?? addOneMonth(new Date()).toISOString());
@@ -204,6 +215,8 @@ async function onPix(sb: SB, kind: "paid" | "failed", ref: { orderId?: string; c
   const paidAmount = charge?.paid_amount ?? charge?.amount ?? order?.amount ?? 0;
   if (paidAmount < row.amount_cents) {
     console.error("webhook: valor pago do Pix menor que o cobrado", row.id, paidAmount, row.amount_cents);
+    await recordBillingIssue(sb, { kind: "valor_divergente", ref: chargeId ?? orderId ?? row.id, officeId: row.office_id, subscriptionId: row.subscription_id, paymentId: row.id,
+      amountCents: paidAmount, expectedCents: row.amount_cents, detail: "Pix pago com valor menor que o cobrado." });
     return "valor divergente";
   }
   must(await sb.from("payments").update({ status: "paid", paid_at: charge?.paid_at ?? nowISO(), raw: minimalRaw(charge, { order_id: orderId }) })
@@ -215,6 +228,8 @@ async function onPix(sb: SB, kind: "paid" | "failed", ref: { orderId?: string; c
   if (!sub || sub.office_id !== row.office_id) return "assinatura divergente";
   if (sub.status === "canceled") {
     console.error("webhook: Pix pago de assinatura cancelada (revisar/estornar)", sub.id, row.id);
+    await recordBillingIssue(sb, { kind: "pago_apos_cancelamento", ref: chargeId ?? orderId ?? row.id, officeId: row.office_id, subscriptionId: sub.id, paymentId: row.id,
+      amountCents: paidAmount, expectedCents: row.amount_cents, detail: "Pix pago depois que a assinatura foi cancelada (ex.: troca para cartão). Ativar ou estornar." });
     return "pagamento após cancelamento: revisar";
   }
   // Período: o ciclo deste Pix (metadata.cycle = data de vencimento que ele paga) + 1 mês. Idempotente (usa o maior fim).

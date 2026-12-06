@@ -14,17 +14,18 @@ export const metadata: Metadata = pageMeta({
   path: "/comecar",
 });
 
-// As datas do teste dependem do dia do acesso
+// As datas de exemplo ("se cadastrar o cartão hoje") dependem do dia do acesso.
+// O teste começa quando o cartão é cadastrado no app (Escritório › Plano), não no cadastro.
 export const dynamic = "force-dynamic";
 
 export default function ComecarPage() {
   const { lastDay, chargeDay } = trialDates(trialEndsAtFrom());
   const timeline = [
-    { t: "Hoje", d: "Você cria o acesso e cadastra o cartão. Nada é cobrado agora." },
+    { t: "Hoje", d: "Você cria o acesso. O cartão é cadastrado depois, no app, e os 7 dias grátis começam nessa hora. Nada é cobrado agora." },
     { t: "Em poucos minutos", d: "Buscamos no DJEN as publicações da sua OAB dos últimos 30 dias." },
     { t: "Todo dia útil", d: "Publicações lidas, resumidas e com prazo sugerido, de hora em hora." },
-    { t: ddmm(lastDay), d: "Último dia do teste. Se não quiser continuar, cancele em 1 clique em Escritório › Plano." },
-    { t: ddmm(chargeDay), d: "Primeira cobrança, só se você não cancelar. Avisamos antes." },
+    { t: "7º dia depois do cartão", d: `Último dia do teste (cartão cadastrado hoje: ${ddmm(lastDay)}). Se não quiser continuar, cancele em 1 clique em Escritório › Plano.` },
+    { t: "8º dia", d: `Primeira cobrança, só se você não cancelar (cartão cadastrado hoje: ${ddmm(chargeDay)}). Avisamos antes.` },
   ];
   return (
     <div className="force-light grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">

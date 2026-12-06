@@ -92,7 +92,7 @@ export function FinModal({ label, title, intro, children, triggerClass = "btn-pr
       <dialog ref={dlg} aria-labelledby={titleId} aria-modal="true"
         onCancel={(e) => { e.preventDefault(); pedirFechar(); }}
         onClick={(e) => { if (e.target === dlg.current) pedirFechar(); }}
-        className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40 ${wide ? "max-w-[720px]" : "max-w-[480px]"}`}>
+        className={`card m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] overflow-visible p-0 text-left text-ink shadow-overlay backdrop:bg-scrim ${wide ? "max-w-[720px]" : "max-w-[480px]"}`}>
         {open && (
           <div className="relative">
             <div className="max-h-[calc(100dvh-2rem)] overflow-y-auto p-6">
@@ -111,7 +111,7 @@ export function FinModal({ label, title, intro, children, triggerClass = "btn-pr
               </div>
             </div>
             {confirmando && (
-              <div className="absolute inset-0 z-40 grid place-items-center rounded-[14px] bg-ink/30 p-4">
+              <div className="absolute inset-0 z-40 grid place-items-center rounded-[14px] bg-scrim p-4">
                 <div role="alertdialog" aria-modal="true" aria-labelledby={confirmId} className="card w-full max-w-sm p-5 shadow-overlay"
                   onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setConfirmando(false); } }}>
                   <p id={confirmId} className="text-heading text-ink">Descartar o que foi preenchido?</p>

@@ -26,7 +26,7 @@ export function Confirmacao({ aberto, titulo, children, confirmar, cancelar = "C
   return (
     <dialog ref={ref} aria-labelledby={tid} onCancel={(e) => { e.preventDefault(); onCancelar(); }}
       onClick={(e) => { if (e.target === ref.current) onCancelar(); }}
-      className="card m-auto w-[calc(100%-2rem)] max-w-[420px] p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40">
+      className="card m-auto w-[calc(100%-2rem)] max-w-[420px] p-0 text-left text-ink shadow-overlay backdrop:bg-scrim">
       {aberto && (
         <div className="p-6">
           <h2 id={tid} className="text-title-3 text-ink">{titulo}</h2>
@@ -90,7 +90,7 @@ export function Modal({ aberto, titulo, sub, onFechar, children, largo = false }
   return (
     <dialog ref={ref} aria-labelledby={tid} onCancel={(e) => { e.preventDefault(); void tentarFechar(); }}
       onMouseDown={(e) => { if (e.target === ref.current) void tentarFechar(); }}
-      className={`card m-auto max-h-[92dvh] w-[calc(100%-2rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40 ${largo ? "max-w-[760px]" : "max-w-[520px]"}`}>
+      className={`card m-auto max-h-[92dvh] w-[calc(100%-2rem)] overflow-y-auto p-0 text-left text-ink shadow-overlay backdrop:bg-scrim ${largo ? "max-w-[760px]" : "max-w-[520px]"}`}>
       <div className="sticky top-0 z-10 flex items-start gap-3 border-b border-line bg-sheet px-6 py-4">
         <div className="min-w-0">
           <h2 id={tid} className="text-title-2 text-ink">{titulo}</h2>

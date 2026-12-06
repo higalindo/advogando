@@ -40,7 +40,7 @@ export function Modal({ titulo, sub, onClose, children, largura = "max-w-md", al
   }, []);
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 pt-[8vh] backdrop-blur-[1px]" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 pt-[8vh] backdrop-blur-[1px]" onClick={onClose}>
       <div ref={painel} role={alerta ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby={`${uid}-t`} aria-describedby={sub ? `${uid}-s` : undefined}
         className={`card mb-8 w-full ${largura} rounded-[20px] p-6 shadow-overlay`} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3">

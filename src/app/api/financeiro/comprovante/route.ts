@@ -50,17 +50,19 @@ function sniff(b: Uint8Array): Tipo | null {
 const err = (error: string, status: number) => NextResponse.json({ error }, { status });
 const nomeLimpo = (s: unknown, ext: string) => String(s ?? "").replace(/[^\p{L}\p{N}._ -]/gu, "").trim().slice(0, 120) || `comprovante.${ext}`;
 
-type Expense = { id: string; office_id: string; receipt_path: string | null; process_id: string | null };
+type Expense = { id: string; office_id: string; receipt_path: string | null; process_id: string | null; created_by: string | null };
 
 async function loadExpense(id: string | null) {
   const ctx = await finContext();
-  if (!ctx.canFinance) return { ctx, error: err("Sem acesso ao financeiro.", 403) } as const;
+  // "fin.despesas" sem "fin.ver": só as despesas que a própria pessoa lançou (igual à RLS).
+  if (!ctx.canFinance && !ctx.fin.despesas) return { ctx, error: err("Sem acesso ao financeiro.", 403) } as const;
   if (!id || !UUID.test(id)) return { ctx, error: err("Despesa inválida.", 400) } as const;
-  const { data } = await ctx.supabase.from("fin_expenses").select("id, office_id, receipt_path, process_id")
+  const { data } = await ctx.supabase.from("fin_expenses").select("id, office_id, receipt_path, process_id, created_by")
     .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
   const expense = data as Expense | null;
   // A despesa precisa ser do escritório de quem pede (RLS + filtro acima + conferência explícita).
   if (!expense || expense.office_id !== ctx.office.id) return { ctx, error: err("Despesa não encontrada.", 404) } as const;
+  if (!ctx.canFinance && expense.created_by !== ctx.user.id) return { ctx, error: err("Despesa não encontrada.", 404) } as const;
   return { ctx, expense } as const;
 }
 
@@ -137,7 +139,7 @@ export async function POST(req: Request) {
   if (!(await sameOrigin())) return err("Origem inválida.", 403);
   const r = await loadExpense(new URL(req.url).searchParams.get("despesa"));
   if ("error" in r) return r.error;
-  if (!r.ctx.fin.lancar) return err("Sua função não permite lançar no financeiro.", 403);
+  if (!r.ctx.fin.lancar && !(r.ctx.fin.despesas && r.expense.created_by === r.ctx.user.id)) return err("Sua função não permite lançar no financeiro.", 403);
   if (!officeHasAccess(r.ctx.office)) return err("Escritório em modo leitura.", 403);
   if (r.ctx.preview) return err(PREVIEW_BLOCKED_MSG, 403);
   const admin = createAdminClient();

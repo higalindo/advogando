@@ -3,6 +3,7 @@ import type { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { escoposDe, addDiasISO, diaBR, partesResumo } from "@/components/app/bits";
 import { normalizarNome } from "@/lib/text";
+import { completarFeriados, anosEntre } from "@/lib/prazos";
 import { isCategoria, type Categoria } from "./categorias";
 import { abaDaSituacao, catDaCategoria, passouRecesso } from "./paridade";
 
@@ -61,7 +62,7 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>): F
     oab: UUID_RE.test(oab) || oab === SEM_OAB ? oab : "",
     org: temLetraOuNumero(org) ? org : "",
     ordem: ORDENS.some(([k]) => k === ordem) ? (ordem as Ordem) : "",
-    p: Math.min(1000, Math.max(1, Number(um(sp.p)) || 1)),
+    p: Math.min(1000, Math.max(1, Math.trunc(Number(um(sp.p))) || 1)),
   };
 }
 
@@ -261,35 +262,62 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
     const colsPub = pivot ? `${cols}, publication_oabs!inner(oab_id)` : cols;
 
     if (pelosPrazos) {
-      // Centrado no prazo: uma linha por prazo (a publicação aparece uma vez, no prazo mais próximo)
-      const montar = () => {
-        let q: Q = sb.from("deadlines")
-          .select(`id, status, data_fim, data_inicio, meta_interna, created_at, publications!inner(${colsPub})` as "*", { count: "exact" })
-          .eq("office_id", officeId).in("status", statusDosPrazos(f.f));
+      // Centrado no prazo, paginado por PUBLICAÇÃO: cada publicação aparece uma vez, no prazo mais próximo.
+      // 1) lê só (id do prazo, id da publicação) na ordem da lista, em blocos, e tira as repetidas;
+      // 2) fatia a página sobre as publicações distintas (o total bate com o contador da aba);
+      // 3) busca as linhas completas só dos prazos da página.
+      const montar = (sel: string) => {
+        let q: Q = sb.from("deadlines").select(sel as "*").eq("office_id", officeId).in("status", statusDosPrazos(f.f));
         q = filtrosPub(q, "publications.", comCategoria, pivot);
         if (busca.texto) q = q.or(orBusca(busca.texto, partes), { referencedTable: "publications" });
         return q;
       };
+      // Desempate final pelo id (único): sem ele, linhas empatadas mudam de ordem entre um bloco e outro.
       const ordenar = (q: Q, tentarRelacionada: boolean): Q => {
-        if (ordem === "recentes") return q.order("created_at", { ascending: false });
-        if (ordem === "tribunal" && tentarRelacionada) return q.order("publications(tribunal)", { ascending: true }).order("data_fim", { ascending: true, nullsFirst: false });
-        return q.order("data_fim", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
+        if (ordem === "recentes") return q.order("created_at", { ascending: false }).order("id", { ascending: false });
+        if (ordem === "tribunal" && tentarRelacionada) return q.order("publications(tribunal)", { ascending: true }).order("data_fim", { ascending: true, nullsFirst: false }).order("id", { ascending: true });
+        return q.order("data_fim", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true }).order("id", { ascending: true });
       };
-      let r = await ordenar(montar(), true).range(de, ate);
+      const leve = pivot ? "id, publication_id, publications!inner(id, publication_oabs!inner(oab_id))" : "id, publication_id, publications!inner(id)";
+      const BLOCO = 1000, LIMITE = 20000;
+      const lerTodos = async (tentarRelacionada: boolean) => {
+        const vistos = new Set<string>();
+        const ordemIds: string[] = [];
+        for (let de0 = 0; de0 < LIMITE; de0 += BLOCO) {
+          const b = await ordenar(montar(leve), tentarRelacionada).range(de0, de0 + BLOCO - 1);
+          if (b.error) return { error: b.error, ids: [] as string[] };
+          const linhas = (b.data ?? []) as Row[];
+          for (const d of linhas) {
+            const pid = String(d.publication_id ?? (d.publications as Row | null)?.id ?? "");
+            if (!pid || vistos.has(pid)) continue;
+            vistos.add(pid);
+            ordemIds.push(String(d.id));
+          }
+          if (linhas.length < BLOCO) break;
+        }
+        return { error: null, ids: ordemIds };
+      };
+      let todos = await lerTodos(true);
       // Ordenar pela coluna da publicação depende da versão do PostgREST: sem suporte, cai para a data fatal.
-      if (r.error && ordem === "tribunal" && !foraDoFim(r.error)) r = await ordenar(montar(), false).range(de, ate);
+      if (todos.error && ordem === "tribunal") todos = await lerTodos(false);
+      if (todos.error) return { error: todos.error, itens: [] as PubItem[], total: 0 };
+      const total = todos.ids.length;
+      const daPagina = todos.ids.slice(de, ate + 1);
       // Página além do fim: lista vazia com o total real (a tela oferece voltar), não erro.
-      if (r.error && foraDoFim(r.error)) { const c = await montar().range(0, 0); return { error: c.error, itens: [] as PubItem[], total: c.count ?? 0 }; }
+      if (!daPagina.length) return { error: null, itens: [] as PubItem[], total };
+      const r = await sb.from("deadlines")
+        .select(`id, status, data_fim, data_inicio, meta_interna, publications!inner(${colsPub})` as "*")
+        .eq("office_id", officeId).in("id", daPagina);
       if (r.error) return { error: r.error, itens: [] as PubItem[], total: 0 };
-      const vistos = new Set<string>();
+      const porId = new Map(((r.data ?? []) as Row[]).map((d) => [String(d.id), d]));
       const itens: PubItem[] = [];
-      for (const d of (r.data ?? []) as Row[]) {
-        const pub = d.publications as Row | null;
-        if (!pub || vistos.has(String(pub.id))) continue;
-        vistos.add(String(pub.id));
+      for (const id of daPagina) {
+        const d = porId.get(id);
+        const pub = d?.publications as Row | null | undefined;
+        if (!d || !pub) continue;
         itens.push(paraItem(pub, [{ status: String(d.status), data_fim: d.data_fim as string | null, meta_interna: d.meta_interna as string | null, data_inicio: d.data_inicio as string | null }]));
       }
-      return { error: null, itens, total: (r.count as number | null) ?? 0 };
+      return { error: null, itens, total };
     }
 
     const emb = f.f === "confirmadas" ? "deadlines!inner(status, data_fim, data_inicio, meta_interna)" : "deadlines(status, data_fim, data_inicio, meta_interna)";
@@ -302,7 +330,9 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
     };
     const ordenar = (q: Q): Q => {
       if (ordem === "tribunal") q = q.order("tribunal", { ascending: true, nullsFirst: false });
-      return q.order("data_disponibilizacao", { ascending: false }).order("created_at", { ascending: false });
+      // id no fim: a captura grava centenas de linhas com o mesmo created_at; sem desempate único,
+      // LIMIT/OFFSET pode repetir ou pular publicações entre páginas.
+      return q.order("data_disponibilizacao", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false });
     };
     const r = await ordenar(montar()).range(de, ate);
     if (r.error && foraDoFim(r.error)) { const c = await montar().range(0, 0); return { error: c.error, itens: [] as PubItem[], total: c.count ?? 0 }; }
@@ -360,7 +390,10 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
     const hoje = hojeBR();
     const { data } = await sb.from("holidays").select("day, scope").in("scope", escoposDe(tribs))
       .gte("day", addDiasISO(hoje, -90)).lte("day", addDiasISO(hoje, 400)).limit(1000);
-    feriadosRows = (data ?? []) as { day: string; scope: string | null }[];
+    // Anos ainda sem feriado nacional cadastrado: nacionais por regra (mesmo plano B de holidaysFor)
+    const lidos = ((data ?? []) as { day: string; scope: string | null }[]).map((h) => ({ day: h.day, name: "", scope: h.scope ?? undefined }));
+    const ano = Number(hoje.slice(0, 4));
+    feriadosRows = completarFeriados(lidos, anosEntre(ano - 1, ano + 2)).map((h) => ({ day: h.day, scope: h.scope ?? null }));
   }
 
   return {

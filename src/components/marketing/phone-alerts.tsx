@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
  * Com "reduzir movimento" os avisos aparecem todos de uma vez. Dados fictícios.
  */
 const AVISOS = [
-  { quando: "agora", titulo: "Construtora Horizonte x Banco Exemplo", texto: "Contestação em 15 dias úteis · prazo sugerido 21/01" },
+  { quando: "agora", titulo: "Construtora Horizonte x Banco Exemplo", texto: "Réplica em 15 dias úteis · prazo sugerido 21/01" },
   { quando: "07:12", titulo: "Marina Teixeira x Viação Exemplo", texto: "Audiência de instrução marcada para 15/12, às 14h." },
   { quando: "ontem", titulo: "Paulo Andrade x Município Exemplo", texto: "Juntada de documento. Só ciência, sem prazo." },
 ] as const;

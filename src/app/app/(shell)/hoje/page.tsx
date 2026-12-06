@@ -61,6 +61,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const em7 = addDiasISO(hoje, 7);
   const dowHoje = new Date(`${hoje}T12:00:00Z`).getUTCDay();
   const fimSemana = addDiasISO(hoje, (7 - dowHoje) % 7); // domingo desta semana
+  // "Próximos 7 dias": compromisso com hora que já passou (e já terminou) sai da lista; os de dia inteiro de hoje ficam.
+  const agoraISO = new Date().toISOString();
   const metaDias = (() => { const n = (office as unknown as { meta_dias?: number | null }).meta_dias; return typeof n === "number" ? n : 2; })();
 
   const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisHojeAmanha, minhasTarefas, membrosRes, extras] = await Promise.all([
@@ -84,11 +86,12 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     })(),
     // Publicações que já têm prazo em andamento (saem de "Para ler e decidir": estão em "Prazos para confirmar" ou na Agenda)
     supabase.from("deadlines").select("publication_id").eq("office_id", office.id).not("publication_id", "is", null).in("status", ["sugerido", "confirmado"]).limit(1000),
-    supabase.from("deadlines").select("id, title, data_fim, meta_interna, publication_id, processes(numero_mask, tribunal), publications(tribunal)")
+    supabase.from("deadlines").select("id, title, data_fim, meta_interna, publication_id, processes(numero_mask, tribunal), publications(tribunal)", { count: "exact" })
       .eq("office_id", office.id).eq("status", "confirmado").is("done_at", null).gt("data_fim", hoje).lte("data_fim", em7).order("data_fim").limit(10),
     // Compromissos (eventos de prazo ficam de fora: prazo descartado/cancelado nunca aparece aqui)
-    supabase.from("events").select("id, title, kind, starts_at, all_day").eq("office_id", office.id).neq("kind", "prazo").is("deadline_id", null)
-      .gte("starts_at", `${hoje}T00:00:00-03:00`).lte("starts_at", `${em7}T23:59:59-03:00`).order("starts_at").limit(6),
+    supabase.from("events").select("id, title, kind, starts_at, all_day", { count: "exact" }).eq("office_id", office.id).neq("kind", "prazo").is("deadline_id", null)
+      .gte("starts_at", `${hoje}T00:00:00-03:00`).lte("starts_at", `${em7}T23:59:59-03:00`)
+      .or(`all_day.eq.true,starts_at.gte."${agoraISO}",ends_at.gte."${agoraISO}"`).order("starts_at").limit(6),
     // colunas de saúde da captura (migração 20261205000001); sem elas, usa só last_synced_at
     (async () => {
       const r = await supabase.from("oabs").select("id, uf, number, last_synced_at, verified, active, created_at, last_sync_error, last_sync_ok_at").eq("office_id", office.id);
@@ -162,6 +165,10 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const atencaoTotal = atencao.count ?? atencaoList.length;
   const atencaoIds = new Set(atencaoList.map((d) => d.id));
   const prox = (proximos.data ?? []).filter((d) => !atencaoIds.has(d.id));
+  // Contagem real da semana (a lista mostra até 10 prazos e 6 compromissos); os que já estão em "Atenção agora" não contam de novo.
+  const evSemana = eventos.data ?? [];
+  const totalSemana = Math.max(0, (proximos.count ?? proximos.data?.length ?? 0) - ((proximos.data?.length ?? 0) - prox.length)) + (eventos.count ?? evSemana.length);
+  const maisNaSemana = totalSemana > prox.length + evSemana.length;
   const prazosSemana = semanaCount.count ?? 0;
   // Confirmação em lote: só os que dá para confirmar daqui (com processo, ou com publicação para cadastrá-lo)
   const itensLote: ItemLote[] = podeConfirmar ? (sugeridos.data ?? [])
@@ -499,7 +506,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           </section>}
 
           <section aria-labelledby="h-semana">
-            <SectionHeader id="h-semana" title="Próximos 7 dias" count={prox.length + (eventos.data?.length ?? 0)}
+            <SectionHeader id="h-semana" title="Próximos 7 dias" count={totalSemana}
               voice={prox.length || eventos.data?.length ? "Prazos confirmados e compromissos da semana, do mais próximo ao mais distante." : undefined}
               action={<Link href="/app/agenda" className="btn-link text-small">abrir a agenda</Link>} />
             {prox.length || eventos.data?.length ? (
@@ -532,6 +539,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 Nenhum prazo confirmado nem compromisso nos próximos 7 dias.
               </Empty>
             )}
+            {maisNaSemana && <p className="mt-3 text-small text-muted">Mostrando {prox.length + evSemana.length} de {totalSemana}, os mais próximos primeiro. <Link href="/app/agenda?visao=lista" className="btn-link">Ver todos na Agenda</Link></p>}
           </section>
         </div>
 

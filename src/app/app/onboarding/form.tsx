@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { CidadeUf } from "@/components/cidade-uf";
+import { CidadeUf, type CidadeUfValor } from "@/components/cidade-uf";
+import { carregarMunicipios } from "@/lib/municipios";
 import { SenhaForm } from "@/components/app/senha-form";
 import { useRouter } from "next/navigation";
 import { UFS } from "@/lib/plans";
@@ -11,7 +12,11 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [officeName, setOfficeName] = useState(defaults.officeName);
-  const [city, setCity] = useState("");
+  // Cidade inteira (com UF e se foi confirmada na lista): voltar ao passo 1 mostra a mesma cidade, já confirmada.
+  const [cid, setCid] = useState<CidadeUfValor>({ cidade: "", uf: "", confirmado: false });
+  const [cidadeLivre, setCidadeLivre] = useState(false);
+  // Como o escritório guarda: "Cidade/UF".
+  const city = cid.cidade.trim() ? (cid.uf && (cid.confirmado || cidadeLivre) ? `${cid.cidade.trim()}/${cid.uf}` : cid.cidade.trim()) : "";
   const [askName, setAskName] = useState(needName);
   const [fullName, setFullName] = useState("");
   const [worksAlone, setWorksAlone] = useState<boolean | null>(null);
@@ -20,14 +25,20 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  function step1(e: React.FormEvent) {
+  async function step1(e: React.FormEvent) {
     e.preventDefault();
-    const n = officeName.trim(), c = city.trim();
+    const n = officeName.trim(), c = cid.cidade.trim();
     if (n.length < 2) return setErr("Informe o nome do escritório (pelo menos 2 letras).");
     if (c.length < 2) return setErr("Informe a cidade (pelo menos 2 letras).");
+    if (!cid.confirmado) {
+      // Sem a lista do IBGE (falhou ao carregar) não dá para confirmar: aceita a cidade com a UF escolhida.
+      const lista = await carregarMunicipios().catch(() => []);
+      if (lista.length || !cid.uf) return setErr("Escolha a cidade na lista para confirmar o estado.");
+      setCidadeLivre(true);
+    }
     const f = fullName.replace(/\s+/g, " ").trim();
     if (askName && (f.length < 5 || !f.includes(" "))) return setErr("Informe o nome completo do titular da OAB.");
-    setOfficeName(n); setCity(c); setFullName(f); setErr(null); setStep(2);
+    setOfficeName(n); setFullName(f); setErr(null); setStep(2);
   }
 
   async function submit() {
@@ -93,7 +104,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
             <p id="office-h" className="hint">Se atua sozinho, pode usar o seu nome.</p>
           </div>
           <div>
-            <CidadeUf id="city" label="Cidade do escritório" required onChange={(v) => setCity(v.confirmado ? `${v.cidade}/${v.uf}` : v.cidade)} />
+            <CidadeUf id="city" label="Cidade do escritório" required defaultCidade={cid.cidade} defaultUf={cid.uf} onChange={setCid} />
           </div>
           {askName && (
             <div>

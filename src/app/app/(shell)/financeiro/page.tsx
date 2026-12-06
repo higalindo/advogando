@@ -98,6 +98,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   if (abaPedida === "relatorios") redirect(`/app/financeiro/relatorios${sp.relatorio ? `?relatorio=${encodeURIComponent(sp.relatorio)}` : ""}`);
   if (abaPedida === "configuracoes") redirect("/app/financeiro/configuracoes");
   const ctx = await finContext();
+  // Só "fin.despesas" (sem "fin.ver"): vê e lança as próprias despesas de processo, sem o resto do financeiro.
+  if (!ctx.canFinance && ctx.fin.despesas) return <MinhasDespesas ctx={ctx} sp={sp} />;
   if (!ctx.canFinance) return <SemAcesso />;
   const { supabase, office } = ctx;
 
@@ -502,7 +504,7 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                     client: cl ? { id: cl.id, label: cl.name } : null, process: pr ? { id: pr.id, label: pr.numero_mask ?? pr.numero } : null,
                     fromLevantamento: !!e.levantamento_id, payments: paysBy.get(e.id) ?? [],
                   };
-                  const podeCobrar = kind === "receita" && e.open_cents > 0 && ctx.fin.lancar;
+                  const podeCobrar = kind === "receita" && e.open_cents > 0 && ctx.fin.baixar;
                   const pix = podeCobrar && st?.pix_key
                     ? tryPixPayload({ key: st.pix_key, name: st.pix_name ?? office.name, city: st.pix_city ?? office.city ?? "", amountCents: e.open_cents, txid: e.id.replace(/-/g, "").slice(0, 25) })
                     : null;
@@ -588,7 +590,7 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
   const aReembolsar = sp.reembolsar === "1";
   const naoPagas = sp.naopagas === "1";
   // Colunas de vencimento/pagamento (migração 20261210000700_1); sem elas, a lista sai como antes e o chip "Não pagas" some.
-  const BASE = "id, description, category, amount_cents, spent_on, paid_by, reimbursable, receipt_path, receipt_name, process_id, client_id, processes(id, numero_mask, numero), clients(name)";
+  const BASE = "id, description, category, amount_cents, spent_on, paid_by, reimbursable, receipt_path, receipt_name, process_id, client_id, created_by, processes(id, numero_mask, numero), clients(name)";
   const consulta = (novas: boolean) => {
     const reemb = aReembolsar ? ", financial_entries!inner(open_cents)" : "";
     let qb = supabase.from("fin_expenses").select(`${BASE}${novas ? ", due_date, paid_on" : ""}${reemb}`, { count: "exact" }).eq("office_id", office.id);
@@ -609,6 +611,7 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
   type X = {
     id: string; description: string; category: string; amount_cents: number; spent_on: string; paid_by: string; reimbursable: boolean;
     receipt_path: string | null; receipt_name: string | null; process_id: string | null; due_date?: string | null; paid_on?: string | null;
+    created_by?: string | null;
     processes: { id: string; numero_mask: string | null; numero: string } | { id: string; numero_mask: string | null; numero: string }[] | null;
     clients: { name: string } | { name: string }[] | null;
   };
@@ -620,8 +623,8 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
   const rBy = new Map(((reemb ?? []) as { expense_id: string; status: string; open_cents: number }[]).map((r) => [r.expense_id, r]));
   const filtros = !!(processoOpt || clienteOpt || categoria || de || ate || aReembolsar || naoPagas);
   const chip = (ativo: boolean) => `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-small font-medium transition-quick ${ativo ? "border-primary bg-primary text-on-primary" : "border-line bg-canvas text-ink-2 hover:bg-sheet hover:text-ink"}`;
-  const novo = ctx.fin.lancar
-    ? (cls: string, open = false) => <DespesaModal triggerClass={cls} defaultOpen={open} hoje={hoje} defaultProcess={processoOpt} reembolsoPadrao={addDaysISO(hoje, 10)} />
+  const novo = ctx.fin.despesas
+    ? (cls: string, open = false) => <DespesaModal triggerClass={cls} defaultOpen={open} hoje={hoje} defaultProcess={processoOpt} reembolsoPadrao={addDaysISO(hoje, 10)} podeReembolso={ctx.fin.lancar} />
     : null;
 
   return (
@@ -671,6 +674,8 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
                   const pr = one(x.processes), cl = one(x.clients), r = rBy.get(x.id);
                   const naoPaga = temPagamento && !x.paid_on && x.paid_by !== "cliente";
                   const vencida = naoPaga && !!x.due_date && x.due_date < hoje;
+                  // "fin.lancar" mexe em todas; só "fin.despesas", nas que a própria pessoa lançou (igual ao servidor).
+                  const podeMexer = ctx.fin.lancar || (ctx.fin.despesas && x.created_by === ctx.user.id);
                   return (
                     <tr key={x.id} className="h-11">
                       <td className="align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
@@ -695,14 +700,14 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
                       <td className="text-data whitespace-nowrap text-right align-top font-medium">{brl(x.amount_cents)}</td>
                       <td className="align-top">
                         <div className="flex flex-wrap items-center justify-end gap-1">
-                          {naoPaga && ctx.fin.lancar && <MarcarPagaButton id={x.id} hoje={hoje} />}
-                          {temPagamento && x.paid_on && x.paid_by !== "cliente" && ctx.fin.lancar && (
+                          {naoPaga && podeMexer && <MarcarPagaButton id={x.id} hoje={hoje} />}
+                          {temPagamento && x.paid_on && x.paid_by !== "cliente" && podeMexer && (
                             <ActionButton action={setExpensePaidAction.bind(null, x.id, null)} className="btn-ghost px-2 py-1 text-small" title="Voltar para não paga"
                               confirm="Marcar esta despesa como não paga? Ela sai das saídas do mês.">Desmarcar</ActionButton>
                           )}
                           {x.receipt_path
                             ? <a href={`/api/financeiro/comprovante?despesa=${x.id}`} target="_blank" rel="noopener" className="btn-ghost px-2 py-1 text-small" title={x.receipt_name ?? "Comprovante"}><Paperclip size={12} aria-hidden className="mr-1 inline" />Comprovante</a>
-                            : ctx.fin.lancar ? <ComprovanteUpload expenseId={x.id} /> : null}
+                            : podeMexer ? <ComprovanteUpload expenseId={x.id} /> : null}
                           {ctx.fin.excluir && <ActionButton action={deleteExpenseAction.bind(null, x.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                             confirm="Excluir esta despesa? O reembolso ainda não pago também é excluído." title="Excluir despesa">
                             <Trash2 size={12} aria-hidden /><span className="sr-only">Excluir {x.description}</span>
@@ -724,6 +729,103 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
         </Empty>
       )}
     </div>
+  );
+}
+
+/* =====================================================================
+ * Só "fin.despesas": as próprias despesas de processo (sem títulos, levantamentos nem totais do escritório)
+ * ===================================================================== */
+
+async function MinhasDespesas({ ctx, sp }: { ctx: Ctx; sp: SP }) {
+  const { supabase, office } = ctx;
+  const hoje = hojeBR();
+  let processoOpt: FinOption | null = null;
+  if (sp.processo && UUID.test(sp.processo)) {
+    const { data } = await supabase.from("processes").select("id, numero_mask, numero, classe, client_id, clients(name)").eq("id", sp.processo).eq("office_id", office.id).maybeSingle();
+    if (data) {
+      const p = data as { id: string; numero_mask: string | null; numero: string; classe: string | null; client_id: string | null; clients: { name: string } | { name: string }[] | null };
+      const cl = one(p.clients);
+      processoOpt = { id: p.id, label: p.numero_mask ?? p.numero, sub: [p.classe, cl?.name].filter(Boolean).join(" · ") || null, clientId: p.client_id, clientName: cl?.name ?? null };
+    }
+  }
+  const BASE = "id, description, category, amount_cents, spent_on, paid_by, receipt_path, receipt_name, processes(id, numero_mask, numero)";
+  const consulta = (novas: boolean) => {
+    let qb = supabase.from("fin_expenses").select(`${BASE}${novas ? ", paid_on" : ""}`).eq("office_id", office.id).eq("created_by", ctx.user.id);
+    if (processoOpt) qb = qb.eq("process_id", processoOpt.id);
+    return qb.order("spent_on", { ascending: false }).order("id").limit(100);
+  };
+  let res = await consulta(true);
+  const temPagamento = !res.error;
+  if (res.error) res = await consulta(false);
+  type X = {
+    id: string; description: string; category: string; amount_cents: number; spent_on: string; paid_by: string;
+    receipt_path: string | null; receipt_name: string | null; paid_on?: string | null;
+    processes: { id: string; numero_mask: string | null; numero: string } | { id: string; numero_mask: string | null; numero: string }[] | null;
+  };
+  const rows = (res.data ?? []) as unknown as X[];
+  const novo = (cls: string, open = false) => (
+    <DespesaModal triggerClass={cls} defaultOpen={open} hoje={hoje} defaultProcess={processoOpt} reembolsoPadrao={addDaysISO(hoje, 10)} podeReembolso={false} />
+  );
+
+  return (
+    <>
+      <PageHeader title="Despesas dos processos"
+        sub={<>Custas, cópias e diligências que você lançou. <span className="font-voice">O restante do financeiro fica com quem cuida dele no escritório.</span></>}>
+        <span className="ml-auto">{novo("btn-primary", !!sp.novo)}</span>
+      </PageHeader>
+      {processoOpt && (
+        <p className="mb-4 text-small text-ink-2">
+          Processo <span className="mono">{processoOpt.label}</span> · <Link href="/app/financeiro?tab=despesas" className="btn-link">Ver todas as suas despesas</Link>
+        </p>
+      )}
+      {res.error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar as despesas.</Empty> : rows.length ? (
+        <div className="card relative max-w-full overflow-x-auto">
+          <table className="data-table">
+            <caption className="sr-only">Suas despesas de processos</caption>
+            <thead>
+              <tr>
+                <th scope="col">Despesa</th><th scope="col">Processo</th><th scope="col">Data</th>
+                {temPagamento && <th scope="col">Pagamento</th>}
+                <th scope="col" className="text-right">Valor</th><th scope="col"><span className="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((x) => {
+                const pr = one(x.processes);
+                const naoPaga = temPagamento && !x.paid_on && x.paid_by !== "cliente";
+                return (
+                  <tr key={x.id} className="h-11">
+                    <td className="align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
+                    <td className="align-top">{pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}</td>
+                    <td className="text-data whitespace-nowrap align-top">{dmy(x.spent_on)}</td>
+                    {temPagamento && (
+                      <td className="align-top">
+                        {x.paid_by === "cliente" ? <span className="text-small text-muted">—</span>
+                          : x.paid_on ? <span className="text-small text-ink-2">Paga em <span className="text-data">{dmy(x.paid_on)}</span></span>
+                            : <span className="badge rounded-md border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">Não paga</span>}
+                      </td>
+                    )}
+                    <td className="text-data whitespace-nowrap text-right align-top font-medium">{brl(x.amount_cents)}</td>
+                    <td className="align-top">
+                      <div className="flex flex-wrap items-center justify-end gap-1">
+                        {naoPaga && <MarcarPagaButton id={x.id} hoje={hoje} />}
+                        {x.receipt_path
+                          ? <a href={`/api/financeiro/comprovante?despesa=${x.id}`} target="_blank" rel="noopener" className="btn-ghost px-2 py-1 text-small" title={x.receipt_name ?? "Comprovante"}><Paperclip size={12} aria-hidden className="mr-1 inline" />Comprovante</a>
+                          : <ComprovanteUpload expenseId={x.id} />}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty ilustracao={<Moeda size={124} />} title="Nenhuma despesa lançada por você." action={sp.novo ? undefined : novo("btn-primary")}>
+          Custas, cópias, diligências e perícias lançadas aqui ficam no processo, com o comprovante.
+        </Empty>
+      )}
+    </>
   );
 }
 
@@ -877,7 +979,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
                         : temLevDesfeito && ctx.fin.baixar && ctx.fin.contratos && !levDesfeito ? <ComprovanteLevantamentoUpload levId={l.id} /> : null}
                       {temLevDesfeito && ctx.fin.baixar && ctx.fin.contratos && l.transfer_status === "a_repassar" && <DesfazerLevantamentoButton id={l.id} valor={l.gross_cents} honorario={l.fee_cents} />}
                     </span>
-                    {ctx.fin.excluir && ctx.fin.contratos && <span>
+                    {ctx.fin.excluir && ctx.fin.contratos && l.transfer_status === "a_repassar" && <span>
                       <ActionButton action={deleteLevantamentoAction.bind(null, l.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                         confirm="Excluir este levantamento? O honorário gerado some e os reembolsos retidos voltam a ficar em aberto.">
                         <Trash2 size={12} aria-hidden className="mr-1 inline" />Excluir

@@ -35,7 +35,7 @@ export function InstalarCelular() {
         <Smartphone size={15} aria-hidden />Instalar no celular
       </button>
       {aberto && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/35 p-4 pt-[8vh] backdrop-blur-[2px]" onClick={() => setAberto(false)}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-scrim p-4 pt-[8vh] backdrop-blur-[2px]" onClick={() => setAberto(false)}>
           <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={titulo} className="w-full max-w-lg rounded-[14px] border border-line bg-sheet p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between gap-3">
               <div>

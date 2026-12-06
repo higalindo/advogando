@@ -11,6 +11,11 @@ async function requireAdmin() {
 
 type Fail = { ok: false; error: string };
 
+/** Registro de atividade é melhor esforço (igual a actions.ts): falha no log não vira "o lote falhou" depois do trabalho feito. */
+async function log(...args: Parameters<typeof logActivity>) {
+  try { await logActivity(...args); } catch { /* sem log, a ação já foi feita */ }
+}
+
 export type LoteTextos = { ok: true; verificadas: number; pelo_original: number; reparadas: number; restantes: number } | Fail;
 
 /**
@@ -25,7 +30,7 @@ export async function repararTextosLote(): Promise<LoteTextos> {
     const r = await limparTextosAntigos(100, { budgetMs: 40_000 });
     if (r.restantes < 0) return { ok: false, error: "Não foi possível ler as publicações agora." };
     if (r.verificadas > 0) {
-      await logActivity(null, ctx.user.id, "admin.djen.textos_reparados", "publications", undefined,
+      await log(null, ctx.user.id, "admin.djen.textos_reparados", "publications", undefined,
         { verificadas: r.verificadas, pelo_original: r.pelo_original, reparadas: r.reparadas });
     }
     return { ok: true, verificadas: r.verificadas, pelo_original: r.pelo_original, reparadas: r.reparadas, restantes: r.restantes };
@@ -42,7 +47,7 @@ export async function classificarSemCategoriaLote(): Promise<{ ok: true } | Fail
     const { classificarSemCategoria } = await import("@/lib/sync");
     const r = await classificarSemCategoria(1000);
     if (r.restantes < 0) return { ok: false, error: "Não foi possível ler as publicações agora." };
-    await logActivity(null, ctx.user.id, "admin.djen.categorias", "publications", undefined, { classificadas: r.classificadas, restantes: r.restantes });
+    await log(null, ctx.user.id, "admin.djen.categorias", "publications", undefined, { classificadas: r.classificadas, restantes: r.restantes });
     revalidatePath("/admin/djen");
     return { ok: true };
   } catch {
@@ -58,7 +63,7 @@ export async function rodarRechecagem(forcar = false): Promise<{ ok: true } | Fa
     const { rechecarCancelamentos } = await import("@/lib/sync");
     const r = await rechecarCancelamentos({ budgetMs: 200_000, forcar: forcar === true });
     if ("error" in r && r.error) return { ok: false, error: r.error };
-    await logActivity(null, ctx.user.id, "admin.djen.rechecagem", "site_settings", "djen_recheck", { forcar: forcar === true });
+    await log(null, ctx.user.id, "admin.djen.rechecagem", "site_settings", "djen_recheck", { forcar: forcar === true });
     revalidatePath("/admin/djen");
     return { ok: true };
   } catch {
@@ -76,7 +81,7 @@ export async function rodarAndamentos(): Promise<{ ok: true } | Fail> {
     if (r.skipped) return { ok: false, error: r.motivo };
     if ("error" in r && r.error) return { ok: false, error: r.error };
     if ("parada" in r && r.parada) return { ok: false, error: r.parada };
-    await logActivity(null, ctx.user.id, "admin.datajud.rodada", "processes", undefined, { processos: r.processos, novos: r.novos });
+    await log(null, ctx.user.id, "admin.datajud.rodada", "processes", undefined, { processos: r.processos, novos: r.novos });
     revalidatePath("/admin/djen");
     return { ok: true };
   } catch {

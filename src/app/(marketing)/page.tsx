@@ -163,14 +163,14 @@ export default function Home() {
       {/* Publicações */}
       <section id="recursos" aria-labelledby="pub-titulo" className="scroll-mt-20 border-y border-line bg-sheet">
         <div className={`${SECAO} grid items-start gap-14 lg:grid-cols-[1fr_1.1fr] lg:gap-20`}>
-          <div className="lg:sticky lg:top-28">
+          <div className="min-w-0 lg:sticky lg:top-28">
             <SectionHeader id="pub-titulo" size="lg" eyebrow="Publicações" title="A IA lê o diário." voice="Você decide." />
             <p className="mt-6 max-w-md text-[1.0625rem] leading-7 text-ink-2">
               Cada comunicação do DJEN entra numa caixa só, com título claro e o trecho importante marcado. A primeira leitura já vem feita.
             </p>
             <NumberedList items={PUBLICACOES} className="mt-10" />
           </div>
-          <div>
+          <div className="min-w-0">
             <InboxScreen />
             <Exemplo className="mt-4 text-right" />
           </div>

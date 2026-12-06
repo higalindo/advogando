@@ -264,7 +264,11 @@ export async function recalcularPrazo(id: string, input: { dias: number; contage
     if (status === "descartado") return fail("Este prazo foi descartado. Não dá para recalcular.");
     if (status === "cumprido") return fail("Este prazo já foi cumprido. Reabra a tarefa antes de recalcular.");
     if (status !== "sugerido" && status !== "confirmado") return fail("Este prazo não pode ser recalculado.");
-    if (status === "confirmado" && !(await pode(ctx, "prazo.ajustar"))) return fail("Sua função não altera prazo já confirmado.");
+    // Prazo confirmado: só quem ajusta a contagem. Prazo a confirmar: quem ajusta ou quem faz a triagem
+    // (pub.triar). Quem só vê publicações (Financeiro, Secretaria) não move a data fatal.
+    const podeAjustar = await pode(ctx, "prazo.ajustar");
+    if (status === "confirmado" && !podeAjustar) return fail("Sua função não altera prazo já confirmado.");
+    if (status === "sugerido" && !podeAjustar && !(await pode(ctx, "pub.triar"))) return fail("Sua função não ajusta a contagem do prazo.");
     const pub = d.publications as unknown as { data_disponibilizacao: string; tribunal: string | null; classe: string | null; orgao: string | null } | null;
     if (!pub?.data_disponibilizacao) return fail("Prazo sem publicação de origem. Ajuste a data pela Agenda.");
 
