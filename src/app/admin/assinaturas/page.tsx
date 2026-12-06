@@ -33,7 +33,7 @@ export default async function Assinaturas() {
         <Stat label="Em teste com cartão" value={emTeste.length} sub={`1ª cobrança prevista: ${brl(emTeste.reduce((s, x) => s + x.amount_cents, 0))}`} />
         <Stat label="Cartão / Pix" value={`${active.filter((s) => s.payment_method === "credit_card").length} / ${active.filter((s) => s.payment_method === "pix").length}`} />
       </div>
-      <h2 className="mb-3 text-heading text-ink">Assinaturas</h2>
+      <h2 className="mb-3 text-overline text-ink-2">Assinaturas</h2>
       <Table head={["Escritório", "Plano", "Valor", "Forma", "Situação", "Período até", "Criada"]}>
         {(subs ?? []).map((s) => (
           <tr key={s.id}>
@@ -44,13 +44,13 @@ export default async function Assinaturas() {
           </tr>
         ))}
       </Table>
-      <h2 className="mb-3 mt-10 text-heading text-ink">Últimos pagamentos</h2>
+      <h2 className="mb-3 mt-10 text-overline text-ink-2">Últimos pagamentos</h2>
       <Table head={["Escritório", "Valor", "Forma", "Situação", "Pago em"]}>
         {(pays ?? []).map((p) => (
           <tr key={p.id}><td className="p-3">{(p.offices as unknown as { name: string } | null)?.name}</td><td className="p-3 text-data">{brl(p.amount_cents)}</td><td className="p-3">{p.method}</td><td className="p-3">{p.status}</td><td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(p.paid_at)}</td></tr>
         ))}
       </Table>
-      <h2 className="mb-3 mt-10 text-heading text-ink">Webhooks do Pagar.me</h2>
+      <h2 className="mb-3 mt-10 text-overline text-ink-2">Webhooks do Pagar.me</h2>
       <Table head={["Evento", "Recebido", "Processado"]}>
         {(hooks ?? []).map((h) => <tr key={h.id}><td className="p-3 text-data">{h.type}</td><td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(h.created_at)}</td><td className="whitespace-nowrap p-3 text-data text-ink-2">{h.processed_at ? dt(h.processed_at) : <span className="badge border-danger/30 bg-danger-50 font-sans text-danger">pendente</span>}</td></tr>)}
       </Table>

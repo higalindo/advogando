@@ -10,13 +10,13 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
     <div>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {plans.map((p) => (
-          <li key={p.code} className={`card relative flex flex-col p-6 ${p.recommended ? "border-2 border-brand" : ""}`}>
-            {p.recommended && <span className="badge absolute -top-3 left-6 border-brand bg-brand text-on-brand">Recomendado</span>}
-            <H className="text-heading text-ink">{p.name}</H>
+          <li key={p.code} className={`relative flex flex-col rounded-[14px] border bg-sheet p-6 ${p.recommended ? "border-ink shadow-landing lg:-translate-y-2" : "border-line shadow-sheet"}`}>
+            {p.recommended && <span className="absolute -top-3 left-6 rounded-full bg-ink px-2.5 py-0.5 text-caption text-on-primary">Mais escolhido</span>}
+            <H className="font-display text-[1.375rem] leading-7 font-semibold text-ink">{p.name}</H>
             <p className="mt-1 min-h-10 text-small text-muted">{p.tagline}</p>
 
             <p className="mt-5 flex items-baseline gap-1">
-              <span className="mono text-[1.875rem] font-semibold leading-none tracking-tight text-ink">{brl(p.priceCents)}</span>
+              <span className="font-display text-[2.25rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">{brl(p.priceCents)}</span>
               <span className="text-small text-muted">/mês</span>
             </p>
 
@@ -46,7 +46,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
             <div className="mt-auto pt-6">
               <Link
                 href={`/comecar?plano=${p.code}`}
-                className={`w-full ${p.recommended ? "btn-brand" : "btn-ghost"}`}
+                className={`w-full ${p.recommended ? "btn-primary" : "btn-ghost"}`}
                 aria-label={`Testar o plano ${p.name} por 7 dias grátis`}
               >
                 Testar 7 dias grátis
@@ -55,8 +55,8 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
           </li>
         ))}
       </ul>
-      <div className="card mt-6 p-6 sm:p-8">
-        <p className="eyebrow">Tudo incluso em todos os planos</p>
+      <div className="mt-8 rounded-[14px] border border-line bg-canvas p-6 sm:p-8">
+        <p className="overline-rule text-overline text-muted">Tudo incluso em todos os planos</p>
         <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
           {PLAN_FEATURES.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-small text-ink-2"><Check className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />{f}</li>
@@ -79,7 +79,7 @@ export function PricingTable() {
     ...PLAN_FEATURES.map((f) => ({ label: f, values: plans.map(() => "✓") })),
   ];
   return (
-    <div className="relative overflow-x-auto rounded-2xl border border-line bg-sheet">
+    <div className="relative overflow-x-auto rounded-[14px] border border-line bg-sheet shadow-sheet">
       <table className="w-full min-w-[640px] text-[0.875rem] tabular-nums">
         <caption className="sr-only">Comparativo dos planos</caption>
         <thead>

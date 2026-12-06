@@ -154,7 +154,7 @@ export function ClientForm({ id, initial = {}, onSaved, vigiarNome }: {
         </select>
         {errMsg("preferred_channel")}
       </label>
-      <details className="rounded-xl border border-line px-3 py-2 sm:col-span-2" open={temQualif || undefined}>
+      <details className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3 sm:col-span-2" open={temQualif || undefined}>
         <summary className="cursor-pointer text-sm font-semibold">Qualificação para petições {tipo === "pj" ? "(empresa e representante)" : "(RG, estado civil, profissão)"} e endereço</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {tipo === "pf" ? (

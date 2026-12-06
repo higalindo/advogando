@@ -4,12 +4,17 @@ import { CalendarDays, Gavel, Hourglass, MapPin, MessagesSquare, Microscope, Use
 import { fromISO, toISO, diasUteisAte } from "@/lib/prazos";
 import { escoposFeriados } from "@/lib/cnj";
 
-export function PageHeader({ title, sub, children }: { title: string; sub?: string; children?: ReactNode }) {
+/**
+ * Cabeçalho de tela: overline opcional (ex.: a data), título em Fraunces 30/36 e UMA linha de status abaixo.
+ * `children` vira a área de ações à direita.
+ */
+export function PageHeader({ title, sub, overline, children }: { title: ReactNode; sub?: ReactNode; overline?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap items-end gap-x-4 gap-y-3 border-b border-line pb-5">
+    <div className="mb-8 flex flex-wrap items-end gap-x-4 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-title text-ink">{title}</h1>
-        {sub && <p className="mt-1.5 max-w-[65ch] text-sm text-ink-2">{sub}</p>}
+        {overline ? <p className="eyebrow mb-2">{overline}</p> : null}
+        <h1 className="text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{title}</h1>
+        {sub ? <p className="mt-2 max-w-[65ch] text-body text-ink-2">{sub}</p> : null}
       </div>
       <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>
     </div>
@@ -17,21 +22,62 @@ export function PageHeader({ title, sub, children }: { title: string; sub?: stri
 }
 
 /**
- * Estado vazio. `title` (opcional) vira o título curto em serifa; `icon` (opcional) é um ícone lucide de 24px
- * acima do texto; `action` (opcional) mostra a ação principal logo abaixo. Sem title/icon, fica como antes.
+ * Cabeçalho de seção: overline + "· contagem" em mono, frase de voz (serifa itálica verde) dizendo o que fazer,
+ * e uma ação curta à direita (ex.: "ver todos"). `id` vai no h2 para o aria-labelledby da seção.
  */
-export function Empty({ children, action, title, icon: Icon }: { children?: ReactNode; action?: ReactNode; title?: ReactNode; icon?: LucideIcon }) {
+export function SectionHeader({ id, title, count, voice, action, className = "" }: {
+  id?: string; title: ReactNode; count?: ReactNode; voice?: ReactNode; action?: ReactNode; className?: string;
+}) {
+  const temContagem = count !== undefined && count !== null && count !== "" && count !== 0;
   return (
-    <div className="card border-dashed px-6 py-12 text-center text-body text-muted">
-      {Icon ? (
+    <div className={`mb-3 ${className}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={id} className="scroll-mt-24 text-overline text-ink-2">
+          {title}
+          {temContagem ? <span className="font-mono font-medium tracking-normal text-muted"> · <span className="tabular-nums">{count}</span></span> : null}
+        </h2>
+        {action ? <div className="shrink-0 text-small">{action}</div> : null}
+      </div>
+      {voice ? <p className="mt-1 font-voice text-[1.0625rem] leading-6">{voice}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Estado vazio. `ilustracao` (opcional) recebe um desenho de traço de "@/components/illustrations"
+ * (ex.: `<CaixaEntrada size={120} />`); `title` vira o título curto em serifa; `icon` (opcional) é um ícone lucide,
+ * usado só quando não há ilustração; `action` mostra a ação principal logo abaixo.
+ */
+export function Empty({ children, action, title, icon: Icon, ilustracao }: {
+  children?: ReactNode; action?: ReactNode; title?: ReactNode; icon?: LucideIcon; ilustracao?: ReactNode;
+}) {
+  return (
+    <div className="card px-6 py-10 text-center text-body text-muted">
+      {ilustracao ? (
+        <div className="mx-auto mb-4 flex justify-center text-ink-2 [&_svg]:h-auto [&_svg]:max-w-full" aria-hidden>{ilustracao}</div>
+      ) : Icon ? (
         <span className="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-sunken text-muted" aria-hidden>
-          <Icon size={24} strokeWidth={1.75} />
+          <Icon size={22} strokeWidth={1.5} />
         </span>
       ) : null}
-      {title ? <p className="text-heading text-ink">{title}</p> : null}
-      {children ? <div className={title ? "mx-auto mt-1.5 max-w-[52ch]" : undefined}>{children}</div> : null}
+      {title ? <p className="text-title-3 text-ink">{title}</p> : null}
+      {children ? <div className={title ? "mx-auto mt-1.5 max-w-[52ch]" : "mx-auto max-w-[56ch]"}>{children}</div> : null}
       {action ? <div className="mt-5 flex flex-wrap justify-center gap-2">{action}</div> : null}
     </div>
+  );
+}
+
+/**
+ * "Carimbo": selo que bate ao confirmar algo (prazo confirmado, salvo). Ponha dentro de um role="status".
+ * A animação some com prefers-reduced-motion (regra global do CSS).
+ */
+export function Carimbo({ children, tom = "brand", className = "" }: { children: ReactNode; tom?: "brand" | "success"; className?: string }) {
+  const cor = tom === "success" ? "border-success/50 bg-success-50 text-success-700" : "border-brand/40 bg-brand-50 text-brand-700";
+  return (
+    <span className={`stamp-in inline-flex origin-center items-center gap-1.5 rounded-md border-[1.5px] border-dashed px-2 py-0.5 text-caption font-semibold uppercase tracking-[0.08em] ${cor} ${className}`}>
+      <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m3.5 8.5 3 3 6-7" /></svg>
+      {children}
+    </span>
   );
 }
 

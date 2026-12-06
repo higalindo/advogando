@@ -26,7 +26,7 @@ export default async function Leads() {
         <Stat label="Criaram escritório" value={done} sub={total ? `${Math.round((done / total) * 100)}%` : ""} />
         <Stat label="Conversas no chat" value={chats?.length ?? 0} sub={`${(chats ?? []).reduce((s, c) => s + c.ai_calls, 0)} respostas com IA`} />
       </div>
-      <h2 className="mb-3 text-heading text-ink">Cadastros iniciados</h2>
+      <h2 className="mb-3 text-overline text-ink-2">Cadastros iniciados</h2>
       <Table head={["Quando", "Nome", "Contato", "Perfil", "Plano", "OAB", "Etapa", "Origem"]}>
         {(leads ?? []).map((l) => {
           const utm = (l.utm ?? {}) as Record<string, string>;
@@ -44,7 +44,7 @@ export default async function Leads() {
       </Table>
       <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_320px]">
         <section>
-          <h2 className="mb-3 text-heading text-ink">Conversas recentes</h2>
+          <h2 className="mb-3 text-overline text-ink-2">Conversas recentes</h2>
           <ul className="space-y-2">
             {!(chats ?? []).length && <li className="card p-6 text-center text-small text-muted">Nenhuma conversa no chat do site ainda.</li>}
             {(chats ?? []).map((c) => {
@@ -61,7 +61,7 @@ export default async function Leads() {
           </ul>
         </section>
         <section>
-          <h2 className="mb-3 text-heading text-ink">Perguntas mais respondidas (sem IA)</h2>
+          <h2 className="mb-3 text-overline text-ink-2">Perguntas mais respondidas (sem IA)</h2>
           <ul className="card divide-y divide-line text-small">{!(faq ?? []).length && <li className="p-3 text-muted">Nenhuma resposta pronta cadastrada. Crie em Configurações › Respostas do chat.</li>}{(faq ?? []).map((f) => <li key={f.question} className="flex justify-between gap-2 p-3"><span>{f.question}</span><span className="text-data text-muted">{f.hits}</span></li>)}</ul>
         </section>
       </div>

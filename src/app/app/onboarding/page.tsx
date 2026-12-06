@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { requireUser } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { OnboardingForm } from "./form";
+import { Logo } from "@/components/logo";
 
 export const metadata: Metadata = { title: "Configurar escritório", robots: { index: false } };
 
@@ -27,11 +28,13 @@ export default async function Onboarding() {
   // Sem cadastro do site e sem nome no perfil: o formulário pede o nome do titular (conferido com a OAB).
   const needName = !lead && !(profile?.full_name ?? "").trim();
   return (
-    <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
+    <main className="paper-glow grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-lg">
+        <Logo size="sm" className="mb-8" />
         <p className="eyebrow">Quase lá</p>
-        <h1 className="mt-2 text-title text-ink">Vamos montar seu escritório</h1>
-        <p className="mt-3 text-ink-2">Olá{nome ? `, ${nome}` : ""}. São três respostas e começamos a buscar suas publicações no DJEN.</p>
+        <h1 className="mt-2 text-title-1 text-ink">Vamos montar seu escritório</h1>
+        <p className="mt-1.5 font-voice text-[1.125rem] leading-[1.625rem]">Três respostas e começamos a ler o DJEN por você.</p>
+        <p className="mt-3 text-body text-ink-2">Olá{nome ? `, ${nome}` : ""}. Depois disso, as publicações da sua OAB começam a chegar sozinhas.</p>
         <OnboardingForm defaults={{ officeName: lead?.office_name ?? "", oabUf: lead?.oab_uf ?? "", oabNumber: lead?.oab_number ?? "" }} needName={needName} />
       </div>
     </main>

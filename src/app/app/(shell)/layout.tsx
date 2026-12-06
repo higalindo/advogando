@@ -138,6 +138,19 @@ export default async function AppShell({ children }: { children: React.ReactNode
       }).length
     : 0;
 
+  // Linha de saúde no rodapé: "Publicações conferidas às 9h · DJEN ok" (só com as colunas de saúde e alguma busca feita).
+  const ultimaBusca = oabs.saude ? oabs.rows.map((o) => o.last_synced_at).filter((v): v is string => !!v).sort().at(-1) : undefined;
+  const saudeLinha = ultimaBusca ? (() => {
+    const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(new Date(ultimaBusca));
+    const dia = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(d);
+    const [h, m] = fmt({ hour: "2-digit", minute: "2-digit", hour12: false }).split(":");
+    const hora = `${Number(h)}h${m && m !== "00" ? m : ""}`;
+    const quando = dia(new Date(ultimaBusca)) === dia(new Date(agora)) ? `às ${hora}` : `em ${fmt({ day: "2-digit", month: "2-digit" })} às ${hora}`;
+    const tom: "ok" | "warn" | "danger" = falhas.length ? "danger" : atrasadas ? "warn" : "ok";
+    const estado = tom === "danger" ? "DJEN com falha" : tom === "warn" ? "captura atrasada" : "DJEN ok";
+    return { quando, tom, estado };
+  })() : null;
+
   const access = officeHasAccess(office);
   // Teste reservado (sem cartão ainda): sem acesso de escrita até cadastrar o cartão em Escritório › Plano.
   const testeReservado = office.status === "trialing" && !office.trial_ends_at;
@@ -162,18 +175,31 @@ export default async function AppShell({ children }: { children: React.ReactNode
           </div>
         )}
         {access && <CaptureStrip falhas={falhas} atrasadas={atrasadas} />}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-canvas/90 px-4 py-2.5 backdrop-blur lg:px-10">
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
           <MobileNavButton />
-          <CommandPalette hidden={novoEscondidos} />
-          <div className="ml-auto flex items-center gap-2">
-            <NotificationBell items={(notifs ?? []) as NotifItem[]} unread={naoLidas ?? 0} />
-            <HelpMenu />
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <CommandPalette hidden={novoEscondidos} />
             <NewMenu hidden={novoEscondidos} />
+          </div>
+          <div className="flex items-center gap-1">
+            <HelpMenu />
+            <NotificationBell items={(notifs ?? []) as NotifItem[]} unread={naoLidas ?? 0} />
+            <span className="mx-1.5 hidden h-6 w-px bg-line md:block" aria-hidden />
             <AccountMenu name={String(profile?.full_name ?? "")} email={user.email ?? ""} officeName={office.name} role={role}
               initialDensity={prefs.densidade ?? null} officeId={office.id} offices={offices.length > 1 ? offices : []} />
           </div>
         </header>
-        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-8 outline-none lg:px-10">{children}</main>
+        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-10">{children}</main>
+        {saudeLinha && (
+          <footer className="mx-auto w-full max-w-[1200px] px-4 pb-6 lg:px-10">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-caption text-muted">
+              <span className={`size-1.5 rounded-full ${saudeLinha.tom === "ok" ? "bg-brand" : saudeLinha.tom === "warn" ? "bg-warn" : "bg-danger"}`} aria-hidden />
+              <span>Publicações conferidas <span className="font-mono tabular-nums">{saudeLinha.quando}</span></span>
+              <span aria-hidden>·</span>
+              <Link href="/app/escritorio?parte=captura" className={`rounded-sm underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-brand ${saudeLinha.tom === "ok" ? "" : saudeLinha.tom === "warn" ? "font-semibold text-warn" : "font-semibold text-danger"}`}>{saudeLinha.estado}</Link>
+            </p>
+          </footer>
+        )}
       </div>
       <ShortcutsDialog enabled={prefs.atalhos !== false} hidden={escondidas} />
       <ScreenTip seen={tipsSeen} />

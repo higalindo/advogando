@@ -25,7 +25,8 @@ export async function IaTab({ ctx }: { ctx: EscCtx }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
       <div className="card p-5">
         <h2 className="text-heading text-ink">Resumos e prazos com IA</h2>
-        <p className="mt-1 text-sm text-ink-2">
+        <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">A IA resume; a data quem calcula são as regras.</p>
+        <p className="mt-2 text-sm text-ink-2">
           O texto da publicação é enviado ao provedor de IA (via OpenRouter), sem uso para treino. A data do prazo é sempre calculada pelas regras do CPC/CPP e do calendário do tribunal.
         </p>
         <AiSettingsForm value={ai} canEdit={canEdit} />
@@ -33,11 +34,11 @@ export async function IaTab({ ctx }: { ctx: EscCtx }) {
       {canEdit && (
         <div className="card h-fit p-5 text-sm">
           <p className="eyebrow">Uso neste mês</p>
-          <p className="mt-2 text-xl font-semibold tabular text-ink">{calls.toLocaleString("pt-BR")} análises</p>
-          <p className="text-muted">{tokens.toLocaleString("pt-BR")} tokens · incluído no plano</p>
+          <p className="mt-2 text-2xl font-semibold text-ink"><span className="font-mono tabular-nums tracking-[-0.01em]">{calls.toLocaleString("pt-BR")}</span> <span className="text-body font-normal text-ink-2">análises</span></p>
+          <p className="text-muted"><span className="font-mono tabular-nums">{tokens.toLocaleString("pt-BR")}</span> tokens · incluído no plano</p>
           {porFeature.size > 0 && (
-            <ul className="mt-3 space-y-1 text-xs">
-              {[...porFeature.entries()].map(([k, n]) => <li key={k} className="flex justify-between"><span>{FEATURE[k] ?? k}</span><span>{n}</span></li>)}
+            <ul className="mt-3 divide-y divide-line border-t border-line text-small">
+              {[...porFeature.entries()].map(([k, n]) => <li key={k} className="flex justify-between py-1.5"><span className="text-ink-2">{FEATURE[k] ?? k}</span><span className="font-mono tabular-nums text-ink">{n}</span></li>)}
             </ul>
           )}
         </div>

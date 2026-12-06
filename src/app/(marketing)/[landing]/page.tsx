@@ -7,7 +7,7 @@ import { FaqList } from "@/components/marketing/faq-list";
 import { ProductMock } from "@/components/marketing/product-mock";
 import { Pricing } from "@/components/marketing/pricing";
 import { InboxScreen } from "@/components/marketing/app-screens";
-import { Breadcrumb, CtaBand, SectionHeader } from "@/components/marketing/section";
+import { Breadcrumb, CtaBand, Exemplo, Overline, SectionHeader } from "@/components/marketing/section";
 import { JsonLd } from "@/components/json-ld";
 import { breadcrumbLd, pageMeta, webPageLd } from "@/lib/seo";
 import { getPost } from "@/lib/blog";
@@ -32,29 +32,35 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
   return (
     <>
       <JsonLd data={[breadcrumbLd([{ name: l.navLabel, path: `/${l.slug}` }]), webPageLd({ name: l.title, description: l.description, path: `/${l.slug}` })]} />
-      <section aria-labelledby="landing-titulo" className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-16 pt-10 lg:grid-cols-2 lg:gap-16 lg:pt-14">
+      <div className="paper-glow">
+      <section aria-labelledby="landing-titulo" className="mx-auto grid max-w-6xl items-center gap-14 px-4 pb-24 pt-12 lg:grid-cols-[1fr_1.05fr] lg:gap-16 lg:pt-16">
         <div>
           <Breadcrumb items={[{ href: "/", label: "Início" }, { label: l.navLabel }]} />
-          <h1 id="landing-titulo" className="mt-6 text-display text-ink">{l.h1}</h1>
-          <p className="mt-5 max-w-xl text-[1.0625rem] leading-7 text-ink-2">{l.lead}</p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/comecar" className="btn-primary px-5 py-3 text-[0.9375rem]">Testar 7 dias grátis</Link>
-            <Link href="/planos" className="btn-ghost px-5 py-3 text-[0.9375rem]">Ver planos</Link>
+          <Overline tone="brand" className="mt-10">{l.navLabel}</Overline>
+          <h1 id="landing-titulo" className="mt-5 font-display text-[2.5rem] leading-[1.02] font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[3.25rem] lg:text-[3.75rem]">{l.h1}</h1>
+          <p className="mt-7 max-w-xl text-[1.125rem] leading-[1.8rem] text-ink-2">{l.lead}</p>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <Link href="/comecar" className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
+            <Link href="/planos" className="btn-ghost px-6 py-3.5 text-[0.9375rem]">Ver planos</Link>
           </div>
         </div>
-        <ProductMock />
+        <div>
+          <ProductMock />
+          <Exemplo className="mt-4 text-right" />
+        </div>
       </section>
+      </div>
 
       <section aria-label="Detalhes" className="border-y border-line bg-sheet">
         <div className="mx-auto max-w-6xl divide-y divide-line px-4">
           {l.sections.map((s, i) => (
-            <div key={s.h2} className="grid gap-4 py-12 lg:grid-cols-[1fr_1.4fr] lg:gap-14">
+            <div key={s.h2} className="grid gap-6 py-16 lg:grid-cols-[1fr_1.4fr] lg:gap-20 lg:py-20">
               <div className="flex gap-4">
-                <span aria-hidden className="mono pt-1.5 text-small text-muted">{String(i + 1).padStart(2, "0")}</span>
-                <h2 className="text-title text-ink">{s.h2}</h2>
+                <span aria-hidden className="mono pt-2.5 text-small font-medium text-brand-700">{String(i + 1).padStart(2, "0")}</span>
+                <h2 className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">{s.h2}</h2>
               </div>
               <div>
-                <p className="max-w-[65ch] text-base leading-7 text-ink-2">{s.body}</p>
+                <p className="max-w-[62ch] text-[1.0625rem] leading-7 text-ink-2">{s.body}</p>
                 {s.bullets && (
                   <ul className="mt-6 grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     {s.bullets.map((b) => (
@@ -70,18 +76,19 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
         </div>
       </section>
 
-      <div className="mx-auto max-w-4xl px-4 py-20">
+      <div className="mx-auto max-w-4xl px-4 py-24 lg:py-32">
         <InboxScreen />
+        <Exemplo className="mt-4 text-right" />
       </div>
 
       <section aria-labelledby="planos-landing" className="border-y border-line bg-sheet">
-        <div className="mx-auto max-w-6xl px-4 py-20">
-          <SectionHeader id="planos-landing" eyebrow="Planos" title="Pague pelo número de OABs. A equipe entra sem custo." lead="Todos os recursos em todos os planos. Só muda quantas OABs acompanhamos no DJEN." />
-          <div className="mt-10"><Pricing /></div>
+        <div className="mx-auto max-w-6xl px-4 py-24 lg:py-32">
+          <SectionHeader id="planos-landing" size="lg" aside eyebrow="Planos" title="Pague pelo número de OABs." voice="A equipe entra sem custo." lead="Todos os recursos em todos os planos. Só muda quantas OABs acompanhamos no DJEN." />
+          <div className="mt-16"><Pricing /></div>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-10 px-4 py-20 lg:grid-cols-[1fr_2fr]">
+      <section className="mx-auto grid max-w-6xl gap-12 px-4 py-24 lg:grid-cols-[1fr_1.6fr] lg:gap-20 lg:py-32">
         <SectionHeader eyebrow="Dúvidas" title="Perguntas frequentes" />
         <FaqList items={l.faq} />
       </section>
@@ -89,13 +96,13 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
       <section className="mx-auto max-w-6xl space-y-16 px-4">
         {guides.length > 0 && (
           <nav aria-labelledby="guias-relacionados">
-            <h2 id="guias-relacionados" className="text-heading text-ink">Guias relacionados</h2>
+            <h2 id="guias-relacionados" className="text-title-2 text-ink">Guias relacionados</h2>
             <ul className="mt-5 grid gap-3 md:grid-cols-2">
               {guides.map((p) => (
                 <li key={p.slug}>
-                  <Link href={`/blog/${p.slug}`} className="card group flex h-full flex-col p-5 transition-colors hover:border-line-strong/60">
-                    <span className="eyebrow">{p.category}</span>
-                    <span className="mt-2 text-ui font-semibold text-ink group-hover:underline group-hover:underline-offset-4">{p.title}</span>
+                  <Link href={`/blog/${p.slug}`} className="group flex h-full flex-col rounded-[14px] border border-line bg-sheet p-6 shadow-sheet transition-settle hover:-translate-y-0.5 hover:shadow-raised">
+                    <span className="text-overline text-muted">{p.category}</span>
+                    <span className="mt-3 font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink group-hover:underline group-hover:underline-offset-4">{p.title}</span>
                     <span className="mt-1.5 line-clamp-2 text-small text-ink-2">{p.description}</span>
                   </Link>
                 </li>
@@ -104,7 +111,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
           </nav>
         )}
         <nav aria-labelledby="veja-tambem">
-          <h2 id="veja-tambem" className="text-heading text-ink">Veja também</h2>
+          <h2 id="veja-tambem" className="text-title-2 text-ink">Veja também</h2>
           <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[...others.map((o) => ({ href: `/${o.slug}`, label: o.navLabel })), { href: "/calculadora-de-prazo-processual", label: "Calculadora de prazo grátis" }, { href: "/seguranca", label: "Segurança e LGPD" }].map((o) => (
               <li key={o.href}>

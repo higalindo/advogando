@@ -51,14 +51,14 @@ export default async function AdminIa({ searchParams }: { searchParams: Promise<
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-2">
-        <section><h2 className="mb-3 text-heading text-ink">Por recurso</h2>
+        <section><h2 className="mb-3 text-overline text-ink-2">Por recurso</h2>
           <Table head={["Recurso", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.feature).map(([k, g]) => <tr key={k}><td className="p-3">{k}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
         </section>
-        <section><h2 className="mb-3 text-heading text-ink">Por modelo</h2>
+        <section><h2 className="mb-3 text-overline text-ink-2">Por modelo</h2>
           <Table head={["Modelo", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.model).map(([k, g]) => <tr key={k}><td className="p-3 text-data">{k}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
         </section>
       </div>
-      <h2 className="mb-3 mt-10 text-heading text-ink">Por escritório</h2>
+      <h2 className="mb-3 mt-10 text-overline text-ink-2">Por escritório</h2>
       <Table head={["Escritório", "Chamadas", "Tokens", "Custo"]}>{group((r) => r.office_id ?? "—").map(([k, g]) => <tr key={k}><td className="p-3">{name(k)}</td><td className="p-3 text-data">{g.calls}</td><td className="p-3 text-data">{g.tokens.toLocaleString("pt-BR")}</td><td className="p-3 text-data">{usd(g.cost)}</td></tr>)}</Table>
     </>
   );

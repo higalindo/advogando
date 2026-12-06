@@ -6,6 +6,7 @@ import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { fromISO, toISO, isRecesso } from "@/lib/prazos";
+import { Calendario } from "@/components/illustrations";
 import { PageHeader, Empty, situacaoPrazo, feriadosDoTribunal, escoposDe, dm, dmy, type Situacao } from "@/components/app/bits";
 import { TimeGrid, type GridItem, type GridDay } from "@/components/app/time-grid";
 import { QuickView, abrirHref } from "@/components/app/quick-view";
@@ -311,7 +312,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
   return (
     <>
-      <PageHeader title="Agenda" sub="Prazos, audiências e compromissos do escritório. Tracejado: prazo ainda não confirmado.">
+      <PageHeader overline="Prazos e compromissos" title="Agenda" sub="Prazos, audiências e compromissos do escritório. Tracejado: prazo ainda não confirmado.">
         <Link href={href({ novo: "prazo" }) + "#novo"} className="btn-ghost"><Hourglass size={16} aria-hidden />Lançar prazo</Link>
         <Link href={href({ novo: "1" }) + "#novo"} className="btn-primary"><Plus size={16} aria-hidden />Novo</Link>
       </PageHeader>
@@ -326,9 +327,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
       {/* ---------- Novo ---------- */}
       {novoAberto && (
-        <section id="novo" aria-labelledby="h-novo" className="card mb-5 scroll-mt-24 p-5">
+        <section id="novo" aria-labelledby="h-novo" className="card-raised mb-6 scroll-mt-24 p-6">
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            <h2 id="h-novo" className="text-heading text-ink">
+            <h2 id="h-novo" className="text-title-2 text-ink">
               {novo === "prazo" ? "Lançar prazo" : kindNovo ? `Novo: ${kindNovo === "outro" ? "compromisso" : TIPOS[kindNovo].label.toLowerCase()}` : "O que você quer pôr na agenda?"}
             </h2>
             <Link href={base} scroll={false} className="btn-link ml-auto text-small">Fechar</Link>
@@ -341,12 +342,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                 return (
                   <Link key={k} href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
                     aria-current={ativo ? "true" : undefined}
-                    className={`badge rounded-lg px-2.5 py-1 text-ui ${ativo ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink-2 hover:bg-sunken"}`}>
+                    className={`transition-quick inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-ui ${ativo ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink"}`}>
                     <IconeTipo kind={k} size={14} />{k === "outro" ? "Outro" : tipo(k).label}
                   </Link>
                 );
               })}
-              <Link href="/app/board?tab=tarefas&novo=1" className="badge rounded-lg border-line-strong/50 bg-sheet px-2.5 py-1 text-ui text-ink-2 hover:bg-sunken"><IconeTipo kind="tarefa" size={14} />Tarefa</Link>
+              <Link href="/app/board?tab=tarefas&novo=1" className="transition-quick inline-flex items-center gap-1.5 rounded-full border border-dashed border-line-strong/50 bg-sheet px-3 py-1.5 text-ui text-ink-2 hover:text-ink"><IconeTipo kind="tarefa" size={14} />Tarefa</Link>
             </nav>
           )}
 
@@ -373,14 +374,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
               ] as const).map(([k, l, desc]) => (
                 <li key={k}>
                   <Link href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
-                    className="card flex h-full items-start gap-3 p-4 transition-colors hover:border-line-strong/60 hover:bg-sunken focus-visible:ring-2 focus-visible:ring-brand">
+                    className="card transition-quick flex h-full items-start gap-3 p-4 hover:-translate-y-px hover:shadow-raised focus-visible:ring-2 focus-visible:ring-brand">
                     <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${tipo(k).cls}`}><IconeTipo kind={k} size={16} /></span>
                     <span><span className="block text-ui text-ink">{l}</span><span className="mt-0.5 block text-small text-muted">{desc}</span></span>
                   </Link>
                 </li>
               ))}
               <li>
-                <Link href="/app/board?tab=tarefas&novo=1" className="card flex h-full items-start gap-3 p-4 transition-colors hover:border-line-strong/60 hover:bg-sunken">
+                <Link href="/app/board?tab=tarefas&novo=1" className="card transition-quick flex h-full items-start gap-3 p-4 hover:-translate-y-px hover:shadow-raised">
                   <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={16} /></span>
                   <span><span className="block text-ui text-ink">Tarefa</span><span className="mt-0.5 block text-small text-muted">Vai para o Board, com prazo interno.</span></span>
                 </Link>
@@ -397,18 +398,18 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           <Link href={href({ d: hoje })} className="btn-ghost">Hoje</Link>
           <Link href={href({ d: next })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Próximo mês" : view === "semana" ? "Próxima semana" : view === "lista" ? "30 dias depois" : "Próximo dia"}><ChevronRight size={16} /></Link>
         </div>
-        <h2 aria-live="polite" className="ml-1 text-heading tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
-        <nav aria-label="Visão" className="ml-auto flex rounded-lg border border-line-strong/50 bg-sheet p-0.5 text-ui">
+        <h2 aria-live="polite" className="ml-1 text-title-2 tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
+        <nav aria-label="Visão" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
           {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["lista", "Lista"]] as const).map(([k, l]) => (
             <Link key={k} href={href({ v: k === "semana" ? null : k })} aria-current={view === k ? "page" : undefined}
-              className={`rounded-md px-3 py-1.5 ${view === k ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>{l}</Link>
+              className={`transition-quick rounded-full px-3.5 py-1.5 ${view === k ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
           ))}
         </nav>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 text-small text-ink-2">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
+        <p className="min-w-0 flex-1 font-voice text-[1.0625rem] leading-6">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
         <Link href={href({ resp: respRaw === "meus" ? null : "meus" })}
-          className={`badge rounded-lg px-2.5 py-1 text-ui ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink-2 hover:bg-sunken"}`}>
+          className={`transition-quick inline-flex items-center rounded-full border px-3 py-1.5 text-ui ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink"}`}>
           {respRaw === "meus" ? "Só os meus · ver todos" : "Só os meus"}
         </Link>
       </div>
@@ -535,7 +536,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
             <ol className="space-y-3">
               {comItens.map((d) => (
                 <li key={d} className="card p-0">
-                  <h3 className={`flex items-center gap-2 rounded-t-[13px] border-b border-line bg-sunken px-4 py-2.5 font-display text-base font-semibold first-letter:uppercase ${d === hoje ? "text-brand-700" : "text-ink"}`}>
+                  <h3 className={`flex items-center gap-2 rounded-t-[13px] border-b border-line bg-sunken px-4 py-2.5 text-title-3 first-letter:uppercase ${d === hoje ? "text-brand-700" : "text-ink"}`}>
                     {longo(d)}{d === hoje && <span className="badge border-brand/30 bg-brand-50 text-brand-700">hoje</span>}
                     {marcaDia(d) && <span className="font-sans text-caption font-medium text-warn">{marcaDia(d)}</span>}
                   </h3>
@@ -544,7 +545,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                       const sit = sitDe(e);
                       return (
                         <li key={e.id}>
-                          <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
+                          <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex min-h-11 items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                             <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-ui text-ink">{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
@@ -562,7 +563,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
               ))}
             </ol>
           ) : (
-            <Empty>
+            <Empty ilustracao={<Calendario size={128} />} title="Agenda livre por aqui.">
               Nada marcado nestes 30 dias{filtrosAtivos ? " com esses filtros" : ""}.{" "}
               <Link href={href({ novo: "1" }) + "#novo"} className="btn-link">Pôr algo na agenda</Link>
             </Empty>

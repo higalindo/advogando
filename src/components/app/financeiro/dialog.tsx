@@ -32,7 +32,7 @@ export function FinDialog({ trigger, title, children, triggerClass = "btn-ghost 
       <button type="button" className={triggerClass} aria-haspopup="dialog" aria-label={triggerLabel} onClick={() => setOpen(true)}>{trigger}</button>
       <dialog ref={ref} aria-labelledby={titleId} onClose={() => setOpen(false)}
         onClick={(e) => { if (e.target === ref.current) close(); }}
-        className={`card m-auto w-[calc(100%-2rem)] p-0 text-left text-ink shadow-[var(--shadow-pop)] backdrop:bg-ink/40 ${wide ? "max-w-2xl" : "max-w-md"}`}>
+        className={`card m-auto w-[calc(100%-2rem)] p-0 text-left text-ink shadow-overlay backdrop:bg-ink/40 ${wide ? "max-w-[640px]" : "max-w-[480px]"}`}>
         {open && (
           <div className="p-6">
             <div className="mb-4 flex items-start gap-3">

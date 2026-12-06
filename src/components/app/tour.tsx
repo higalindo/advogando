@@ -115,7 +115,7 @@ export function Tour() {
   const last = step === STOPS.length - 1;
   return (
     <div role="dialog" aria-modal="false" aria-labelledby={titleId}
-      className="card fixed bottom-4 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 border-brand/40 p-4 shadow-[var(--shadow-pop)]">
+      className="card fixed bottom-4 left-1/2 z-50 w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 border-brand/40 p-4 shadow-overlay">
       <div className="flex items-start gap-3">
         <Compass size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
         <div className="min-w-0 flex-1">

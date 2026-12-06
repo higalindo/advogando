@@ -105,7 +105,7 @@ export function AstreaImport() {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border-2 border-dashed border-line p-5 text-center">
+      <div className="rounded-[14px] border-2 border-dashed border-line-strong/30 bg-sheet/60 p-6 text-center">
         <Archive className="mx-auto text-muted" size={22} aria-hidden />
         <label htmlFor="astrea-file" className="mt-2 block text-sm font-semibold">Escolha o backup do Astrea (.zip, até 30 MB)</label>
         <input id="astrea-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" className="mx-auto mt-2 block w-full max-w-full text-sm"
@@ -117,7 +117,7 @@ export function AstreaImport() {
 
       {backup && (
         <section aria-labelledby="astrea-achados" className="space-y-3">
-          <h3 id="astrea-achados" className="font-display text-[1.0625rem] text-ink">O que achamos em {backup.arquivo}</h3>
+          <h3 id="astrea-achados" className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">O que achamos em {backup.arquivo}</h3>
           <p className="text-sm text-ink-2">Importe primeiro os contatos e depois os processos: assim cada processo já se liga ao cliente certo.</p>
           {totalPartes > LIMITE_HORA && (
             <p className="rounded-lg bg-sunken px-3 py-2 text-small text-ink-2">Este backup tem {totalPartes} partes. Dá para importar até {LIMITE_HORA} partes por hora; o que faltar fica para depois. Esta tela mostra o que ainda não entrou.</p>
@@ -147,7 +147,7 @@ export function AstreaImport() {
                   const st = estado[k] ?? {};
                   const kind = pl.kind as ImportKind;
                   return (
-                    <div key={k} className="mt-3 rounded-xl border border-line p-3">
+                    <div key={k} className="mt-3 rounded-lg border border-line p-3">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="mr-auto text-xs text-ink-2">{pl.partes.length > 1 ? `Parte ${i + 1} de ${pl.partes.length} · ` : ""}{p.linhas} linha(s)</span>
                         {!st.done && !st.desfeito && (
@@ -202,10 +202,10 @@ function Previa({ prev, kind, pending, onImportar }: { prev: PreviewResult; kind
         ))}
       </div>
       {kind === "processos" && prev.clientesNovos > 0 && <p className="mt-2 text-small text-ink-2">{prev.clientesNovos} cliente(s) que não achamos serão cadastrados pelo nome.</p>}
-      <div className="relative mt-2 max-h-72 overflow-auto rounded-xl border border-line">
-        <table className="w-full text-small">
-          <thead className="sticky top-0 bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
-          <tbody className="divide-y divide-line">
+      <div className="relative mt-2 max-h-72 overflow-auto rounded-lg border border-line">
+        <table className="data-table text-small">
+          <thead className="sticky top-0 z-[1]"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
+          <tbody>
             {rows.slice(0, 300).map((r) => (
               <tr key={r.line}>
                 <td className="mono p-2 text-muted">{r.line}</td>

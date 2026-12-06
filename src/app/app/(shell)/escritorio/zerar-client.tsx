@@ -28,14 +28,14 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
     }}>
       <fieldset>
         <legend className="label">O que apagar</legend>
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="divide-y divide-line rounded-lg border border-line bg-sheet">
           {AREAS.map((a) => (
             <li key={a}>
-              <label className="flex items-start gap-3 px-3 py-2.5 text-sm">
+              <label className="flex min-h-11 items-start gap-3 px-4 py-3 text-sm">
                 <input type="checkbox" className="mt-0.5 size-4" checked={sel.has(a)} disabled={!counts[a]}
                   onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(a); else s.delete(a); setSel(s); }} />
                 <span className="flex-1">
-                  <span className="font-semibold">{AREA_LABEL[a]}</span> <span className="text-muted">· {(counts[a] ?? 0).toLocaleString("pt-BR")}</span>
+                  <span className="font-semibold text-ink">{AREA_LABEL[a]}</span> <span className="font-mono text-[0.75rem] tabular-nums text-muted">· {(counts[a] ?? 0).toLocaleString("pt-BR")}</span>
                   {AREA_NOTA[a] && <span className="block text-small font-normal text-muted">{AREA_NOTA[a]}</span>}
                 </span>
               </label>

@@ -181,7 +181,7 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 sm:pt-[6vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) fechar.current(); }}>
-      <div role="dialog" aria-modal="true" aria-labelledby={id("titulo")} aria-describedby={id("desc")} className="card w-full max-w-2xl p-5 shadow-[var(--shadow-pop)]">
+      <div role="dialog" aria-modal="true" aria-labelledby={id("titulo")} aria-describedby={id("desc")} className="card w-full max-w-[640px] p-6 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id={id("titulo")} className="text-heading text-ink">Cadastrar processo</h2>

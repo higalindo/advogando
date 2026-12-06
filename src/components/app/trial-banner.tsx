@@ -13,7 +13,7 @@ import { trialDates, ddmm } from "@/lib/plans";
 export async function TrialBanner({ officeId, status, trialEndsAt }: { officeId: string; status: string; trialEndsAt: string | null }) {
   if (status !== "trialing") return null;
   const link = "/app/escritorio?parte=plano";
-  const bar = "border-b border-line bg-sheet px-4 py-2 text-center text-small text-ink";
+  const bar = "border-b border-brand-100 bg-brand-50 px-4 py-2 text-center text-small text-ink [&_a]:text-brand-700";
   if (!trialEndsAt) {
     return (
       <div className={bar} role="status">

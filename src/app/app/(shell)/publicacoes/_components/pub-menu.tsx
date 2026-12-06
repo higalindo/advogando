@@ -61,7 +61,7 @@ export function PubMenu({ id, status, tituloSugerido, membros, eu, whatsapp, pro
         <MoreHorizontal size={17} aria-hidden />
       </button>
       {aberto && (
-        <div ref={painelRef} id={menuId} role="menu" aria-label="Mais ações" className="card absolute right-0 z-40 mt-2 w-64 p-1.5 shadow-[var(--shadow-pop)]"
+        <div ref={painelRef} id={menuId} role="menu" aria-label="Mais ações" className="card absolute right-0 z-40 mt-2 w-64 p-1.5 shadow-raised"
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();
@@ -118,10 +118,10 @@ export function TarefaDialog({ pubId, tituloSugerido, membros, eu, onClose }: { 
   }, []);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[12vh]" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md p-5 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/30 p-4 pt-[12vh] backdrop-blur-[1px]" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-md rounded-[20px] p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
-          <h2 id={`${uid}-t`} className="text-heading text-ink">Criar tarefa</h2>
+          <h2 id={`${uid}-t`} className="text-title-3 text-ink">Criar tarefa</h2>
           <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
         </div>
         <form className="mt-3 space-y-3" onSubmit={(e) => {

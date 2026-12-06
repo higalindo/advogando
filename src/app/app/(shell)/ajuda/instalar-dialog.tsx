@@ -35,11 +35,14 @@ export function InstalarCelular({ qr, url }: { qr: ReactNode; url: string }) {
         <Smartphone size={15} aria-hidden />Instalar no celular
       </button>
       {aberto && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/40 p-4 pt-[8vh]" onClick={() => setAberto(false)}>
-          <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={titulo} className="card w-full max-w-lg p-5 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between">
-              <h2 id={titulo} className="text-heading text-ink">Instalar no celular</h2>
-              <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => setAberto(false)}><X size={16} /></button>
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/35 p-4 pt-[8vh] backdrop-blur-[2px]" onClick={() => setAberto(false)}>
+          <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={titulo} className="w-full max-w-lg rounded-[14px] border border-line bg-sheet p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id={titulo} className="text-title-3 text-ink">Instalar no celular</h2>
+                <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Ícone na tela e aviso de prazo no bolso.</p>
+              </div>
+              <button type="button" className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-quick hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-brand" aria-label="Fechar" onClick={() => setAberto(false)}><X size={18} strokeWidth={1.5} aria-hidden /></button>
             </div>
             <div className="mt-3 flex flex-col items-center gap-2 sm:flex-row sm:items-start sm:gap-4">
               <div className="shrink-0">{qr}</div>
@@ -50,7 +53,7 @@ export function InstalarCelular({ qr, url }: { qr: ReactNode; url: string }) {
             </div>
             <div className="mt-4 grid gap-4 sm:grid-cols-2">
               <section aria-label="Android">
-                <h3 className="font-semibold">Android (Chrome)</h3>
+                <h3 className="text-overline text-ink-2">Android (Chrome)</h3>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-ink-2">
                   <li>Abra o endereço no Chrome e entre na sua conta.</li>
                   <li>Toque nos três pontos, no canto de cima.</li>
@@ -58,7 +61,7 @@ export function InstalarCelular({ qr, url }: { qr: ReactNode; url: string }) {
                 </ol>
               </section>
               <section aria-label="iPhone">
-                <h3 className="font-semibold">iPhone (Safari)</h3>
+                <h3 className="text-overline text-ink-2">iPhone (Safari)</h3>
                 <ol className="mt-1 list-decimal space-y-1 pl-5 text-sm text-ink-2">
                   <li>Abra o endereço no Safari e entre na sua conta.</li>
                   <li>Toque em Compartilhar (o quadrado com a seta).</li>
@@ -67,7 +70,7 @@ export function InstalarCelular({ qr, url }: { qr: ReactNode; url: string }) {
                 </ol>
               </section>
             </div>
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <div className="-mx-6 -mb-6 mt-5 flex flex-wrap justify-end gap-2 rounded-b-[14px] border-t border-line bg-sunken/50 px-6 py-4">
               <Link href="/app/notificacoes?aba=preferencias" className="btn-ghost" onClick={() => setAberto(false)}>Ativar avisos</Link>
               <button type="button" className="btn-primary" onClick={() => setAberto(false)}>Pronto</button>
             </div>

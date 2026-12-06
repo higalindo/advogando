@@ -72,7 +72,7 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
         `}</Script>
       )}
       {hasAny && consent === null && (
-        <div role="dialog" aria-label="Preferências de cookies" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-line bg-sheet p-4 shadow-xl sm:inset-x-auto sm:right-4">
+        <div role="dialog" aria-label="Preferências de cookies" className="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-xl rounded-2xl border border-line bg-sheet p-4 shadow-overlay sm:inset-x-auto sm:right-4">
           <p className="text-sm text-ink-2">
             Usamos cookies para medir anúncios e melhorar o site. Você escolhe.{" "}
             <a href="/privacidade" className="font-semibold underline">Política de privacidade</a>

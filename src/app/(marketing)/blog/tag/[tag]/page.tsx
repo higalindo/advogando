@@ -31,7 +31,7 @@ export default async function TagPage({ params }: { params: Promise<{ tag: strin
   if (!t) notFound();
   const path = `/blog/tag/${t.slug}`;
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-10">
+    <div className="mx-auto max-w-5xl px-4 pt-12 sm:pt-16">
       <JsonLd data={[
         {
           "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${abs(path)}#pagina`, name: `Artigos sobre ${t.label}`, url: abs(path), inLanguage: "pt-BR", isPartOf: { "@id": SITE_ID },
@@ -40,7 +40,7 @@ export default async function TagPage({ params }: { params: Promise<{ tag: strin
         breadcrumbLd([{ name: "Blog", path: "/blog" }, { name: t.label, path }]),
       ]} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { href: "/blog", label: "Blog" }, { label: t.label }]} />
-      <SectionHeader as="h1" eyebrow="Assunto" title={`Artigos sobre ${t.label}`} lead={<>Guias do blog marcados com este assunto. Veja também <Link href="/blog" className="font-semibold text-brand-700 underline underline-offset-4">todos os artigos</Link>.</>} className="mt-6" />
+      <SectionHeader as="h1" eyebrow="Assunto" title={`Artigos sobre ${t.label}`} lead={<>Guias do blog marcados com este assunto. Veja também <Link href="/blog" className="font-semibold text-brand-700 underline underline-offset-4">todos os artigos</Link>.</>} className="mt-10" />
       <PostList posts={t.posts} />
     </div>
   );

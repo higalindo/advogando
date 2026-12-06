@@ -149,7 +149,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
-      <div className="card w-full max-w-lg p-5 shadow-[var(--shadow-pop)]" role="dialog" aria-modal="true" aria-labelledby={titleId}
+      <div className="card w-full max-w-[640px] p-6 shadow-overlay" role="dialog" aria-modal="true" aria-labelledby={titleId}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => { if (e.key === "Tab") { e.preventDefault(); closeRef.current?.focus(); } }}>
         <div className="flex items-center justify-between">

@@ -49,10 +49,10 @@ export default async function SuporteAdmin({ searchParams }: { searchParams: Pro
         <Stat label="Respondidos (esperando cliente)" value={respondidos.count ?? 0} />
         <Stat label="Mais antigo na fila" value={s === "aberto" && rows[0] ? espera(rows[0].last_message_at) : "—"} />
       </div>
-      <nav className="mb-5 flex flex-wrap gap-2" aria-label="Filtrar chamados">
+      <nav className="mb-5 inline-flex max-w-full flex-wrap gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Filtrar chamados">
         {FILTROS.map(([k, l]) => (
           <Link key={k} href={`/admin/suporte?s=${k}`} aria-current={s === k ? "page" : undefined}
-            className={`inline-flex items-center rounded-full border px-3.5 py-1.5 text-ui transition-colors ${s === k ? "border-ink bg-ink text-sheet" : "border-line-strong/50 bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
+            className={`inline-flex items-center rounded-full px-3.5 py-1.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${s === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
         ))}
       </nav>
       <Table head={["Última mensagem", "Assunto", "Categoria", "Escritório", "Quem abriu", "Situação"]} empty={s === "aberto" ? "Fila vazia: nenhum chamado aguardando o suporte." : "Nenhum chamado aqui."}>

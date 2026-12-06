@@ -16,18 +16,19 @@ export const CATEGORIA_ORDEM: Categoria[] = [
 /** Valores que existiam antes da ampliação: aceitos pelo banco mesmo sem a migração nova. */
 export const CATEGORIAS_LEGADAS: Categoria[] = ["prazo", "leia_decida", "pauta", "so_ciencia", "outros"];
 
+/** Etiquetas em tons pastel (tokens tag-*: fundo, borda e tinta escura; AA no claro e no escuro). */
 export const CATEGORIAS: Record<Categoria, { label: string; desc: string; cls: string }> = {
-  prazo: { label: "Intimação com prazo", desc: "Manda manifestar, cumprir ou pagar em um prazo.", cls: "border-warn/40 bg-warn-50 text-ink" },
-  sentenca: { label: "Sentença", desc: "Decisão que encerra a fase do processo. Avalie recurso.", cls: "border-danger/30 bg-danger-50 text-danger" },
-  decisao: { label: "Decisão", desc: "Decisão interlocutória (liminar, tutela, saneamento…).", cls: "border-info/30 bg-info-50 text-info" },
-  despacho: { label: "Despacho", desc: "Ato de andamento, sem conteúdo decisório.", cls: "border-line bg-sheet text-ink-2" },
-  acordao: { label: "Acórdão", desc: "Julgamento do tribunal. Avalie recurso.", cls: "border-danger/30 bg-danger-50 text-danger" },
-  citacao: { label: "Citação", desc: "Chamada do réu ao processo. Abre prazo de defesa.", cls: "border-warn/40 bg-warn-50 text-ink" },
-  pauta: { label: "Audiência ou pauta", desc: "Audiência, sessão ou julgamento marcado.", cls: "border-brand/30 bg-brand-50 text-brand-700" },
-  leia_decida: { label: "Leia e decida", desc: "Pede leitura e decisão, sem prazo claro no texto.", cls: "border-info/30 bg-info-50 text-info" },
-  so_ciencia: { label: "Só ciência", desc: "Apenas para conhecimento; nada a fazer.", cls: "border-line bg-sunken text-muted" },
-  edital: { label: "Edital", desc: "Publicado em edital (Plataforma de Editais).", cls: "border-info/30 bg-info-50 text-info" },
-  outros: { label: "Outros", desc: "Não se encaixa nas demais.", cls: "border-line bg-sheet text-muted" },
+  prazo: { label: "Intimação com prazo", desc: "Manda manifestar, cumprir ou pagar em um prazo.", cls: "border-tag-amber-line bg-tag-amber text-tag-amber-ink" },
+  sentenca: { label: "Sentença", desc: "Decisão que encerra a fase do processo. Avalie recurso.", cls: "border-tag-rose-line bg-tag-rose text-tag-rose-ink" },
+  decisao: { label: "Decisão", desc: "Decisão interlocutória (liminar, tutela, saneamento…).", cls: "border-tag-sky-line bg-tag-sky text-tag-sky-ink" },
+  despacho: { label: "Despacho", desc: "Ato de andamento, sem conteúdo decisório.", cls: "border-tag-stone-line bg-tag-stone text-tag-stone-ink" },
+  acordao: { label: "Acórdão", desc: "Julgamento do tribunal. Avalie recurso.", cls: "border-tag-violet-line bg-tag-violet text-tag-violet-ink" },
+  citacao: { label: "Citação", desc: "Chamada do réu ao processo. Abre prazo de defesa.", cls: "border-tag-amber-line bg-tag-amber text-tag-amber-ink" },
+  pauta: { label: "Audiência ou pauta", desc: "Audiência, sessão ou julgamento marcado.", cls: "border-tag-teal-line bg-tag-teal text-tag-teal-ink" },
+  leia_decida: { label: "Leia e decida", desc: "Pede leitura e decisão, sem prazo claro no texto.", cls: "border-tag-indigo-line bg-tag-indigo text-tag-indigo-ink" },
+  so_ciencia: { label: "Só ciência", desc: "Apenas para conhecimento; nada a fazer.", cls: "border-tag-stone-line bg-tag-stone text-tag-stone-ink" },
+  edital: { label: "Edital", desc: "Publicado em edital (Plataforma de Editais).", cls: "border-tag-lime-line bg-tag-lime text-tag-lime-ink" },
+  outros: { label: "Outros", desc: "Não se encaixa nas demais.", cls: "border-tag-stone-line bg-tag-stone text-tag-stone-ink" },
 };
 
 export const isCategoria = (v: unknown): v is Categoria => typeof v === "string" && (CATEGORIA_ORDEM as string[]).includes(v);

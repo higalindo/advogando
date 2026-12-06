@@ -3,7 +3,8 @@ import {
   PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, allowsExtraOabs, normalizePlan,
   cancellationOutcome, cancellationMessage, canceledState, canceledStateText, reactivationStart, trialDates, brDay, ddmm,
 } from "@/lib/plans";
-import { dmy } from "@/components/app/bits";
+import { dmy, SectionHeader } from "@/components/app/bits";
+import { Moeda } from "@/components/illustrations";
 import { Checkout, PixBox } from "../client";
 import { CancelarAssinatura, ReativarAssinatura } from "../plano-client";
 import { NEGADO, type EscCtx } from "./types";
@@ -75,11 +76,12 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
 
   return (
     <div className="space-y-6">
-      {semTeste && <p className="card border-warn bg-warn-50 p-4 text-sm">Este e-mail ou OAB já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
-      <div className="card flex flex-wrap items-center gap-4 p-5">
-        <div className="flex-1">
-          <p className="eyebrow">Situação</p>
-          <p className="mt-1 text-title text-ink">{situacao}</p>
+      {semTeste && <p className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Este e-mail ou OAB já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
+      <div className="card flex flex-wrap items-center gap-5 p-6">
+        <Moeda size={88} className="shrink-0 text-ink-2 max-sm:hidden" />
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">Situação do plano</p>
+          <p className="mt-1.5 text-title-2 text-ink">{situacao}</p>
           {emTeste && subTeste && datas ? (
             <p className="text-small text-muted">
               Plano {PLANS[planoTeste].name} · primeira cobrança de <span className="text-data">{brl(subTeste.amount_cents)}</span> em <span className="text-data">{ddmm(datas.chargeDay)}</span> no {cartao(subTeste)}.
@@ -87,7 +89,7 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
             </p>
           ) : (
             <p className="text-small text-muted">
-              {(ativas ?? 0)} de {limite} OAB(s) em uso · {brl(planTotalCents(office.plan, office.extra_oabs))}/mês
+              <span className="text-data">{(ativas ?? 0)} de {limite}</span> OAB(s) em uso · <span className="text-data">{brl(planTotalCents(office.plan, office.extra_oabs))}</span>/mês
               {sub?.payment_method && sub.status !== "canceled" ? ` · ${sub.payment_method === "pix" ? "Pix" : cartao(sub)}` : ""}
               {periodo}
             </p>
@@ -113,7 +115,7 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
       {cardPending && <p className="card p-4 text-sm" role="status">Pagamento no cartão em processamento. A confirmação costuma chegar em alguns minutos.</p>}
       {pendingPix && (
         <div className="card p-5">
-          <h2 className="text-heading text-ink">Pix aguardando pagamento: {brl(pendingPix.amount_cents)}</h2>
+          <h2 className="text-heading text-ink">Pix aguardando pagamento: <span className="font-mono tabular-nums">{brl(pendingPix.amount_cents)}</span></h2>
           <PixBox qrCode={pendingPix.pix_qr_code!} qrCodeUrl={pendingPix.pix_qr_code_url} />
         </div>
       )}
@@ -170,12 +172,12 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
       )}
       {pays?.length ? (
         <section aria-labelledby="h-pag">
-          <h2 id="h-pag" className="mb-2 text-heading text-ink">Pagamentos</h2>
+          <SectionHeader id="h-pag" title="Pagamentos" count={pays.length} />
           <ul className="card divide-y divide-line text-sm">
             {pays.map((p) => (
-              <li key={p.id} className="flex justify-between gap-3 px-4 py-3">
+              <li key={p.id} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5">
                 <span><span className="text-data">{dmy(p.paid_at ?? p.created_at)}</span> · {p.method === "pix" ? "Pix" : "Cartão"}</span>
-                <span><span className="text-data text-ink">{brl(p.amount_cents)}</span> · <span className={p.status === "paid" ? "text-brand" : "text-muted"}>{STATUS_PG[p.status] ?? p.status}</span></span>
+                <span><span className="text-data text-ink">{brl(p.amount_cents)}</span> · <span className={`badge ${p.status === "paid" ? "border-success/30 bg-success-50 text-success-700" : "border-line bg-sunken text-muted"}`}>{STATUS_PG[p.status] ?? p.status}</span></span>
               </li>
             ))}
           </ul>

@@ -19,45 +19,51 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <section aria-labelledby="h-esc" className="space-y-4">
-        <h2 id="h-esc" className="eyebrow">Do escritório{canEdit ? "" : " (só leitura)"}</h2>
+        <div>
+          <h2 id="h-esc" className="text-overline text-ink-2">Do escritório{canEdit ? "" : " (só leitura)"}</h2>
+          <p className="mt-1 font-voice text-[1.0625rem] leading-6">Vale para toda a equipe.</p>
+        </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Prazos</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Prazos</h3>
           <p className="mt-1 text-sm text-muted">A meta interna é a data em que o escritório quer a peça pronta, antes do vencimento. Aparece nos prazos e na agenda.</p>
           {/* updateMetaDias (actions.ts) ainda só aceita sócio: sem isso, quem tem a permissão por função veria erro ao salvar */}
           {canEdit && socio
             ? <MetaDiasForm value={metaDias} />
-            : <p className="mt-3 text-sm">Meta interna: <strong>{metaDias === 0 ? "no dia do vencimento" : `${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes`}</strong>.</p>}
+            : <p className="mt-3 text-sm">Meta interna: <strong className="font-mono tabular-nums">{metaDias === 0 ? "no dia do vencimento" : `${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes`}</strong>.</p>}
         </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Resumo da manhã</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Resumo da manhã</h3>
           <p className="mt-1 text-sm text-muted">Um aviso por pessoa com os prazos do dia, o que falta confirmar e as publicações novas.</p>
           {canEdit
             ? <ResumoHoraForm value={resumoHora} />
-            : <p className="mt-3 text-sm">Horário do escritório: <strong>{resumoHora ?? 7}h</strong> (Brasília).</p>}
+            : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 7}h</strong> (Brasília).</p>}
         </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Board</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Board</h3>
           <p className="mt-1 text-sm text-muted">Colunas, nomes das etapas, dias no quadro, conferência por outra pessoa, etiquetas e modelos de checklist.</p>
           {socio
             ? <Link href="/app/board?config=1" className="btn-ghost mt-3">Configurar o Board</Link>
             : <p className="mt-3 text-sm text-muted">Só sócios configuram o Board.</p>}
         </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">IA</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">IA</h3>
           <p className="mt-1 text-sm text-muted">Resumo da publicação e resumo do processo ligam e desligam separadamente.</p>
           <Link href="/app/escritorio?parte=ia" className="btn-ghost mt-3">Abrir IA</Link>
         </div>
       </section>
 
       <section aria-labelledby="h-voce" className="space-y-4">
-        <h2 id="h-voce" className="eyebrow">Só para você</h2>
-        <div className="card p-5"><h3 className="font-display text-[1.0625rem] text-ink">Aparência</h3><ThemePicker /></div>
+        <div>
+          <h2 id="h-voce" className="text-overline text-ink-2">Só para você</h2>
+          <p className="mt-1 font-voice text-[1.0625rem] leading-6">Do seu jeito, sem mexer nos outros.</p>
+        </div>
+        <div className="card p-5"><h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Aparência</h3><ThemePicker /></div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Leitura e teclado</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Leitura e teclado</h3>
           {temPrefs ? <PersonalPrefsForm value={prefs} /> : <p className="mt-1 text-sm text-muted">Disponível após a atualização do banco.</p>}
         </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Avisos no celular</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Avisos no celular</h3>
           <p className="mt-1 text-sm text-muted">Receba aviso de publicação nova e de prazo. No iPhone, instale o app na tela inicial antes (veja em Ajuda).</p>
           <PushToggle vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
           <p className="mt-3 text-sm text-muted">Quais avisos receber, horários e lembretes de prazo: <Link className="underline" href="/app/notificacoes?aba=preferencias">preferências de avisos</Link>.</p>

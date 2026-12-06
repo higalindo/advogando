@@ -22,14 +22,15 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="card p-5">
         <h2 className="text-heading text-ink">Importar planilha</h2>
-        <p className="mt-1 text-sm text-ink-2">Traga clientes ou processos de outro sistema ou de uma planilha (.xlsx ou .csv). Você confere a prévia antes de gravar e pode desfazer por 7 dias.</p>
-        {error ? <p role="status" className="mt-3 rounded-lg bg-warn-50 p-3 text-sm">A importação fica disponível após a atualização do banco.</p> : <div className="mt-4"><ImportPanel /></div>}
+        <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Você confere tudo antes de gravar.</p>
+        <p className="mt-2 text-sm text-ink-2">Traga clientes ou processos de outro sistema ou de uma planilha (.xlsx ou .csv). Você confere a prévia antes de gravar e pode desfazer por 7 dias.</p>
+        {error ? <p role="status" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 p-3 text-sm text-ink">A importação fica disponível após a atualização do banco.</p> : <div className="mt-4"><ImportPanel /></div>}
       </div>
       <div className="card p-5 lg:col-start-1">
         <h2 className="text-heading text-ink">Vindo do Astrea? Traga o backup inteiro</h2>
         <p className="mt-1 text-sm text-ink-2">Envie o arquivo .zip do backup como ele veio. Achamos sozinhos as planilhas de contatos e de processos, mostramos a prévia de cada uma e você confirma.</p>
-        <details className="mt-3 rounded-xl border border-line px-3 py-2 text-sm">
-          <summary className="cursor-pointer font-semibold">Como gerar o backup no Astrea</summary>
+        <details className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
+          <summary className="cursor-pointer py-1 font-semibold text-ink">Como gerar o backup no Astrea</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
             <li>Entre no Astrea com um usuário que seja administrador da conta.</li>
             <li>Abra as configurações da conta e procure a parte de exportação ou backup de dados.</li>
@@ -43,7 +44,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
       </div>
       <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         <div className="card p-5 text-sm">
-          <h3 className="font-display text-[1.0625rem] text-ink">O que entra</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">O que entra</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Clientes: nome, CPF/CNPJ (validado), e-mail, telefone, observações e, se houver a coluna, tipo de pessoa, RG, estado civil, profissão, nacionalidade e endereço.</li>
             <li>Processos: número CNJ (validado), cliente, tribunal, classe, vara, polo, situação, área, valor da causa, observações.</li>
@@ -51,7 +52,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
             <li>Processos já cadastrados e clientes repetidos ficam de fora.</li>
             <li>Publicações que já chegaram do mesmo processo são ligadas a ele.</li>
           </ul>
-          <h3 className="mt-4 font-display text-[1.0625rem] text-ink">O que não entra</h3>
+          <h3 className="mt-4 font-display text-[1.0625rem] font-semibold leading-6 text-ink">O que não entra</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Prazos, agenda, tarefas, atendimentos, andamentos e financeiro (inclusive do Astrea). Os prazos nascem das publicações; o resto, cadastre no app.</li>
             <li>Documentos, PDFs e imagens do backup.</li>
@@ -62,16 +63,16 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
         </div>
         {batches.length > 0 && (
           <section aria-labelledby="h-lotes" className="card p-5 text-sm">
-            <h3 id="h-lotes" className="font-display text-[1.0625rem] text-ink">Importações recentes</h3>
+            <h3 id="h-lotes" className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Importações recentes</h3>
             <ul className="mt-2 divide-y divide-line">
               {batches.map((b) => {
                 const podeDesfazer = !b.undone_at && new Date(b.created_at).getTime() > semanaAtras && b.created_count + b.clients_created > 0;
                 return (
-                  <li key={b.id} className="flex items-start gap-2 py-2">
+                  <li key={b.id} className="flex items-start gap-2 py-2.5">
                     <div className="min-w-0 flex-1">
-                      <p className="font-medium">{b.kind === "clientes" ? "Clientes" : "Processos"} · {b.created_count} criado(s){b.clients_created ? ` + ${b.clients_created} cliente(s)` : ""}</p>
-                      <p className="truncate text-small text-muted">{b.file_name ?? "planilha"} · {quando(b.created_at)} · {nome(b.created_by)}</p>
-                      {b.undone_at && <p className="text-small text-muted">Desfeita em {quando(b.undone_at)}</p>}
+                      <p className="font-medium text-ink">{b.kind === "clientes" ? "Clientes" : "Processos"} · <span className="font-mono tabular-nums">{b.created_count}</span> criado(s){b.clients_created ? <> + <span className="font-mono tabular-nums">{b.clients_created}</span> cliente(s)</> : ""}</p>
+                      <p className="truncate text-small text-muted">{b.file_name ?? "planilha"} · <span className="font-mono tabular-nums">{quando(b.created_at)}</span> · {nome(b.created_by)}</p>
+                      {b.undone_at && <p className="text-small text-muted">Desfeita em <span className="font-mono tabular-nums">{quando(b.undone_at)}</span></p>}
                     </div>
                     {podeDesfazer && <UndoImportButton id={b.id} />}
                   </li>

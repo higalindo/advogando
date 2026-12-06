@@ -11,11 +11,11 @@ export function KbSearch() {
   const hits = useMemo(() => searchArticles(q, 6), [q]);
   const term = q.trim();
   return (
-    <div className="card p-4" role="search">
-      <label htmlFor={id} className="label">Buscar na ajuda</label>
+    <div className="card p-5" role="search">
+      <label htmlFor={id} className="mb-2 block text-overline text-ink-2">Buscar na ajuda</label>
       <div className="relative">
-        <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-        <input id={id} type="search" className="input pl-9" placeholder="Ex.: recesso, prazo em dobro, feriado, celular"
+        <Search size={18} strokeWidth={1.5} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
+        <input id={id} type="search" className="input rounded-full bg-canvas pl-10" placeholder="Ex.: recesso, prazo em dobro, feriado, celular"
           value={q} onChange={(e) => setQ(e.target.value)} aria-describedby={`${id}-st`} autoComplete="off" />
       </div>
       <p id={`${id}-st`} className="sr-only" aria-live="polite">
@@ -26,11 +26,11 @@ export function KbSearch() {
           <ul className="mt-3 divide-y divide-line">
             {hits.map((a) => (
               <li key={a.id}>
-                <Link href={`#${a.id}`} className="block py-2 hover:underline" onClick={() => {
+                <Link href={`#${a.id}`} className="-mx-2 block rounded-lg px-2 py-2.5 transition-quick hover:bg-sunken/60" onClick={() => {
                   const el = document.getElementById(a.id);
                   if (el instanceof HTMLDetailsElement) el.open = true;
                 }}>
-                  <span className="text-sm font-semibold">{a.title}</span>
+                  <span className="text-sm font-semibold text-ink">{a.title}</span>
                   <span className="block text-small font-normal text-muted">{a.summary}</span>
                 </Link>
               </li>

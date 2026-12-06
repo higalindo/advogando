@@ -21,9 +21,9 @@ export function ScreenFrame({
   path: string; label: string; active?: (typeof RAIL)[number]["label"]; children: React.ReactNode; className?: string;
 }) {
   return (
-    <figure aria-label={label} className={`card overflow-hidden shadow-[var(--shadow-pop)] ${className}`}>
-      <div className="flex items-center justify-between gap-3 border-b border-line bg-sunken px-4 py-2.5">
-        <p className="truncate text-caption font-medium text-ink-2">{path}</p>
+    <figure aria-label={label} className={`overflow-hidden rounded-[20px] border border-line bg-sheet shadow-landing ${className}`}>
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-canvas px-4 py-2.5">
+        <p className="flex min-w-0 items-center gap-3 text-caption font-medium text-ink-2"><span aria-hidden className="flex shrink-0 gap-1.5"><span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" /><span className="size-2 rounded-full bg-line" /></span><span className="truncate">{path}</span></p>
         <span className="badge shrink-0 border-line bg-sheet text-muted">Dados fictícios</span>
       </div>
       <div className="flex">
@@ -147,7 +147,7 @@ export function BoardScreen() {
     <ScreenFrame path="Board › Prazos" active="Board" label="Tela do Board do Advogando, com prazos fictícios nas colunas A confirmar, A fazer e Em andamento">
       <div className="grid grid-cols-2 gap-3 p-3 sm:grid-cols-3 sm:p-4">
         {BOARD.map((c, ci) => (
-          <section key={c.col} className={`min-w-0 rounded-2xl bg-sunken p-2 ${ci === 2 ? "hidden sm:block" : ""}`}>
+          <section key={c.col} className={`min-w-0 rounded-[14px] bg-sunken p-2 ${ci === 2 ? "hidden sm:block" : ""}`}>
             <p className="flex items-center justify-between gap-2 px-2 py-1.5 text-ui text-ink">
               <span className="truncate">{c.col}</span><span className="tabular text-small text-muted">{c.cards.length}</span>
             </p>

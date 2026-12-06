@@ -7,18 +7,18 @@ const linkCls = "rounded-sm text-ink-2 hover:text-ink hover:underline underline-
 
 export function MarketingFooter() {
   return (
-    <footer className="mt-24 border-t border-line bg-sheet">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-14 sm:grid-cols-2 md:grid-cols-5">
+    <footer className="mt-28 border-t border-line bg-canvas">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-2 md:grid-cols-5">
         <div className="space-y-4 md:col-span-2">
           <Logo />
-          <p className="max-w-xs text-small text-muted">{SITE.tagline}</p>
+          <p className="max-w-xs font-serif text-[1.0625rem] leading-[1.5rem] italic text-brand-700">{SITE.tagline}</p>
           <div className="flex flex-wrap gap-2 pt-1">
             <Link href="/comecar" className="btn-primary">Testar 7 dias grátis</Link>
             <Link href="/entrar" className="btn-ghost">Entrar</Link>
           </div>
         </div>
         <nav aria-label="Produto">
-          <p className="eyebrow mb-4">Produto</p>
+          <p className="overline-rule mb-4 text-overline text-muted">Produto</p>
           <ul className="space-y-2.5 text-small">
             {LANDINGS.map((l) => <li key={l.slug}><Link className={linkCls} href={`/${l.slug}`}>{l.navLabel}</Link></li>)}
             <li><Link className={linkCls} href="/planos">Planos e preços</Link></li>
@@ -26,7 +26,7 @@ export function MarketingFooter() {
           </ul>
         </nav>
         <nav aria-label="Conteúdo grátis">
-          <p className="eyebrow mb-4">Conteúdo grátis</p>
+          <p className="overline-rule mb-4 text-overline text-muted">Conteúdo grátis</p>
           <ul className="space-y-2.5 text-small">
             <li><Link className={linkCls} href="/calculadora-de-prazo-processual">Calculadora de prazo</Link></li>
             <li><Link className={linkCls} href="/blog">Blog e guias</Link></li>
@@ -39,7 +39,7 @@ export function MarketingFooter() {
           </ul>
         </nav>
         <nav aria-label="Institucional">
-          <p className="eyebrow mb-4">Institucional</p>
+          <p className="overline-rule mb-4 text-overline text-muted">Institucional</p>
           <ul className="space-y-2.5 text-small">
             <li><Link className={linkCls} href="/termos">Termos de uso</Link></li>
             <li><Link className={linkCls} href="/privacidade">Política de privacidade</Link></li>

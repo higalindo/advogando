@@ -31,23 +31,23 @@ export function MarketingHeader() {
   const isCurrent = (href: string) => path === href || path?.startsWith(`${href}/`);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
+    <header className="sticky top-0 z-40 border-b border-line/70 bg-canvas/85 backdrop-blur-md supports-[backdrop-filter]:bg-canvas/75">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
         <Logo />
-        <nav aria-label="Principal" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Principal" className="hidden items-center gap-0.5 lg:flex">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
               aria-current={isCurrent(n.href) ? "page" : undefined}
-              className={`rounded-md px-3 py-2 text-ui transition-colors hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${isCurrent(n.href) ? "bg-sunken text-ink" : "text-ink-2"}`}
+              className={`rounded-md px-3 py-2 text-ui underline-offset-[6px] decoration-1 transition-quick hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${isCurrent(n.href) ? "text-ink underline decoration-brand" : "text-ink-2"}`}
             >
               {n.label}
             </Link>
           ))}
         </nav>
         <div className="flex items-center gap-2">
-          <Link href="/entrar" className="btn-ghost hidden sm:inline-flex">Entrar</Link>
+          <Link href="/entrar" className="hidden rounded-md px-3 py-2 text-ui text-ink-2 underline-offset-[6px] transition-quick hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:inline-flex">Entrar</Link>
           <Link href="/comecar" className="btn-primary px-3 sm:px-4">
             <span className="sm:hidden">Testar grátis</span>
             <span className="hidden sm:inline">Testar 7 dias grátis</span>

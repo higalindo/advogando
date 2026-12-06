@@ -38,11 +38,11 @@ export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos 
 
   return (
     <details className="group relative open:w-full" open={ativos > 0 || undefined}>
-      <summary className="btn-ghost list-none py-2" aria-label={`Filtros${ativos ? ` (${ativos} ativos)` : ""}`}>
+      <summary className="btn-ghost list-none rounded-full py-[11px] group-open:border-ink/40 group-open:bg-sunken" aria-label={`Filtros${ativos ? ` (${ativos} ativos)` : ""}`}>
         <SlidersHorizontal size={15} aria-hidden />Filtros
         {ativos > 0 && <span className="rounded-full bg-ink px-1.5 font-mono text-[11px] font-semibold tabular-nums text-sheet">{ativos}</span>}
       </summary>
-      <div className="mt-2 grid gap-3 rounded-lg border border-line bg-sheet p-4 sm:grid-cols-2" aria-busy={pending || undefined}>
+      <div className="card-raised mt-2 grid gap-4 p-5 sm:grid-cols-2" aria-busy={pending || undefined}>
         <label className="text-caption font-semibold text-ink-2">Tribunal
           <select className="input mt-1" value={params.trib ?? ""} onChange={(e) => ir("trib", e.target.value)}>
             <option value="">Todos</option>
@@ -93,10 +93,10 @@ export function PubOrdem({ params, atual, padrao, opcoes }: { params: Record<str
   const router = useRouter();
   const [pending, start] = useTransition();
   return (
-    <label className="inline-flex items-center gap-1.5 text-caption font-semibold text-ink-2" aria-busy={pending || undefined}>
+    <label className="inline-flex items-center gap-2 text-caption font-semibold text-muted" aria-busy={pending || undefined}>
       <ArrowUpDown size={13} aria-hidden />
       <span className="sr-only">Ordenar por</span>
-      <select className="rounded-lg border border-line-strong bg-sheet px-2 py-1.5 text-small text-ink" value={atual}
+      <select className="rounded-full border border-line-strong/60 bg-sheet py-1.5 pl-3 pr-8 text-small font-medium text-ink shadow-sheet hover:border-line-strong" value={atual}
         onChange={(e) => {
           const sp = new URLSearchParams(params);
           sp.delete("p");

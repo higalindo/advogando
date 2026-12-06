@@ -134,7 +134,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
             {placed.map((p) => (
               <Link key={p.item.id} href={p.item.href} scroll={false} title={p.item.tip} aria-label={p.item.tip} data-grid-item=""
                 draggable={!!p.item.moveId} data-move-id={p.item.moveId ?? undefined} data-move-title={p.item.moveId ? p.item.tip : undefined}
-                className={`absolute z-10 overflow-hidden rounded-md border px-1.5 py-0.5 text-[11px] leading-tight shadow-sm ${p.item.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${p.item.className}`}
+                className={`absolute z-10 overflow-hidden rounded-md border px-1.5 py-0.5 text-[11px] leading-tight shadow-sheet ${p.item.moveId ? "cursor-grab active:cursor-grabbing" : ""} ${p.item.className}`}
                 style={{ top: p.top + 1, height: p.height, left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`, width: `calc(${100 / p.lanes}% - 4px)` }}>
                 {p.item.content}
               </Link>

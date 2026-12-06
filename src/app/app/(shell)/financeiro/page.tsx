@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight, Paperclip, Trash2 } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { tryPixPayload } from "@/lib/pix";
-import { PageHeader, Empty, diaBR } from "@/components/app/bits";
+import { PageHeader, Empty, SectionHeader, diaBR } from "@/components/app/bits";
+import { Lupa, Moeda } from "@/components/illustrations";
+import { segTrilho, SegLink } from "../processos/visual";
 import { ActionButton, NewPanel } from "@/components/app/action";
 import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -56,20 +58,27 @@ type EntryDb = {
 };
 const ENTRY_COLS = "id, kind, status, description, amount_cents, paid_cents, open_cents, due_date, paid_at, category, tipo, notes, client_id, process_id, contract_id, installment_no, installments_total, levantamento_id, last_contact_at, clients(id, name, phone, email), processes(id, numero_mask, numero)";
 
+/** Indicador: overline, valor grande em mono e uma linha de contexto. */
 function Kpi({ label, value, tone = "", sub }: { label: string; value: number; tone?: string; sub?: string }) {
   return (
-    <div className="card p-5">
+    <div className="card flex flex-col p-5">
       <p className="eyebrow">{label}</p>
-      <p className={`mono mt-2 text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] ${tone || "text-ink"}`}>{brl(value)}</p>
-      {sub && <p className="mt-1 text-caption tabular text-muted">{sub}</p>}
+      <p className={`mono mt-2.5 text-[1.5rem] leading-8 font-semibold tracking-[-0.02em] ${tone || "text-ink"}`}>{brl(value)}</p>
+      {sub && <p className="mt-1 text-caption font-normal text-muted">{sub}</p>}
     </div>
   );
 }
 
+/* Selo de situação no padrão das telas (cantos de 6px; vencido no tom crítico, parcial no tom "próximo"). */
+const SITUACAO_CLS: Record<string, string> = {
+  vencido: "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical",
+  parcial: "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon",
+  pago: "border-brand-100 bg-brand-50 text-brand-700",
+};
 function Situacao({ status, due, hoje }: { status: string; due: string | null; hoje: string }) {
   const s = situacaoTitulo(status, due, hoje);
   const st = STATUS_TITULO[s];
-  return <span className={`badge ${st.cls}`}>{s === "parcial" && due && due < hoje ? "Parcial · vencido" : st.label}</span>;
+  return <span className={`badge rounded-md whitespace-nowrap ${SITUACAO_CLS[s] ?? st.cls}`}>{s === "parcial" && due && due < hoje ? "Parcial · vencido" : st.label}</span>;
 }
 
 export default async function Financeiro({ searchParams }: { searchParams: Promise<SP> }) {
@@ -126,9 +135,10 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Financeiro" sub="Honorários, contas do escritório, despesas de processos e repasses." />
+      <PageHeader title="Financeiro" overline={primeiraMaiuscula(mesExtenso(mesAtual))}
+        sub={<>Honorários, contas do escritório, despesas de processos e repasses. <span className="font-voice">O que entra, o que sai e o que é do cliente.</span></>} />
       {semMigracao && (
-        <p role="alert" className="card mb-4 border-warn/40 bg-warn-50 p-3 text-sm">O banco ainda não tem as tabelas novas do financeiro. Aplique a migração 20261206000001_financeiro.sql.</p>
+        <p role="alert" className="mb-4 rounded-[14px] border border-warn/40 bg-warn-50 px-4 py-3 text-small text-warn-700">O banco ainda não tem as tabelas novas do financeiro. Aplique a migração 20261206000001_financeiro.sql.</p>
       )}
       <FinNav current={tab} badges={{ receber: resumo.vencido_qtd, levantamentos: resumo.repasses_pendentes }} />
       {tab === "mes" && <VisaoDoMes mes={mes} mesAtual={mesAtual} ini={ini} fim={fim} resumo={resumo} ctx={ctx} />}
@@ -149,8 +159,8 @@ function Paginacao({ total, pagina, href }: { total: number; pagina: number; hre
   const paginas = Math.max(1, Math.ceil(total / PAGE));
   if (paginas <= 1) return null;
   return (
-    <nav className="mt-3 flex items-center justify-between text-sm" aria-label="Paginação">
-      <span className="tabular text-muted">Página {pagina} de {paginas} · {total} itens</span>
+    <nav className="mt-3 flex items-center justify-between text-small" aria-label="Paginação">
+      <span className="text-muted">Página <span className="font-mono tabular-nums text-ink-2">{pagina}</span> de <span className="font-mono tabular-nums text-ink-2">{paginas}</span> · <span className="font-mono tabular-nums">{total}</span> itens</span>
       <span className="flex gap-2">
         {pagina > 1 && <Link className="btn-ghost" href={href({ pagina: String(pagina - 1) })}>Anterior</Link>}
         {pagina < paginas && <Link className="btn-ghost" href={href({ pagina: String(pagina + 1) })}>Próxima</Link>}
@@ -191,7 +201,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
         <Link href={`/app/financeiro?tab=mes&mes=${shiftMonth(mes, -1)}`} className="btn-ghost px-2" aria-label="Mês anterior"><ChevronLeft size={16} aria-hidden /></Link>
-        <h2 className="min-w-44 text-center text-heading text-ink" aria-live="polite">{primeiraMaiuscula(mesExtenso(mes))}</h2>
+        <h2 className="min-w-44 text-center text-title-2 text-ink" aria-live="polite">{primeiraMaiuscula(mesExtenso(mes))}</h2>
         <Link href={`/app/financeiro?tab=mes&mes=${shiftMonth(mes, 1)}`} className="btn-ghost px-2" aria-label="Próximo mês"><ChevronRight size={16} aria-hidden /></Link>
         {mes !== mesAtual && <Link href="/app/financeiro?tab=mes" className="btn-link ml-2 text-sm">Ir para o mês atual</Link>}
         {/* key: campo não controlado; sem remontar, ficaria com o mês antigo ao navegar pelas setas */}
@@ -222,11 +232,12 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5" aria-labelledby="fin-venc">
-          <h3 id="fin-venc" className="eyebrow mb-3">Vencimentos do mês</h3>
+          <h3 id="fin-venc" className="text-overline text-ink-2">Vencimentos do mês{(venc ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(venc ?? []).length}</span> : null}</h3>
+          <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que deve entrar, dia a dia.</p>
           {(venc ?? []).length ? (
-            <ul className="divide-y divide-line text-sm">
+            <ul className="divide-y divide-line text-ui font-normal">
               {((venc ?? []) as V[]).map((v) => (
-                <li key={v.id} className="flex flex-wrap items-center gap-2 py-2">
+                <li key={v.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
                   <span className="text-data w-12 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
                   <span className="min-w-0 flex-1 truncate">{v.description}<span className="block text-small font-normal text-muted">{one(v.clients)?.name ?? "Sem cliente"}</span></span>
                   <Situacao status={v.status} due={v.due_date} hoje={hoje} />
@@ -234,17 +245,18 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
                 </li>
               ))}
             </ul>
-          ) : <p className="text-sm text-muted">Nada vence neste mês.{ctx.fin.lancar && <> <Link href="/app/financeiro?tab=receber&novo=1" className="btn-link">Lançar honorário</Link> ou <Link href="/app/financeiro/contratos?novo=1" className="btn-link">criar contrato</Link>.</>}</p>}
+          ) : <p className="rounded-[14px] border border-dashed border-line px-4 py-4 text-small text-muted">Nada vence neste mês.{ctx.fin.lancar && <> <Link href="/app/financeiro?tab=receber&novo=1" className="btn-link">Lançar honorário</Link> ou <Link href="/app/financeiro/contratos?novo=1" className="btn-link">criar contrato</Link>.</>}</p>}
           <p className="mt-3 text-sm"><Link className="btn-link" href={`/app/financeiro?tab=receber&situacao=todos&de=${ini}&ate=${fim}`}>Ver todos em A receber</Link></p>
         </section>
         <section className="card p-5" aria-labelledby="fin-receb">
-          <h3 id="fin-receb" className="eyebrow mb-3">Recebimentos do mês</h3>
+          <h3 id="fin-receb" className="text-overline text-ink-2">Recebimentos do mês{(pags ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(pags ?? []).length}</span> : null}</h3>
+          <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que já entrou, com recibo.</p>
           {(pags ?? []).length ? (
-            <ul className="divide-y divide-line text-sm">
+            <ul className="divide-y divide-line text-ui font-normal">
               {((pags ?? []) as P[]).map((p) => {
                 const e = one(p.financial_entries);
                 return (
-                  <li key={p.id} className="flex flex-wrap items-center gap-2 py-2">
+                  <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
                     <span className="text-data w-12 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
                     <span className="min-w-0 flex-1 truncate">{e?.description ?? "—"}<span className="block text-small font-normal text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
                     <Link href={`/app/financeiro/recibo/${p.id}`} className="btn-link text-small" target="_blank">Recibo</Link>
@@ -253,7 +265,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
                 );
               })}
             </ul>
-          ) : <p className="text-sm text-muted">Nenhum recebimento registrado neste mês.</p>}
+          ) : <p className="rounded-[14px] border border-dashed border-line px-4 py-4 text-small text-muted">Nenhum recebimento registrado neste mês.</p>}
         </section>
       </div>
     </div>
@@ -361,7 +373,7 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
 
       {contratoOpt && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
-          <span className="badge border-info/30 bg-info-50 text-ink">Parcelas do contrato: {contratoOpt.label}</span>
+          <span className="badge rounded-md border-tag-sky-line bg-tag-sky text-tag-sky-ink">Parcelas do contrato: {contratoOpt.label}</span>
           <Link href={href({ contrato: undefined, pagina: undefined })} className="btn-link">Ver todos os títulos</Link>
         </p>
       )}
@@ -391,15 +403,16 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
         </div>
       </form>
 
-      {error ? <Empty>Não foi possível carregar os lançamentos. Recarregue a página.</Empty> : rows.length ? (
+      {error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar os lançamentos. Recarregue a página.</Empty> : rows.length ? (
         <>
-          <p className="text-sm tabular text-muted" aria-live="polite">
+          <SectionHeader title={kind === "receita" ? "Títulos a receber" : "Contas a pagar"} count={total} className="mb-1!" />
+          <p className="text-small text-muted" aria-live="polite">
             {total} {total === 1 ? "título" : "títulos"} · valor <span className="mono">{brl(somaValor)}</span> · pago <span className="mono">{brl(somaPago)}</span> · <strong className="font-semibold text-ink">em aberto <span className="mono">{brl(somaAberto)}</span></strong>
           </p>
           <div className="card relative max-w-full overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <caption className="sr-only">{kind === "receita" ? "Títulos a receber" : "Contas a pagar"}</caption>
-              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+              <thead>
                 <tr>
                   <th scope="col" className="px-3 py-2.5">Descrição</th>
                   {kind === "receita" && <th scope="col" className="px-3 py-2.5">Cliente / processo</th>}
@@ -409,7 +422,7 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
                   <th scope="col" className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {rows.map((e) => {
                   const cl = one(e.clients), pr = one(e.processes);
                   const late = (e.status === "aberto" || e.status === "parcial") && !!e.due_date && e.due_date < hoje;
@@ -424,7 +437,7 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
                     ? tryPixPayload({ key: st.pix_key, name: st.pix_name ?? office.name, city: st.pix_city ?? office.city ?? "", amountCents: e.open_cents, txid: e.id.replace(/-/g, "").slice(0, 25) })
                     : null;
                   return (
-                    <tr key={e.id} className={e.status === "cancelado" ? "text-muted" : ""}>
+                    <tr key={e.id} className={`h-11 ${e.status === "cancelado" ? "text-muted" : ""}`}>
                       <td className="p-3 align-top">
                         <span className={e.status === "cancelado" ? "line-through" : "text-ink"}>{e.description}</span>
                         <span className="block text-small font-normal text-muted">
@@ -472,14 +485,14 @@ async function Titulos({ kind, sp, hoje, pagina, ctx, href, processoOpt, cliente
           <Paginacao total={total} pagina={pagina} href={href} />
         </>
       ) : filtrosAtivos ? (
-        <Empty action={<Link href={`/app/financeiro?tab=${kind === "receita" ? "receber" : "pagar"}`} className="btn-ghost">Limpar filtros</Link>}>
-          <p className="font-semibold text-ink">Nenhum lançamento com esses filtros.</p>
-          <p className="mt-1">Tente outra situação ou amplie o período de vencimento.</p>
+        <Empty ilustracao={<Lupa size={112} />} title="Nenhum lançamento com esses filtros."
+          action={<Link href={`/app/financeiro?tab=${kind === "receita" ? "receber" : "pagar"}`} className="btn-ghost">Limpar filtros</Link>}>
+          Tente outra situação ou amplie o período de vencimento.
         </Empty>
       ) : (
-        <Empty action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className="btn-brand">{kind === "receita" ? "Lançar honorário" : "Lançar conta"}</Link> : undefined}>
-          <p className="font-semibold text-ink">{kind === "receita" ? "Nada a receber em aberto." : "Nenhuma conta a pagar em aberto."}</p>
-          <p className="mt-1">{kind === "receita" ? "Honorários, parcelas de contrato e reembolsos aparecem aqui até serem pagos." : "Aluguel, assinaturas e outras contas do escritório aparecem aqui até serem pagas."}</p>
+        <Empty ilustracao={<Moeda size={124} />} title={kind === "receita" ? "Nada a receber em aberto." : "Nenhuma conta a pagar em aberto."}
+          action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className="btn-primary">{kind === "receita" ? "Lançar honorário" : "Lançar conta"}</Link> : undefined}>
+          {kind === "receita" ? "Honorários, parcelas de contrato e reembolsos aparecem aqui até serem pagos." : "Aluguel, assinaturas e outras contas do escritório aparecem aqui até serem pagas."}
         </Empty>
       )}
     </div>
@@ -535,19 +548,19 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt }: { sp: SP; 
           {filtros && <Link href="/app/financeiro?tab=despesas" className="btn-ghost">Limpar</Link>}
         </div>
       </form>
-      {error ? <Empty>Não foi possível carregar as despesas.</Empty> : rows.length ? (
+      {error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar as despesas.</Empty> : rows.length ? (
         <>
           <div className="card relative max-w-full overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="data-table">
               <caption className="sr-only">Despesas de processos</caption>
-              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+              <thead>
                 <tr><th scope="col" className="px-3 py-2.5">Despesa</th><th scope="col" className="px-3 py-2.5">Processo</th><th scope="col" className="px-3 py-2.5">Data</th><th scope="col" className="px-3 py-2.5">Reembolso</th><th scope="col" className="px-3 py-2.5 text-right">Valor</th><th scope="col" className="p-3"><span className="sr-only">Ações</span></th></tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {rows.map((x) => {
                   const pr = one(x.processes), cl = one(x.clients), r = rBy.get(x.id);
                   return (
-                    <tr key={x.id}>
+                    <tr key={x.id} className="h-11">
                       <td className="p-3 align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · pago por {(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()}</span></td>
                       <td className="p-3 align-top">
                         {pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}
@@ -579,10 +592,10 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt }: { sp: SP; 
           <Paginacao total={count ?? rows.length} pagina={pagina} href={href} />
         </>
       ) : (
-        <Empty action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className={filtros ? "btn-ghost" : "btn-brand"}>Lançar custas, perícia ou diligência</Link>
+        <Empty ilustracao={filtros ? <Lupa size={112} /> : <Moeda size={124} />} title={filtros ? "Nenhuma despesa com esses filtros." : "Nenhuma despesa de processo lançada."}
+          action={ctx.fin.lancar ? <Link href={href({ novo: "1" })} className={filtros ? "btn-ghost" : "btn-primary"}>Lançar custas, perícia ou diligência</Link>
             : filtros ? <Link href="/app/financeiro?tab=despesas" className="btn-ghost">Limpar filtros</Link> : undefined}>
-          <p className="font-semibold text-ink">{filtros ? "Nenhuma despesa com esses filtros." : "Nenhuma despesa de processo lançada."}</p>
-          {!filtros && <p className="mt-1">Custas, perícias e diligências lançadas aqui podem virar reembolso para o cliente.</p>}
+          {!filtros ? "Custas, perícias e diligências lançadas aqui podem virar reembolso para o cliente." : null}
         </Empty>
       )}
     </div>
@@ -665,57 +678,59 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         <Kpi label="Dinheiro de clientes a repassar" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-danger" : ""}
           sub={resumo.repasses_pendentes ? `${resumo.repasses_pendentes} ${resumo.repasses_pendentes === 1 ? "repasse pendente" : "repasses pendentes"}` : "Tudo repassado"} />
-        <div className="card p-4 text-sm text-ink-2">
+        <div className="card p-5 text-small text-ink-2">
+          <p className="mb-1.5 font-voice text-[1.0625rem] leading-6">O que é do cliente fica separado até o repasse.</p>
           Registre aqui alvarás, RPVs e precatórios. O honorário retido vira recebimento e os reembolsos escolhidos são quitados. O que sobra é do cliente até você marcar o repasse.
         </div>
       </div>
       {ctx.fin.baixar && <NewPanel label="Registrar levantamento" open={!!sp.novo}>
         <LevantamentoForm key={processoOpt?.id ?? ""} hoje={hoje} defaultProcess={processoOpt} />
       </NewPanel>}
-      <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filtrar por repasse">
-        {([[null, "Todos"], ["a_repassar", "A repassar"], ["repassado", "Repassados"], ...(temDesfeito ? [["desfeito", "Desfeitos"]] : [])] as [string | null, string][]).map(([k, l]) => (
-          <Link key={l} href={href({ repasse: k ?? undefined, pagina: undefined })} aria-current={repasse === k ? "page" : undefined}
-            className={`badge px-3 py-1 ${repasse === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:text-ink"}`}>{l}</Link>
-        ))}
-        {processoOpt && <Link href="/app/financeiro?tab=levantamentos" className="btn-link">Tirar filtro do processo {processoOpt.label}</Link>}
-      </nav>
-      {error ? <Empty>Não foi possível carregar os levantamentos.</Empty> : rows.length ? (
+      <div className="flex flex-wrap items-center gap-3">
+        <nav className={segTrilho} aria-label="Filtrar por repasse">
+          {([[null, "Todos"], ["a_repassar", "A repassar"], ["repassado", "Repassados"], ...(temDesfeito ? [["desfeito", "Desfeitos"]] : [])] as [string | null, string][]).map(([k, l]) => (
+            <SegLink key={l} href={href({ repasse: k ?? undefined, pagina: undefined })} atual={repasse === k}>{l}</SegLink>
+          ))}
+        </nav>
+        {processoOpt && <Link href="/app/financeiro?tab=levantamentos" className="btn-link text-sm">Tirar filtro do processo <span className="font-mono">{processoOpt.label}</span></Link>}
+      </div>
+      {error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar os levantamentos.</Empty> : rows.length ? (
         <>
           <ul className="space-y-3">
             {rows.map((l) => {
               const pr = one(l.processes), cl = one(l.clients);
               const pendente = l.transfer_status === "a_repassar" && l.client_cents > 0;
               return (
-                <li key={l.id} className={`card p-4 ${pendente ? "border-danger/30" : ""}`}>
+                <li key={l.id} className={`card p-5 ${pendente ? "border-deadline-critical-line" : ""}`}>
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-ink">{TIPO_LEVANTAMENTO[l.kind] ?? l.kind} · <span className="text-data">{dmy(l.received_on)}</span></p>
+                      <p className="text-title-3 text-[1.0625rem] leading-6 text-ink">{TIPO_LEVANTAMENTO[l.kind] ?? l.kind} <span className="font-sans text-muted">·</span> <span className="text-data text-ink-2">{dmy(l.received_on)}</span></p>
                       <p className="mt-0.5 text-small text-muted">
                         {pr ? <Link href={`/app/processos/${pr.id}`} className="mono hover:text-ink">{pr.numero_mask ?? pr.numero}</Link> : "Sem processo"}
                         {cl ? ` · ${cl.name}` : ""}{l.notes ? ` · ${l.notes}` : ""}
                       </p>
                     </div>
                     <dl className="grid grid-cols-2 gap-x-5 gap-y-1 text-right text-caption sm:grid-cols-4">
-                      <div><dt className="text-muted">Levantado</dt><dd className="text-data text-ink">{brl(l.gross_cents)}</dd></div>
-                      <div><dt className="text-muted">Honorário</dt><dd className="text-data text-ink">{brl(l.fee_cents)}</dd></div>
-                      <div><dt className="text-muted">Despesas</dt><dd className="text-data text-ink">{brl(l.expenses_cents)}</dd></div>
-                      <div><dt className="text-muted">Cliente</dt><dd className="text-data text-ink font-semibold">{brl(l.client_cents)}</dd></div>
+                      <div><dt className="text-overline text-[0.6875rem] text-muted">Levantado</dt><dd className="text-data text-ink">{brl(l.gross_cents)}</dd></div>
+                      <div><dt className="text-overline text-[0.6875rem] text-muted">Honorário</dt><dd className="text-data text-ink">{brl(l.fee_cents)}</dd></div>
+                      <div><dt className="text-overline text-[0.6875rem] text-muted">Despesas</dt><dd className="text-data text-ink">{brl(l.expenses_cents)}</dd></div>
+                      <div><dt className="text-overline text-[0.6875rem] text-muted">Cliente</dt><dd className="text-data text-ink font-semibold">{brl(l.client_cents)}</dd></div>
                     </dl>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">
                     {l.client_cents <= 0 ? <span className="text-muted">Nada a repassar.</span>
                       : l.transfer_status === "repassado" ? (
                         <>
-                          <span className="badge border-brand/30 bg-brand-50 text-brand-700">Repassado em {dmy(l.transferred_on)}{l.transfer_method ? ` · ${METODO[l.transfer_method] ?? l.transfer_method}` : ""}</span>
+                          <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">Repassado em {dmy(l.transferred_on)}{l.transfer_method ? ` · ${METODO[l.transfer_method] ?? l.transfer_method}` : ""}</span>
                           {ctx.fin.baixar && <ActionButton action={setRepasseAction.bind(null, l.id, { done: false })} className="btn-ghost px-2 py-1 text-small" confirm="Desfazer o repasse? O valor volta para A repassar e fica registrado quem desfez e quando.">Desfazer repasse</ActionButton>}
                         </>
                       ) : (
                         <>
                           {(() => {
                             const d = ultimoDesfeito(l);
-                            return d ? <span className="badge border-warn/40 bg-warn-50 text-ink" title={`Repasse desfeito por ${d.quem}`}>Desfeito em {quandoBR(d.quando).slice(0, 5)}</span> : null;
+                            return d ? <span className="badge rounded-md border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" title={`Repasse desfeito por ${d.quem}`}>Desfeito em {quandoBR(d.quando).slice(0, 5)}</span> : null;
                           })()}
-                          <span className="badge border-danger/30 bg-danger-50 text-danger">A repassar {brl(l.client_cents)}</span>
+                          <span className="badge rounded-md border-deadline-critical-line bg-deadline-critical-bg font-mono text-deadline-critical">A repassar {brl(l.client_cents)}</span>
                           {ctx.fin.baixar && <RepasseButton id={l.id} valor={l.client_cents} hoje={hoje} />}
                         </>
                       )}
@@ -745,8 +760,9 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
           <Paginacao total={count ?? rows.length} pagina={pagina} href={href} />
         </>
       ) : (
-        <Empty action={ctx.fin.baixar ? <Link href={href({ novo: "1" })} className="btn-ghost">Registrar alvará ou RPV</Link> : undefined}>
-          <p className="font-semibold text-ink">Nenhum levantamento {repasse === "a_repassar" ? "a repassar" : repasse === "repassado" ? "repassado" : repasse === "desfeito" ? "com repasse desfeito" : "registrado"}.</p>
+        <Empty ilustracao={<Moeda size={120} />} title={`Nenhum levantamento ${repasse === "a_repassar" ? "a repassar" : repasse === "repassado" ? "repassado" : repasse === "desfeito" ? "com repasse desfeito" : "registrado"}.`}
+          action={ctx.fin.baixar ? <Link href={href({ novo: "1" })} className="btn-ghost">Registrar alvará ou RPV</Link> : undefined}>
+          {!repasse ? "Alvarás, RPVs e precatórios registrados aqui separam o honorário do que é do cliente." : null}
         </Empty>
       )}
     </div>

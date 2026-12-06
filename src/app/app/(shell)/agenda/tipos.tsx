@@ -1,14 +1,14 @@
 import { CalendarDays, Gavel, Hourglass, ListTodo, MapPin, MessagesSquare, Microscope, Users, type LucideIcon } from "lucide-react";
 
-/** Tipos de item da Agenda: rótulo, plural, ícone e cor do cartão. */
+/** Tipos de item da Agenda: rótulo, plural, ícone e cor do cartão (etiquetas pastel tag-*, AA no claro e no escuro). */
 export const TIPOS: Record<string, { label: string; um: string; varios: string; icon: LucideIcon; cls: string }> = {
-  prazo: { label: "Prazo", um: "prazo", varios: "prazos", icon: Hourglass, cls: "bg-danger-50 text-danger border-danger/30" },
-  audiencia: { label: "Audiência", um: "audiência", varios: "audiências", icon: Gavel, cls: "bg-info-50 text-info border-info/30" },
-  reuniao: { label: "Reunião", um: "reunião", varios: "reuniões", icon: Users, cls: "bg-brand-50 text-brand-700 border-brand/30" },
-  pericia: { label: "Perícia", um: "perícia", varios: "perícias", icon: Microscope, cls: "bg-warn-50 text-ink border-warn/40" },
-  atendimento: { label: "Atendimento", um: "atendimento", varios: "atendimentos", icon: MessagesSquare, cls: "bg-brand-50 text-ink border-brand/30" },
-  diligencia: { label: "Diligência", um: "diligência", varios: "diligências", icon: MapPin, cls: "bg-sunken text-ink border-ink/20" },
-  outro: { label: "Compromisso", um: "outro compromisso", varios: "outros compromissos", icon: CalendarDays, cls: "bg-sunken text-ink-2 border-line" },
+  prazo: { label: "Prazo", um: "prazo", varios: "prazos", icon: Hourglass, cls: "bg-tag-rose text-tag-rose-ink border-tag-rose-line" },
+  audiencia: { label: "Audiência", um: "audiência", varios: "audiências", icon: Gavel, cls: "bg-tag-sky text-tag-sky-ink border-tag-sky-line" },
+  reuniao: { label: "Reunião", um: "reunião", varios: "reuniões", icon: Users, cls: "bg-tag-teal text-tag-teal-ink border-tag-teal-line" },
+  pericia: { label: "Perícia", um: "perícia", varios: "perícias", icon: Microscope, cls: "bg-tag-violet text-tag-violet-ink border-tag-violet-line" },
+  atendimento: { label: "Atendimento", um: "atendimento", varios: "atendimentos", icon: MessagesSquare, cls: "bg-tag-lime text-tag-lime-ink border-tag-lime-line" },
+  diligencia: { label: "Diligência", um: "diligência", varios: "diligências", icon: MapPin, cls: "bg-tag-amber text-tag-amber-ink border-tag-amber-line" },
+  outro: { label: "Compromisso", um: "outro compromisso", varios: "outros compromissos", icon: CalendarDays, cls: "bg-tag-stone text-tag-stone-ink border-tag-stone-line" },
   tarefa: { label: "Tarefa", um: "tarefa", varios: "tarefas", icon: ListTodo, cls: "bg-sheet text-ink-2 border-line" },
 };
 

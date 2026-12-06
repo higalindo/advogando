@@ -1,4 +1,5 @@
 import { Check, Minus } from "lucide-react";
+import { SectionHeader } from "@/components/app/bits";
 import { PERM_GROUPS, PERM_TAG_LABEL, OWNER_ONLY_PERMS, funcoesDoEscritorio, defaultFunctionKey, type CustomRoleRow } from "@/lib/permissions";
 import { NewFunctionButton, FunctionActions, FunctionPreview, type Editavel } from "../funcoes-client";
 import type { EscCtx } from "./types";
@@ -26,19 +27,19 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
         </p>
         {canEdit && rolesRes.error === null && <NewFunctionButton modelos={funcoes} />}
       </div>
-      {rolesRes.error && <p role="status" className="card border-warn bg-warn-50 p-3 text-sm">Funções personalizadas ficam disponíveis após a atualização do banco. Abaixo, as funções padrão.</p>}
+      {rolesRes.error && <p role="status" className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Funções personalizadas ficam disponíveis após a atualização do banco. Abaixo, as funções padrão.</p>}
 
       <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {funcoes.map((f) => (
-          <li key={f.key} className="card flex flex-col gap-2 p-4 text-sm">
+          <li key={f.key} className="card flex flex-col gap-2 p-5 text-sm transition-settle hover:shadow-raised">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="font-display text-[1.0625rem] text-ink">{f.name}</h3>
-              {f.base === "admin" && <span className="badge border-line">gerencia o escritório</span>}
+              <h3 className="text-title-3 text-ink">{f.name}</h3>
+              {f.base === "admin" && <span className="badge border-line bg-sunken text-ink-2">gerencia o escritório</span>}
               {f.overridesPreset && <span className="badge border-info/30 bg-info-50 text-info">ajustada</span>}
               {f.custom && <span className="badge border-brand/30 bg-brand-50 text-brand-700">criada pelo escritório</span>}
             </div>
             <p className="text-small text-muted">{f.description}</p>
-            <p className="text-small">{f.membros} {f.membros === 1 ? "pessoa" : "pessoas"} · {f.perms.length} permissões</p>
+            <p className="text-small text-ink-2"><span className="font-mono tabular-nums">{f.membros}</span> {f.membros === 1 ? "pessoa" : "pessoas"} · <span className="font-mono tabular-nums">{f.perms.length}</span> permissões</p>
             <div className="mt-auto flex flex-wrap items-start gap-1 pt-1">
               <FunctionPreview f={f} navegar={podeNavegar} />
               {canEdit && <FunctionActions f={f} todas={funcoes} />}
@@ -48,11 +49,11 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
       </ul>
 
       <section aria-labelledby="h-comparar">
-        <h2 id="h-comparar" className="mb-2 text-heading text-ink">Comparar funções</h2>
+        <SectionHeader id="h-comparar" title="Comparar funções" count={funcoes.length} voice="Lado a lado, o que cada função libera." />
         <div className="card relative overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <caption className="sr-only">Permissões de cada função</caption>
-            <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+            <thead className="border-b border-line bg-sunken text-left text-caption font-semibold uppercase tracking-[0.06em] text-muted">
               <tr>
                 <th scope="col" className="sticky left-0 bg-sunken px-3 py-2.5">Permissão</th>
                 {funcoes.map((f) => <th key={f.key} scope="col" className="px-3 py-2.5 text-center">{f.name}</th>)}
@@ -60,10 +61,10 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
             </thead>
             {PERM_GROUPS.map((g) => (
               <tbody key={g.key} className="divide-y divide-line">
-                <tr className="bg-sunken"><th scope="rowgroup" colSpan={funcoes.length + 1} className="eyebrow p-2 text-left">{g.label}</th></tr>
+                <tr className="bg-sunken/60"><th scope="rowgroup" colSpan={funcoes.length + 1} className="eyebrow px-3 pb-1.5 pt-4 text-left">{g.label}</th></tr>
                 {g.perms.filter((p) => !OWNER_ONLY_PERMS.includes(p.key)).map((p) => (
                   <tr key={p.key}>
-                    <th scope="row" className="sticky left-0 bg-sheet px-3 py-2 text-left font-normal">
+                    <th scope="row" className="sticky left-0 h-11 bg-sheet px-3 py-2 text-left font-normal text-ink">
                       {p.label}
                       {p.tags?.map((t) => <span key={t} className={`badge ml-1.5 ${t === "irreversivel" ? "border-danger/30 text-danger" : "border-line text-muted"}`}>{PERM_TAG_LABEL[t]}</span>)}
                     </th>

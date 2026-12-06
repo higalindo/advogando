@@ -10,16 +10,16 @@ export function PostList({ posts, headingLevel = "h2" }: { posts: Post[]; headin
     <ul className="mt-10 divide-y divide-line border-y border-line">
       {posts.map((p) => (
         <li key={p.slug}>
-          <article className="group relative grid gap-2 py-7 sm:grid-cols-[9.5rem_1fr] sm:gap-8">
+          <article className="group relative grid gap-2 py-9 sm:grid-cols-[10rem_1fr] sm:gap-10">
             <p className="text-caption text-muted sm:pt-1.5">
               <time dateTime={p.date} className="mono">{fmt(p.date)}</time>
             </p>
             <div>
-              <p className="eyebrow">{p.category} · <span className="mono normal-case tracking-normal">{p.readingMinutes} min</span></p>
-              <H className="mt-2 text-heading text-ink">
-                <Link href={`/blog/${p.slug}`} className="rounded-sm after:absolute after:inset-0 group-hover:underline group-hover:underline-offset-4">{p.title}</Link>
+              <p className="text-overline text-brand-700">{p.category} · <span className="mono normal-case tracking-normal">{p.readingMinutes} min</span></p>
+              <H className="mt-3 font-display text-[1.5rem] leading-[1.875rem] font-semibold tracking-[-0.01em] text-ink">
+                <Link href={`/blog/${p.slug}`} className="rounded-sm after:absolute after:inset-0 group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">{p.title}</Link>
               </H>
-              <p className="mt-2 max-w-[65ch] text-body text-ink-2">{p.description}</p>
+              <p className="mt-3 max-w-[62ch] text-[0.9375rem] leading-6 text-ink-2">{p.description}</p>
             </div>
           </article>
         </li>

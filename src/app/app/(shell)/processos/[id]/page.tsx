@@ -6,7 +6,8 @@ import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { calendarioContagem, escoposFeriados } from "@/lib/cnj";
-import { VenceEm, dmy, diaBR, IconeEvento, TIPO_EVENTO } from "@/components/app/bits";
+import { VenceEm, SectionHeader, dmy, diaBR, IconeEvento, TIPO_EVENTO } from "@/components/app/bits";
+import { SeloPrazo, Etiqueta, corDaArea } from "../visual";
 import { LinhaDoTempo, type ItemLinha } from "./linha-do-tempo";
 import { CalendarioSelo } from "../novo-form";
 import { areaLabel, faseLabel, formatValorBR, nomeNorm, poloPalavra, iaProcessoLigada, type Polo } from "../dados";
@@ -191,19 +192,19 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
 
   return (
     <div className="space-y-6">
-      <Link href="/app/processos" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Processos</Link>
-      <header className="space-y-3">
+      <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
+      <header className="card space-y-4 p-6 max-sm:p-5">
         <div>
-          <p className="eyebrow">{[p.tribunal, p.orgao].filter(Boolean).join(" · ") || "Tribunal não informado"}</p>
-          <h1 className="mono mt-1.5 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink">{p.numero_mask ?? p.numero}</h1>
-          {p.classe && <p className="mt-1 font-display text-lg text-ink-2">{p.classe}</p>}
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-            <span className={`badge ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand/30 bg-brand-50 text-ink"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
-            {fase && <span className="badge border-line bg-sheet text-ink-2">{fase}</span>}
-            {area && <span className="badge border-line bg-sheet text-ink-2">{area}</span>}
-            {valor && <span className="badge border-line bg-sheet text-ink-2">Valor da causa <span className="mono">{valor}</span></span>}
+          <p className="eyebrow"><span className="font-mono tracking-normal">{p.tribunal ?? ""}</span>{p.tribunal && p.orgao ? " · " : ""}{p.orgao ?? ""}{!p.tribunal && !p.orgao ? "Tribunal não informado" : ""}</p>
+          <h1 className="mono mt-2 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem]">{p.numero_mask ?? p.numero}</h1>
+          {p.classe && <p className="mt-1.5 text-title-3 font-normal text-ink-2">{p.classe}</p>}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className={`badge rounded-md ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand-100 bg-brand-50 text-brand-700"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+            {fase && <span className="badge rounded-md border-line bg-canvas text-ink-2">{fase}</span>}
+            {area && <Etiqueta cor={corDaArea(p.area)}>{area}</Etiqueta>}
+            {valor && <span className="badge rounded-md border-line bg-canvas text-ink-2">Valor da causa <span className="mono text-ink">{valor}</span></span>}
           </div>
-          <p className="mt-3 text-sm text-ink">
+          <p className="mt-4 border-t border-line pt-4 text-body text-ink">
             <span className="text-muted">Cliente: </span> {cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
             {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
             <span className="text-muted"> · Responsável: </span>{responsavel ? responsavel.nome : <span className="text-muted">{p.responsible_id ? "fora da equipe" : "ninguém"}</span>}
@@ -221,10 +222,11 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
           <DespesasDoProcesso processId={id} />
 
           <section aria-labelledby="linha-titulo">
-            <h2 id="linha-titulo" className="mb-1 text-heading text-ink">Linha do tempo</h2>
-            <p className="hint mb-3">
-              Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas e alterações, do mais recente para o mais antigo.
-              {movs.length > 0 && <> Último andamento em <span className="tabular">{dmy(diaBR(movs[0].data_hora))}</span>.</>}
+            <SectionHeader id="linha-titulo" title="Linha do tempo" count={itens.length || undefined}
+              voice="Tudo o que aconteceu, do mais recente para o mais antigo." />
+            <p className="hint -mt-1 mb-3">
+              Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas e alterações.
+              {movs.length > 0 && <> Último andamento em <span className="font-mono tabular-nums">{dmy(diaBR(movs[0].data_hora))}</span>.</>}
             </p>
             <LinhaDoTempo itens={itens} avisos={avisosLinha} />
             {verPubs && !pubs.length && (
@@ -235,31 +237,31 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
 
         <aside className="space-y-4">
           <section className="card p-5" aria-labelledby="prazos-titulo">
-            <h2 id="prazos-titulo" className="eyebrow">Prazos{pendentes.length ? ` · ${pendentes.length} em aberto` : ""}</h2>
-            <ul className="mt-3 divide-y divide-line text-sm">
+            <h2 id="prazos-titulo" className="text-overline text-ink-2">Prazos{pendentes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {pendentes.length} em aberto</span> : null}</h2>
+            <ul className="mt-3 divide-y divide-line text-ui font-normal">
               {dls.map((d) => (
-                <li key={d.id} className="py-2 first:pt-0 last:pb-0">
-                  {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="hover:underline">{d.title}</Link> : <span>{d.title}</span>}
-                  <span className="mt-0.5 block text-caption tabular">
-                    {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <VenceEm iso={d.data_fim} hoje={hoje} />}
-                    {d.status === "sugerido" && " · a confirmar"}
-                    {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted"> · meta {dmy(d.meta_interna)}</span>}
+                <li key={d.id} className="py-2.5 first:pt-0 last:pb-0">
+                  {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="font-medium text-ink hover:underline">{d.title}</Link> : <span className="font-medium text-ink">{d.title}</span>}
+                  <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption">
+                    {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <SeloPrazo iso={d.data_fim} hoje={hoje} />}
+                    {d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}
+                    {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted">meta <span className="font-mono">{dmy(d.meta_interna)}</span></span>}
                   </span>
                 </li>
               ))}
-              {!dls.length && <li className="text-muted">Sem prazos. Eles nascem das publicações deste processo.</li>}
+              {!dls.length && <li className="font-voice text-[0.9375rem]">Sem prazos. Eles nascem das publicações deste processo.</li>}
             </ul>
           </section>
           <section className="card p-5" aria-labelledby="agenda-titulo">
-            <h2 id="agenda-titulo" className="eyebrow">Agenda e tarefas</h2>
-            <ul className="mt-3 space-y-2.5 text-sm">
+            <h2 id="agenda-titulo" className="text-overline text-ink-2">Agenda e tarefas{eventos.length + tarefas.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {eventos.length + tarefas.length}</span> : null}</h2>
+            <ul className="mt-3 space-y-3 text-ui font-normal">
               {eventos.map((e) => (
                 <li key={e.id} className="flex items-start gap-2">
-                  <IconeEvento kind={e.kind} className="mt-1 text-muted" />
+                  <IconeEvento kind={e.kind} size={14} className="mt-0.5 text-brand-700" />
                   <span className="min-w-0">
                     <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
-                    <span className="mt-0.5 block text-caption tabular text-muted">
-                      {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · {dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` às ${horaBR(e.starts_at)}`}
+                    <span className="mt-0.5 block text-caption text-muted">
+                      {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · <span className="font-mono tabular-nums">{dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` ${horaBR(e.starts_at)}`}</span>
                     </span>
                   </span>
                 </li>
@@ -271,7 +273,7 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
                 </li>
               ))}
               {!eventos.length && !tarefas.length && (
-                <li className="text-muted">Nada marcado. Audiências e tarefas ligadas a este processo aparecem aqui.</li>
+                <li className="font-voice text-[0.9375rem]">Nada marcado. Audiências e tarefas ligadas a este processo aparecem aqui.</li>
               )}
             </ul>
             <Link href={`/app/agenda?v=lista&proc=${id}`} className="btn-link mt-2 inline-block text-sm">Ver a agenda deste processo</Link>

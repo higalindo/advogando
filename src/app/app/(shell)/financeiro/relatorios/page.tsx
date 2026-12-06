@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
+import { Quadro } from "@/components/illustrations";
 import { finContext } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { PrintButton } from "@/components/app/financeiro/print-button";
@@ -38,7 +39,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Financeiro" sub="Relatórios com período de até 24 meses, para conferir, imprimir ou baixar em CSV." />
+      <PageHeader title="Financeiro" overline="Relatórios" sub={<>Período de até 24 meses, para conferir, imprimir ou baixar em CSV. <span className="font-voice">Os números do escritório, sem planilha.</span></>} />
       <FinNav current="relatorios" />
       <div className="grid gap-6 lg:grid-cols-[16rem_1fr]">
         <nav aria-label="Relatórios" className="print:hidden">
@@ -46,7 +47,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
             {Object.entries(RELATORIOS).map(([k, v]) => (
               <li key={k}>
                 <Link href={q(k, de, ate)} aria-current={tipo === k ? "page" : undefined}
-                  className={`block rounded px-3 py-2 text-sm ${tipo === k ? "bg-sunken font-semibold text-ink" : "text-ink-2 hover:bg-sunken"}`}>
+                  className={`block rounded-lg border px-3 py-2.5 text-ui transition-quick ${tipo === k ? "border-line bg-sheet text-ink shadow-sheet" : "border-transparent text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
                   {v.titulo}
                 </Link>
               </li>
@@ -58,7 +59,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
           <style>{`@media print { body * { visibility: hidden !important; } #relatorio, #relatorio * { visibility: visible !important; } #relatorio { position: absolute; left: 0; top: 0; width: 100%; } #relatorio .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } @page { size: landscape; margin: 12mm; } }`}</style>
           <p className="hidden text-sm print:block">{ctx.office.name}</p>
           <div>
-            <h2 id="rel-titulo" className="text-heading text-ink">{RELATORIOS[tipo].titulo}</h2>
+            <h2 id="rel-titulo" className="text-title-2 text-ink">{RELATORIOS[tipo].titulo}</h2>
             <p className="mt-1 text-sm text-ink-2">{RELATORIOS[tipo].desc}</p>
           </div>
           {/* key: as datas não são controladas; sem remontar, os atalhos mudariam o relatório mas não os campos */}
@@ -73,21 +74,21 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
             </span>
             <div className="flex w-full flex-wrap items-center gap-2">
               <span className="text-small text-muted">Atalhos:</span>
-              {atalhos.map(([l, d, a]) => <Link key={l} href={q(tipo, d, a)} className="badge border-line bg-sheet px-2.5 py-1 text-small text-ink-2 hover:bg-sunken hover:text-ink">{l}</Link>)}
+              {atalhos.map(([l, d, a]) => <Link key={l} href={q(tipo, d, a)} className="inline-flex min-h-8 items-center rounded-full border border-line bg-canvas px-3 py-1 text-small font-medium text-ink-2 transition-quick hover:bg-sheet hover:text-ink">{l}</Link>)}
             </div>
           </form>
           <p className="text-sm text-ink-2">Período: <span className="mono">{dmy(de)}</span> a <span className="mono">{dmy(ate)}</span>{aviso && <span className="text-warn"> ({aviso})</span>}</p>
 
           {falha || !rel ? (
-            <Empty>Não foi possível gerar o relatório. Tente um período menor ou recarregue.</Empty>
+            <Empty ilustracao={<Quadro size={112} />} title="O relatório não saiu.">Não foi possível gerar o relatório. Tente um período menor ou recarregue.</Empty>
           ) : rel.linhas.length ? (
             <div className="card relative max-w-full overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="data-table">
                 <caption className="sr-only">{rel.titulo} de {dmy(de)} a {dmy(ate)}</caption>
-                <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+                <thead>
                   <tr>{rel.colunas.map((c) => <th key={c.key} scope="col" className={`px-3 py-2.5 ${c.money || c.align === "right" ? "text-right" : ""}`}>{c.label}</th>)}</tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody>
                   {rel.linhas.map((l, i) => (
                     <tr key={i}>
                       {rel.colunas.map((c) => (
@@ -110,7 +111,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
               </table>
             </div>
           ) : (
-            <Empty><p className="font-semibold text-ink">Nada neste período.</p><p className="mt-1">Escolha outro intervalo nos atalhos acima ou ajuste as datas.</p></Empty>
+            <Empty ilustracao={<Quadro size={120} />} title="Nada neste período.">Escolha outro intervalo nos atalhos acima ou ajuste as datas.</Empty>
           )}
         </section>
       </div>

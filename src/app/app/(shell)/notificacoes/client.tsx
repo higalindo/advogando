@@ -36,8 +36,8 @@ function Switch({ id, label, hint, checked, onChange, disabled }: {
       </div>
       <button id={id} type="button" role="switch" aria-checked={checked} aria-label={label} aria-describedby={hint ? `${id}-hint` : undefined} disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition disabled:opacity-50 ${checked ? "bg-brand" : "bg-line-strong"}`}>
-        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow transition ${checked ? "left-[22px]" : "left-0.5"}`} />
+        className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-settle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:opacity-50 ${checked ? "bg-brand" : "bg-line-strong/70"}`}>
+        <span className={`absolute top-0.5 size-5 rounded-full bg-white shadow-raised transition-settle ${checked ? "left-[22px]" : "left-0.5"}`} />
       </button>
     </div>
   );
@@ -102,6 +102,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
       });
     }}>
       <h2 className="text-heading text-ink">O que você quer receber</h2>
+      <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Só o que importa, na hora certa.</p>
       <p className="hint">Vale para o sino e para os aparelhos com avisos ativados.</p>
       <div className="mt-2 divide-y divide-line">
         <Switch id="pref-lembretes" label="Lembretes de prazo" checked={v.reminders_enabled} onChange={(x) => set("reminders_enabled", x)}
@@ -153,14 +154,14 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
           hint="Avisa quando alguém atribui uma tarefa a você." />
         <div className="flex items-start justify-between gap-4 py-3">
           <div>
-            <p className="text-sm font-semibold">Respostas do suporte</p>
+            <p className="text-sm font-semibold text-ink">Respostas do suporte</p>
             <p className="hint">Sempre ligado, para você não perder a resposta de um chamado.</p>
           </div>
           <span className="badge border-line bg-sunken text-muted">Sempre</span>
         </div>
       </div>
       {!completo && <p className="mt-2 text-small text-warn">Algumas opções ainda não estão disponíveis nesta conta. Por enquanto, só os lembretes de prazo podem ser alterados.</p>}
-      {dirty && muda.length > 0 && <p className="mt-3 text-sm text-ink-2"><strong>O que muda:</strong> {muda.join("; ")}.</p>}
+      {dirty && muda.length > 0 && <p className="mt-3 rounded-lg border border-line bg-sunken/70 p-3 text-sm text-ink-2"><strong className="text-ink">O que muda:</strong> {muda.join("; ")}.</p>}
       <div className="mt-4 flex items-center gap-3">
         <button className="btn-primary" disabled={pending || !dirty}>{pending ? "Salvando…" : "Salvar preferências"}</button>
         {dirty && <button type="button" className="btn-link" onClick={() => { setV(saved); setX(savedX); setMsg(null); }}>Desfazer</button>}
@@ -264,7 +265,7 @@ export function EnablePush({ vapidKey }: { vapidKey: string }) {
     <div className="space-y-2">
       {iosHint && state !== "on" && <p className="text-sm text-ink-2">No iPhone, os avisos só funcionam com o app instalado: toque em Compartilhar › “Adicionar à Tela de Início” e abra pelo ícone. <Link href="/app/ajuda#celular" className="btn-link">Ver passo a passo</Link></p>}
       {state === "on" ? (
-        <p className="text-sm text-brand-700"><Smartphone size={15} className="mr-1 inline" aria-hidden />Este aparelho já recebe avisos.</p>
+        <p className="text-sm text-brand-700"><Smartphone size={15} strokeWidth={1.5} className="mr-1 inline" aria-hidden />Este aparelho já recebe avisos.</p>
       ) : state === "denied" ? (
         <p className="text-sm text-danger">As notificações estão bloqueadas neste navegador. Libere nas configurações do site (ícone ao lado do endereço) e recarregue a página.</p>
       ) : (

@@ -80,7 +80,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
         setMsg({ ok: false, text: r.error });
       });
     }}>
-      <h2 className="eyebrow">Dados do processo</h2>
+      <h2 className="text-overline text-ink-2">Dados do processo</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
         <label className="block text-sm font-medium text-ink" htmlFor="pe-status">Situação
           <select id="pe-status" className="input mt-1" value={v.status} onChange={(e) => set("status", e.target.value)} {...aria("status")}>
@@ -118,7 +118,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
         <label className="block text-sm font-medium text-ink" htmlFor="pe-valor"><span className="flex items-center gap-2">Valor da causa <OrigemTag o={origem.valor_causa} /></span>
           <span className="relative mt-1 block">
             <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden>R$</span>
-            <input id="pe-valor" className="input pl-9" inputMode="numeric" maxLength={22} placeholder="0,00" value={v.valor_causa}
+            <input id="pe-valor" className="input pl-9 font-mono tabular-nums" inputMode="numeric" maxLength={22} placeholder="0,00" value={v.valor_causa}
               onChange={(e) => set("valor_causa", maskValorInput(e.target.value))} {...aria("valor_causa")} />
           </span>
           {err("valor_causa")}

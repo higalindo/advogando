@@ -4,7 +4,8 @@ import { ArrowLeft, MessageCircle } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { SITE } from "@/lib/site";
 import { SUPORTE_PRAZO_RESPOSTA, suporteWhatsapp } from "@/lib/suporte";
-import { PageHeader, Empty, relTime } from "@/components/app/bits";
+import { PageHeader, Empty, SectionHeader, relTime } from "@/components/app/bits";
+import { CaixaEntrada } from "@/components/illustrations";
 import { NewPanel } from "@/components/app/action";
 import { TicketForm } from "./form";
 import { STATUS_LABEL, STATUS_CLS, CATEGORIA_LABEL } from "./status";
@@ -51,7 +52,7 @@ export default async function Suporte({ searchParams }: {
       <>
         <Link href="/app/ajuda" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Ajuda</Link>
         <PageHeader title="Suporte" />
-        <Empty action={<a href={`mailto:${SITE.email}`} className="btn-primary">{SITE.email}</a>}>
+        <Empty ilustracao={<CaixaEntrada size={120} />} title="Fale com a gente por e-mail" action={<a href={`mailto:${SITE.email}`} className="btn-primary">{SITE.email}</a>}>
           A central de chamados ainda não está disponível nesta conta. Escreva para o suporte por e-mail.
         </Empty>
       </>
@@ -61,10 +62,10 @@ export default async function Suporte({ searchParams }: {
   return (
     <>
       <Link href="/app/ajuda" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Ajuda</Link>
-      <PageHeader title="Suporte" sub={`Conversas com a equipe do Advogando. ${SUPORTE_PRAZO_RESPOSTA} Você recebe aviso quando houver resposta.`} />
+      <PageHeader overline="Central de ajuda" title="Suporte" sub={`Conversas com a equipe do Advogando. ${SUPORTE_PRAZO_RESPOSTA} Você recebe aviso quando houver resposta.`} />
       {wa && (
         <p className="mb-4 flex flex-wrap items-center gap-2 text-sm text-ink-2">
-          <a href={wa.href} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle size={15} aria-hidden />Falar no WhatsApp</a>
+          <a href={wa.href} target="_blank" rel="noopener noreferrer" className="btn-ghost"><MessageCircle size={16} strokeWidth={1.5} aria-hidden />Falar no WhatsApp</a>
           {wa.horario && <span className="text-small text-muted">Atendimento: {wa.horario}</span>}
         </p>
       )}
@@ -74,24 +75,26 @@ export default async function Suporte({ searchParams }: {
         </NewPanel>
       </div>
       {socio && (
-        <nav className="mb-4 flex gap-2" aria-label="Quais chamados">
+        <nav className="mb-4 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Quais chamados">
           {([["minhas", "Meus chamados", "/app/ajuda/suporte"], ["escritorio", "Do escritório", "/app/ajuda/suporte?ver=escritorio"]] as const).map(([k, l, h]) => (
             <Link key={k} href={h} aria-current={ver === k ? "page" : undefined}
-              className={`badge px-3 py-1 text-ui ${ver === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>
+              className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${ver === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
           ))}
         </nav>
       )}
       {tickets.length ? (
-        <ul className="card divide-y divide-line">
+        <>
+        <SectionHeader title="Chamados" count={tickets.length} />
+        <ul className="card divide-y divide-line overflow-hidden">
           {tickets.map((t) => (
             <li key={t.id}>
-              <Link href={`/app/ajuda/suporte/${t.id}`} className="flex flex-wrap items-center gap-3 p-4 hover:bg-sunken">
+              <Link href={`/app/ajuda/suporte/${t.id}`} className="flex flex-wrap items-center gap-3 px-5 py-3.5 transition-quick hover:bg-sunken/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
                 <div className="min-w-0 flex-1">
                   <p className={`truncate text-sm ${t.status === "respondido" ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{t.subject}</p>
                   <p className="text-small text-muted">
                     {CATEGORIA_LABEL[t.category] ?? t.category}
                     {ver === "escritorio" && <> · {nomes.get(t.user_id) ?? "Equipe"}</>}
-                    {" · "}atualizado {relTime(t.last_message_at, now)}
+                    {" · "}atualizado <span className="font-mono tabular-nums">{relTime(t.last_message_at, now)}</span>
                   </p>
                 </div>
                 <span className={`badge ${STATUS_CLS[t.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[t.status] ?? t.status}</span>
@@ -99,8 +102,9 @@ export default async function Suporte({ searchParams }: {
             </li>
           ))}
         </ul>
+        </>
       ) : (
-        <Empty action={<Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>}>
+        <Empty ilustracao={<CaixaEntrada size={120} />} title="Nenhum chamado por aqui" action={<Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>}>
           {ver === "escritorio" ? "Ninguém do escritório abriu chamado ainda." : "Você ainda não abriu nenhum chamado."}
         </Empty>
       )}

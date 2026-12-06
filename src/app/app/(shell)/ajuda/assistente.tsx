@@ -50,8 +50,9 @@ export function Assistente() {
 
   return (
     <section className="card p-5" aria-labelledby={`${id}-t`}>
-      <h2 id={`${id}-t`} className="flex items-center gap-2 text-heading text-ink"><Sparkles size={18} className="text-brand" aria-hidden />Pergunte à Ajuda</h2>
-      <p className="mt-1 text-sm text-ink-2">Respondo só com o que está nos artigos desta página. Não dou orientação jurídica sobre casos.</p>
+      <h2 id={`${id}-t`} className="flex items-center gap-2 text-heading text-ink"><Sparkles size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden />Pergunte à Ajuda</h2>
+      <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Pergunte do seu jeito; eu procuro nos artigos.</p>
+      <p className="mt-2 text-sm text-ink-2">Respondo só com o que está nos artigos desta página. Não dou orientação jurídica sobre casos.</p>
 
       {/* Sempre montado: o leitor de tela anuncia "Buscando resposta…" e a resposta, inclusive a primeira */}
       <p role="status" aria-live="polite" className="sr-only">
@@ -62,8 +63,8 @@ export function Assistente() {
         <ol className="mt-4 space-y-4">
           {msgs.map((m, i) => (
             <li key={i} className="space-y-2">
-              <p className="ml-auto w-fit max-w-[85%] rounded-2xl bg-ink px-3 py-2 text-sm text-sheet"><span className="sr-only">Você: </span>{m.q}</p>
-              <div className="max-w-[95%] rounded-2xl bg-sunken px-3 py-2 text-sm">
+              <p className="ml-auto w-fit max-w-[85%] rounded-[14px] rounded-br-md bg-primary px-3.5 py-2 text-sm text-on-primary shadow-sheet"><span className="sr-only">Você: </span>{m.q}</p>
+              <div className="max-w-[95%] rounded-[14px] rounded-bl-md border border-line bg-sunken/70 px-3.5 py-2.5 text-sm">
                 <p className="whitespace-pre-line text-ink"><span className="sr-only">Resposta: </span>{m.a}</p>
                 {m.sources.length > 0 && (
                   <p className="mt-2 text-small text-muted">

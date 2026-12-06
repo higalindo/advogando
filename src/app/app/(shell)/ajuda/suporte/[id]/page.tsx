@@ -72,13 +72,13 @@ export default async function Chamado({ params, searchParams }: { params: Promis
     <div className="space-y-5">
       {marcarVisto && <MarkTicketSeen id={ticket.id} />}
       <Voltar />
-      {sp.novo && <p role="status" className="rounded-xl border border-brand/30 bg-brand-50 p-3 text-sm text-brand-700">Chamado aberto. {SUPORTE_PRAZO_RESPOSTA} Avisamos no sino e no celular quando houver resposta.</p>}
-      {sp.anexo === "falhou" && <p role="alert" className="rounded-xl border border-warn/40 bg-warn-50 p-3 text-sm text-ink">Os arquivos não foram anexados. Envie de novo pela resposta abaixo.</p>}
+      {sp.novo && <p role="status" className="rounded-lg border border-brand/30 bg-brand-50 p-3 text-sm text-brand-700">Chamado aberto. {SUPORTE_PRAZO_RESPOSTA} Avisamos no sino e no celular quando houver resposta.</p>}
+      {sp.anexo === "falhou" && <p role="alert" className="rounded-lg border border-warn/40 bg-warn-50 p-3 text-sm text-ink">Os arquivos não foram anexados. Envie de novo pela resposta abaixo.</p>}
       <header className="flex flex-wrap items-end gap-3">
         <div className="min-w-0">
           <p className="eyebrow">{CATEGORIA_LABEL[ticket.category] ?? ticket.category}</p>
-          <h1 className="mt-1 break-words text-title text-ink">{ticket.subject}</h1>
-          <p className="mt-1 text-small text-muted">Aberto em {fmt(ticket.created_at)}
+          <h1 className="mt-2 break-words text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{ticket.subject}</h1>
+          <p className="mt-2 text-small text-muted">Aberto em <span className="font-mono tabular-nums">{fmt(ticket.created_at)}</span>
             {refHref && <> · sobre <Link href={refHref} className="underline underline-offset-2">{REF_LABEL[ref![0]]}</Link></>}
           </p>
         </div>
@@ -93,8 +93,11 @@ export default async function Chamado({ params, searchParams }: { params: Promis
           const mine = !m.from_staff && m.author_id === user.id;
           const quem = m.from_staff ? "Suporte Advogando" : mine ? "Você" : (m.author_id && nomes.get(m.author_id)) || "Equipe do escritório";
           return (
-            <li key={m.id} className={`card max-w-3xl px-5 py-4 ${m.from_staff ? "border-brand/30 bg-brand-50/40" : mine ? "ml-auto" : ""}`}>
-              <p className="text-small text-muted"><strong className="text-ink">{quem}</strong> · <time dateTime={m.created_at}>{fmt(m.created_at)}</time></p>
+            <li key={m.id} className={`card max-w-3xl px-5 py-4 ${m.from_staff ? "rounded-tl-md border-brand/30 bg-brand-50/40" : mine ? "ml-auto rounded-tr-md" : "rounded-tl-md"}`}>
+              <p className="flex items-center gap-2 text-small text-muted">
+                <span aria-hidden className={`grid size-6 shrink-0 place-items-center rounded-full border font-display text-[0.8125rem] font-semibold ${m.from_staff ? "border-brand/30 bg-sheet text-brand-700" : "border-line bg-sunken text-ink-2"}`}>{quem.slice(0, 1).toUpperCase()}</span>
+                <strong className="text-ink">{quem}</strong> · <time dateTime={m.created_at} className="font-mono tabular-nums">{fmt(m.created_at)}</time>
+              </p>
               <p className="mt-2 whitespace-pre-wrap break-words text-[0.9375rem] leading-relaxed text-ink">{m.body}</p>
               <AnexosList ticketId={ticket.id} anexos={anexosDe(m.attachments)} />
             </li>

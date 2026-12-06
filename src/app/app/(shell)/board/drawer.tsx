@@ -44,18 +44,18 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
   }, [close]);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/40" onClick={close}>
+    <div className="fixed inset-0 z-50 flex justify-end bg-ink/30" onClick={close}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gaveta-titulo"
-        className="flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-[var(--shadow-pop)] outline-none"
+        className="flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none"
         onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-start gap-3 border-b border-line px-5 py-4">
+        <div className="flex items-start gap-3 border-b border-line px-6 py-5">
           <div className="min-w-0 flex-1">
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
-            <h2 id="gaveta-titulo" className="break-words text-heading text-ink">{title}</h2>
+            <h2 id="gaveta-titulo" className="mt-0.5 break-words text-title-2 text-ink">{title}</h2>
           </div>
           <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={close}><X size={16} aria-hidden /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>
   );

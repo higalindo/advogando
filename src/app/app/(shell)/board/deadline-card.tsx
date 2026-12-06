@@ -32,17 +32,17 @@ export function DeadlineCard(p: {
   const arr = useArrastavel({ id: p.id, from: p.etapa, title: p.title, bloqueios: p.bloqueios, semVoltar: p.semVoltar, desligado: p.sugerido });
 
   return (
-    <article {...arr.props} className={`card p-3 text-sm ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
-      <Link href={p.openHref} scroll={false} className={`block font-semibold hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
+    <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
+      <Link href={p.openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
         {p.title}
       </Link>
-      <p className="truncate text-data text-muted">{p.processo ?? "sem processo"}</p>
-      <p className="mt-1 text-caption tabular">
-        {mostraMeta && <span className="text-ink-2">Meta {dm(p.meta)} · </span>}
-        <span className="text-ink-2">Fatal {dm(p.fatal)}</span>
+      <p className="mt-1 truncate text-data text-muted">{p.processo ?? "sem processo"}</p>
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption">
+        <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${p.etapa === "concluido" ? "border-line bg-sunken text-muted" : p.situacao.tom === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : p.situacao.tom === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>Fatal {dm(p.fatal)}</span>
+        {mostraMeta && <span className="font-mono tabular-nums text-ink-2">meta {dm(p.meta)}</span>}
       </p>
-      {p.etapa !== "concluido" && <p className={`text-caption ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
-      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption">
+      {p.etapa !== "concluido" && <p className={`mt-1 text-caption ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-caption">
         {p.conferidoPor && <span className="text-brand-700"><CheckCircle2 size={12} className="mr-0.5 inline" aria-hidden />conferido por {p.conferidoPor}</span>}
         {p.conferidoTribunal && <span className="text-brand-700">✓ no tribunal</span>}
         {p.parado >= 3 && p.etapa !== "concluido" && !p.sugerido && <span className="text-muted">parado há {p.parado}d</span>}

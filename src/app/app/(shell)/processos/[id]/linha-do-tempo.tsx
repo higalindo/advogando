@@ -33,10 +33,10 @@ const COR: Record<TipoItem, string> = {
   publicacao: "bg-brand", andamento: "bg-info", prazo: "bg-danger", evento: "bg-warn", tarefa: "bg-ink-2", registro: "bg-muted",
 };
 const TOM: Record<NonNullable<ItemLinha["selos"]>[number]["tom"], string> = {
-  brand: "border-brand/30 bg-brand-50 text-ink",
-  danger: "border-danger/30 bg-danger-50 text-danger",
-  warn: "border-warn/40 bg-warn-50 text-ink",
-  info: "border-info/30 bg-info-50 text-ink",
+  brand: "border-brand-100 bg-brand-50 text-brand-700",
+  danger: "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical",
+  warn: "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon",
+  info: "border-info/30 bg-info-50 text-info",
   muted: "border-line bg-sunken text-muted",
 };
 
@@ -75,14 +75,14 @@ export function LinhaDoTempo({ itens, avisos = [] }: { itens: ItemLinha[]; aviso
   return (
     <div>
       {presentes.length > 1 && (
-        <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Mostrar na linha do tempo">
+        <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="Mostrar na linha do tempo">
           {presentes.map(([t, label]) => {
             const on = ativos.has(t);
             return (
               <button key={t} type="button" aria-pressed={on} onClick={() => alternar(t)}
-                className={`badge cursor-pointer px-3 py-1 text-ui ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
-                <span aria-hidden className={`mr-1 inline-block size-2 rounded-full ${COR[t]}`} />{label}
-                <span className={`tabular ${on ? "" : "text-muted"}`}>{contagem(t)}</span>
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? "border-line bg-sheet text-ink shadow-sheet" : "border-dashed border-line bg-transparent text-muted hover:bg-sheet/60 hover:text-ink"}`}>
+                <span aria-hidden className={`inline-block size-2 rounded-full ${COR[t]} ${on ? "" : "opacity-40"}`} />{label}
+                <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{contagem(t)}</span>
               </button>
             );
           })}
@@ -93,31 +93,31 @@ export function LinhaDoTempo({ itens, avisos = [] }: { itens: ItemLinha[]; aviso
       )}
       {avisos.map((a) => <p key={a} className="mb-2 text-small text-muted">{a}</p>)}
       {visiveis.length ? (
-        <ol className="relative space-y-3 border-l-2 border-line pl-5">
+        <ol className="relative space-y-2.5 border-l border-line pl-5">
           {visiveis.slice(0, limite).map((x) => {
             const corpo = (
               <>
                 <div className="flex flex-wrap items-center gap-2 text-caption">
                   <span className="text-data text-ink-2">{fmt(x.quando, x.comHora)}</span>
                   <span className="text-overline text-muted">{ROTULO[x.tipo]}</span>
-                  {x.selos?.map((s) => <span key={s.texto} className={`badge ${TOM[s.tom]}`}>{s.texto}</span>)}
+                  {x.selos?.map((s) => <span key={s.texto} className={`badge rounded-md ${TOM[s.tom]}`}>{s.texto}</span>)}
                 </div>
-                <p className={`mt-1 font-semibold ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</p>
-                {x.detalhe && <p className="mt-0.5 line-clamp-2 text-sm text-ink-2">{x.detalhe}</p>}
+                <p className={`mt-1 text-ui font-semibold ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</p>
+                {x.detalhe && <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{x.detalhe}</p>}
               </>
             );
             return (
               <li key={`${x.tipo}-${x.id}`} className="relative">
-                <span aria-hidden className={`absolute -left-[27px] top-4 size-3 rounded-full border-2 border-sheet ${COR[x.tipo]}`} />
+                <span aria-hidden className={`absolute -left-[26.5px] top-4 size-3 rounded-full border-2 border-canvas ${COR[x.tipo]}`} />
                 {x.href
-                  ? <Link href={x.href} className="card block px-4 py-3 hover:bg-sunken">{corpo}</Link>
+                  ? <Link href={x.href} className="card block px-4 py-3 transition-quick hover:-translate-y-px hover:shadow-raised">{corpo}</Link>
                   : <div className="card px-4 py-3">{corpo}</div>}
               </li>
             );
           })}
         </ol>
       ) : (
-        <p className="card border-dashed px-5 py-6 text-sm text-muted">{itens.length ? "Nada com esses filtros." : "Nada registrado ainda. Publicações, andamentos, prazos, agenda e tarefas deste processo aparecem aqui."}</p>
+        <p className="rounded-[14px] border border-dashed border-line px-5 py-6 font-voice text-[0.9375rem]">{itens.length ? "Nada com esses filtros." : "Nada registrado ainda. Publicações, andamentos, prazos, agenda e tarefas deste processo aparecem aqui."}</p>
       )}
       {visiveis.length > limite && (
         <button type="button" className="btn-ghost mt-3" onClick={() => setLimite((l) => l + PASSO)}>

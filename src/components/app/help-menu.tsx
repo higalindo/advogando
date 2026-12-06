@@ -33,25 +33,25 @@ export function HelpMenu() {
   };
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="btn-ghost list-none px-2.5" aria-label="Ajuda" title="Ajuda (?)">
-        <CircleHelp size={17} aria-hidden />
+      <summary className="grid size-10 cursor-pointer list-none place-items-center rounded-lg text-ink-2 transition-quick hover:bg-sheet hover:text-ink hover:shadow-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden" aria-label="Ajuda" title="Ajuda (?)">
+        <CircleHelp size={18} strokeWidth={1.5} aria-hidden />
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto p-1.5 shadow-[var(--shadow-pop)]" role="menu" aria-label="Ajuda">
-        <button type="button" role="menuitem" data-menu-item onClick={act(openSteps)} className={item}><ListChecks size={15} aria-hidden />Primeiros passos</button>
-        <button type="button" role="menuitem" data-menu-item onClick={act(startTour)} className={item}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-64 overflow-y-auto p-1.5 shadow-raised" role="menu" aria-label="Ajuda">
+        <button type="button" role="menuitem" data-menu-item onClick={act(openSteps)} className={item}><ListChecks size={15} strokeWidth={1.5} aria-hidden />Primeiros passos</button>
+        <button type="button" role="menuitem" data-menu-item onClick={act(startTour)} className={item}><Compass size={15} strokeWidth={1.5} aria-hidden />Visita de 1 minuto</button>
         <button type="button" role="menuitem" data-menu-item onClick={act(openShortcuts)} className={item}>
-          <Keyboard size={15} aria-hidden />Atalhos de teclado
+          <Keyboard size={15} strokeWidth={1.5} aria-hidden />Atalhos de teclado
           <kbd className="mono ml-auto rounded-sm border border-line bg-sunken px-1.5 text-[11px] text-muted">?</kbd>
         </button>
-        <button type="button" role="menuitem" data-menu-item onClick={act(resetTips)} className={item}><Lightbulb size={15} aria-hidden />Mostrar dicas de novo</button>
+        <button type="button" role="menuitem" data-menu-item onClick={act(resetTips)} className={item}><Lightbulb size={15} strokeWidth={1.5} aria-hidden />Mostrar dicas de novo</button>
         <div className="my-1 border-t border-line" />
-        <Link href="/app/ajuda" role="menuitem" data-menu-item onClick={close} className={item}><BookOpen size={15} aria-hidden />Central de ajuda</Link>
-        <Link href="/app/ajuda/suporte" role="menuitem" data-menu-item onClick={close} className={item}><LifeBuoy size={15} aria-hidden />Falar com o suporte</Link>
-        <Link href="/app/ajuda#celular" role="menuitem" data-menu-item onClick={hashLink("celular")} className={item}><Smartphone size={15} aria-hidden />Instalar no celular</Link>
-        <Link href="/app/ajuda#novidades" role="menuitem" data-menu-item onClick={hashLink("novidades")} className={item}><Megaphone size={15} aria-hidden />Novidades</Link>
+        <Link href="/app/ajuda" role="menuitem" data-menu-item onClick={close} className={item}><BookOpen size={15} strokeWidth={1.5} aria-hidden />Central de ajuda</Link>
+        <Link href="/app/ajuda/suporte" role="menuitem" data-menu-item onClick={close} className={item}><LifeBuoy size={15} strokeWidth={1.5} aria-hidden />Falar com o suporte</Link>
+        <Link href="/app/ajuda#celular" role="menuitem" data-menu-item onClick={hashLink("celular")} className={item}><Smartphone size={15} strokeWidth={1.5} aria-hidden />Instalar no celular</Link>
+        <Link href="/app/ajuda#novidades" role="menuitem" data-menu-item onClick={hashLink("novidades")} className={item}><Megaphone size={15} strokeWidth={1.5} aria-hidden />Novidades</Link>
         <div className="my-1 border-t border-line" />
-        <a href="/termos" target="_blank" rel="noopener" role="menuitem" data-menu-item onClick={close} className={item}><Scale size={15} aria-hidden />Termos de uso</a>
-        <a href="/privacidade" target="_blank" rel="noopener" role="menuitem" data-menu-item onClick={close} className={item}><Shield size={15} aria-hidden />Privacidade</a>
+        <a href="/termos" target="_blank" rel="noopener" role="menuitem" data-menu-item onClick={close} className={item}><Scale size={15} strokeWidth={1.5} aria-hidden />Termos de uso</a>
+        <a href="/privacidade" target="_blank" rel="noopener" role="menuitem" data-menu-item onClick={close} className={item}><Shield size={15} strokeWidth={1.5} aria-hidden />Privacidade</a>
       </div>
     </details>
   );

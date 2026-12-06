@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useId, useMemo, useRef, useState,
 import { useRouter } from "next/navigation";
 import { CheckCheck, X } from "lucide-react";
 import { confirmarPrazosEmLote } from "@/app/app/_actions/hoje-lote";
+import { Carimbo } from "@/components/app/bits";
 
 /**
  * Confirmação em lote dos prazos "a confirmar" do Hoje.
@@ -77,7 +78,7 @@ export function LoteBarra() {
   });
 
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-sheet px-4 py-2.5 text-small">
+    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-sheet px-4 py-2.5 text-small shadow-sheet">
       <label className="inline-flex items-center gap-1.5">
         <input type="checkbox" checked={todos} onChange={(e) => c.setTodos(e.target.checked)} />
         Selecionar todos
@@ -86,10 +87,10 @@ export function LoteBarra() {
       <button type="button" className="btn-brand ml-auto" disabled={!selecionados.length} aria-haspopup="dialog" onClick={abrir}>
         <CheckCheck size={15} aria-hidden />Confirmar selecionados{selecionados.length ? ` (${selecionados.length})` : ""}
       </button>
-      {res && !open && <p role="status" className={`w-full text-sm ${res.ok ? "text-brand-700" : "text-danger"}`}>{res.text}</p>}
+      {res && !open && <p role="status" className={`flex w-full flex-wrap items-center gap-2 text-sm ${res.ok ? "text-brand-700" : "text-danger"}`}>{res.ok && <Carimbo>Confirmado</Carimbo>}{res.text}</p>}
 
       <dialog ref={ref} aria-labelledby={titleId} onClose={fechar} onClick={(e) => { if (e.target === ref.current) fechar(); }}
-        className="card m-auto w-[calc(100%-2rem)] max-w-xl p-0 text-left backdrop:bg-ink/40">
+        className="card m-auto w-[calc(100%-2rem)] max-w-[640px] p-0 text-left shadow-overlay backdrop:bg-ink/40">
         {open && (
           <div className="p-5">
             <div className="mb-3 flex items-start gap-3">

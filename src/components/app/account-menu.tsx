@@ -86,11 +86,15 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
 
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="grid size-9 cursor-pointer list-none place-items-center rounded-full border border-brand/20 bg-brand-50 text-sm font-semibold text-brand-700"
-        aria-label={`Conta de ${name || email}`} title={email}>
-        {initial}
+      <summary className="flex cursor-pointer list-none items-center gap-2.5 rounded-lg py-1 pl-1 pr-1 transition-quick hover:bg-sheet hover:shadow-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:pr-2.5 [&::-webkit-details-marker]:hidden"
+        aria-label={`Conta de ${name || email} (${papel})`} title={email}>
+        <span className="grid size-9 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 font-display text-[0.9375rem] font-semibold text-brand-700" aria-hidden>{initial}</span>
+        <span className="hidden min-w-0 max-w-[11rem] text-left leading-tight md:block" aria-hidden>
+          <span className="block truncate text-ui text-ink">{(name || email).split(" ").slice(0, 2).join(" ")}</span>
+          <span className="block truncate text-caption text-muted">{papel} · {officeName}</span>
+        </span>
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto p-2 shadow-[var(--shadow-pop)]">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto p-2 shadow-raised">
         <div className="border-b border-line px-3 pb-2 pt-1">
           <p className="truncate text-ui text-ink">{name || email}</p>
           {name && <p className="truncate text-small text-muted">{email}</p>}
@@ -152,13 +156,13 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
         )}
 
         <div className="mt-1 border-t border-line pt-1">
-          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} aria-hidden />Avisos e aparelhos</Link>
-          {role !== "member" && <Link href="/app/escritorio?parte=plano" onClick={close} className={item}><CreditCard size={15} aria-hidden />Plano e cobrança</Link>}
-          <Link href="/app/escritorio?parte=preferencias" onClick={close} className={item}><SlidersHorizontal size={15} aria-hidden />Minhas preferências</Link>
-          <Link href="/app/escritorio?parte=indique" onClick={close} className={item}><Gift size={15} aria-hidden />Indique um colega</Link>
-          <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} aria-hidden />Escritório</Link>
+          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} strokeWidth={1.5} aria-hidden />Avisos e aparelhos</Link>
+          {role !== "member" && <Link href="/app/escritorio?parte=plano" onClick={close} className={item}><CreditCard size={15} strokeWidth={1.5} aria-hidden />Plano e cobrança</Link>}
+          <Link href="/app/escritorio?parte=preferencias" onClick={close} className={item}><SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden />Minhas preferências</Link>
+          <Link href="/app/escritorio?parte=indique" onClick={close} className={item}><Gift size={15} strokeWidth={1.5} aria-hidden />Indique um colega</Link>
+          <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} strokeWidth={1.5} aria-hidden />Escritório</Link>
           <form action="/auth/sair" method="post">
-            <button type="submit" className={`${item} text-danger`}><LogOut size={15} aria-hidden />Sair</button>
+            <button type="submit" className={`${item} text-danger`}><LogOut size={15} strokeWidth={1.5} aria-hidden />Sair</button>
           </form>
         </div>
       </div>

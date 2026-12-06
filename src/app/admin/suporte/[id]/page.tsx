@@ -37,7 +37,7 @@ export default async function ChamadoAdmin({ params }: { params: Promise<{ id: s
       <Link href="/admin/suporte" className="inline-flex items-center gap-1 rounded-sm text-ui text-ink-2 underline-offset-4 hover:text-ink hover:underline"><ArrowLeft className="size-4" aria-hidden />Chamados</Link>
       <div>
         <p className="eyebrow">Chamado · {CATEGORIA_LABEL[ticket.category] ?? ticket.category}</p>
-        <h1 className="mt-1.5 text-title text-ink">{ticket.subject}</h1>
+        <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{ticket.subject}</h1>
       </div>
       <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
         <div className="space-y-3">
@@ -52,7 +52,7 @@ export default async function ChamadoAdmin({ params }: { params: Promise<{ id: s
           </ol>
           <StaffReply id={ticket.id} />
         </div>
-        <aside className="card h-fit space-y-4 p-5 text-small">
+        <aside className="card h-fit space-y-4 p-5 text-small lg:sticky lg:top-32">
           {/* Selo e seletor ficam juntos no cliente (o selo muda na hora). key: a resposta da equipe muda a situação no servidor e o componente reinicia com ela. */}
           <StaffStatus key={ticket.status} id={ticket.id} status={ticket.status} />
           <dl className="space-y-3 border-t border-line pt-4">

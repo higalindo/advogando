@@ -125,13 +125,13 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
       {SIDE_NAV.filter((n) => visivel(n.href, hidden)).map(({ href, label, icon: Icon }) => {
         const active = path.startsWith(href);
         const n = badges[href] ?? 0;
+        // Ativo = folha (sheet) com sombra leve sobre o papel; inativo some no canvas.
         return (
           <Link key={href} href={href} aria-current={active ? "page" : undefined} data-tour={`nav-${href}`}
-            className={`group relative flex items-center gap-3 rounded-lg px-3 py-2 text-ui transition-colors ${active ? "bg-brand-50 text-brand-700 font-semibold" : "text-ink-2 hover:bg-sunken hover:text-ink"}`}>
-            {active && <span className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-brand" aria-hidden />}
-            <Icon size={18} aria-hidden className={active ? "text-brand-700" : "text-muted group-hover:text-ink"} />{label}
+            className={`group flex h-10 items-center gap-3 rounded-lg border px-3 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${active ? "border-line bg-sheet font-semibold text-ink shadow-sheet" : "border-transparent text-ink-2 hover:bg-sheet/70 hover:text-ink"}`}>
+            <Icon size={18} strokeWidth={1.5} aria-hidden className={`shrink-0 ${active ? "text-brand-700" : "text-muted group-hover:text-ink"}`} />{label}
             {n > 0 ? (
-              <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center font-mono text-xs leading-5 tabular-nums ${active ? "bg-brand text-on-brand" : "bg-sunken text-ink-2"}`}>
+              <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center font-mono text-[11px] font-medium leading-5 tabular-nums ${active ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-2"}`}>
                 {fmtBadge(n)}<span className="sr-only">{n === 1 ? " pendente" : " pendentes"}</span>
               </span>
             ) : null}
@@ -145,22 +145,22 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
 
   return (
     <>
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col gap-6 overflow-y-auto border-r border-line bg-sheet px-3 py-5 lg:flex">
-        <Logo href="/app/hoje" size="sm" className="self-start px-3" />
+      <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-5 overflow-y-auto bg-canvas px-4 py-5 lg:flex">
+        <Logo href="/app/hoje" size="sm" className="self-start px-2" />
+        {card}
         {links}
-        {card && <div className="mt-auto">{card}</div>}
       </aside>
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>
           <div className="absolute inset-0 bg-ink/40" onClick={() => setOpen(false)} />
-          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 flex-col gap-6 overflow-y-auto bg-sheet px-3 py-5">
-            <div className="flex items-center justify-between px-3">
+          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-canvas px-4 py-5 shadow-overlay">
+            <div className="flex items-center justify-between px-2">
               <Logo href="/app/hoje" size="sm" />
-              <button className="btn-ghost px-2 py-1" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} /></button>
+              <button className="btn-ghost px-2 py-1" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.5} /></button>
             </div>
-            {links}
             {card}
+            {links}
           </aside>
         </div>
       )}
@@ -190,16 +190,16 @@ function StepsCard({ steps, onOpen }: { steps: StepsData; onOpen: () => void }) 
   const done = steps.items.filter((s) => s.done).length;
   const next = steps.items.find((s) => !s.done);
   return (
-    <section className="card p-3" aria-label="Primeiros passos">
-      <div className="flex items-baseline justify-between">
-        <p className="text-ui text-ink">Primeiros passos</p>
-        <p className="text-data text-muted">{done}/{total}</p>
+    <section className="card px-3.5 py-3" aria-label="Primeiros passos">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-overline text-ink-2">Primeiros passos</p>
+        <p className="font-mono text-xs font-medium tabular-nums text-muted">{done}/{total}</p>
       </div>
-      <div className="mt-2 h-1.5 rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
-        <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(done / total) * 100}%` }} />
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
+        <div className="h-1 rounded-full bg-brand transition-settle" style={{ width: `${(done / total) * 100}%` }} />
       </div>
-      {next && <p className="mt-2 line-clamp-2 text-small text-ink-2"><span className="text-muted">Próximo:</span> {next.label}</p>}
-      <button type="button" className="btn-link mt-1.5 text-small text-brand-700" onClick={onOpen}>Ver os passos</button>
+      {next && <p className="mt-2 line-clamp-2 text-small text-ink"><span className="text-muted">Próximo:</span> {next.label}</p>}
+      <button type="button" className="btn-link mt-1 text-small text-brand-700" onClick={onOpen}>Ver os passos</button>
     </section>
   );
 }
@@ -217,16 +217,19 @@ function StepsDrawer({ steps, onClose }: { steps: StepsData; onClose: () => void
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="absolute inset-y-0 right-0 flex w-full max-w-md flex-col gap-4 overflow-y-auto border-l border-line bg-sheet p-6 shadow-[var(--shadow-pop)]">
-        <div className="flex items-center justify-between">
-          <h2 id={titleId} className="text-heading text-ink">Primeiros passos</h2>
-          <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} /></button>
+        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="eyebrow"><span className="font-mono tabular-nums tracking-normal">{done}/{total}</span> feitos</p>
+            <h2 id={titleId} className="mt-1 text-title-2 text-ink">Primeiros passos</h2>
+          </div>
+          <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} strokeWidth={1.5} /></button>
         </div>
-        <p className="text-body text-ink-2"><span className="tabular-nums">{done} de {total}</span> feitos. Os passos se completam sozinhos conforme você usa o Advogando.</p>
+        <p className="font-voice text-[1.0625rem] leading-6">Os passos se completam sozinhos conforme você usa o Advogando.</p>
         <ol className="space-y-2">
           {steps.items.map((s, i) => (
-            <li key={s.key} className={`card flex gap-3 p-3 ${s.done ? "opacity-70" : ""}`}>
-              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
+            <li key={s.key} className={`card flex gap-3 p-3.5 ${s.done ? "opacity-70" : ""}`}>
+              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full font-mono text-xs font-medium ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
                 {s.done ? <Check size={14} /> : i + 1}
               </span>
               <div className="min-w-0 flex-1">
@@ -298,11 +301,11 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
   const count = Math.max(0, unread - items.filter((n) => !n.read_at && readLocal.has(n.id)).length);
   return (
     <details ref={ref} className="relative" onKeyDown={(e) => { if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); } }}>
-      <summary className="btn-ghost relative list-none px-2.5" aria-label={`Avisos${count ? ` (${count} não lidos)` : ""}`} title="Avisos">
-        <Bell size={17} aria-hidden />
-        {count > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-danger px-1.5 font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-danger" aria-hidden>{fmtBadge(count)}</span>}
+      <summary className="relative grid size-10 cursor-pointer list-none place-items-center rounded-lg text-ink-2 transition-quick hover:bg-sheet hover:text-ink hover:shadow-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden" aria-label={`Avisos${count ? ` (${count} não lidos)` : ""}`} title="Avisos">
+        <Bell size={18} strokeWidth={1.5} aria-hidden />
+        {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-danger px-1 text-center font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-danger ring-2 ring-canvas" aria-hidden>{fmtBadge(count)}</span>}
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-[var(--shadow-pop)]">
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-raised">
         <div className="flex items-center justify-between px-2 py-1">
           <span className="eyebrow">Avisos</span>
           {count > 0 && (
@@ -385,14 +388,14 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
   const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="btn-brand list-none" title="Novo (N)"><Plus size={16} aria-hidden />Novo</summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-[var(--shadow-pop)]" role="menu" aria-label="Criar">
+      <summary className="btn-ghost list-none px-3.5 [&::-webkit-details-marker]:hidden" title="Novo (N)"><Plus size={16} strokeWidth={1.75} aria-hidden />Novo</summary>
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-raised" role="menu" aria-label="Criar">
         {NEW_ITEMS.filter((n) => visivel(n.href, hidden)).map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} aria-hidden className="text-muted" />{label}</Link>
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
         ))}
         {extras.length > 0 && <div className="my-1 border-t border-line" />}
         {extras.map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} aria-hidden className="text-muted" />{label}</Link>
+          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
         ))}
       </div>
     </details>
@@ -596,16 +599,19 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   let lastGroup = "";
   return (
     <>
-      <button onClick={() => setOpen(true)} className="btn-ghost hidden min-w-64 justify-start text-muted sm:inline-flex" aria-haspopup="dialog">
-        <Search size={16} aria-hidden />Buscar ou criar…<kbd className="ml-auto rounded-sm border border-line bg-sunken px-1.5 font-mono text-[11px] font-medium text-muted">Ctrl K</kbd>
+      <button onClick={() => setOpen(true)} aria-haspopup="dialog"
+        className="hidden h-11 w-full max-w-[36rem] items-center gap-2.5 rounded-lg border border-line bg-sheet px-3.5 text-left text-body text-muted shadow-sheet transition-quick hover:border-line-strong/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex">
+        <Search size={17} strokeWidth={1.5} aria-hidden className="shrink-0" />
+        <span className="min-w-0 flex-1 truncate">Buscar processo, cliente, publicação ou comando…</span>
+        <kbd className="shrink-0 rounded-md border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted">Ctrl K</kbd>
       </button>
-      <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} /></button>
+      <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 p-4 pt-[10vh]" onClick={() => setOpen(false)}>
-          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-xl flex-col p-2 shadow-[var(--shadow-pop)]" onClick={(e) => e.stopPropagation()}
+          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
             <div className="flex items-center gap-2 px-2">
-              <Search size={16} className="shrink-0 text-muted" aria-hidden />
+              <Search size={17} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
               <input ref={inputRef} className="input border-0 px-1 text-base focus:ring-0"
                 placeholder="Número do processo, cliente, trecho da publicação ou comando"
                 role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
@@ -625,7 +631,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                     <div id={`${listId}-opt-${i}`} role="option" aria-selected={i === active}
                       onMouseMove={() => setActive(i)} onClick={(e) => choose(c, e.shiftKey)}
                       className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? "bg-sunken" : ""}`}>
-                      <Icon size={16} className="shrink-0 text-muted" aria-hidden />
+                      <Icon size={16} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
                       <span className="min-w-0 flex-1 truncate text-ui text-ink">{c.label}</span>
                       {c.sub && <span className="ml-2 max-w-[45%] shrink-0 truncate text-small text-muted">{c.sub}</span>}
                       {i === active && quickRef(c) && <span className="hidden shrink-0 text-caption text-muted sm:inline">Shift Enter: gaveta</span>}

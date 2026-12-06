@@ -75,14 +75,14 @@ export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
     <>
       <button ref={botao} type="button" disabled={pending} aria-haspopup="menu" aria-expanded={aberto} aria-controls={aberto ? menuId : undefined}
         aria-label={`Mais ações: ${titulo}`} title="Mais ações"
-        className={`rounded-lg border border-line bg-sheet p-1.5 text-muted shadow-sm transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100 ${aberto ? "opacity-100" : "opacity-0"}`}
+        className={`rounded-lg border border-line bg-sheet p-1.5 text-muted shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100 ${aberto ? "opacity-100" : "opacity-0"}`}
         onClick={() => setAberto((a) => !a)}>
         <MoreHorizontal size={14} aria-hidden />
       </button>
       {aberto && createPortal(
         <div ref={painel} id={menuId} role="menu" aria-label={`Ações: ${titulo}`}
           style={{ position: "fixed", top: pos?.top ?? -9999, left: pos?.left ?? -9999, width: 224 }}
-          className="card z-50 p-1.5 shadow-[var(--shadow-pop)]"
+          className="card z-50 p-1.5 shadow-raised"
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
             e.preventDefault();

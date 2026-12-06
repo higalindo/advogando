@@ -13,15 +13,15 @@ import { AREAS, FASES, POLOS, POLO_CURTO, maskValorInput, nomeNorm, nomeExibicao
 import { OrigemTag, SugestoesIA } from "./ia-sugestoes";
 
 const SELO: Record<CalendarioContagem["tipo"], string> = {
-  tribunal: "border-brand/30 bg-brand-50",
-  nacional: "border-warn/40 bg-warn-50",
+  tribunal: "border-brand-100 bg-brand-50",
+  nacional: "border-deadline-soon-line bg-deadline-soon-bg",
   desconhecido: "border-line bg-sunken",
 };
 
 /** Selo do calendário usado na contagem de prazo do processo (item 17). */
 export function CalendarioSelo({ cal, compact = false }: { cal: CalendarioContagem; compact?: boolean }) {
   return (
-    <div className={`rounded-xl border px-3 py-2 text-sm ${SELO[cal.tipo]}`} role="note">
+    <div className={`rounded-[14px] border px-4 py-3 text-sm ${SELO[cal.tipo]}`} role="note">
       <p className="font-semibold">
         <span aria-hidden className="mr-1.5">{cal.tipo === "tribunal" ? "✓" : "!"}</span>
         {cal.titulo}
@@ -302,7 +302,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
 
       {consultaErro && <p role="alert" className="text-sm text-danger">{consultaErro}</p>}
       {consulta && (
-        <div role="status" className={`rounded-xl border px-3 py-2 text-sm ${consulta.encontrado ? "border-brand/30 bg-brand-50" : "border-line bg-sunken"}`}>
+        <div role="status" className={`rounded-[14px] border px-4 py-3 text-sm ${consulta.encontrado ? "border-brand/30 bg-brand-50" : "border-line bg-sunken"}`}>
           {consulta.encontrado ? (
             <>
               <p className="font-semibold">
@@ -367,7 +367,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
         </label>
       </div>
 
-      <details className="rounded-xl border border-line px-3 py-2">
+      <details className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
         <summary className="cursor-pointer text-sm font-semibold">Mais detalhes: fase, valor da causa e anotações</summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="text-sm font-medium text-ink" htmlFor="np-fase">
@@ -394,8 +394,8 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       </details>
 
       {/* ---------- Partes ---------- */}
-      <fieldset className="rounded-xl border border-line px-3 py-2">
-        <legend className="px-1 text-sm font-semibold text-ink">Partes</legend>
+      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
+        <legend className="px-1 text-overline text-ink-2">Partes</legend>
         {partes.length ? (
           <ul className="mt-1 divide-y divide-line text-sm">
             {partes.map((p, i) => (
@@ -434,8 +434,8 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       </fieldset>
 
       {/* ---------- Cliente ---------- */}
-      <fieldset className="rounded-xl border border-line px-3 py-2">
-        <legend className="px-1 text-sm font-semibold text-ink">Quem é o seu cliente?</legend>
+      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
+        <legend className="px-1 text-overline text-ink-2">Quem é o seu cliente?</legend>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="radiogroup" aria-label="Cliente do processo">
           {([["depois", "Escolher depois"], ["existente", "Cliente já cadastrado"], ["parte", "Uma das partes"], ["novo", "Novo cliente"]] as [ModoCliente, string][]).filter(([k]) => verClientes || k !== "existente").map(([k, l]) => (
             <label key={k} className="flex items-center gap-1.5">

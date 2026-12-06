@@ -16,17 +16,18 @@ export const metadata: Metadata = pageMeta({
 export default function Privacidade() {
   const dpo = SITE.legal.dpoNome ? `${SITE.legal.dpoNome}, ` : "";
   return (
-    <article className="mx-auto max-w-3xl px-4 pt-10">
+    <article className="mx-auto max-w-[calc(720px+2rem)] px-4 pt-12 sm:pt-16">
       <JsonLd data={breadcrumbLd([{ name: "Política de privacidade", path: "/privacidade" }])} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Política de privacidade" }]} />
-      <p className="eyebrow mt-6">Institucional</p>
-      <h1 className="mt-3 text-display text-ink">Política de privacidade</h1>
-      <dl className="mt-6 grid gap-x-6 gap-y-2 rounded-2xl border border-line bg-sheet p-5 text-small sm:grid-cols-[auto_1fr]">
+      <p className="overline-rule mt-10 text-overline text-muted">Institucional</p>
+      <h1 className="mt-5 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">Política de privacidade</h1>
+      <p className="mt-4 font-serif text-[1.1875rem] leading-[1.75rem] italic text-brand-700">Quais dados tratamos, por quê e por quanto tempo.</p>
+      <dl className="mt-8 grid gap-x-6 gap-y-2 rounded-[14px] border border-line bg-sheet p-5 text-small shadow-sheet sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted">Versão</dt><dd className="mono text-ink">05/12/2026</dd>
         <dt className="text-muted">Controlador</dt><dd className="text-ink">{legalIdentity()} (dados do site e do cadastro)</dd>
         <dt className="text-muted">Encarregado (DPO)</dt><dd className="text-ink">{dpo}<a href={`mailto:${SITE.legal.dpoEmail}`} className="break-all font-medium text-brand-700 underline underline-offset-4">{SITE.legal.dpoEmail}</a></dd>
       </dl>
-      <div className="prose-adv text-document mt-4">
+      <div className="prose-adv text-document mt-6 max-w-[720px]!">
 
       <h2>Papéis</h2>
       <p>Para os dados de cadastro, cobrança e do site, somos controladores. Para o conteúdo que o escritório guarda no app (processos, clientes, prazos e lançamentos), o escritório é o controlador e o {SITE.name} atua como operador, tratando esses dados só para prestar o serviço.</p>

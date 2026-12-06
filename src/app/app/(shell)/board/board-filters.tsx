@@ -122,19 +122,19 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
         <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <label htmlFor="board-q" className="sr-only">Buscar</label>
-          <input id="board-q" type="search" className="input py-2 pl-9" value={q} onChange={(e) => setQ(e.target.value)}
+          <input id="board-q" type="search" className="input rounded-full py-2 pl-9" value={q} onChange={(e) => setQ(e.target.value)}
             placeholder={tab === "processos" ? "Número, cliente ou classe" : tab === "prazos" ? "Prazo ou número do processo" : "Buscar tarefa"} />
         </div>
 
         <div className="relative">
-          <button ref={btnRef} type="button" className={`btn-ghost py-2 ${n ? "border-brand/50 text-ink" : ""}`}
+          <button ref={btnRef} type="button" className={`btn-ghost rounded-full py-2 ${n ? "border-ink/40 bg-sunken text-ink" : ""}`}
             aria-expanded={aberto} aria-controls={popId} aria-haspopup="dialog" onClick={() => setAberto((o) => !o)}>
             <SlidersHorizontal size={15} aria-hidden /> Filtros{n ? ` (${n})` : ""}
             {n > 0 && <span className="sr-only">{n === 1 ? " filtro ativo" : " filtros ativos"}</span>}
           </button>
           {aberto && (
             <div ref={popRef} id={popId} role="dialog" aria-label="Filtros do quadro"
-              className="absolute left-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] space-y-3 rounded-xl border border-line bg-sheet p-4 shadow-[var(--shadow-pop)]">
+              className="absolute left-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] space-y-3 rounded-[14px] border border-line bg-sheet p-4 shadow-raised">
               {(tab === "prazos" || tab === "processos") && tribunais.length > 0 && (
                 <div>
                   <label htmlFor="board-trib" className="label">Tribunal</label>
@@ -237,7 +237,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Filtros ativos">
           {chips.map((c) => (
             <li key={c.key}>
-              <button type="button" className="badge inline-flex items-center gap-1 border-line bg-sunken px-2 py-1 text-xs text-ink hover:bg-sheet"
+              <button type="button" className="badge inline-flex items-center gap-1 rounded-full border-line bg-sheet px-2.5 py-1 text-xs text-ink shadow-sheet hover:bg-sunken"
                 onClick={() => aplicar(c.limpar)} aria-label={`Tirar o filtro ${c.label}`}>
                 {c.label} <X size={12} aria-hidden />
               </button>

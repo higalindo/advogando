@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
+import { DocumentoSelo } from "@/components/illustrations";
+import { segTrilho, SegLink } from "../../processos/visual";
 import { ActionButton, NewPanel } from "@/components/app/action";
 import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
@@ -22,9 +24,9 @@ type C = {
 };
 
 const STATUS: Record<string, [string, string]> = {
-  ativo: ["Ativo", "border-brand/30 bg-brand-50 text-brand-700"],
+  ativo: ["Ativo", "border-brand-100 bg-brand-50 text-brand-700"],
   encerrado: ["Encerrado", "border-line bg-sunken text-muted"],
-  cancelado: ["Cancelado", "border-danger/30 bg-danger-50 text-danger"],
+  cancelado: ["Cancelado", "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical"],
 };
 
 export default async function Contratos({ searchParams }: { searchParams: Promise<{ status?: string; novo?: string }> }) {
@@ -73,19 +75,19 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
 
   return (
     <>
-      <PageHeader title="Financeiro" sub="Contratos de honorários: as parcelas entram sozinhas em A receber." />
+      <PageHeader title="Financeiro" overline="Contratos de honorários"
+        sub={<>As parcelas entram sozinhas em A receber. <span className="font-voice">Combine uma vez, cobre todo mês.</span></>} />
       <FinNav current="contratos" />
       <div className="space-y-4">
         {ctx.fin.lancar && <NewPanel label="Novo contrato" open={!!sp.novo}>
           <ContractForm hoje={hoje} />
         </NewPanel>}
-        <nav className="flex flex-wrap gap-2 text-sm" aria-label="Filtrar contratos">
+        <nav className={segTrilho} aria-label="Filtrar contratos">
           {([["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"], ["todos", "Todos"]] as [string, string][]).map(([k, l]) => (
-            <Link key={k} href={`/app/financeiro/contratos?status=${k}`} aria-current={status === k ? "page" : undefined}
-              className={`badge px-3 py-1 ${status === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:text-ink"}`}>{l}</Link>
+            <SegLink key={k} href={`/app/financeiro/contratos?status=${k}`} atual={status === k}>{l}</SegLink>
           ))}
         </nav>
-        {error ? <Empty>Não foi possível carregar os contratos.</Empty> : contratos.length ? (
+        {error ? <Empty ilustracao={<DocumentoSelo size={112} />} title="A lista não carregou.">Não foi possível carregar os contratos.</Empty> : contratos.length ? (
           <ul className="space-y-3">
             {contratos.map((c) => {
               const cl = one(c.clients), pr = one(c.processes), p = parc.get(c.id);
@@ -94,7 +96,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                 <li key={c.id} className="card p-5">
                   <div className="flex flex-wrap items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-ink">{c.description} <span className={`badge ml-1 align-middle ${stCls}`}>{stLabel}</span></p>
+                      <p className="text-title-3 text-[1.0625rem] leading-6 text-ink">{c.description} <span className={`badge ml-1 rounded-md align-middle font-sans ${stCls}`}>{stLabel}</span></p>
                       <p className="mt-0.5 text-small tabular text-muted">
                         {TIPO_CONTRATO[c.kind] ?? c.kind} · {valorTexto(c)}
                         {cl && <> · <Link href={`/app/clientes/${cl.id}`} className="hover:text-ink">{cl.name}</Link></>}
@@ -103,9 +105,9 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                     </div>
                     {c.kind !== "exito" && p && (
                       <dl className="grid grid-cols-3 gap-x-5 text-right text-caption">
-                        <div><dt className="text-muted">Recebido</dt><dd className="text-data mt-0.5 text-brand-700">{brl(p.pago)}</dd></div>
-                        <div><dt className="text-muted">Em aberto</dt><dd className="text-data mt-0.5 text-ink">{brl(p.aberto)}</dd></div>
-                        <div><dt className="text-muted">Vencido</dt><dd className={`text-data mt-0.5 ${p.vencido ? "font-semibold text-danger" : "text-ink"}`}>{brl(p.vencido)}</dd></div>
+                        <div><dt className="text-overline text-[0.6875rem] text-muted">Recebido</dt><dd className="text-data mt-0.5 text-brand-700">{brl(p.pago)}</dd></div>
+                        <div><dt className="text-overline text-[0.6875rem] text-muted">Em aberto</dt><dd className="text-data mt-0.5 text-ink">{brl(p.aberto)}</dd></div>
+                        <div><dt className="text-overline text-[0.6875rem] text-muted">Vencido</dt><dd className={`text-data mt-0.5 ${p.vencido ? "font-semibold text-danger" : "text-ink"}`}>{brl(p.vencido)}</dd></div>
                       </dl>
                     )}
                   </div>
@@ -144,9 +146,9 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             })}
           </ul>
         ) : (
-          <Empty action={ctx.fin.lancar ? <Link href="/app/financeiro/contratos?novo=1" className="btn-brand">Criar contrato de honorários</Link> : undefined}>
-            <p className="font-semibold text-ink">{status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}</p>
-            <p className="mt-1">Com um contrato, as mensalidades ou parcelas entram sozinhas em A receber.</p>
+          <Empty ilustracao={<DocumentoSelo size={124} />} title={status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}
+            action={ctx.fin.lancar ? <Link href="/app/financeiro/contratos?novo=1" className="btn-primary">Criar contrato de honorários</Link> : undefined}>
+            Com um contrato, as mensalidades ou parcelas entram sozinhas em A receber.
           </Empty>
         )}
       </div>

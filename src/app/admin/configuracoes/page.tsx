@@ -104,7 +104,7 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
     const KIND: Record<string, string> = { feriado: "Feriado", suspensao: "Suspensão de prazos", ponto_facultativo: "Ponto facultativo" };
     const Tabela = ({ rows, vazio, titulo }: { rows: Hol[]; vazio: string; titulo: string }) => (
       <section aria-label={titulo}>
-        <h2 className="mb-3 text-heading text-ink">{titulo}</h2>
+        <h2 className="mb-3 text-overline text-ink-2">{titulo}</h2>
         <div className="card relative overflow-x-auto">
           <table className="data-table">
             <thead><tr><th scope="col">Data</th><th scope="col">Abrangência</th><th scope="col">Nome</th><th scope="col">Tipo</th><th scope="col"><span className="sr-only">Ações</span></th></tr></thead>

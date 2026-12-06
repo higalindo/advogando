@@ -98,18 +98,18 @@ export async function CapturaFontes({ ctx, oabs }: { ctx: EscCtx; oabs: OabSaude
   return (
     <div className="space-y-4">
       <section aria-labelledby="h-saude" className="card p-5 text-sm">
-        <h2 id="h-saude" className="flex items-center gap-2 text-heading text-ink"><Activity size={17} className="text-brand" aria-hidden /> Saúde por fonte</h2>
+        <h2 id="h-saude" className="flex items-center gap-2 text-heading text-ink"><Activity size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden /> Saúde por fonte</h2>
         <ul className="mt-3 grid gap-3 sm:grid-cols-2">
-          <li className="rounded-xl border border-line p-3">
-            <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">DJEN (publicações)</span><span className={`badge ${ESTADO[djenEstado].cls}`}>{ESTADO[djenEstado].label}</span></p>
+          <li className="rounded-lg border border-line bg-sunken/40 p-4">
+            <p className="flex flex-wrap items-center gap-2"><span className="font-semibold text-ink">DJEN (publicações)</span><span className={`badge ${ESTADO[djenEstado].cls}`}>{ESTADO[djenEstado].label}</span></p>
             <p className="mt-1 text-small text-muted">Busca pelas OABs do escritório.</p>
             <p className="mt-2 text-small">
-              {ativas.length ? <>{ativas.length} {ativas.length === 1 ? "OAB ativa" : "OABs ativas"} · última busca {djenUltima ? haQuanto(djenUltima) : "ainda não feita"}</> : "Nenhuma OAB ativa."}
+              {ativas.length ? <><span className="font-mono tabular-nums">{ativas.length}</span> {ativas.length === 1 ? "OAB ativa" : "OABs ativas"} · última busca {djenUltima ? <span className="font-mono tabular-nums">{haQuanto(djenUltima)}</span> : "ainda não feita"}</> : "Nenhuma OAB ativa."}
             </p>
             {djenErro.length > 0 && <p className="mt-1 text-small text-danger">Erro na última busca: {djenErro.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.</p>}
           </li>
-          <li className="rounded-xl border border-line p-3">
-            <p className="flex flex-wrap items-center gap-2"><span className="font-semibold">DataJud (andamentos)</span><span className={`badge ${ESTADO[datajudEstado].cls}`}>{ESTADO[datajudEstado].label}</span></p>
+          <li className="rounded-lg border border-line bg-sunken/40 p-4">
+            <p className="flex flex-wrap items-center gap-2"><span className="font-semibold text-ink">DataJud (andamentos)</span><span className={`badge ${ESTADO[datajudEstado].cls}`}>{ESTADO[datajudEstado].label}</span></p>
             <p className="mt-1 text-small text-muted">Consulta pública do CNJ, por processo, uma vez por dia.</p>
             <p className="mt-2 text-small">
               {!datajudLigado ? "Leitura de andamentos desligada no momento."
@@ -121,7 +121,7 @@ export async function CapturaFontes({ ctx, oabs }: { ctx: EscCtx; oabs: OabSaude
       </section>
 
       <section aria-labelledby="h-tribunais" className="card p-5 text-sm">
-        <h2 id="h-tribunais" className="flex items-center gap-2 text-heading text-ink"><Landmark size={17} className="text-brand" aria-hidden /> Consulta pública dos tribunais</h2>
+        <h2 id="h-tribunais" className="flex items-center gap-2 text-heading text-ink"><Landmark size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden /> Consulta pública dos tribunais</h2>
         <p className="mt-1 text-small text-muted">Tribunais dos processos ativos do escritório e como está a leitura de andamentos em cada um.</p>
         {parcial && <p role="note" className="mt-1 text-small text-muted">O escritório tem muitos processos: esta tabela considera os primeiros {LIMITE.toLocaleString("pt-BR")}.</p>}
         {!comColunas || semTabela ? (
@@ -129,10 +129,10 @@ export async function CapturaFontes({ ctx, oabs }: { ctx: EscCtx; oabs: OabSaude
         ) : !linhas.length ? (
           <p className="mt-3 text-muted">Nenhum processo ativo ainda. Quando houver, os tribunais aparecem aqui.</p>
         ) : (
-          <div className="mt-3 overflow-x-auto rounded-lg border border-line">
-            <table className="w-full min-w-[520px] text-sm">
+          <div className="mt-4 overflow-x-auto rounded-lg border border-line">
+            <table className="data-table min-w-[520px]">
               <caption className="sr-only">Situação da consulta pública por tribunal</caption>
-              <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+              <thead>
                 <tr>
                   <th scope="col" className="px-3 py-2.5">Tribunal</th>
                   <th scope="col" className="px-3 py-2.5">Situação</th>
@@ -140,7 +140,7 @@ export async function CapturaFontes({ ctx, oabs }: { ctx: EscCtx; oabs: OabSaude
                   <th scope="col" className="px-3 py-2.5 text-right">Processos</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {linhas.map((l) => (
                   <tr key={l.tribunal}>
                     <th scope="row" className="mono px-3 py-2.5 text-left font-semibold">{l.tribunal === "?" ? "Não identificado" : l.tribunal}</th>

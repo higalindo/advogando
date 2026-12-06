@@ -90,8 +90,8 @@ export function Calculadora() {
 
   return (
     <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-      <form className="card space-y-5 self-start p-6" onSubmit={(e) => e.preventDefault()} aria-label="Dados do prazo">
-        <p className="eyebrow">Dados do prazo</p>
+      <form className="space-y-5 self-start rounded-[14px] border border-line bg-sheet p-6 shadow-sheet" onSubmit={(e) => e.preventDefault()} aria-label="Dados do prazo">
+        <p className="overline-rule text-overline text-muted">Dados do prazo</p>
         <div>
           <label className="label" htmlFor="disp">Data de disponibilização no DJEN</label>
           <input id="disp" type="date" className="input mono" aria-describedby="disp-hint" value={data} onChange={(e) => setData(e.target.value)} />
@@ -122,27 +122,27 @@ export function Calculadora() {
         {contagem === "corridos" && <label className="flex cursor-pointer items-start gap-2.5 text-small text-ink"><input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-brand" checked={reuPreso} onChange={(e) => setReuPreso(e.target.checked)} /> Réu preso / medida urgente (corre no recesso)</label>}
       </form>
 
-      <section className="card p-6 sm:p-8" aria-live="polite" aria-label="Resultado">
+      <section className="rounded-[20px] border border-line bg-sheet p-6 shadow-landing sm:p-10" aria-live="polite" aria-label="Resultado">
         {r ? (
           <>
-            <p className="eyebrow">Prazo fatal</p>
-            <p className="mt-2 text-display tabular-nums text-ink">{fmtBR(r.dataFim).split(" ")[0]}</p>
+            <p className="overline-rule text-overline text-brand-700">Prazo fatal</p>
+            <p className="mt-3 font-display text-[3rem] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink sm:text-[3.5rem]">{fmtBR(r.dataFim).split(" ")[0]}</p>
             <p className="mt-2 text-small text-ink-2"><span className="mono">{fmtBR(r.dataFim)}</span> · meta interna sugerida <span className="mono">{fmtBR(r.metaInterna)}</span></p>
             {calc?.gerados && (
               <p className="mt-4 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink-2">
                 Para este ano, os feriados nacionais foram gerados por regra (datas fixas e móveis pela Páscoa). Confira se houve ponto facultativo ou portaria do tribunal.
               </p>
             )}
-            <p className="mt-5 rounded-lg bg-sunken p-4 text-body text-ink">{r.resumo}</p>
-            <p className="eyebrow mt-7">Como contamos</p>
+            <p className="mt-6 border-l-2 border-brand-100 pl-4 font-serif text-[1.0625rem] leading-[1.625rem] italic text-ink-2">{r.resumo}</p>
+            <p className="overline-rule mt-8 text-overline text-muted">Como contamos</p>
             <div className="mt-3"><PrazoExplicacao steps={r.steps} avisos={r.avisos} /></div>
-            <div className="mt-8 flex flex-col gap-3 rounded-lg border border-brand/30 bg-brand-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="mt-10 flex flex-col gap-3 rounded-[14px] border border-brand-100 bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-small text-ink">Quer essa conta feita sozinha para cada publicação da sua OAB, com lembretes até o vencimento?</p>
               <Link href="/comecar" className="btn-primary shrink-0">Testar 7 dias grátis</Link>
             </div>
           </>
         ) : (
-          <div className="grid min-h-48 place-items-center rounded-lg border border-dashed border-line-strong/60 p-6 text-center">
+          <div className="grid min-h-48 place-items-center rounded-[14px] border border-dashed border-line-strong/50 p-6 text-center">
             <p className="text-body text-muted">{motivo}</p>
           </div>
         )}

@@ -2,61 +2,126 @@
 
 /*
  * Advogando — design system (docs/design-system.md).
- * Leitura calma: papel claro neutro-quente, tinta navy, verde-água como marca, âmbar/vermelho só para status.
+ * "Papel e tinta": canvas de papel quente, folhas quase brancas, tinta navy, títulos em serifa (Fraunces),
+ * interface em Inter, dados em mono. Ação principal em navy; o verde-petróleo da marca é o destaque,
+ * a "voz" (frase em itálico serifado), links, seleção e selo. Âmbar/vermelho/verde só para status.
  * Contraste conferido (WCAG AA): texto ≥ 4.5:1, texto grande/componentes ≥ 3:1, no claro e no escuro.
  */
 @theme {
-  /* Famílias — os nomes --font-sans/--font-display/--font-mono são os que as telas já usam. */
+  /* Famílias — os nomes --font-sans/--font-display/--font-serif/--font-mono são os que as telas já usam. */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: var(--font-source-serif), "Iowan Old Style", Georgia, "Times New Roman", serif;
-  --font-serif: var(--font-source-serif), "Iowan Old Style", Georgia, serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-display: var(--font-fraunces), "Iowan Old Style", Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-fraunces), "Iowan Old Style", Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
-  /* Tinta e superfícies */
-  --color-ink: #0b1b33;          /* texto principal — 16.6:1 no canvas */
-  --color-ink-2: #26354f;        /* texto secundário forte — 11.5:1 */
-  --color-muted: #56657a;        /* legendas e metadados — 5.5:1 no canvas, 5.2:1 no sunken */
-  --color-line: #e4e4de;         /* divisórias e bordas de cartão (decorativas) */
-  --color-line-strong: #8f948b;  /* borda de campo/controle — 3.1:1 (WCAG 1.4.11) */
-  --color-canvas: #f7f7f4;       /* fundo da página: neutro com leve calor */
-  --color-sheet: #ffffff;        /* folhas, cartões, painéis */
-  --color-sunken: #f0f0ec;       /* áreas rebaixadas, cabeçalho de tabela, hover */
+  /* Tinta e superfícies (papel quente) */
+  --color-ink: #101828;          /* texto principal — 16.2:1 no canvas */
+  --color-ink-2: #475467;        /* texto secundário — 7.0:1 no canvas, 6.4:1 no sunken */
+  --color-muted: #586274;        /* legendas e metadados — 5.6:1 no canvas, 5.1:1 no sunken */
+  --color-line: #e6e0d5;         /* divisórias e bordas de cartão (decorativas) */
+  --color-line-strong: #667085;  /* borda de campo/controle — 4.9:1 no sheet (WCAG 1.4.11) */
+  --color-canvas: #f7f4ee;       /* fundo da página: papel quente */
+  --color-sheet: #fffdf9;        /* folhas, cartões, painéis */
+  --color-sunken: #efe9df;       /* áreas rebaixadas, cabeçalho de tabela, hover */
 
-  /* Marca (família #0e9f8e). --color-brand aceita texto branco (5.0:1) e funciona como texto no canvas (4.7:1). */
+  /* Ação principal: navy com texto papel (17.5:1); hover um tom acima. */
+  --color-primary: #101828;
+  --color-primary-hover: #1d2939;
+  --color-on-primary: #fffdf9;
+
+  /* Marca verde-petróleo (família #0e9f8e): destaque, voz, links, seleção, selo.
+     --color-brand aceita texto branco (5.0:1) e funciona como texto no canvas (4.6:1). */
   --color-brand: #0a7d70;
   --color-brand-400: #0e9f8e;    /* verde-água vivo: só decorativo (ícones grandes, gráficos, logo) */
   --color-brand-600: #087064;    /* hover de fundo */
-  --color-brand-700: #075f55;    /* texto verde sobre fundo claro/brand-50 — 6.7:1 */
+  --color-brand-700: #075f55;    /* texto verde / voz sobre fundo claro e brand-50 — 6.7:1 */
   --color-brand-50: #e8f4f1;
+  --color-brand-100: #cfe9e3;    /* borda de destaque suave */
   --color-on-brand: #ffffff;
 
-  /* Status */
-  --color-warn: #a35f00;         /* âmbar — 5.0:1 no branco, 4.6:1 no warn-50 */
-  --color-warn-700: #8a5000;     /* âmbar escuro: texto pequeno sobre brand-50/realce — 5.8:1 (6.5:1 no branco) */
-  --color-warn-50: #fdf3e1;
+  /* Status (fundo claro + texto escuro; o tom "cheio" aceita texto branco) */
+  --color-warn: #b54708;         /* âmbar — 5.3:1 no sheet, 4.8:1 no warn-50 */
+  --color-warn-700: #93370d;     /* texto pequeno sobre warn-50/realce — 6.6:1 */
+  --color-warn-50: #fef0c7;
   --color-on-warn: #ffffff;
-  --color-danger: #b3362b;       /* 6.0:1 no branco */
-  --color-danger-50: #fbecea;
+  --color-danger: #b42318;       /* 6.5:1 no sheet, 5.8:1 no danger-50 */
+  --color-danger-700: #7f2121;   /* texto sobre danger-50 — 8.7:1 */
+  --color-danger-50: #fbeeec;
   --color-on-danger: #ffffff;
+  --color-success: #067647;      /* 5.6:1 no sheet */
+  --color-success-700: #05603a;  /* texto sobre success-50 — 6.7:1 */
+  --color-success-50: #d1fadf;
+  --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #0b1b33;          /* painel escuro (/comecar) */
+  --color-panel: #101828;          /* painel escuro (seções navy, /comecar) */
   --color-panel-accent: #7fe3d4;   /* destaque sobre o painel escuro */
 
-  /* Raios: 6 (chips/badges), 8 (controles), 14 (cartões/folhas) */
+  /* Prazos: crítico (vence hoje/vencido), próximo (poucos dias), ok (folga). bg + texto (+ borda) */
+  --color-deadline-critical: #b42318;
+  --color-deadline-critical-bg: #fbeeec;
+  --color-deadline-critical-line: #f2c9c3;
+  --color-deadline-soon: #6e552f;
+  --color-deadline-soon-bg: #f3ead9;
+  --color-deadline-soon-line: #e2d2b4;
+  --color-deadline-ok: #475467;
+  --color-deadline-ok-bg: #f1ede6;
+  --color-deadline-ok-line: #e2dcd1;
+
+  /* Etiquetas: 8 pastéis com borda e texto escuro (todos ≥ 7:1). bg-tag-x border-tag-x-line text-tag-x-ink */
+  --color-tag-rose: #fde8ec;    --color-tag-rose-line: #f4c4cf;    --color-tag-rose-ink: #7a2335;
+  --color-tag-amber: #fdf0d5;   --color-tag-amber-line: #f0d59a;   --color-tag-amber-ink: #6b4a0b;
+  --color-tag-lime: #ecf5d8;    --color-tag-lime-line: #cfe3a6;    --color-tag-lime-ink: #3d5214;
+  --color-tag-teal: #dcf3ee;    --color-tag-teal-line: #a9ddd2;    --color-tag-teal-ink: #0d4f46;
+  --color-tag-sky: #e1f0fb;     --color-tag-sky-line: #b3d6f0;     --color-tag-sky-ink: #154a72;
+  --color-tag-indigo: #e7e9fb;  --color-tag-indigo-line: #c3c8f2;  --color-tag-indigo-ink: #2c3383;
+  --color-tag-violet: #f1e6fa;  --color-tag-violet-line: #d8bff0;  --color-tag-violet-ink: #57247d;
+  --color-tag-stone: #efebe4;   --color-tag-stone-line: #d6cfc3;   --color-tag-stone-ink: #45403a;
+
+  /* Raios: 6 (chips/badges), 8 (controles), 14 (cartões/folhas), 20 (cartão de exemplo do site), pill */
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 8px;
   --radius-xl: 8px;
   --radius-2xl: 14px;
+  --radius-3xl: 20px;
   --radius-card: 14px;
+  --radius-pill: 9999px;
 
-  /* Sombras sutis: a hierarquia vem de borda + espaço, não de sombra */
-  --shadow-sheet: 0 1px 2px 0 rgb(11 27 51 / 0.05);
-  --shadow-pop: 0 2px 6px -1px rgb(11 27 51 / 0.06), 0 12px 32px -12px rgb(11 27 51 / 0.18);
+  /* Movimento: quick (hover/estado), settle (entrada de painel/cartão), stamp (carimbo de confirmação) */
+  --ease-quick: ease-out;
+  --ease-settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-stamp: cubic-bezier(0.2, 0.9, 0.3, 1.1);
+  --animate-carimbo: carimbo 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+  --animate-assenta: assenta 0.24s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
-:root { color-scheme: light; }
+/* Fora do @theme para existirem mesmo sem animate-* no markup (o stamp-in também usa). */
+@keyframes carimbo {
+  0% { opacity: 0; transform: scale(1.35) rotate(-8deg); }
+  60% { opacity: 1; transform: scale(0.96) rotate(-3deg); }
+  100% { opacity: 1; transform: scale(1) rotate(-3deg); }
+}
+@keyframes assenta {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/*
+ * Elevação: fora do @theme de propósito. Os utilitários shadow-sheet/raised/overlay/pop/landing (abaixo)
+ * leem as variáveis, então acompanham o modo escuro. shadow-[var(--shadow-pop)] continua valendo.
+ */
+:root {
+  color-scheme: light;
+  --motion-quick: 160ms;
+  --motion-settle: 240ms;
+  --motion-stamp: 520ms;
+  --shadow-sheet: 0 1px 2px 0 rgb(16 24 40 / 0.04);
+  --shadow-raised: 0 4px 12px 0 rgb(16 24 40 / 0.08);
+  --shadow-overlay: 0 16px 40px 0 rgb(16 24 40 / 0.18);
+  --shadow-pop: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 12px 32px -8px rgb(16 24 40 / 0.16);
+  --shadow-landing: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 10px 24px -12px rgb(16 24 40 / 0.12), 0 32px 64px -24px rgb(16 24 40 / 0.22);
+}
 
 html.dark {
   color-scheme: dark;
@@ -68,55 +133,113 @@ html.dark {
   --color-canvas: #0b1322;
   --color-sheet: #111c30;
   --color-sunken: #0e1829;
+  --color-primary: #e8edf5;      /* no escuro o botão principal fica claro com texto navy */
+  --color-primary-hover: #ffffff;
+  --color-on-primary: #0b1322;
   --color-brand: #2fb8a5;        /* 6.9:1 como texto no sheet */
   --color-brand-400: #2fb8a5;
   --color-brand-600: #45c7b5;
   --color-brand-700: #5fd4c3;
   --color-brand-50: #0f2f33;
+  --color-brand-100: #17454a;
   --color-on-brand: #062420;     /* texto escuro sobre o verde claro — 6.7:1 */
   --color-warn: #f2a541;
-  --color-warn-700: #f2a541;
+  --color-warn-700: #f5b766;
   --color-warn-50: #33270d;
   --color-on-warn: #1a1205;
   --color-danger: #ff8a7e;
+  --color-danger-700: #ffaba2;
   --color-danger-50: #3a1714;
   --color-on-danger: #1a0a08;
+  --color-success: #4fd18b;
+  --color-success-700: #7ddfa8;
+  --color-success-50: #0f2e1f;
+  --color-on-success: #06200f;
   --color-info: #8ea6ff;
   --color-info-50: #172447;
+  --color-deadline-critical: #ff8a7e;
+  --color-deadline-critical-bg: #3a1714;
+  --color-deadline-critical-line: #5c2620;
+  --color-deadline-soon: #e6c890;
+  --color-deadline-soon-bg: #2e2617;
+  --color-deadline-soon-line: #4a3d24;
+  --color-deadline-ok: #c5cfdf;
+  --color-deadline-ok-bg: #18233a;
+  --color-deadline-ok-line: #2a3852;
+  --color-tag-rose: #3a1a22;    --color-tag-rose-line: #5e2c38;    --color-tag-rose-ink: #f7c3cf;
+  --color-tag-amber: #33270d;   --color-tag-amber-line: #574217;   --color-tag-amber-ink: #f3d79c;
+  --color-tag-lime: #222d12;    --color-tag-lime-line: #3b4d1f;    --color-tag-lime-ink: #d3e7a8;
+  --color-tag-teal: #0f2f2b;    --color-tag-teal-line: #1d5049;    --color-tag-teal-ink: #a9e3d7;
+  --color-tag-sky: #10263a;     --color-tag-sky-line: #1e4262;     --color-tag-sky-ink: #b5daf5;
+  --color-tag-indigo: #1a1f45;  --color-tag-indigo-line: #2e3672;  --color-tag-indigo-ink: #c8cdf7;
+  --color-tag-violet: #2a1a3b;  --color-tag-violet-line: #472c63;  --color-tag-violet-ink: #dcc5f3;
+  --color-tag-stone: #23211e;   --color-tag-stone-line: #3d3a35;   --color-tag-stone-ink: #ddd6ca;
   --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.3);
+  --shadow-raised: 0 4px 12px 0 rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 16px 40px 0 rgb(0 0 0 / 0.55);
   --shadow-pop: 0 2px 6px -1px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  --shadow-landing: 0 2px 6px -1px rgb(0 0 0 / 0.35), 0 32px 64px -24px rgb(0 0 0 / 0.6);
 }
 
 /* Site público e telas de cadastro/login: sempre no tema claro, mesmo se o app estiver no escuro. */
 html.dark .force-light {
   color-scheme: light;
-  --color-ink: #0b1b33;
-  --color-ink-2: #26354f;
-  --color-muted: #56657a;
-  --color-line: #e4e4de;
-  --color-line-strong: #8f948b;
-  --color-canvas: #f7f7f4;
-  --color-sheet: #ffffff;
-  --color-sunken: #f0f0ec;
+  --color-ink: #101828;
+  --color-ink-2: #475467;
+  --color-muted: #586274;
+  --color-line: #e6e0d5;
+  --color-line-strong: #667085;
+  --color-canvas: #f7f4ee;
+  --color-sheet: #fffdf9;
+  --color-sunken: #efe9df;
+  --color-primary: #101828;
+  --color-primary-hover: #1d2939;
+  --color-on-primary: #fffdf9;
   --color-brand: #0a7d70;
   --color-brand-400: #0e9f8e;
   --color-brand-600: #087064;
   --color-brand-700: #075f55;
   --color-brand-50: #e8f4f1;
+  --color-brand-100: #cfe9e3;
   --color-on-brand: #ffffff;
-  --color-warn: #a35f00;
-  --color-warn-700: #8a5000;
-  --color-warn-50: #fdf3e1;
+  --color-warn: #b54708;
+  --color-warn-700: #93370d;
+  --color-warn-50: #fef0c7;
   --color-on-warn: #ffffff;
-  --color-danger: #b3362b;
-  --color-danger-50: #fbecea;
+  --color-danger: #b42318;
+  --color-danger-700: #7f2121;
+  --color-danger-50: #fbeeec;
   --color-on-danger: #ffffff;
+  --color-success: #067647;
+  --color-success-700: #05603a;
+  --color-success-50: #d1fadf;
+  --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #0b1b33;
+  --color-panel: #101828;
   --color-panel-accent: #7fe3d4;
-  --shadow-sheet: 0 1px 2px 0 rgb(11 27 51 / 0.05);
-  --shadow-pop: 0 2px 6px -1px rgb(11 27 51 / 0.06), 0 12px 32px -12px rgb(11 27 51 / 0.18);
+  --color-deadline-critical: #b42318;
+  --color-deadline-critical-bg: #fbeeec;
+  --color-deadline-critical-line: #f2c9c3;
+  --color-deadline-soon: #6e552f;
+  --color-deadline-soon-bg: #f3ead9;
+  --color-deadline-soon-line: #e2d2b4;
+  --color-deadline-ok: #475467;
+  --color-deadline-ok-bg: #f1ede6;
+  --color-deadline-ok-line: #e2dcd1;
+  --color-tag-rose: #fde8ec;    --color-tag-rose-line: #f4c4cf;    --color-tag-rose-ink: #7a2335;
+  --color-tag-amber: #fdf0d5;   --color-tag-amber-line: #f0d59a;   --color-tag-amber-ink: #6b4a0b;
+  --color-tag-lime: #ecf5d8;    --color-tag-lime-line: #cfe3a6;    --color-tag-lime-ink: #3d5214;
+  --color-tag-teal: #dcf3ee;    --color-tag-teal-line: #a9ddd2;    --color-tag-teal-ink: #0d4f46;
+  --color-tag-sky: #e1f0fb;     --color-tag-sky-line: #b3d6f0;     --color-tag-sky-ink: #154a72;
+  --color-tag-indigo: #e7e9fb;  --color-tag-indigo-line: #c3c8f2;  --color-tag-indigo-ink: #2c3383;
+  --color-tag-violet: #f1e6fa;  --color-tag-violet-line: #d8bff0;  --color-tag-violet-ink: #57247d;
+  --color-tag-stone: #efebe4;   --color-tag-stone-line: #d6cfc3;   --color-tag-stone-ink: #45403a;
+  --shadow-sheet: 0 1px 2px 0 rgb(16 24 40 / 0.04);
+  --shadow-raised: 0 4px 12px 0 rgb(16 24 40 / 0.08);
+  --shadow-overlay: 0 16px 40px 0 rgb(16 24 40 / 0.18);
+  --shadow-pop: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 12px 32px -8px rgb(16 24 40 / 0.16);
+  --shadow-landing: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 10px 24px -12px rgb(16 24 40 / 0.12), 0 32px 64px -24px rgb(16 24 40 / 0.22);
 }
 
 /* Em @layer base para que utilitários (ex.: bg-[#0b1b33] em /entrar, tracking-tight, font-bold) continuem valendo */
@@ -129,21 +252,23 @@ html.dark .force-light {
     color: var(--color-ink);
     font-family: var(--font-sans);
     font-size: 0.9375rem;      /* 15px */
-    line-height: 1.55;
+    line-height: 1.375rem;     /* 22px */
     font-feature-settings: "cv11", "ss01"; /* Inter: "a" de um andar e 1/l/I mais distintos */
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
   }
 
-  /* Títulos na serifa: peso 600, tracking levemente fechado, tamanho óptico automático. */
+  /* Títulos na serifa (Fraunces): peso 600, tracking levemente fechado, tamanho óptico automático. */
   .font-display {
     font-family: var(--font-display);
     font-weight: 600;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.01em;
     font-optical-sizing: auto;
+    font-feature-settings: normal;
     text-wrap: balance;
   }
+  .font-serif { font-optical-sizing: auto; font-feature-settings: normal; }
   h3, h4, h5, h6 { font-weight: 600; letter-spacing: -0.005em; }
   p { text-wrap: pretty; }
 
@@ -160,70 +285,165 @@ html.dark .force-light {
 }
 
 /*
- * Escala tipográfica. Cada estilo define tamanho + entrelinha (+ família/peso quando faz parte do papel).
- * Cor fica por conta do contexto (text-ink, text-muted...).
+ * Escala tipográfica (tamanho/entrelinha em px). Cada estilo define tamanho + entrelinha (+ família/peso
+ * quando faz parte do papel). Cor fica por conta do contexto (text-ink, text-muted...), exceto text-voice.
  */
 @utility text-display {
   font-family: var(--font-display);
   font-size: clamp(2rem, 1.55rem + 1.6vw, 2.5rem);   /* 32 → 40px */
-  line-height: 1.1;
+  line-height: 1.1;                                   /* 44px em 40px */
   font-weight: 600;
-  letter-spacing: -0.018em;
+  letter-spacing: -0.02em;
   font-optical-sizing: auto;
+  font-feature-settings: normal;
 }
+/* title-1 = h1 das telas do app (30/36, tracking -0.3px). text-title é o nome antigo e equivale a ele. */
 @utility text-title {
   font-family: var(--font-display);
-  font-size: clamp(1.5rem, 1.32rem + 0.7vw, 1.875rem); /* 24 → 30px */
+  font-size: clamp(1.625rem, 1.45rem + 0.6vw, 1.875rem); /* 26 → 30px */
   line-height: 1.2;
   font-weight: 600;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.01em;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
+}
+@utility text-title-1 {
+  font-family: var(--font-display);
+  font-size: 1.875rem;         /* 30px */
+  line-height: 2.25rem;        /* 36px */
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
+}
+@utility text-title-2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;           /* 24px */
+  line-height: 1.875rem;       /* 30px */
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
+}
+/* title-3 = título de seção/cartão. text-heading é o nome antigo e equivale a ele. */
+@utility text-title-3 {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;        /* 19px */
+  line-height: 1.625rem;       /* 26px */
+  font-weight: 600;
+  letter-spacing: -0.1px;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
 }
 @utility text-heading {
   font-family: var(--font-display);
-  font-size: 1.25rem;          /* 20px */
-  line-height: 1.3;
+  font-size: 1.1875rem;        /* 19px */
+  line-height: 1.625rem;       /* 26px */
   font-weight: 600;
-  letter-spacing: -0.006em;
+  letter-spacing: -0.1px;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
 }
-@utility text-body { font-size: 0.9375rem; line-height: 1.55; }                     /* 15px */
-@utility text-ui { font-size: 0.875rem; line-height: 1.43; font-weight: 500; }      /* 14px/500 */
-@utility text-small { font-size: 0.8125rem; line-height: 1.45; }                    /* 13px */
-@utility text-caption { font-size: 0.75rem; line-height: 1.35; }                    /* 12px */
+@utility text-body { font-size: 0.9375rem; line-height: 1.375rem; }                    /* 15/22 */
+@utility text-ui { font-size: 0.875rem; line-height: 1.25rem; font-weight: 500; }      /* 14/20 500 */
+@utility text-small { font-size: 0.8125rem; line-height: 1.125rem; }                   /* 13/18 */
+@utility text-caption { font-size: 0.75rem; line-height: 1rem; font-weight: 500; }     /* 12/16 500 */
 @utility text-overline {
-  font-size: 0.75rem;          /* 12px/600 */
-  line-height: 1.3;
+  font-size: 0.75rem;          /* 12/16 600 */
+  line-height: 1rem;
   font-weight: 600;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 @utility text-data {
   font-family: var(--font-mono);
-  font-size: 0.8125rem;        /* 13px — a mono "parece" maior que a Inter */
-  line-height: 1.45;
+  font-size: 0.8125rem;        /* 13/18 500 */
+  line-height: 1.125rem;
+  font-weight: 500;
   font-variant-numeric: tabular-nums slashed-zero;
-  letter-spacing: -0.01em;
+  letter-spacing: 0;
+}
+/* Voz: frase curta em serifa itálica na cor da marca (saudação, linha abaixo de seção, hero). */
+@utility text-voice {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;         /* 18/26 */
+  line-height: 1.625rem;
+  font-weight: 400;
+  font-style: italic;
+  font-optical-sizing: auto;
+  font-feature-settings: normal;
+  color: var(--color-brand-700);
+}
+/* Só o "tom" da voz (família + itálico + cor), herdando o tamanho: palavra de destaque dentro de um título. */
+@utility font-voice {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-feature-settings: normal;
+  color: var(--color-brand-700);
 }
 @utility text-document {
   font-family: var(--font-serif);
-  font-size: 1rem;             /* 16px */
-  line-height: 1.65;
+  font-size: 1rem;             /* 16/26 */
+  line-height: 1.625rem;
   font-weight: 400;
   font-optical-sizing: auto;
+  font-feature-settings: normal;
   max-width: 72ch;
 }
 @utility tabular { font-variant-numeric: tabular-nums; }
 
-/* Componentes utilitários (Tailwind v4: @utility permite usar com variantes) */
-@utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-sm leading-5 font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+/* Elevação (acompanha o modo escuro). sheet: cartão comum · raised: destaque/menu · overlay: modal/gaveta. */
+@utility shadow-sheet { box-shadow: var(--shadow-sheet); }
+@utility shadow-raised { box-shadow: var(--shadow-raised); }
+@utility shadow-overlay { box-shadow: var(--shadow-overlay); }
+@utility shadow-pop { box-shadow: var(--shadow-pop); }
+@utility shadow-landing { box-shadow: var(--shadow-landing); }
+
+/* Movimento */
+@utility transition-quick {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-quick);
+  transition-timing-function: ease-out;
 }
-@utility btn-primary { @apply btn bg-ink text-sheet hover:bg-ink-2; }
-@utility btn-brand { @apply btn bg-brand text-on-brand hover:bg-brand-600; }
-@utility btn-ghost { @apply btn border border-line-strong/50 bg-sheet text-ink hover:bg-sunken; }
+@utility transition-settle {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: var(--motion-settle);
+  transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Fundo de papel do site: canvas com um brilho radial muito leve (sem gradiente chamativo). */
+@utility paper-glow {
+  background-color: var(--color-canvas);
+  background-image:
+    radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--color-brand) 7%, transparent), transparent 70%),
+    radial-gradient(50rem 28rem at 0% 0%, color-mix(in srgb, var(--color-sheet) 80%, transparent), transparent 70%);
+}
+/* Overline com traço curto antes ("—— NO CELULAR"). Use com text-overline/eyebrow. */
+@utility overline-rule {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  &::before { content: ""; width: 1.75rem; height: 1px; background: currentColor; opacity: 0.6; }
+}
+
+/* Componentes utilitários (Tailwind v4: @utility permite usar com variantes) */
+/* 14/20 600, raio 8, 44px de altura (20 + 2×11 + borda 1+1). Compactos continuam com py-1/py-1.5. */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-lg border border-transparent px-4 py-[11px] text-sm leading-5 font-semibold transition-[color,background-color,border-color,box-shadow] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-50;
+}
+@utility btn-primary { @apply btn bg-primary text-on-primary hover:bg-primary-hover; box-shadow: var(--shadow-sheet); }
+@utility btn-brand { @apply btn bg-brand text-on-brand hover:bg-brand-600; box-shadow: var(--shadow-sheet); }
+@utility btn-ghost {
+  @apply btn bg-sheet text-ink hover:bg-sunken;
+  border-color: color-mix(in oklab, var(--color-line-strong) 45%, transparent);
+  &:hover { border-color: color-mix(in oklab, var(--color-line-strong) 70%, transparent); }
+}
 @utility btn-link { @apply rounded-sm text-sm font-semibold text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand; }
 @utility card { @apply rounded-[14px] border border-line bg-sheet; box-shadow: var(--shadow-sheet); }
+@utility card-raised { @apply rounded-[14px] border border-line bg-sheet; box-shadow: var(--shadow-raised); }
+/* 44px: 24 + 2×9 + borda 1+1 */
 @utility input {
-  @apply w-full rounded-lg border border-line-strong bg-sheet px-3 py-2 text-base leading-6 text-ink outline-none transition-colors placeholder:text-muted hover:border-muted focus:border-brand focus:ring-3 focus:ring-brand/20 sm:text-[0.9375rem];
+  @apply w-full rounded-lg border border-line-strong/80 bg-sheet px-3 py-[9px] text-base leading-6 text-ink outline-none transition-colors placeholder:text-muted hover:border-line-strong focus:border-brand focus:ring-3 focus:ring-brand/20 sm:text-[0.9375rem];
 }
 @utility label { @apply mb-1.5 block text-sm leading-5 font-medium text-ink; }
 @utility hint { @apply mt-1 text-xs leading-4 text-muted; }
@@ -231,6 +451,9 @@ html.dark .force-light {
 @utility eyebrow { @apply text-overline text-muted; }
 @utility mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums slashed-zero; }
 @utility dashed-pending { @apply border-2 border-dashed border-warn/60; }
+
+/* Carimbo: selo que "bate" ao confirmar (prazo conferido, publicação tratada). */
+@utility stamp-in { animation: carimbo 0.52s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
 
 /*
  * Tabela de dados: cabeçalho em overline, linhas com divisória fina, números tabulares.
@@ -276,7 +499,7 @@ html.dark .force-light {
  * A categoria também vai em texto para leitor de tela (sr-only), então a cor não é o único sinal.
  */
 :root {
-  --hl-ink: #0b1b33;
+  --hl-ink: #101828;
   --hl-prazo: #fff1c2;
   --hl-ordem: #dff5ef;
   --hl-data: #e6ebff;
@@ -290,7 +513,7 @@ html.dark {
   --hl-valor: #4d2420;
 }
 html.dark .force-light {
-  --hl-ink: #0b1b33;
+  --hl-ink: #101828;
   --hl-prazo: #fff1c2;
   --hl-ordem: #dff5ef;
   --hl-data: #e6ebff;
@@ -344,3 +567,15 @@ html.dense main .text-sm { line-height: 1.3rem; }
 
 /* Tabela larga em post do blog: rola dentro dela mesma, sem rolagem lateral na página. */
 .prose-adv table { display: block; max-width: 100%; overflow-x: auto; }
+
+/* Site: cartão animado do hero e avisos do celular */
+@keyframes hero-demo-barra { from { width: 0; } to { width: 100%; } }
+.hero-demo-barra { width: 0; animation: hero-demo-barra linear forwards; }
+@keyframes hero-demo-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.hero-demo-entra { animation: hero-demo-entra .45s ease-out both; }
+@keyframes phone-alert-entra { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+.phone-alert-entra { animation: phone-alert-entra .55s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-demo-barra { animation: none; width: 100%; }
+  .hero-demo-entra, .phone-alert-entra { animation: none; opacity: 1; transform: none; }
+}

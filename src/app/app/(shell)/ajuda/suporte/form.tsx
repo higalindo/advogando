@@ -59,7 +59,7 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Arquivos escolhidos">
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="badge border-line bg-sunken text-xs">
-              <span className="max-w-[12rem] truncate">{f.name}</span><span className="text-muted">{tamanho(f.size)}</span>
+              <span className="max-w-[12rem] truncate">{f.name}</span><span className="font-mono text-muted">{tamanho(f.size)}</span>
               <button type="button" className="rounded p-0.5 hover:bg-line" aria-label={`Tirar ${f.name}`} disabled={disabled}
                 onClick={() => { setFiles(files.filter((_, k) => k !== i)); inputRef.current?.focus(); }}>
                 <X size={12} aria-hidden />
@@ -126,12 +126,12 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
         <textarea id="tk-body" name="body" rows={6} maxLength={5000} required className="input mt-1"
           placeholder="O que aconteceu, onde e o que você esperava. Se for um prazo, diga o número do processo."
           defaultValue={defaults.body ?? ""} onChange={(e) => setLen(e.target.value.length)} {...aria("body")} />
-        <span className="hint block text-right">{len}/5.000</span>
+        <span className="hint block text-right font-mono tabular-nums">{len}/5.000</span>
         {err("body")}
       </label>
       <FilePicker files={files} setFiles={setFiles} disabled={pending} />
       {defaults.ref && <p className="hint">Vamos anexar o item de onde você veio, para o suporte não precisar perguntar.</p>}
-      <p className="rounded-xl bg-sunken p-3 text-small text-ink-2">
+      <p className="rounded-lg border border-line bg-sunken/70 p-3 text-small text-ink-2">
         Envie só o necessário. Evite CPF, dados de saúde ou detalhes sigilosos de clientes; se precisarmos, pedimos.
         O chamado fica visível para você, para os sócios do escritório e para a equipe do Advogando (LGPD).
       </p>
@@ -151,7 +151,7 @@ export function ReplyForm({ id, resolvido }: { id: string; resolvido: boolean })
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   return (
-    <form className="card p-4" data-dirty={files.length ? "1" : undefined} onReset={() => setFiles([])} onSubmit={(e) => {
+    <form className="card p-5" data-dirty={files.length ? "1" : undefined} onReset={() => setFiles([])} onSubmit={(e) => {
       e.preventDefault();
       const body = ref.current?.value ?? "";
       if (!body.trim() && !files.length) { setMsg({ ok: false, text: "Escreva a mensagem ou anexe um arquivo." }); ref.current?.focus(); return; }

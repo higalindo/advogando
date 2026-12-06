@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { Download } from "lucide-react";
+import { Empty } from "@/components/app/bits";
+import { Escudo, Lupa } from "@/components/illustrations";
 import { createAdminClient } from "@/lib/supabase/server";
 import { AUDIT_GROUPS, auditTitle, auditDetail, auditHref, auditOrFilter } from "../lib";
 import { NEGADO, type EscCtx, type EscSearch } from "./types";
@@ -95,22 +97,25 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <p className="mr-auto text-muted" role="status">{total.toLocaleString("pt-BR")} registro(s){filtrado ? " com estes filtros" : ""}</p>
+      <div className="flex flex-wrap items-end gap-3 text-sm">
+        <div className="mr-auto">
+          <h2 className="text-overline text-ink-2">Trilha de auditoria <span className="font-mono font-medium tracking-normal text-muted" role="status">· <span className="tabular-nums">{total.toLocaleString("pt-BR")}</span><span className="sr-only"> registro(s){filtrado ? " com estes filtros" : ""}</span></span></h2>
+          <p className="mt-1 font-voice text-[1.0625rem] leading-6">Quem fez o quê, e quando. Nada se apaga daqui.</p>
+        </div>
         <a className="btn-ghost" href={`/api/export?${csv.toString()}`}><Download size={15} aria-hidden /> Baixar CSV</a>
       </div>
 
       {logs?.length ? (
         <div className="card relative overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="data-table">
             <caption className="sr-only">Trilha de auditoria, mais recentes primeiro</caption>
-            <thead className="border-b border-line bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2.5">Quando</th><th scope="col" className="px-3 py-2.5">Quem</th><th scope="col" className="px-3 py-2.5">O quê</th></tr></thead>
-            <tbody className="divide-y divide-line">
+            <thead><tr><th scope="col" className="px-3 py-2.5">Quando</th><th scope="col" className="px-3 py-2.5">Quem</th><th scope="col" className="px-3 py-2.5">O quê</th></tr></thead>
+            <tbody>
               {logs.map((l) => {
                 const href = auditHref(l);
                 const det = auditDetail(l);
                 return (
-                  <tr key={l.id} className="align-top">
+                  <tr key={l.id} className="align-top transition-quick">
                     <td className="text-data whitespace-nowrap p-3 text-ink-2">{new Date(l.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" })}</td>
                     <td className="p-3">{nome(l.user_id)}</td>
                     <td className="p-3">
@@ -124,15 +129,19 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
           </table>
         </div>
       ) : (
-        <div className="card border-dashed px-6 py-10 text-center text-sm text-muted">
-          {filtrado ? <><p className="font-semibold text-ink">Nada com estes filtros.</p><p className="mt-3"><Link className="btn-ghost" href="/app/escritorio?parte=auditoria">Ver tudo</Link></p></> : <><p className="font-semibold text-ink">Nada registrado ainda.</p><p className="mt-1">Cadastros, alterações, exclusões e acessos da equipe aparecem aqui, com data e autor.</p></>}
-        </div>
+        filtrado ? (
+          <Empty ilustracao={<Lupa size={120} />} title="Nada com estes filtros" action={<Link className="btn-ghost" href="/app/escritorio?parte=auditoria">Ver tudo</Link>} />
+        ) : (
+          <Empty ilustracao={<Escudo size={120} />} title="Nada registrado ainda">
+            Cadastros, alterações, exclusões e acessos da equipe aparecem aqui, com data e autor.
+          </Empty>
+        )
       )}
 
       {paginas > 1 && (
         <nav aria-label="Páginas da trilha" className="flex items-center justify-between text-sm">
           {page > 1 ? <Link className="btn-ghost" href={qs({ p: page - 1 })} rel="prev">Anteriores</Link> : <span />}
-          <span className="tabular text-muted">Página {page} de {paginas}</span>
+          <span className="text-muted">Página <span className="font-mono tabular-nums text-ink-2">{page}</span> de <span className="font-mono tabular-nums text-ink-2">{paginas}</span></span>
           {page < paginas ? <Link className="btn-ghost" href={qs({ p: page + 1 })} rel="next">Próximos</Link> : <span />}
         </nav>
       )}

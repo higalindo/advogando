@@ -2,7 +2,7 @@ import Link from "next/link";
 import { SITE } from "@/lib/site";
 
 /**
- * Logo do Advogando: selo "A" + nome em Source Serif 600.
+ * Logo do Advogando: selo "A" + nome em Fraunces 600.
  * O selo é sólido em `bg-brand` com `text-on-brand` (5.0:1 no claro, 6.7:1 no escuro — o texto troca de cor
  * no modo escuro), então passa AA nos dois temas e em `.force-light`.
  * Tamanhos: `md` (site, cadastro, login) e `sm` (barra lateral e menu móvel do app); acrescente outros em TAM quando houver uso. `light` = nome em branco sobre fundo navy.

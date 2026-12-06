@@ -45,16 +45,19 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
 
   return (
     <section aria-labelledby="partes-titulo" className="space-y-3">
-      <h2 id="partes-titulo" className="text-heading text-ink">Partes</h2>
+      <div>
+        <h2 id="partes-titulo" className="text-overline text-ink-2">Partes{partes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {partes.length}</span> : null}</h2>
+        <p className="mt-1 font-voice text-[1.0625rem] leading-6">Quem está de cada lado, e qual delas é o seu cliente.</p>
+      </div>
 
       {sugeridas.length > 0 && (
-        <div className="rounded-xl border border-warn/40 bg-warn-50 px-3 py-3 text-sm">
-          <p className="font-semibold">Quem é o seu cliente?</p>
+        <div className="rounded-[14px] border border-deadline-soon-line bg-deadline-soon-bg px-4 py-3.5 text-ui font-normal text-ink">
+          <p className="text-title-3 text-[1.0625rem] leading-6">Quem é o seu cliente?</p>
           <p className="text-small text-ink-2">Escolha a parte que você representa. Se já for cliente, ligamos ao cadastro; senão, cadastramos com o nome.</p>
           <ul className="mt-2 space-y-1.5">
             {sugeridas.slice(0, 8).map((p) => (
               <li key={p.id} className="flex flex-wrap items-center gap-2">
-                <span className="badge border-line bg-sheet text-ink-2">{POLO_CURTO[p.polo]}</span>
+                <span className="badge rounded-md border-line bg-sheet text-ink-2">{POLO_CURTO[p.polo]}</span>
                 <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
                 {p.igual ? (
                   <button type="button" className="btn-ghost text-sm" disabled={pending}
@@ -76,13 +79,13 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
       {partes.length ? (
         <div className="card divide-y divide-line">
           {ORDEM.filter((k) => partes.some((p) => p.polo === k)).map((k) => (
-            <div key={k} className="p-4">
+            <div key={k} className="px-5 py-4">
               <h3 className="eyebrow">{TITULO[k]}</h3>
-              <ul className="mt-2 space-y-1.5 text-sm">
+              <ul className="mt-2 space-y-1 text-ui font-normal text-ink">
                 {partes.filter((p) => p.polo === k).map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-center gap-2">
+                  <li key={p.id} className="flex min-h-9 flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
-                    {p.client_id && p.client_id === clienteId && <span className="badge border-brand/30 bg-brand-50 text-ink">Seu cliente</span>}
+                    {p.client_id && p.client_id === clienteId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">Seu cliente</span>}
                     <OrigemTag o={p.origem} />
                     {temCliente && !p.client_id && p.igual && p.igual.id !== clienteId && (
                       <span className="text-small text-muted">mesmo nome do cliente {p.igual.name}</span>
@@ -98,11 +101,11 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
           ))}
         </div>
       ) : (
-        <p className="text-sm text-muted">Nenhuma parte registrada. Use &quot;Consultar o DJEN&quot; ou inclua abaixo.</p>
+        <p className="rounded-[14px] border border-dashed border-line px-5 py-5 text-small text-muted">Nenhuma parte registrada. Use &quot;Consultar o DJEN&quot; ou inclua abaixo.</p>
       )}
 
-      <details className="card px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold">Incluir parte</summary>
+      <details className="card px-5 py-3.5">
+        <summary className="cursor-pointer text-ui text-ink">Incluir parte</summary>
         <form key={formKey} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" noValidate
           onSubmit={(e) => {
             e.preventDefault();

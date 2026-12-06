@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Source_Serif_4, JetBrains_Mono } from "next/font/google";
+import { Inter, Fraunces, Geist_Mono } from "next/font/google";
 import { SITE } from "@/lib/site";
 import { OG_IMAGE } from "@/lib/seo";
 import { PwaRegister } from "@/components/pwa-register";
@@ -8,12 +8,12 @@ import "./globals.css";
 /*
  * Tipografia (ver docs/design-system.md):
  * - Inter: interface e texto corrido (variável, latin + latin-ext; números tabulares via tabular-nums).
- * - Source Serif 4: títulos e leitura longa (variável, com eixo de tamanho óptico "opsz").
- * - JetBrains Mono: CNJ, números, datas e valores alinhados em coluna.
+ * - Fraunces: títulos, frases de "voz" em itálico e leitura longa (variável, normal + itálico, eixo "opsz").
+ * - Geist Mono: CNJ, números, datas e valores alinhados em coluna.
  */
 const inter = Inter({ subsets: ["latin", "latin-ext"], variable: "--font-inter", display: "swap" });
-const serif = Source_Serif_4({ subsets: ["latin", "latin-ext"], axes: ["opsz"], style: ["normal", "italic"], variable: "--font-source-serif", display: "swap" });
-const mono = JetBrains_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-jetbrains-mono", display: "swap", preload: false });
+const serif = Fraunces({ subsets: ["latin", "latin-ext"], axes: ["opsz"], style: ["normal", "italic"], variable: "--font-fraunces", display: "swap" });
+const mono = Geist_Mono({ subsets: ["latin", "latin-ext"], variable: "--font-geist-mono", display: "swap", preload: false });
 
 /*
  * Metadados padrão. Sem canonical aqui: um canonical "/" no layout raiz seria herdado por páginas
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f7f4" }, { media: "(prefers-color-scheme: dark)", color: "#0b1322" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f7f4ee" }, { media: "(prefers-color-scheme: dark)", color: "#0b1322" }],
   width: "device-width",
   initialScale: 1,
 };

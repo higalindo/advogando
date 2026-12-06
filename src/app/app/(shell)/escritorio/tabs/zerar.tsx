@@ -18,12 +18,13 @@ export async function ZerarTab({ ctx }: { ctx: EscCtx }) {
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="card p-5">
         <h2 className="text-heading text-ink">Começar do zero</h2>
-        <p className="mt-1 text-sm text-ink-2">Apaga o que você escolher. Útil depois de testes ou de uma importação errada.</p>
+        <p className="mt-0.5 font-voice text-[1.0625rem] leading-6 !text-danger">Pense duas vezes: não tem volta.</p>
+        <p className="mt-2 text-sm text-ink-2">Apaga o que você escolher. Útil depois de testes ou de uma importação errada.</p>
         <div className="mt-4"><ResetForm counts={counts} officeName={office.name} /></div>
       </div>
       <div className="space-y-4 text-sm">
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] text-ink">Continua como está</h3>
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Continua como está</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Equipe, funções e convites</li>
             <li>OABs monitoradas e plano</li>
@@ -31,7 +32,7 @@ export async function ZerarTab({ ctx }: { ctx: EscCtx }) {
             <li>Trilha de auditoria (registra esta ação)</li>
           </ul>
         </div>
-        <p className="card border-danger/30 bg-danger-50 p-4 text-danger">Irreversível. {perms.has("dados.exportar") ? <>Antes, <Link className="underline" href="/app/escritorio?parte=exportar">baixe uma cópia</Link>.</> : "Antes, peça uma cópia dos dados."}</p>
+        <p className="rounded-[14px] border border-danger/30 bg-danger-50 p-4 text-danger shadow-sheet">Irreversível. {perms.has("dados.exportar") ? <>Antes, <Link className="underline" href="/app/escritorio?parte=exportar">baixe uma cópia</Link>.</> : "Antes, peça uma cópia dos dados."}</p>
       </div>
     </div>
   );

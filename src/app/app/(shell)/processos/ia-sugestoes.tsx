@@ -18,7 +18,7 @@ const CAMPO_LABEL: Record<CampoIA, string> = {
 export function OrigemTag({ o }: { o?: Origem | string | null }) {
   if (o !== "djen" && o !== "ia") return null;
   return (
-    <span className={`badge px-1.5 py-0 text-caption font-normal ${o === "ia" ? "border-info/30 bg-info-50 text-ink" : "border-brand/30 bg-brand-50 text-ink"}`}
+    <span className={`badge rounded-md px-1.5 py-0 text-caption font-normal ${o === "ia" ? "border-tag-sky-line bg-tag-sky text-tag-sky-ink" : "border-tag-teal-line bg-tag-teal text-tag-teal-ink"}`}
       title={o === "ia" ? "Sugerido pela IA a partir de uma publicação" : "Veio do DJEN"}>
       {ORIGEM_LABEL[o]}
     </span>
@@ -46,10 +46,10 @@ export function SugestoesIA({ sugestoes, onUsar, onIgnorar, vazio }: {
     start(async () => { const r = await onUsar(lista); if (!r.ok) setErro(r.error); });
   };
   return (
-    <section className="rounded-xl border border-info/30 bg-info-50/40 px-3 py-3" aria-label="Sugestões da IA">
+    <section className="card-raised px-4 py-4" aria-label="Sugestões da IA">
       <div className="flex flex-wrap items-center gap-2">
         <Sparkles size={16} aria-hidden className="text-info" />
-        <h3 className="text-sm font-semibold text-ink">Sugestões da IA</h3>
+        <h3 className="text-title-3 text-[1.0625rem] leading-6 text-ink">Sugestões da IA</h3>
         <span className="text-small text-muted">Cada uma cita o trecho da publicação. Confira antes de usar.</span>
         {conferidas.length > 1 && (
           <button type="button" className="btn-ghost ml-auto text-sm" disabled={pending} onClick={() => usar(conferidas)}
@@ -61,17 +61,17 @@ export function SugestoesIA({ sugestoes, onUsar, onIgnorar, vazio }: {
       {sugestoes.length ? (
         <ul className="mt-2 space-y-2" aria-live="polite">
           {sugestoes.map((s, i) => (
-            <li key={`${s.campo}-${s.valor}-${i}`} className="rounded-lg border border-line bg-sheet p-3 text-sm">
+            <li key={`${s.campo}-${s.valor}-${i}`} className="rounded-[14px] border border-line bg-canvas/60 p-3.5 text-ui font-normal">
               <div className="flex flex-wrap items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <p>
                     <span className="text-muted">{CAMPO_LABEL[s.campo]}:</span> <strong>{s.rotulo}</strong>
-                    <span className={`badge ml-2 px-1.5 py-0 align-middle text-caption font-normal ${s.literal ? "border-brand/30 bg-brand-50 text-ink" : "border-warn/40 bg-warn-50 text-ink"}`}
+                    <span className={`badge ml-2 px-1.5 py-0 align-middle text-caption font-normal ${s.literal ? "border-brand-100 bg-brand-50 text-brand-700" : "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon"}`}
                       title={s.literal ? "O valor está escrito no trecho abaixo" : "A IA deduziu a partir do trecho abaixo; confira"}>
                       {s.literal ? "Escrito no trecho" : "Dedução da IA"}
                     </span>
                   </p>
-                  <blockquote className="mt-1 border-l-2 border-line pl-3 font-serif text-sm text-ink-2">
+                  <blockquote className="mt-1.5 border-l-2 border-brand-100 pl-3 font-serif text-[0.9375rem] leading-6 italic text-ink-2">
                     &ldquo;{s.trecho}&rdquo;
                     <span className="mt-0.5 block text-muted">
                       Origem: {s.data ? `publicação do DJEN de ${s.data.split("-").reverse().join("/")}` : "publicação do DJEN"}

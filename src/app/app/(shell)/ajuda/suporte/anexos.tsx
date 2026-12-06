@@ -14,7 +14,7 @@ export function AnexosList({ ticketId, anexos }: { ticketId: string; anexos: Ane
               className="badge max-w-[16rem] border-line bg-sheet px-2.5 py-1 text-xs hover:bg-sunken">
               <Icon size={13} aria-hidden />
               <span className="truncate">{a.name}</span>
-              {tamanho(a.size) && <span className="shrink-0 text-muted">{tamanho(a.size)}</span>}
+              {tamanho(a.size) && <span className="shrink-0 font-mono text-muted">{tamanho(a.size)}</span>}
               <span className="sr-only"> (abre em nova aba)</span>
             </a>
           </li>

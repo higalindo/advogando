@@ -178,7 +178,7 @@ export function FunctionPreview({ f, navegar = false }: { f: Editavel; navegar?:
     <>
       <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={(e) => abrirModal(ref.current, e.currentTarget)}>Ver como esta função</button>
       <Modal dref={ref} title={`Visualizando como ${f.name}`} wide>
-        <p className="rounded-xl bg-info-50 p-3 text-sm text-info">
+        <p className="rounded-lg border border-info/25 bg-info-50 p-3 text-sm text-info">
           É o que uma pessoa com a função {f.name} pode fazer. Ajustes feitos só para uma pessoa (Equipe › Ajustar acessos) podem mudar isto.
         </p>
         <div className="mt-4 space-y-4">
@@ -198,7 +198,7 @@ export function FunctionPreview({ f, navegar = false }: { f: Editavel; navegar?:
         </div>
         <p className="mt-4 text-small text-muted">{f.base === "admin" ? "Função de sócio: também gerencia equipe, funções e plano." : "Função de equipe: não gerencia equipe, funções nem plano."} Começar do zero é só do titular.</p>
         {navegar && (
-          <div className="mt-4 rounded-xl border border-line p-3 text-sm">
+          <div className="mt-4 rounded-lg border border-line p-3 text-sm">
             <p className="font-semibold">Navegar pelo app como {f.name}</p>
             <p className="mt-1 text-small text-muted">Você vê as telas, menus e botões que esta função vê, por 30 minutos. Nada é salvo enquanto isso; uma faixa no rodapé mostra como sair.</p>
             <div className="mt-2 flex flex-wrap items-center gap-2">

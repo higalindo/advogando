@@ -71,7 +71,7 @@ export function ClienteCombobox({ clients, value, onChange, name = "client_id", 
         )}
       </div>
       {aberto && (
-        <ul id={listId} role="listbox" aria-label="Clientes" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-sheet py-1 text-sm shadow-[var(--shadow-pop)]">
+        <ul id={listId} role="listbox" aria-label="Clientes" className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border border-line bg-sheet py-1 text-sm shadow-raised">
           {filtrados.map((c, i) => (
             <li key={c.id} id={optId(i)} role="option" aria-selected={c.id === value}
               className={`cursor-pointer px-3 py-1.5 ${i === ativo ? "bg-sunken" : ""} ${c.id === value ? "font-semibold" : ""}`}

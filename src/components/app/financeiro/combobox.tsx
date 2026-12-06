@@ -108,7 +108,7 @@ export function FinCombobox({ name, kind, label, defaultValue, required = false,
       </div>
       {hint && <p id={hintId} className="hint mt-1">{hint}</p>}
       {open && (
-        <ul id={listId} role="listbox" aria-label={label} className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-sheet p-1 shadow-[var(--shadow-pop)]"
+        <ul id={listId} role="listbox" aria-label={label} className="absolute z-30 mt-1 max-h-64 w-full overflow-auto rounded-lg border border-line bg-sheet p-1 shadow-raised"
           onMouseDown={(e) => e.preventDefault() /* rolar a lista não tira o foco do campo */}>
           {loading && !opts.length && <li className="px-3 py-2 text-small text-muted">Buscando…</li>}
           {!loading && !opts.length && <li className="px-3 py-2 text-small text-muted">Nada encontrado.</li>}

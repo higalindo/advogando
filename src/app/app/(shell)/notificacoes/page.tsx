@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { requireOffice } from "@/lib/auth";
-import { PageHeader, Empty, relTime } from "@/components/app/bits";
+import { PageHeader, Empty, SectionHeader, relTime } from "@/components/app/bits";
+import { Sino, Celular } from "@/components/illustrations";
 import { ActionButton } from "@/components/app/action";
 import { markAllNotificationsRead, clearReadNotifications } from "@/app/app/_actions/shell";
 import { agendaPrefs, horaDoEscritorio } from "@/lib/lembretes";
@@ -13,13 +14,13 @@ type Notif = { id: string; title: string; body: string | null; link: string | nu
 type Device = { id: string; created_at: string; endpoint?: string | null; device_label?: string | null; last_seen_at?: string | null };
 
 const CATEGORIA: Record<string, { label: string; cls: string }> = {
-  prazo: { label: "Prazo", cls: "border-danger/30 bg-danger-50 text-danger" },
-  publicacao: { label: "Publicação", cls: "border-info/30 bg-info-50 text-info" },
-  tarefa: { label: "Tarefa", cls: "border-line bg-sunken text-ink-2" },
-  suporte: { label: "Suporte", cls: "border-brand/30 bg-brand-50 text-brand-700" },
-  resumo: { label: "Resumo", cls: "border-line bg-sunken text-ink-2" },
-  agenda: { label: "Agenda", cls: "border-info/30 bg-info-50 text-info" },
-  escritorio: { label: "Escritório", cls: "border-line bg-sunken text-ink-2" },
+  prazo: { label: "Prazo", cls: "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical" },
+  publicacao: { label: "Publicação", cls: "border-tag-sky-line bg-tag-sky text-tag-sky-ink" },
+  tarefa: { label: "Tarefa", cls: "border-tag-violet-line bg-tag-violet text-tag-violet-ink" },
+  suporte: { label: "Suporte", cls: "border-tag-teal-line bg-tag-teal text-tag-teal-ink" },
+  resumo: { label: "Resumo", cls: "border-tag-amber-line bg-tag-amber text-tag-amber-ink" },
+  agenda: { label: "Agenda", cls: "border-tag-indigo-line bg-tag-indigo text-tag-indigo-ink" },
+  escritorio: { label: "Escritório", cls: "border-tag-stone-line bg-tag-stone text-tag-stone-ink" },
 };
 
 /** Categoria pelo campo kind; sem ele, deduz pelo link. */
@@ -45,10 +46,10 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
   const { supabase, user, profile } = ctx;
 
   const abas = (
-    <nav className="mb-5 flex gap-1 border-b border-line" aria-label="Seções">
+    <nav className="mb-6 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Seções">
       {([["avisos", "Avisos"], ["preferencias", "Preferências"]] as const).map(([k, l]) => (
         <Link key={k} href={k === "avisos" ? "/app/notificacoes" : "/app/notificacoes?aba=preferencias"} aria-current={aba === k ? "page" : undefined}
-          className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm font-semibold ${aba === k ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+          className={`whitespace-nowrap rounded-full px-4 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${aba === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
           {l}
         </Link>
       ))}
@@ -86,19 +87,20 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
           <section className="card space-y-4 p-5" aria-labelledby="aparelhos-titulo">
             <div>
               <h2 id="aparelhos-titulo" className="text-heading text-ink">Aparelhos</h2>
-              <p className="hint">Avisos no celular ou no computador, mesmo com o app fechado.</p>
+              <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">O aviso chega mesmo com o app fechado.</p>
+              <p className="hint">No celular ou no computador.</p>
             </div>
             <EnablePush vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
             {devices.length > 0 ? (
               <>
-                <ul className="divide-y divide-line rounded-xl border border-line">
+                <ul className="divide-y divide-line rounded-lg border border-line">
                   {devices.map((d, i) => {
                     const label = d.device_label || `Aparelho ${devices.length - i}`;
                     return (
-                      <li key={d.id} className="flex items-center gap-3 p-3">
+                      <li key={d.id} className="flex min-h-11 items-center gap-3 px-3 py-2.5">
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold text-ink">{label}</p>
-                          <p className="text-small text-muted">Ativado {relTime(d.created_at)}{d.last_seen_at && d.last_seen_at !== d.created_at ? ` · renovado ${relTime(d.last_seen_at)}` : ""}</p>
+                          <p className="text-small text-muted">Ativado <span className="font-mono tabular-nums">{relTime(d.created_at)}</span>{d.last_seen_at && d.last_seen_at !== d.created_at ? <> · renovado <span className="font-mono tabular-nums">{relTime(d.last_seen_at)}</span></> : ""}</p>
                         </div>
                         <RemoveDevice id={d.id} label={label} endpoint={d.endpoint ?? null} />
                       </li>
@@ -108,7 +110,10 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                 <TestPushButton />
               </>
             ) : (
-              <p className="rounded-lg border border-dashed border-line px-4 py-5 text-center text-sm text-muted">Nenhum aparelho recebe avisos ainda. Ative acima neste aparelho.</p>
+              <div className="rounded-lg border border-dashed border-line-strong/30 bg-sunken/40 px-4 py-5 text-center text-sm text-muted">
+                <div className="mx-auto mb-2 flex justify-center text-ink-2" aria-hidden><Celular size={72} /></div>
+                Nenhum aparelho recebe avisos ainda. Ative acima neste aparelho.
+              </div>
             )}
           </section>
         </div>
@@ -137,20 +142,29 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
         {temLidos && <ActionButton action={clearReadNotifications} className="btn-ghost" confirm="Apagar todos os avisos já lidos? Não dá para desfazer.">Limpar lidos</ActionButton>}
       </PageHeader>
       {abas}
-      <nav className="mb-4 flex gap-2" aria-label="Filtro">
-        {([["todos", "Todos", "/app/notificacoes"], ["nao_lidos", `Não lidos · ${naoLidos ?? 0}`, "/app/notificacoes?f=nao_lidos"]] as const).map(([k, l, h]) => {
-          const on = (k === "nao_lidos") === soNaoLidos;
-          return <Link key={k} href={h} aria-current={on ? "page" : undefined} className={`badge tabular px-3 py-1 text-ui ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{l}</Link>;
-        })}
-      </nav>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <SectionHeader className="!mb-0" title={soNaoLidos ? "Por ler" : "Recentes"} count={notifs.length}
+          voice={(naoLidos ?? 0) > 0 ? "Comece pelos prazos: eles não esperam." : "Tudo lido. Bom sinal."} />
+        <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Filtro">
+          {([["todos", "Todos", "/app/notificacoes", null], ["nao_lidos", "Não lidos", "/app/notificacoes?f=nao_lidos", naoLidos ?? 0]] as const).map(([k, l, h, c]) => {
+            const on = (k === "nao_lidos") === soNaoLidos;
+            return (
+              <Link key={k} href={h} aria-current={on ? "page" : undefined}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${on ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
+                {l}{c !== null && <span className="font-mono text-[0.75rem] tabular-nums text-muted">· {c}</span>}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
       {notifs.length ? (
-        <ul className="card divide-y divide-line">
+        <ul className="card divide-y divide-line overflow-hidden">
           {notifs.map((n) => {
             const cat = CATEGORIA[categoria(n)];
             const unread = !n.read_at;
             const content = (
               <div className="flex items-start gap-3">
-                <span className={`mt-2 size-2 shrink-0 rounded-full ${unread ? "bg-brand" : "bg-transparent"}`} aria-hidden />
+                <span className={`mt-[7px] size-2 shrink-0 rounded-full ${unread ? "bg-brand ring-4 ring-brand/15" : "bg-transparent"}`} aria-hidden />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className={`badge ${cat.cls}`}>{cat.label}</span>
@@ -159,7 +173,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                   </div>
                   {n.body && <p className="mt-1 text-sm text-ink-2">{n.body}</p>}
                 </div>
-                <time dateTime={n.created_at} className="shrink-0 text-caption text-muted" title={new Date(n.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}>
+                <time dateTime={n.created_at} className="shrink-0 font-mono text-[0.75rem] leading-5 tabular-nums text-muted" title={new Date(n.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}>
                   {relTime(n.created_at, now)}
                 </time>
               </div>
@@ -167,16 +181,16 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
             return (
               <li key={n.id}>
                 {n.link && n.link.startsWith("/")
-                  ? <NotifOpen id={n.id} href={n.link} unread={unread} className="block px-5 py-4 hover:bg-sunken">{content}</NotifOpen>
-                  : <div className="px-5 py-4">{content}</div>}
+                  ? <NotifOpen id={n.id} href={n.link} unread={unread} className={`block px-5 py-4 transition-quick hover:bg-sunken/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${unread ? "bg-brand-50/30" : ""}`}>{content}</NotifOpen>
+                  : <div className={`px-5 py-4 ${unread ? "bg-brand-50/30" : ""}`}>{content}</div>}
               </li>
             );
           })}
         </ul>
       ) : (
-        <Empty action={<Link href="/app/notificacoes?aba=preferencias" className="btn-ghost">Ativar avisos no celular</Link>}>
-          <p className="font-semibold text-ink">{soNaoLidos ? "Nenhum aviso por ler." : "Nenhum aviso ainda."}</p>
-          <p className="mt-1">{soNaoLidos ? "Tudo em dia. Os avisos já lidos continuam em Todos." : "Lembretes de prazo, publicações novas e respostas do suporte aparecem aqui."}</p>
+        <Empty ilustracao={<Sino size={120} />} title={soNaoLidos ? "Nenhum aviso por ler" : "Nenhum aviso ainda"}
+          action={<Link href="/app/notificacoes?aba=preferencias" className="btn-ghost">Ativar avisos no celular</Link>}>
+          {soNaoLidos ? "Tudo em dia. Os avisos já lidos continuam em Todos." : "Lembretes de prazo, publicações novas e respostas do suporte aparecem aqui."}
         </Empty>
       )}
       {notifs.length === 100 && <p className="hint mt-3">Mostrando os 100 avisos mais recentes.</p>}

@@ -104,7 +104,7 @@ export function ImportPanel() {
         ))}
       </fieldset>
 
-      <div className="rounded-xl border-2 border-dashed border-line p-5 text-center">
+      <div className="rounded-[14px] border-2 border-dashed border-line-strong/30 bg-sheet/60 p-6 text-center">
         <Upload className="mx-auto text-muted" size={22} aria-hidden />
         <label htmlFor="imp-file" className="mt-2 block text-sm font-semibold">Escolha a planilha (.xlsx ou .csv)</label>
         <input id="imp-file" type="file" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="mx-auto mt-2 block w-full max-w-full text-sm"
@@ -132,7 +132,7 @@ export function ImportPanel() {
 
       {file && prev && (
         <section aria-labelledby="imp-map" className="card p-4">
-          <h3 id="imp-map" className="font-display text-[1.0625rem] text-ink">Colunas</h3>
+          <h3 id="imp-map" className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Colunas</h3>
           <p className="text-sm text-muted">Reconhecemos as colunas pelos títulos. Confira e ajuste se precisar.</p>
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {campos.map((f) => (
@@ -163,7 +163,7 @@ export function ImportPanel() {
       {file && prev && !prev.missing && (
         <section aria-labelledby="imp-prev" className="card p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id="imp-prev" className="mr-auto font-display text-[1.0625rem] text-ink">Prévia · {prev.total} linha(s)</h3>
+            <h3 id="imp-prev" className="mr-auto font-display text-[1.0625rem] font-semibold leading-6 text-ink">Prévia · {prev.total} linha(s)</h3>
             {(["todos", "novo", "duplicado", "erro"] as const).map((s) => (
               <button key={s} type="button" aria-pressed={filtro === s} onClick={() => setFiltro(s)}
                 className={`badge cursor-pointer ${filtro === s ? "border-ink bg-ink text-sheet" : "border-line"}`}>
@@ -172,10 +172,10 @@ export function ImportPanel() {
             ))}
           </div>
           {kind === "processos" && prev.clientesNovos > 0 && <p className="mt-2 text-sm text-ink-2">{prev.clientesNovos} cliente(s) novo(s) serão cadastrados.</p>}
-          <div className="relative mt-3 max-h-96 overflow-auto rounded-xl border border-line">
-            <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-sunken text-left text-overline text-muted"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
-              <tbody className="divide-y divide-line">
+          <div className="relative mt-3 max-h-96 overflow-auto rounded-lg border border-line">
+            <table className="data-table">
+              <thead className="sticky top-0 z-[1]"><tr><th scope="col" className="px-3 py-2">Linha</th><th scope="col" className="px-3 py-2">Item</th><th scope="col" className="px-3 py-2">Situação</th></tr></thead>
+              <tbody>
                 {rows.slice(0, 500).map((r) => (
                   <tr key={r.line}>
                     <td className="mono p-2 text-xs text-muted">{r.line}</td>

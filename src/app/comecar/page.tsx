@@ -28,9 +28,9 @@ export default function ComecarPage() {
   ];
   return (
     <div className="force-light grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">
-      <main className="px-4 py-8 sm:px-10 lg:px-16">
+      <main className="paper-glow px-4 py-8 sm:px-10 lg:px-16">
         <Logo />
-        <div className="mx-auto mt-8 max-w-xl lg:mx-0">
+        <div className="mx-auto mt-12 max-w-xl lg:mx-0">
           <Suspense><SignupWizard /></Suspense>
         </div>
         {/* Resumo para celular (o painel lateral só aparece em telas grandes) */}
@@ -41,9 +41,10 @@ export default function ComecarPage() {
           </ol>
         </details>
       </main>
-      <aside aria-label="O que acontece depois" className="hidden bg-panel px-12 py-24 text-white lg:block">
-        <p className="text-overline text-panel-accent">O que acontece depois</p>
-        <ol className="mt-8 space-y-8 border-l border-white/15 pl-8">
+      <aside aria-label="O que acontece depois" className="relative hidden overflow-hidden bg-panel px-12 py-24 text-white lg:block">
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(36rem_24rem_at_80%_10%,rgb(14_159_142/0.16),transparent_70%)]" />
+        <p className="overline-rule relative text-overline text-panel-accent">O que acontece depois</p>
+        <ol className="relative mt-10 space-y-8 border-l border-dashed border-white/20 pl-8">
           {timeline.map((s) => (
             <li key={s.t} className="relative">
               <span aria-hidden className="absolute -left-[39px] top-1 h-3.5 w-3.5 rounded-full border-2 border-panel-accent bg-panel" />
@@ -52,7 +53,7 @@ export default function ComecarPage() {
             </li>
           ))}
         </ol>
-        <ul className="mt-12 space-y-3 rounded-[14px] border border-white/15 bg-white/5 p-5 text-small text-white/85">
+        <ul className="relative mt-12 space-y-3 rounded-[14px] border border-white/12 bg-white/[0.04] p-5 text-small text-white/85">
           <li className="flex gap-2.5"><CreditCard className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> {TRIAL_RULE}</li>
           <li className="flex gap-2.5"><UserCheck className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> Você confirma cada prazo; a IA só sugere.</li>
           <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> Sem fidelidade e sem multa. Prefere Pix? Assine direto, sem teste.</li>

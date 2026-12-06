@@ -23,7 +23,7 @@ export default async function AutorPage({ params }: { params: Promise<{ autor: s
   const posts = getAllPosts().filter((p) => p.author.slug === a.slug);
   const path = `/blog/autor/${a.slug}`;
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-10">
+    <div className="mx-auto max-w-5xl px-4 pt-12 sm:pt-16">
       <JsonLd data={[
         {
           "@context": "https://schema.org", "@type": "ProfilePage", "@id": `${abs(path)}#pagina`, url: abs(path), name: a.name, inLanguage: "pt-BR", isPartOf: { "@id": SITE_ID },
@@ -35,17 +35,17 @@ export default async function AutorPage({ params }: { params: Promise<{ autor: s
         breadcrumbLd([{ name: "Blog", path: "/blog" }, { name: a.name, path }]),
       ]} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { href: "/blog", label: "Blog" }, { label: a.name }]} />
-      <div className="mt-6 flex items-start gap-5">
-        <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-ink text-title text-sheet">{SITE.name.charAt(0).toUpperCase()}</span>
+      <div className="mt-10 flex items-start gap-6">
+        <span aria-hidden className="grid size-16 shrink-0 place-items-center rounded-full bg-brand font-display text-[1.75rem] font-semibold text-on-brand">{SITE.name.charAt(0).toUpperCase()}</span>
         <div>
-          <p className="eyebrow">{a.role}</p>
-          <h1 className="mt-2 text-display text-ink">{a.name}</h1>
+          <p className="overline-rule text-overline text-muted">{a.role}</p>
+          <h1 className="mt-4 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">{a.name}</h1>
         </div>
       </div>
-      <div className="mt-6 max-w-[65ch] space-y-4 text-base leading-7 text-ink-2">
+      <div className="text-document mt-8 max-w-[720px]! space-y-4 text-ink-2">
         {a.bio.map((b) => <p key={b}>{b}</p>)}
       </div>
-      <section aria-labelledby="como-escrevemos" className="mt-10 max-w-3xl rounded-2xl border border-line bg-sheet p-6">
+      <section aria-labelledby="como-escrevemos" className="mt-12 max-w-3xl rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-8">
         <h2 id="como-escrevemos" className="text-heading text-ink">Como escrevemos</h2>
         <ul className="mt-3 list-disc space-y-2 pl-5 text-body text-ink-2 marker:text-muted">{a.method.map((m) => <li key={m}>{m}</li>)}</ul>
         <p className="mt-4 text-small text-muted">

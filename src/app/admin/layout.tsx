@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowUpRight } from "lucide-react";
 import { requirePlatformAdmin } from "@/lib/auth";
+import { Logo } from "@/components/logo";
 import { AdminNav } from "./nav";
 
 export const metadata: Metadata = { title: { default: "Admin", template: "%s · Admin | Advogando" }, robots: { index: false, follow: false } };
@@ -15,20 +16,20 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   const { user } = await requirePlatformAdmin();
   return (
     <div className="min-h-dvh bg-canvas">
-      <header className="border-b border-line bg-ink text-sheet">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-1 px-4 pt-4 pb-2">
-          <Link href="/admin" className="flex items-baseline gap-2 rounded-sm focus-visible:outline-sheet">
-            <span className="font-display text-xl font-semibold">Advogando</span>
-            <span className="text-overline text-sheet/70">Admin</span>
-          </Link>
-          <span className="ml-auto truncate text-small text-sheet/75">{user.email}</span>
-          <Link href="/app/hoje" className="inline-flex items-center gap-1 rounded-sm text-ui text-sheet underline-offset-4 hover:underline focus-visible:outline-sheet">
-            Ir para o app<ArrowUpRight className="size-4" aria-hidden />
+      <header className="sticky top-0 z-20 border-b border-line bg-canvas/90 backdrop-blur supports-[backdrop-filter]:bg-canvas/80">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-4 pb-3">
+          <span className="flex items-center gap-3">
+            <Logo href="/admin" size="sm" />
+            <span className="rounded-full border border-line bg-sheet px-2.5 py-0.5 text-overline text-ink-2 shadow-sheet">Admin</span>
+          </span>
+          <span className="ml-auto truncate font-mono text-[0.75rem] text-muted">{user.email}</span>
+          <Link href="/app/hoje" className="btn-ghost px-3 py-1.5 text-small">
+            Ir para o app<ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
           </Link>
         </div>
         <AdminNav items={NAV} />
       </header>
-      <main className="mx-auto max-w-7xl px-4 py-8">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:py-10">{children}</main>
     </div>
   );
 }

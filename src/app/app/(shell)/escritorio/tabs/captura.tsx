@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Clock } from "lucide-react";
 import { planOabLimit, allowsExtraOabs, UFS } from "@/lib/plans";
 import { hojeBR } from "@/lib/sync";
-import { dmy, addDiasISO } from "@/components/app/bits";
+import { dmy, addDiasISO, Empty, SectionHeader } from "@/components/app/bits";
+import { Pasta } from "@/components/illustrations";
 import { ActionButton, ActionForm } from "@/components/app/action";
 import { addOabWithOwner, setOabActive } from "../../../_actions/escritorio";
 import { SyncNowButton, OabOwnerSelect, FocoInicial } from "../client";
@@ -76,20 +77,20 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3">
-        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-3">
+        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-3 sm:divide-x sm:divide-line [&>div]:sm:pl-5 [&>div:first-child]:sm:pl-0">
           <div>
             <p className="eyebrow">OABs</p>
-            <p className="mt-1 text-xl font-semibold tabular text-ink">{activeCount} de {limit}</p>
+            <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{activeCount}<span className="text-muted">/{limit}</span></p>
             <p className="text-small text-muted">monitoradas no plano</p>
           </div>
           <div>
             <p className="eyebrow">Próxima conferência</p>
-            <p className="mt-1 flex items-center gap-1.5 text-xl font-semibold tabular text-ink"><Clock size={16} aria-hidden />{activeCount ? prox.texto : "—"}</p>
+            <p className="mt-1.5 flex items-center gap-1.5 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink"><Clock size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden />{activeCount ? prox.texto : "—"}</p>
             <p className="text-small text-muted">Dias úteis de hora em hora (6h–20h); fins de semana às 9h.</p>
           </div>
           <div>
             <p className="eyebrow">Últimos 30 dias</p>
-            <p className="mt-1 text-xl font-semibold tabular text-ink">{(naCaixa ?? 0).toLocaleString("pt-BR")} na caixa</p>
+            <p className="mt-1.5 text-2xl font-semibold text-ink"><span className="font-mono tabular-nums tracking-[-0.01em]">{(naCaixa ?? 0).toLocaleString("pt-BR")}</span> <span className="text-body font-normal text-ink-2">na caixa</span></p>
             <p className="text-small text-muted">
               {somaOabs > (naCaixa ?? 0) ? `Somando as OABs dá ${somaOabs}: publicação que cita mais de uma OAB do escritório entra uma vez só.` : "Publicação que cita mais de uma OAB entra uma vez só."}
             </p>
@@ -99,7 +100,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
         {activeCount > 0 && canBuscar && (
           <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
             <div className="min-w-0 flex-1">
-              <p className="font-semibold">Buscar publicações agora</p>
+              <p className="font-semibold text-ink">Buscar publicações agora</p>
               <p className="text-small text-muted">Consulta o DJEN na hora para todas as OABs ativas. Qualquer pessoa da equipe pode usar; até 4 buscas por hora no escritório.{ultimaManual ? ` Última busca manual: ${quando(ultimaManual)}.` : ""}</p>
             </div>
             <SyncNowButton label="Buscar agora" />
@@ -107,22 +108,24 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
         )}
 
         {oabs.length ? (
-          <ul className="card divide-y divide-line">
+          <>
+          <SectionHeader id="h-oabs" className="mt-6" title="OABs monitoradas" count={oabs.length} voice="Cada OAB traz as publicações do DJEN para a caixa." />
+          <ul className="card divide-y divide-line" aria-labelledby="h-oabs">
             {oabs.map((o) => {
               const gatilho = o.last_sync_trigger ? GATILHO[o.last_sync_trigger] ?? o.last_sync_trigger : null;
               const erro = o.last_sync_error?.trim() || null;
               const v = volume.get(o.id) ?? 0;
               return (
-                <li key={o.id} className="flex flex-wrap items-start gap-3 p-4 text-sm">
+                <li key={o.id} className="flex flex-wrap items-start gap-3 px-5 py-4 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span className="mono font-semibold">OAB/{o.uf} {o.number}</span>
-                      {!o.active && <span className="badge border-line text-muted">pausada</span>}
+                      <span className="mono font-semibold text-ink">OAB/{o.uf} {o.number}</span>
+                      {!o.active && <span className="badge border-line bg-sunken text-muted">pausada</span>}
                       {o.active && !o.first_backfill_done && <span className="badge border-info/30 bg-info-50 text-info">carga inicial em andamento</span>}
                       {erro && <span className="badge border-danger/30 bg-danger-50 text-danger">erro na última busca</span>}
                     </p>
                     <p className="text-small text-muted">{o.holder_name ?? "Titular não identificado"} · {o.verified ? `conferida (${o.verified_source})` : "conferência pendente"}</p>
-                    <dl className="mt-2 grid gap-x-4 gap-y-0.5 text-small tabular sm:grid-cols-2">
+                    <dl className="mt-2.5 grid gap-x-5 gap-y-1 text-small tabular sm:grid-cols-2 [&_dd]:font-mono [&_dd]:text-[0.75rem] [&_dd]:text-ink-2">
                       <div className="flex gap-1"><dt className="text-muted">Última busca:</dt><dd>{o.last_synced_at ? `${haQuanto(o.last_synced_at)}` : "nenhuma ainda"}{gatilho ? ` (${gatilho})` : ""}</dd></div>
                       {o.last_sync_ok_at !== undefined && <div className="flex gap-1"><dt className="text-muted">Última sem erro:</dt><dd>{quando(o.last_sync_ok_at) ?? "—"}</dd></div>}
                       {o.synced_until && <div className="flex gap-1"><dt className="text-muted">Coberto até:</dt><dd>{dmy(o.synced_until)}</dd></div>}
@@ -131,7 +134,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                       {ultimaPub.get(o.id) && <div className="flex gap-1"><dt className="text-muted">Última publicação:</dt><dd>{dmy(ultimaPub.get(o.id))}</dd></div>}
                       <div className="flex gap-1"><dt className="text-muted">Pessoa:</dt><dd>{nome(o.owner_id) ?? "não definida"}</dd></div>
                     </dl>
-                    {erro && <p role="status" className="mt-2 rounded-lg bg-danger-50 px-2 py-1 text-small text-danger">{erro.slice(0, 300)}</p>}
+                    {erro && <p role="status" className="mt-2.5 rounded-lg border border-danger/25 bg-danger-50 px-3 py-2 text-small text-danger">{erro.slice(0, 300)}</p>}
                   </div>
                   <div className="flex flex-col items-end gap-2">
                     {canManage && o.owner_id !== undefined && <OabOwnerSelect oabId={o.id} value={o.owner_id ?? null} people={people} />}
@@ -144,18 +147,18 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
               );
             })}
           </ul>
+          </>
         ) : (
-          <div className="card border-dashed px-6 py-10 text-center text-sm text-muted">
-            <p className="font-semibold text-ink">Nenhuma OAB monitorada ainda.</p>
-            <p className="mt-1">{canManage ? "Inclua a primeira em “Incluir OAB” para começar a receber as publicações do DJEN." : "Peça a um sócio para incluir a OAB do escritório."}</p>
-          </div>
+          <Empty ilustracao={<Pasta size={120} />} title="Nenhuma OAB monitorada ainda">
+            {canManage ? "Inclua a primeira em “Incluir OAB” para começar a receber as publicações do DJEN." : "Peça a um sócio para incluir a OAB do escritório."}
+          </Empty>
         )}
         <p className="text-small text-muted">Com a pessoa definida, os prazos sugeridos das publicações desta OAB já nascem com ela como responsável.</p>
         <CapturaFontes ctx={ctx} oabs={oabs} />
       </div>
       {canManage && (
-        <div className="card h-fit p-5">
-          <h2 className="text-heading text-ink">Incluir OAB</h2>
+        <div className="card h-fit p-5 lg:sticky lg:top-20">
+          <h2 className="text-title-3 text-ink">Incluir OAB</h2>
           <p className="mt-1 text-sm text-muted">
             Conferimos a inscrição antes de monitorar. Na primeira busca trazemos os últimos 30 dias.
             {activeCount >= limit && !allowsExtraOabs(office.plan) ? <> Seu plano chegou ao limite de OABs. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?parte=plano#trocar-plano">Troque de plano</Link> para incluir mais.</> : "Peça a quem gerencia o plano para trocá-lo."}</> : ""}

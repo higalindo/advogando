@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
-import { Inbox, UserSearch } from "lucide-react";
+import { TriangleAlert, UserSearch } from "lucide-react";
+import { DocumentoSelo } from "@/components/illustrations";
 import { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader } from "@/components/app/bits";
@@ -52,14 +53,15 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
 
   return (
     <>
-      <PageHeader title="Publicações" sub="Comunicações do DJEN para as OABs do escritório, com resumo, categoria e prazo sugerido.">
+      <PageHeader overline="Caixa do DJEN" title="Publicações" sub="Comunicações do DJEN para as OABs do escritório, com resumo, categoria e prazo sugerido.">
         <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={16} aria-hidden />Possíveis publicações por nome
           {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 font-mono tabular-nums text-warn">{possiveis}<span className="sr-only"> a revisar</span></span>}
         </Link>
       </PageHeader>
       {semPublicar.length > 0 && (
-        <p role="note" className="mb-5 rounded-lg border border-warn/40 bg-warn-50 px-4 py-2.5 text-small text-ink">
-          {semPublicar.map(avisoSemPublicar).join(" · ")}. Pode ser feriado local ou falha do tribunal; confira no site do tribunal se esperava algo.
+        <p role="note" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
+          <TriangleAlert size={16} aria-hidden className="mt-px shrink-0 text-warn" />
+          <span><span className="font-semibold text-warn-700">{semPublicar.map(avisoSemPublicar).join(" · ")}.</span> Pode ser feriado local ou falha do tribunal; confira no site do tribunal se esperava algo.</span>
         </p>
       )}
       <div className="xl:grid xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start xl:gap-6">
@@ -71,9 +73,11 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
             {primeiro ? (
               <PubDetalhe ctx={ctx} id={primeiro} qs={qs} proximoId={ids[1] ?? null} embutido />
             ) : (
-              <div className="card border-dashed px-6 py-16 text-center text-body text-muted">
-                <Inbox size={28} aria-hidden className="mx-auto" />
-                <p className="mt-2">Nenhuma publicação nesta lista. Troque de aba ou limpe os filtros para ver outras.</p>
+              <div className="card px-6 py-14 text-center text-body text-muted">
+                <DocumentoSelo size={148} className="mx-auto text-ink-2" />
+                <p className="mt-4 text-title-3 text-ink">Nenhuma publicação nesta lista.</p>
+                <p className="mt-1 font-voice text-[1.0625rem] leading-6">Quando houver uma, ela abre aqui, ao lado da lista.</p>
+                <p className="mx-auto mt-2 max-w-[48ch]">Troque de aba ou limpe os filtros para ver outras.</p>
               </div>
             )}
           </div>

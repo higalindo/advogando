@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AlertTriangle, ExternalLink, FileText, SearchCheck } from "lucide-react";
+import { AlertTriangle, ExternalLink, FileText } from "lucide-react";
+import { Lupa } from "@/components/illustrations";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { certidaoUrl } from "@/lib/djen";
@@ -69,7 +70,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
 
   return (
     <>
-      <PageHeader title="Possíveis publicações"
+      <PageHeader overline="Publicações · busca por nome" title="Possíveis publicações"
         sub="Comunicações que citam o nome de um advogado do escritório sem a OAB cadastrada, ou o nome de um cliente vigiado. Confira e decida.">
         <Link href="/app/publicacoes" className="btn-ghost">Voltar para Publicações</Link>
       </PageHeader>
@@ -91,26 +92,25 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
       ) : error ? (
         <Empty>Não foi possível carregar agora. Atualize a página em instantes.</Empty>
       ) : linhas.length === 0 ? (
-        <Empty>
-          <SearchCheck size={26} aria-hidden className="mx-auto mb-2" />
+        <Empty ilustracao={<Lupa size={128} />} title={aba === "pendente" ? "Nada para conferir." : undefined}>
           {aba === "pendente"
-            ? "Nada para conferir. Toda semana buscamos no DJEN o nome dos advogados e dos clientes vigiados."
+            ? "Toda semana buscamos no DJEN o nome dos advogados e dos clientes vigiados."
             : aba === "aceita" ? "Nenhuma possível publicação aceita ainda." : "Nenhuma possível publicação descartada."}
         </Empty>
       ) : (
         <ul className="space-y-3" aria-label="Possíveis publicações">
           {linhas.map((l) => (
-            <li key={l.id} className="card px-5 py-4">
+            <li key={l.id} className="card transition-quick px-5 py-4 hover:shadow-raised">
               <div className="flex flex-wrap items-center gap-2 text-caption">
-                <span className={`badge ${l.origem === "cliente" ? "border-info/30 bg-info-50 text-info" : "border-line bg-sunken text-ink-2"}`}>
+                <span className={`badge ${l.origem === "cliente" ? "border-tag-sky-line bg-tag-sky text-tag-sky-ink" : "border-tag-stone-line bg-tag-stone text-tag-stone-ink"}`}>
                   {l.origem === "cliente" ? "Nome do cliente" : "Nome do advogado"}
                 </span>
                 {l.tipo_comunicacao && <span className="badge border-line bg-sunken text-muted">{l.tipo_comunicacao}</span>}
-                <span className="font-mono tabular-nums text-muted">{dmy(l.data_disponibilizacao)}</span>
-                {l.tribunal && <span className="font-mono text-muted">· {l.tribunal}</span>}
+                <span className="text-data text-muted">{dmy(l.data_disponibilizacao)}</span>
+                {l.tribunal && <span className="text-data text-ink-2">· {l.tribunal}</span>}
               </div>
               <p className="mt-2 text-ui text-ink">
-                <span className={l.numero_processo_mask ? "font-mono tabular-nums" : undefined}>{l.numero_processo_mask ?? "Sem número de processo"}</span>
+                <span className={l.numero_processo_mask ? "text-data text-ink" : undefined}>{l.numero_processo_mask ?? "Sem número de processo"}</span>
                 {l.orgao && <span className="font-normal text-ink-2"> · {l.orgao}</span>}
               </p>
               <p className="mt-1 text-small text-ink-2">
@@ -151,7 +151,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
 
       {vigiaOk && (
         <section aria-labelledby="vigiados-titulo" className="card mt-8 p-5">
-          <h2 id="vigiados-titulo" className="text-heading text-ink">Clientes com nome vigiado</h2>
+          <h2 id="vigiados-titulo" className="text-title-3 text-ink">Clientes com nome vigiado</h2>
           <p className="mt-1 text-small text-ink-2">
             Clientes sem processo já são vigiados. Aqui você inclui quem já tem processo e quer acompanhar citações novas pelo nome.
           </p>

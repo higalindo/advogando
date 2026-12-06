@@ -34,7 +34,7 @@ export default async function CategoriaPage({ params }: { params: Promise<{ cate
   const path = `/blog/categoria/${x.c.slug}`;
   const others = getCategories().filter((c) => c.slug !== x.c.slug);
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-10">
+    <div className="mx-auto max-w-5xl px-4 pt-12 sm:pt-16">
       <JsonLd data={[
         {
           "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${abs(path)}#pagina`, name: x.title, description: x.description, url: abs(path),
@@ -44,7 +44,7 @@ export default async function CategoriaPage({ params }: { params: Promise<{ cate
         breadcrumbLd([{ name: "Blog", path: "/blog" }, { name: x.c.label, path }]),
       ]} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { href: "/blog", label: "Blog" }, { label: x.c.label }]} />
-      <SectionHeader as="h1" eyebrow="Categoria" title={x.title} lead={x.lead} className="mt-6" />
+      <SectionHeader as="h1" eyebrow="Categoria" title={x.title} lead={x.lead} className="mt-10" />
       <PostList posts={x.c.posts} />
       {others.length > 0 && (
         <nav aria-labelledby="outras-categorias" className="mt-12">

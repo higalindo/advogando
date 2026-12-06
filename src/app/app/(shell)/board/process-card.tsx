@@ -13,17 +13,17 @@ export function ProcessCard({ id, numero, tribunal, classe, cliente, area, suspe
 }) {
   const arr = useArrastavel({ id, from: etapa, title: numero });
   return (
-    <article {...arr.props} className={`card p-3 text-sm ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={`Processo ${numero}`}>
-      <Link href={openHref} scroll={false} className="mono block font-semibold text-ink hover:underline">{numero}</Link>
-      <p className="truncate text-xs text-muted">{[tribunal, classe].filter(Boolean).join(" · ") || "—"}</p>
+    <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={`Processo ${numero}`}>
+      <Link href={openHref} scroll={false} className="block text-data font-semibold text-ink hover:underline">{numero}</Link>
+      <p className="mt-0.5 truncate text-xs text-muted">{[tribunal, classe].filter(Boolean).join(" · ") || "—"}</p>
       {cliente && <p className="mt-1 truncate text-xs">{cliente}</p>}
       <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
-        {area && <span className="badge border-line bg-sunken text-ink-2">{area}</span>}
-        {suspenso && <span className="badge border-warn/40 bg-warn-50 text-ink">Suspenso</span>}
+        {area && <span className="badge border-tag-stone-line bg-tag-stone text-tag-stone-ink">{area}</span>}
+        {suspenso && <span className="badge border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">Suspenso</span>}
         {parado >= 90 && etapa !== "encerrado" && <span className="text-muted">nesta etapa há {parado}d</span>}
       </div>
       {sugestao && (
-        <Link href={openHref} scroll={false} className="mt-2 flex items-center gap-1 rounded-lg bg-info-50 px-2 py-1 text-xs text-ink hover:underline">
+        <Link href={openHref} scroll={false} className="mt-2 flex items-center gap-1 rounded-lg border border-info/20 bg-info-50 px-2 py-1 text-xs text-ink hover:underline">
           <Sparkles size={12} aria-hidden /> Sugestão: {sugestao}
         </Link>
       )}

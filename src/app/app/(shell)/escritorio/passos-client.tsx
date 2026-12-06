@@ -77,21 +77,21 @@ export function PassosAcoes({ dicasLigadas }: { dicasLigadas: boolean }) {
     router.push("/app/hoje?rever=boas-vindas");
   });
 
-  const linha = "flex flex-wrap items-start gap-3 rounded-xl border border-line p-3";
+  const linha = "flex flex-wrap items-start gap-3 rounded-lg border border-line bg-sunken/40 p-4";
   return (
     <ul className="space-y-2 text-sm">
       <li className={linha}>
-        <Compass size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+        <Compass size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1"><p className="font-semibold">Visita de 1 minuto</p><p className="text-small text-muted">Mostra onde ficam publicações, prazos, agenda e Board.</p></div>
         <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => startTour()}>Começar a visita</button>
       </li>
       <li className={linha}>
-        <Keyboard size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+        <Keyboard size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1"><p className="font-semibold">Atalhos de teclado</p><p className="text-small text-muted">Ctrl K busca em tudo; ? mostra a lista. Os atalhos de uma letra ligam e desligam em Preferências.</p></div>
         <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => openShortcuts()}>Ver atalhos</button>
       </li>
       <li className={linha}>
-        <Lightbulb size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+        <Lightbulb size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Dicas por tela</p>
           <p className="text-small text-muted">Uma dica curta na primeira visita a cada tela.</p>
@@ -103,7 +103,7 @@ export function PassosAcoes({ dicasLigadas }: { dicasLigadas: boolean }) {
         </label>
       </li>
       <li className={linha}>
-        <PartyPopper size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
+        <PartyPopper size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Rever as boas-vindas</p>
           <p className="text-small text-muted">Abre de novo, no Hoje, o cartão que explica como o Advogando trabalha.</p>

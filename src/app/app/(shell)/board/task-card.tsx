@@ -21,8 +21,8 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
   const venceHoje = due === hoje && col !== "feito";
   const arr = useArrastavel({ id, from: col, title });
   return (
-    <article {...arr.props} className={`card p-3 text-sm ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
-      <Link href={openHref} scroll={false} className={`block font-semibold hover:underline ${col === "feito" ? "text-muted line-through" : ""}`}>
+    <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
+      <Link href={openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${col === "feito" ? "text-muted line-through" : ""}`}>
         {title}
       </Link>
       {(tipo || processo || cliente) && (
@@ -37,7 +37,7 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {due && (
-          <span className={`tabular ${late ? "font-semibold text-danger" : venceHoje ? "font-semibold text-warn" : "text-ink-2"}`}>
+          <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${late ? "border-deadline-critical-line bg-deadline-critical-bg font-semibold text-danger-700" : venceHoje ? "border-deadline-soon-line bg-deadline-soon-bg font-semibold text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>
             {due.split("-").reverse().slice(0, 2).join("/")}{late ? " · atrasada" : venceHoje ? " · hoje" : ""}
           </span>
         )}
@@ -63,7 +63,7 @@ export function ArchivedTask({ id, title, quando, openHref, podeExcluir = false 
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   return (
-    <li className="card flex flex-wrap items-center gap-3 p-3 text-sm">
+    <li className="card flex min-h-11 flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
       <Link href={openHref} scroll={false} className="min-w-0 flex-1 truncate font-semibold hover:underline">{title}</Link>
       <span className="text-xs text-muted">arquivada em {quando}</span>
       <button type="button" className="btn-ghost px-3 py-1 text-small" disabled={pending}

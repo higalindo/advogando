@@ -41,7 +41,7 @@ const GUIAS = [
 
 export default function CalculadoraPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-10">
+    <div className="mx-auto max-w-6xl px-4 pt-12 sm:pt-16">
       <JsonLd data={[
         {
           "@context": "https://schema.org", "@type": "WebApplication", "@id": `${abs(PATH)}#app`, name: "Calculadora de prazo processual", url: abs(PATH), description: DESCRIPTION,
@@ -60,32 +60,33 @@ export default function CalculadoraPage() {
         as="h1"
         eyebrow="Ferramenta grátis"
         title="Calculadora de prazo processual"
+        voice="com a conta à mostra."
         lead="Informe a data de disponibilização no DJEN e o número de dias. A conta aparece passo a passo, com cada dia que ficou de fora."
-        className="mt-6 max-w-3xl"
+        className="mt-10 max-w-3xl"
       />
-      <div className="mt-10"><Calculadora /></div>
+      <div className="mt-12"><Calculadora /></div>
       <p className="mt-4 max-w-3xl text-caption text-muted">Ferramenta de apoio. Confira sempre o calendário do tribunal e o texto da intimação. Quer entender cada regra? Leia o guia <Link href="/blog/como-contar-prazo-processual-em-dias-uteis" className="font-semibold text-brand-700 underline underline-offset-4">como contar prazo processual em dias úteis</Link>.</p>
 
-      <section aria-labelledby="como-usar" className="mt-20">
-        <SectionHeader id="como-usar" eyebrow="Passo a passo" title="Como calcular o prazo em quatro passos" />
-        <ol className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
+      <section aria-labelledby="como-usar" className="mt-28">
+        <SectionHeader id="como-usar" eyebrow="Passo a passo" title="Como calcular o prazo" voice="em quatro passos." />
+        <ol className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {PASSOS.map((p, i) => (
-            <li key={p.t} id={`passo-${i + 1}`} className="card p-5">
-              <span aria-hidden className="mono grid size-8 place-items-center rounded-full bg-ink text-small font-semibold text-sheet">{i + 1}</span>
-              <h3 className="mt-4 text-ui font-semibold text-ink">{p.t}</h3>
+            <li key={p.t} id={`passo-${i + 1}`} className="rounded-[14px] border border-line bg-sheet p-6 shadow-sheet">
+              <span aria-hidden className="mono text-small font-medium text-brand-700">{String(i + 1).padStart(2, "0")}</span>
+              <h3 className="mt-3 font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">{p.t}</h3>
               <p className="mt-1.5 text-small text-ink-2">{p.d}</p>
             </li>
           ))}
         </ol>
       </section>
 
-      <section aria-labelledby="faq-calc" className="mt-20 grid gap-10 lg:grid-cols-[1fr_2fr]">
+      <section aria-labelledby="faq-calc" className="mt-28 grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
         <SectionHeader id="faq-calc" eyebrow="Como funciona" title="Perguntas sobre a calculadora" />
         <FaqList items={FAQ} />
       </section>
 
-      <nav aria-labelledby="guias-prazo" className="mt-20">
-        <h2 id="guias-prazo" className="text-title text-ink">Guias para conferir a conta</h2>
+      <nav aria-labelledby="guias-prazo" className="mt-28">
+        <h2 id="guias-prazo" className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Guias para conferir a conta</h2>
         <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {GUIAS.map((g) => (
             <li key={g.href}>
@@ -97,7 +98,7 @@ export default function CalculadoraPage() {
         </ul>
       </nav>
 
-      <div className="mt-16">
+      <div className="mt-24">
         <CtaBand title="Quer a conta feita sozinha, a cada publicação?" lead="O sistema lê suas publicações do DJEN e sugere o prazo com a mesma conta, para você conferir e confirmar." note="7 dias grátis · 1ª cobrança só no 8º dia · cancele em 1 clique" />
       </div>
       <p className="mt-4 text-center text-small"><Link href="/controle-de-prazos" className="btn-link">Como funciona o controle de prazos no app</Link> · <Link href="/planos" className="btn-link">Planos e preços</Link></p>

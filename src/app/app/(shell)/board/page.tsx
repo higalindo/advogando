@@ -7,6 +7,7 @@ import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { normalizeBusca } from "@/lib/doc";
 import { cnjDigits } from "@/lib/cnj";
+import { Quadro as QuadroDesenho, Pasta as PastaDesenho } from "@/components/illustrations";
 import { PageHeader, Tabs, Empty, dmy, diaBR, addDiasISO, situacaoPrazo, feriadosDoTribunal, escoposDe } from "@/components/app/bits";
 import {
   normalizeConfig, colunasPrazo, colunasTarefa, colunasProcesso, labelEtapaPrazo, labelTaskCol, labelEtapaProcesso,
@@ -203,12 +204,12 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     gaveta = card.tipo === "t" ? await gavetaTarefa(card.id) : card.tipo === "d" ? await gavetaPrazo(card.id) : await gavetaProcesso(card.id);
   }
 
-  const toggle = (ativo: boolean) => `rounded-md px-3 py-1.5 text-ui ${ativo ? "bg-ink text-sheet" : "text-muted hover:text-ink"}`;
+  const toggle = (ativo: boolean) => `transition-quick inline-flex items-center rounded-full px-3.5 py-1.5 text-ui ${ativo ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
   return (
     <>
-      <PageHeader title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
+      <PageHeader overline="Quadro do escritório" title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
         {tab === "prazos" && (
-          <div className="inline-flex rounded-xl border border-line bg-sheet p-0.5 text-sm" role="group" aria-label="Ver como">
+          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="group" aria-label="Ver como">
             <Link href={url({ visao: null, card: null })} aria-current={!lista_ ? "true" : undefined} className={toggle(!lista_)}>
               <Columns3 size={14} className="mr-1 inline" aria-hidden />Quadro
             </Link>
@@ -218,7 +219,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           </div>
         )}
         {tab !== "processos" && (
-          <div className="inline-flex rounded-xl border border-line bg-sheet p-0.5 text-sm" role="group" aria-label="Filtrar por responsável">
+          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="group" aria-label="Filtrar por responsável">
             <Link href={url({ meus: "0", card: null })} aria-current={!meus ? "true" : undefined} className={toggle(!meus)}>Todos</Link>
             <Link href={url({ meus: "1", card: null })} aria-current={meus ? "true" : undefined} className={toggle(meus)}>Só os meus</Link>
           </div>
@@ -235,7 +236,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       <Tabs base={`/app/board?meus=${meus ? "1" : "0"}`} current={tab} tabs={[["prazos", "Prazos"], ["tarefas", "Tarefas"], ["processos", "Processos"]]} />
       {filtros}
       {cortado && (
-        <p className="mb-3 rounded-xl border border-warn/40 bg-warn-50 px-3 py-2 text-sm" role="status">
+        <p className="card mb-4 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink" role="status">
           O quadro mostra os primeiros {LIMITE_QUADRO.toLocaleString("pt-BR")} itens. Use a busca ou os filtros para achar o resto.
         </p>
       )}
@@ -247,10 +248,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
   /* =================================================================== */
 
-  function Vazio({ texto, children }: { texto: string; children?: ReactNode }) {
+  function Vazio({ texto, children, desenho }: { texto: string; children?: ReactNode; desenho?: ReactNode }) {
     return (
-      <Empty>
-        <p className="font-medium text-ink-2">{texto}</p>
+      <Empty ilustracao={desenho ?? <QuadroDesenho size={128} />}>
+        <p className="mx-auto max-w-[52ch] font-medium text-ink-2">{texto}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
       </Empty>
     );
@@ -263,18 +264,18 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   }) {
     const acima = !!limite && limite > 0 && count > limite;
     return (
-      <section className="w-72 shrink-0 snap-start rounded-2xl bg-sunken p-2" aria-labelledby={`col-${id}`}>
-        <h2 id={`col-${id}`} className="flex items-center justify-between gap-2 px-2 py-1.5 text-ui text-ink">
-          <span>{label}{oculta && <span className="ml-1 font-normal text-muted">(oculta)</span>}</span>
+      <section className="w-72 shrink-0 snap-start rounded-[14px] border border-line/70 bg-sunken/70 p-2" aria-labelledby={`col-${id}`}>
+        <h2 id={`col-${id}`} className="flex items-center justify-between gap-2 px-2 pb-2 pt-1.5 text-overline text-ink-2">
+          <span>{label}{oculta && <span className="ml-1 font-normal normal-case tracking-normal text-muted">(oculta)</span>}</span>
           {acima
-            ? <span className="badge border-warn/40 bg-warn-50 text-ink" title={`Acima do limite de ${limite}`}>{count}/{limite}<span className="sr-only"> (acima do limite)</span></span>
-            : <span className="tabular text-small text-muted">{count}<span className="sr-only"> {count === 1 ? "item" : "itens"}</span></span>}
+            ? <span className="badge border-deadline-soon-line bg-deadline-soon-bg font-mono tracking-normal text-deadline-soon" title={`Acima do limite de ${limite}`}>{count}/{limite}<span className="sr-only"> (acima do limite)</span></span>
+            : <span className="rounded-full bg-sheet px-2 font-mono text-caption tracking-normal tabular-nums text-muted shadow-sheet">{count}<span className="sr-only"> {count === 1 ? "item" : "itens"}</span></span>}
         </h2>
         {nota && <p className="px-2 pb-1 text-caption text-muted">{nota}</p>}
         <DropZone colKey={dropKey} desligada={semSoltar || oculta}>
           <ul className="space-y-2">
             {children}
-            {count === 0 && <li className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-small text-muted">Nada aqui.</li>}
+            {count === 0 && <li className="rounded-[10px] border border-dashed border-line-strong/30 px-3 py-5 text-center font-voice text-[0.9375rem]">Nada aqui por enquanto.</li>}
           </ul>
         </DropZone>
       </section>
@@ -427,7 +428,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const th = "px-3 py-2.5 text-left text-overline text-muted";
     return (
       <div className="card overflow-x-auto p-0">
-        <table className="w-full min-w-[760px] text-sm">
+        <table className="data-table min-w-[760px]">
           <caption className="sr-only">
             Prazos em lista, {ordenados.length} {ordenados.length === 1 ? "item" : "itens"}, pela data fatal {ordemDesc ? "mais distante primeiro" : "mais próxima primeiro"}.
           </caption>
@@ -455,7 +456,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
               const modo = sugerido ? modoConfirmar(d) : null;
               const r = resp(d.responsavelId);
               return (
-                <tr key={d.id} className={`border-b border-line last:border-0 ${sugerido ? "bg-warn-50/40" : ""}`}>
+                <tr key={d.id} className={`h-11 border-b border-line last:border-0 ${sugerido ? "bg-deadline-soon-bg/40" : ""}`}>
                   <td className="whitespace-nowrap px-3 py-2.5">
                     <span className={`text-data ${concluido ? "text-muted" : "font-semibold text-ink"}`}>{dmy(d.fatal)}</span>
                     {d.meta && d.fatal && d.meta < d.fatal && !concluido && <span className="block text-small font-normal text-muted">meta {dmy(d.meta)}</span>}
@@ -465,7 +466,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                   </th>
                   <td className="text-data whitespace-nowrap px-3 py-2.5 text-ink-2">{d.numero ?? "sem processo"}{d.tribunal ? <span className="block font-sans text-caption text-muted">{d.tribunal}</span> : null}</td>
                   <td className={`px-3 py-2.5 text-small ${concluido ? "text-muted" : TOM[sit.tom]}`}>{concluido ? "Cumprido" : sit.texto}</td>
-                  <td className="px-3 py-2.5 text-small">{sugerido ? <span className="badge border-warn/40 bg-warn-50 text-ink">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}</td>
+                  <td className="px-3 py-2.5 text-small">{sugerido ? <span className="badge border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-small" title={r?.nome}>{r ? r.curto : <span className="text-muted">sem responsável</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     {modo
@@ -620,7 +621,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
     if (todos.length === 0) {
       return (
-        <Vazio texto="Nenhum processo cadastrado. Cadastre pelo número CNJ; as próximas publicações dele já chegam ligadas.">
+        <Vazio desenho={<PastaDesenho size={128} />} texto="Nenhum processo cadastrado. Cadastre pelo número CNJ; as próximas publicações dele já chegam ligadas.">
           <Link href="/app/processos?novo=1" className="btn-primary">Cadastrar processo</Link>
         </Vazio>
       );
@@ -827,7 +828,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           {cumprido && d.done_at && <Campo rotulo="Cumprido em">{dmy(diaBR(String(d.done_at)))}</Campo>}
           <Campo rotulo="No tribunal">{d.conferido_tribunal ? "Data conferida no tribunal" : "Ainda não conferida no tribunal"}</Campo>
         </dl>
-        {resumo && <p className="mb-4 rounded-lg bg-sunken p-4 font-serif text-[0.9375rem] leading-relaxed text-ink-2">{resumo}</p>}
+        {resumo && <p className="mb-4 rounded-lg border border-line bg-sunken p-4 font-serif text-[0.9375rem] leading-relaxed text-ink-2">{resumo}</p>}
         <div className="mb-6 flex flex-wrap items-start gap-2">
           {modoSug && <ConfirmarPrazoButton id={String(d.id)} fatal={d.data_fim as string | null} modo={modoSug}>{modoSug === "cadastrar" ? "Cadastrar processo e confirmar" : "Confirmar prazo"}</ConfirmarPrazoButton>}
           {d.publication_id && <Link href={`/app/publicacoes/${d.publication_id}`} className={sugerido && !modoSug ? "btn-primary" : "btn-ghost"}>{sugerido ? (modoSug ? "Conferir na publicação" : "Conferir e confirmar na publicação") : "Abrir publicação"}</Link>}

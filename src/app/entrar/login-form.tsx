@@ -185,9 +185,9 @@ export function LoginForm() {
   const spin = <Loader2 className="h-4 w-4 animate-spin" aria-hidden />;
 
   return (
-    <div className="card p-6 shadow-[var(--shadow-pop)] sm:p-8">
-      <p className="eyebrow">{isNew ? "Etapa 3 de 3 · Criar acesso" : "Bem-vindo de volta"}</p>
-      <h1 className="mt-2 text-title text-ink">{isNew ? "Falta criar o seu acesso." : `Entrar no ${SITE.name}`}</h1>
+    <div className="rounded-[20px] border border-line bg-sheet p-6 shadow-landing sm:p-9">
+      <p className="overline-rule text-overline text-muted">{isNew ? "Etapa 3 de 3 · Criar acesso" : "Bem-vindo de volta"}</p>
+      <h1 className="mt-4 font-display text-[1.875rem] leading-[2.25rem] font-semibold tracking-[-0.02em] text-ink">{isNew ? "Falta criar o seu acesso." : `Entrar no ${SITE.name}`}</h1>
       {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`mt-5 rounded-lg border px-3.5 py-2.5 text-small ${msg.type === "error" ? "border-danger/25 bg-danger-50 text-danger" : "border-brand/20 bg-brand-50 text-ink"}`}>{msg.text}</p>}
       {slow && <p role="status" className="mt-3 text-small text-muted">Ainda conectando… a conexão parece lenta, aguarde mais um pouco.</p>}
 

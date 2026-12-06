@@ -1,7 +1,7 @@
 "use client";
 import { useId, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, X } from "lucide-react";
 import { UFS } from "@/lib/plans";
 import { PERM_GROUPS, PERM_TAG_LABEL, ADMIN_ONLY_PERMS, OWNER_ONLY_PERMS, type Perm } from "@/lib/permissions";
 import { inviteMember, resendInvite, revokeInvite, changeMemberFunction, setMemberPermissions, setMemberOab, revokeMember } from "../../_actions/escritorio";
@@ -30,11 +30,11 @@ export function abrirModal(d: HTMLDialogElement | null, volta?: HTMLElement | nu
 export function Modal({ dref, title, children, wide }: { dref: RefObject<HTMLDialogElement | null>; title: string; children: ReactNode; wide?: boolean }) {
   const id = useId();
   return (
-    <dialog ref={dref} aria-labelledby={id} className={`card m-auto max-h-[90dvh] overflow-y-auto p-0 text-ink backdrop:bg-ink/40 ${wide ? "w-[min(94vw,720px)]" : "w-[min(92vw,440px)]"}`}>
-      <div className="p-5">
-        <div className="mb-3 flex items-start justify-between gap-3">
-          <h2 id={id} className="text-heading text-ink">{title}</h2>
-          <button type="button" className="btn-ghost px-2.5 py-1 text-small" onClick={() => dref.current?.close()} aria-label="Fechar">Fechar</button>
+    <dialog ref={dref} aria-labelledby={id} className={`m-auto max-h-[90dvh] overflow-y-auto rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-ink/35 backdrop:backdrop-blur-[2px] ${wide ? "w-[min(94vw,720px)]" : "w-[min(92vw,460px)]"}`}>
+      <div className="p-6">
+        <div className="mb-4 flex items-start justify-between gap-3">
+          <h2 id={id} className="text-title-3 text-ink">{title}</h2>
+          <button type="button" className="-mr-2 -mt-1 grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-quick hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-brand" onClick={() => dref.current?.close()} aria-label="Fechar"><X size={18} strokeWidth={1.5} aria-hidden /></button>
         </div>
         {children}
       </div>
@@ -50,7 +50,7 @@ function Msg({ m }: { m: { ok: boolean; text: string } | null }) {
 function CopyLink({ link, intro }: { link: string; intro: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="rounded-xl bg-sunken p-3 text-sm">
+    <div className="rounded-lg bg-sunken p-3 text-sm">
       <p>{intro}</p>
       <code className="mono mt-2 block break-all text-xs">{link}</code>
       <div className="mt-2 flex flex-wrap gap-2">
@@ -178,7 +178,7 @@ export function MemberMenu({ m, funcoes, people, canManage, actorIsAdmin }: {
     <>
       <details ref={menuRef} className="relative">
         <summary className="btn-ghost list-none px-2.5 py-1.5" aria-label={`Ações para ${m.name}`}><MoreHorizontal size={16} aria-hidden /></summary>
-        <div className="card absolute right-0 z-30 mt-1 w-60 p-1 shadow-[var(--shadow-pop)]">
+        <div className="card-raised absolute right-0 z-30 mt-1.5 w-60 p-1.5">
           <ul role="menu" aria-label={`Ações para ${m.name}`}>
             {item("Mudar função", () => open(fnRef), bloqueado)}
             {item("Ajustar acessos", () => open(accRef), bloqueado)}
@@ -212,7 +212,7 @@ function FunctionDialog({ dref, m, funcoes, actorIsAdmin }: { dref: RefObject<HT
           {funcoes.map((f) => {
             const off = f.base === "admin" && !actorIsAdmin;
             return (
-              <label key={f.key} className={`flex items-start gap-3 rounded-xl border p-3 text-sm ${v === f.key ? "border-brand bg-brand-50" : "border-line"} ${off ? "opacity-50" : "cursor-pointer"}`}>
+              <label key={f.key} className={`flex items-start gap-3 rounded-lg border p-3 text-sm ${v === f.key ? "border-brand bg-brand-50" : "border-line"} ${off ? "opacity-50" : "cursor-pointer"}`}>
                 <input type="radio" name="fn" className="mt-1" checked={v === f.key} disabled={off} onChange={() => setV(f.key)} />
                 <span><span className="font-semibold">{f.name}</span>{f.base === "admin" && <span className="badge ml-2 border-line">gerencia o escritório</span>}
                   <span className="block text-small font-normal text-muted">{f.description}</span></span>
@@ -258,7 +258,7 @@ function AccessDialog({ dref, m, funcoes }: { dref: RefObject<HTMLDialogElement 
           {PERM_GROUPS.map((g) => (
             <fieldset key={g.key}>
               <legend className="eyebrow mb-1">{g.label}</legend>
-              <ul className="divide-y divide-line rounded-xl border border-line">
+              <ul className="divide-y divide-line rounded-lg border border-line">
                 {g.perms.filter((p) => !OWNER_ONLY_PERMS.includes(p.key)).map((p) => {
                   const soSocio = ADMIN_ONLY_PERMS.includes(p.key) && m.role !== "admin";
                   const v = valor(p.key);

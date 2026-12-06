@@ -4,7 +4,9 @@ import { Download, Upload } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { can } from "@/lib/permissions";
-import { PageHeader, Empty, VenceEm, dm, dmy, diasAte } from "@/components/app/bits";
+import { PageHeader, Empty, dm, dmy, diasAte } from "@/components/app/bits";
+import { Lupa, Pasta, Escudo, CaixaEntrada } from "@/components/illustrations";
+import { SeloPrazo, Etiqueta, corDaArea, segTrilho, SegLink, SegContagem } from "./visual";
 import { NewPanel } from "@/components/app/action";
 import { NovoProcessoForm } from "./novo-form";
 import { LoteProcessos } from "./lote";
@@ -133,46 +135,59 @@ export default async function Processos({ searchParams }: { searchParams: Promis
   };
   const limpar = params({ q: null, trib: null, area: null, fase: null, resp: null, sem: null, pag: null });
 
+  /** Estado vazio de cada situação: desenho de traço, título curto em serifa, uma frase e a ação. */
   const vazio = () => {
     if (pagina > 1) return (
-      <>
-        <p className="font-semibold text-ink">Esta página não existe.</p>
-        <p className="mt-1">{total ? `A lista tem ${ultimaPagina} página${ultimaPagina === 1 ? "" : "s"}.` : "A lista está vazia."}</p>
-        <p className="mt-3 flex flex-wrap justify-center gap-2">
+      <Empty ilustracao={<Lupa size={120} />} title="Esta página não existe."
+        action={<>
           {total > 0 && <Link href={params({ pag: ultimaPagina > 1 ? String(ultimaPagina) : null })} className="btn-primary">Ir para a última página</Link>}
           <Link href={params({ pag: null })} className="btn-ghost">Ir para a primeira</Link>
-        </p>
-      </>
+        </>}>
+        {total ? `A lista tem ${ultimaPagina} página${ultimaPagina === 1 ? "" : "s"}.` : "A lista está vazia."}
+      </Empty>
     );
     if (f.temFiltro) return (
-      <>
-        <p className="font-semibold text-ink">Nenhum processo com esses filtros.</p>
-        <p className="mt-1">Confira a grafia do número ou da parte, ou amplie a busca.</p>
-        <p className="mt-3"><Link href={limpar} className="btn-ghost">Limpar filtros</Link></p>
-      </>
+      <Empty ilustracao={<Lupa size={120} />} title="Nenhum processo com esses filtros." action={<Link href={limpar} className="btn-ghost">Limpar filtros</Link>}>
+        Confira a grafia do número ou da parte, ou amplie a busca.
+      </Empty>
     );
     if (!cont.total) return (
-      <>
-        <p className="font-semibold text-ink">Nenhum processo ainda.</p>
-        <p className="mt-1">Os processos das publicações entram sozinhos. Para os demais, cadastre um a um, cole uma lista ou importe uma planilha.</p>
-        {(podeCriar || podeImportar) && (
-          <p className="mt-3 flex flex-wrap justify-center gap-2">
-            {podeCriar && <Link href="/app/processos?novo=1" className="btn-primary">Cadastrar processo</Link>}
-            {podeCriar && <Link href="/app/processos?lote=1" className="btn-ghost">Cadastrar vários</Link>}
-            {podeImportar && <Link href="/app/escritorio?parte=importacao" className="btn-ghost">Importar planilha</Link>}
-          </p>
-        )}
-      </>
+      <Empty ilustracao={<Pasta size={132} />} title="Nenhum processo ainda."
+        action={(podeCriar || podeImportar) ? <>
+          {podeCriar && <Link href="/app/processos?novo=1" className="btn-primary">Cadastrar processo</Link>}
+          {podeCriar && <Link href="/app/processos?lote=1" className="btn-ghost">Cadastrar vários</Link>}
+          {podeImportar && <Link href="/app/escritorio?parte=importacao" className="btn-ghost">Importar planilha</Link>}
+        </> : undefined}>
+        Os processos das publicações entram sozinhos. Para os demais, cadastre um a um, cole uma lista ou importe uma planilha.
+      </Empty>
     );
-    if (aba === "precisam") return <>Nada pedindo você agora: nenhum prazo a confirmar, vencido ou vencendo em 7 dias. <Link href={params({ aba: "ativos" })} className="btn-link">Ver os ativos</Link></>;
-    if (aba === "novidade") return <>Nenhum processo com publicação nova sem leitura. <Link href="/app/publicacoes" className="btn-link">Abrir publicações</Link></>;
-    if (aba === "encerrados") return <>Nenhum processo arquivado. Para arquivar, abra o processo e mude a situação.</>;
-    return <>Nenhum processo aqui. <Link href={params({ aba: "todos" })} className="btn-link">Ver todos</Link></>;
+    if (aba === "precisam") return (
+      <Empty ilustracao={<Escudo size={120} />} title="Nada pedindo você agora." action={<Link href={params({ aba: "ativos" })} className="btn-ghost">Ver os ativos</Link>}>
+        Nenhum prazo a confirmar, vencido ou vencendo em 7 dias.
+      </Empty>
+    );
+    if (aba === "novidade") return (
+      <Empty ilustracao={<CaixaEntrada size={120} />} title="Tudo lido." action={<Link href="/app/publicacoes" className="btn-ghost">Abrir publicações</Link>}>
+        Nenhum processo com publicação nova sem leitura.
+      </Empty>
+    );
+    if (aba === "encerrados") return (
+      <Empty ilustracao={<Pasta size={120} />} title="Nenhum processo arquivado.">
+        Para arquivar, abra o processo e mude a situação.
+      </Empty>
+    );
+    return (
+      <Empty ilustracao={<Pasta size={120} />} title="Nenhum processo aqui." action={<Link href={params({ aba: "todos" })} className="btn-ghost">Ver todos</Link>}>
+        Tente outra visão da lista.
+      </Empty>
+    );
   };
 
   return (
     <>
-      <PageHeader title="Processos" sub="As publicações do DJEN entram e se ligam sozinhas pelo número. Aqui você vê o que pede atenção.">
+      <PageHeader title="Processos"
+        overline={<>Carteira <span className="font-mono font-medium tracking-normal">· {cont.ativos} {cont.ativos === 1 ? "ativo" : "ativos"}</span></>}
+        sub={<>As publicações do DJEN entram e se ligam sozinhas pelo número. <span className="font-voice">Aqui fica o que pede atenção.</span></>}>
         <div className="flex flex-wrap gap-2">
           {podeExportar && cont.total > 0 && (
             <>
@@ -194,7 +209,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </div>
       </PageHeader>
       {sp.exportar && Object.prototype.hasOwnProperty.call(ERRO_EXPORTAR, sp.exportar) && (
-        <p role="alert" className="mb-4 rounded-xl border border-danger/30 bg-danger-50 px-3 py-2 text-sm text-danger">{ERRO_EXPORTAR[sp.exportar]}</p>
+        <p role="alert" className="mb-4 rounded-[14px] border border-danger/30 bg-danger-50 px-4 py-3 text-small text-danger-700">{ERRO_EXPORTAR[sp.exportar]}</p>
       )}
       {podeCriar && (
         <div className="mb-4 grid gap-3">
@@ -209,22 +224,19 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </div>
       )}
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-line" aria-label="Visões de processos">
+      <nav className={`mb-4 ${segTrilho}`} aria-label="Visões de processos">
         {ABAS.map(([k, label]) => {
           const n = k === "precisam" ? cont.precisam : k === "novidade" ? cont.novidade : k === "ativos" ? cont.ativos : k === "encerrados" ? cont.encerrados : cont.total;
-          const atual = aba === k;
           return (
-            <Link key={k} href={params({ aba: k, pag: null })} aria-current={atual ? "page" : undefined}
-              className={`flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${atual ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            <SegLink key={k} href={params({ aba: k, pag: null })} atual={aba === k}>
               {label}
-              <span className={`badge tabular px-1.5 py-0 text-xs ${k === "precisam" && n > 0 ? "border-danger/30 bg-danger-50 text-danger" : "border-line bg-sunken text-ink-2"}`}
-                aria-label={`${n} processo${n === 1 ? "" : "s"}`}>{n}</span>
-            </Link>
+              <SegContagem n={n} alerta={k === "precisam" && n > 0} rotulo={`${n} processo${n === 1 ? "" : "s"}`} />
+            </SegLink>
           );
         })}
       </nav>
 
-      <form className="mb-3 flex flex-wrap items-end gap-2" action="/app/processos" role="search" aria-label="Filtrar processos">
+      <form className="card mb-3 flex flex-wrap items-end gap-x-3 gap-y-2.5 p-3.5" action="/app/processos" role="search" aria-label="Filtrar processos">
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
         <label className="text-small font-medium text-ink-2">Buscar
@@ -252,62 +264,67 @@ export default async function Processos({ searchParams }: { searchParams: Promis
             {membros.filter((m) => m.id !== user.id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
           </select>
         </label>
-        <label className="flex items-center gap-2 pb-2.5 text-ui text-ink-2"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} />Sem cliente</label>
+        <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-canvas px-3.5 text-ui text-ink-2 has-[:checked]:border-brand-100 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} className="accent-[var(--color-brand)]" />Sem cliente</label>
         <button className="btn-ghost">Filtrar</button>
-        {f.temFiltro && <Link href={limpar} className="btn-link pb-2 text-sm">Limpar</Link>}
+        {f.temFiltro && <Link href={limpar} className="btn-link self-center text-sm">Limpar</Link>}
       </form>
-      <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Ordenar">
-        <span className="text-small font-medium text-muted">Ordenar por</span>
-        {ORDENS.filter(([k]) => verClientes || k !== "cliente").map(([k, label]) => (
-          <Link key={k} href={params({ ordem: k === "prazo" ? null : k, pag: null })} aria-current={f.ordem === k ? "page" : undefined}
-            className={`badge px-3 py-1 text-sm ${f.ordem === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>{label}</Link>
-        ))}
+      <nav className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Ordenar">
+        <span className="text-overline text-muted">Ordenar por</span>
+        <span className={segTrilho}>
+          {ORDENS.filter(([k]) => verClientes || k !== "cliente").map(([k, label]) => (
+            <SegLink key={k} href={params({ ordem: k === "prazo" ? null : k, pag: null })} atual={f.ordem === k}>{label}</SegLink>
+          ))}
+        </span>
       </nav>
 
       {error ? (
-        <Empty>Não foi possível carregar a lista de processos agora. Atualize a página em instantes.</Empty>
+        <Empty ilustracao={<Pasta size={120} />} title="A lista não carregou.">Não foi possível carregar a lista de processos agora. Atualize a página em instantes.</Empty>
       ) : linhas.length ? (
         <div className="card overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="data-table">
             <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
-            <thead className="border-b border-line bg-sunken text-left text-overline text-muted">
+            <thead>
               <tr>
-                <th scope="col" className="px-3 py-2.5">Processo</th><th scope="col" className="px-3 py-2.5">Cliente</th><th scope="col" className="px-3 py-2.5">Próximo prazo</th>
-                <th scope="col" className="px-3 py-2.5">Última movimentação</th><th scope="col" className="px-3 py-2.5 text-right">Novas</th><th scope="col" className="px-3 py-2.5">Responsável</th><th scope="col" className="px-3 py-2.5">Situação</th>
+                <th scope="col" className="pl-4">Processo</th><th scope="col">Cliente</th><th scope="col">Próximo prazo</th>
+                <th scope="col">Última movimentação</th><th scope="col" className="text-right">Novas</th><th scope="col">Responsável</th><th scope="col" className="pr-4">Situação</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody>
               {linhas.map((p) => {
                 const um = ultimaMov(p);
                 const parado = um ? -diasAte(um.dia, hoje) : null;
                 const info = [p.tribunal, p.classe, areaLabel(p.area)].filter(Boolean).join(" · ");
                 return (
-                  <tr key={p.id} className="hover:bg-sunken">
-                    <td className="p-3">
-                      <Link href={`/app/processos/${p.id}`} className="text-data font-semibold text-ink underline-offset-2 hover:underline">{p.numero_mask ?? p.numero}</Link>
-                      {info && <span className="mt-0.5 block text-caption text-muted">{info}</span>}
+                  <tr key={p.id} className="h-11">
+                    <td className="pl-4">
+                      <Link href={`/app/processos/${p.id}`} className="text-data font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.numero_mask ?? p.numero}</Link>
+                      {info && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
+                        {p.tribunal && <span className="font-mono">{p.tribunal}</span>}
+                        {p.classe && <span>{p.classe}</span>}
+                        {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
+                      </span>}
                     </td>
-                    <td className="p-3">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="text-ink">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
+                    <td className="whitespace-nowrap">
                       {p.prox_fim ? (
                         <>
-                          <VenceEm iso={p.prox_fim} hoje={hoje} />
-                          <span className="mt-0.5 block text-caption text-muted">
+                          <SeloPrazo iso={p.prox_fim} hoje={hoje} />
+                          <span className="mt-1 block text-caption text-muted">
                             {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
                             {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
                           </span>
                         </>
                       ) : <span className="text-muted">—</span>}
-                      {p.sugeridos > 1 && <span className="badge mt-1 border-warn/40 bg-warn-50 text-ink">{p.sugeridos} a confirmar</span>}
+                      {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
                     </td>
-                    <td className="p-3 whitespace-nowrap">
+                    <td className="whitespace-nowrap">
                       {um
                         ? <><span className="text-data">{dmy(um.dia)}</span><span className="mt-0.5 block text-caption text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
                         : <span className="text-muted">sem movimentação</span>}
                     </td>
-                    <td className="p-3 text-right">{p.novas > 0 ? <span className="badge tabular border-info/30 bg-info-50 text-ink">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
-                    <td className="p-3">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
-                    <td className="p-3">
+                    <td className="text-right">{p.novas > 0 ? <span className="badge rounded-full border-info/30 bg-info-50 font-mono text-info">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
+                    <td className="text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
+                    <td className="pr-4">
                       {STATUS_LABEL[p.status] ?? p.status}
                       {p.etapa && p.etapa !== "conhecimento" && <span className="mt-0.5 block text-caption text-muted">{faseLabel(p.etapa)}</span>}
                     </td>
@@ -316,8 +333,8 @@ export default async function Processos({ searchParams }: { searchParams: Promis
               })}
             </tbody>
           </table>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line p-3 text-sm">
-            <span className="tabular text-muted" aria-live="polite">Mostrando {from + 1}–{from + linhas.length} de {total}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas/40 px-4 py-3 text-small">
+            <span className="text-muted" aria-live="polite">Mostrando <span className="font-mono tabular-nums text-ink-2">{from + 1}–{from + linhas.length}</span> de <span className="font-mono tabular-nums text-ink-2">{total}</span></span>
             {total > POR_PAGINA && (
               <span className="flex gap-2">
                 {pagina > 1 && <Link href={params({ pag: pagina - 1 > 1 ? String(pagina - 1) : null })} className="btn-ghost" rel="prev">Anterior</Link>}
@@ -326,7 +343,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
             )}
           </div>
         </div>
-      ) : <Empty>{vazio()}</Empty>}
+      ) : vazio()}
     </>
   );
 }

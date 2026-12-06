@@ -39,7 +39,7 @@ export function FlowDemo() {
   const aside = "space-y-5 lg:border-l lg:border-line lg:pl-6";
 
   return (
-    <div className="card overflow-hidden">
+    <div className="overflow-hidden rounded-[20px] border border-line bg-sheet shadow-landing">
       <div role="tablist" aria-label="Etapas da demonstração" className="grid border-b border-line bg-canvas sm:grid-cols-3">
         {TABS.map((t, i) => {
           const Icon = t.icon;
@@ -71,7 +71,7 @@ export function FlowDemo() {
                 <p className="text-data text-muted">{DEMO.tribunal} · {DEMO.processo} · {DEMO.orgao}</p>
                 <p className="text-caption text-muted">Disponibilizada no DJEN em <span className="mono">{DEMO.disponibilizacao}</span></p>
                 <p className="eyebrow mt-5">Texto integral</p>
-                <blockquote className="text-document mt-2 rounded-lg border border-line bg-sunken p-5 text-ink-2">
+                <blockquote className="text-document mt-2 rounded-[10px] border-l-2 border-line-strong/40 bg-canvas py-4 pl-5 pr-4 text-ink-2">
                   {DEMO.textoAntes}<mark className="hl-prazo">{DEMO.trecho}</mark>{DEMO.textoDepois}
                 </blockquote>
               </div>

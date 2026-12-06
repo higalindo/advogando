@@ -8,7 +8,7 @@ import { fmtBR, diasUteisAte, feriadosSet, ehJuizado } from "@/lib/prazos";
 import { normalizarNome, normalizarNomes, plural } from "@/lib/text";
 import { ComoContamos, lerExplicacao } from "@/components/prazo-explicacao";
 import { ActionButton } from "@/components/app/action";
-import { Urgencia, SituacaoPrazo, dmy } from "@/components/app/bits";
+import { Urgencia, SituacaoPrazo, situacaoPrazo, dmy } from "@/components/app/bits";
 import { NovoProcessoDialog } from "@/components/app/novo-processo-dialog";
 import { createProcessFromPublication, confirmDeadline, markDeadlineDone, createProcessAndConfirmDeadline, discardDeadline } from "@/app/app/actions";
 import type { PubStatus } from "@/app/app/_actions/publicacoes";
@@ -215,11 +215,11 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {SITUACAO_PUB[status] && <span className="badge border-line bg-sunken text-muted">{SITUACAO_PUB[status]}</span>}
           {cancelada && <span className="badge border-danger/30 bg-danger-50 text-danger">Cancelada</span>}
           {edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
-          <span className="text-caption text-muted"><span className="font-mono font-medium text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>
+          <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
-            <Titulo id="pub-titulo" className="text-title text-ink">{titulo}</Titulo>
+            <Titulo id="pub-titulo" className="text-title-2 text-ink">{titulo}</Titulo>
             <p className="mt-1.5 text-small text-ink-2">
               {[p.tipo_comunicacao, p.tipo_documento].filter(Boolean).join(" · ") || "Comunicação"}
               {p.ai_status === "done" && (
@@ -283,6 +283,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             const manual = !(ex.steps ?? []).length;
             const ehPrimeiro = primeiroSugerido?.id === d.id;
             const trecho = confere(ex.trecho);
+            // Faixa da data fatal nas cores de prazo: crítico (vencido/até 2 dias úteis), próximo (meta interna), em dia
+            const tomFatal = d.data_fim && d.status !== "cumprido" ? situacaoPrazo(d.data_fim, hoje, feriados, d.meta_interna).tom : "muted";
+            const faixaFatal = tomFatal === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg" : tomFatal === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg" : "border-line bg-sunken";
             return (
               <section key={d.id} className={`card p-5 ${d.status === "sugerido" ? "dashed-pending" : ""} ${cancelado ? "opacity-80" : ""}`} aria-labelledby={`h-dl-${d.id}`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -300,19 +303,20 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     </span>
                   </div>
                 </div>
-                <p className={`mt-2 font-display text-lg leading-snug text-ink ${cancelado ? "line-through" : ""}`}>{d.title}</p>
+                <p className={`mt-2 text-title-3 text-ink ${cancelado ? "line-through" : ""}`}>{d.title}</p>
+                {d.status === "sugerido" && <p className="mt-0.5 font-voice text-[0.9375rem] leading-6">Confira a contagem antes de confirmar.</p>}
                 {d.data_fim && (
                   cancelado ? (
                     <div className="mt-3 rounded-lg border border-line bg-sunken p-4">
                       <p className="eyebrow">Data fatal (sem efeito)</p>
-                      <p className="mt-1 text-title tabular-nums text-muted line-through"><span className="sr-only">Cancelado: </span>{dmy(d.data_fim)}</p>
+                      <p className="mt-1 text-title-2 tabular-nums text-muted line-through"><span className="sr-only">Cancelado: </span>{dmy(d.data_fim)}</p>
                     </div>
                   ) : (
-                    <div className="mt-3 rounded-lg border border-line bg-sunken p-4">
+                    <div className={`mt-3 rounded-lg border p-4 ${faixaFatal}`}>
                       <p className="eyebrow">Data fatal</p>
-                      <p className="mt-1 text-title tabular-nums text-ink">{fmtBR(String(d.data_fim).slice(0, 10))}</p>
+                      <p className="mt-1 text-title-2 tabular-nums slashed-zero text-ink">{fmtBR(String(d.data_fim).slice(0, 10))}</p>
                       {d.status !== "cumprido" && <p className="mt-1 text-ui"><SituacaoPrazo fim={d.data_fim} hoje={hoje} feriados={feriados} meta={d.meta_interna} /></p>}
-                      {d.meta_interna && <p className="mt-2 border-t border-line pt-2 text-small text-ink-2">Meta interna: <span className="font-mono font-medium tabular-nums text-ink">{dmy(d.meta_interna)}</span> ({metaTxt(String(d.meta_interna).slice(0, 10), String(d.data_fim).slice(0, 10))})</p>}
+                      {d.meta_interna && <p className="mt-2 border-t border-ink/10 pt-2 text-small text-ink-2">Meta interna: <span className="text-data text-ink">{dmy(d.meta_interna)}</span> ({metaTxt(String(d.meta_interna).slice(0, 10), String(d.data_fim).slice(0, 10))})</p>}
                     </div>
                   )
                 )}
@@ -448,7 +452,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             <section className="card p-5" aria-labelledby="h-rel">
               <h2 id="h-rel" className="eyebrow">Outras publicações do processo</h2>
               <ul className="mt-3 space-y-2 text-small">
-                {related.map((r) => <li key={r.id}><Link href={`/app/publicacoes/${r.id}${suf}`} className="text-ink hover:underline"><span className="mr-1 font-mono text-xs tabular-nums text-muted">{dmy(r.data_disponibilizacao)}</span> {r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}</Link></li>)}
+                {related.map((r) => <li key={r.id}><Link href={`/app/publicacoes/${r.id}${suf}`} className="text-ink hover:underline"><span className="mr-1 text-data text-muted">{dmy(r.data_disponibilizacao)}</span> {r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}</Link></li>)}
               </ul>
             </section>
           ) : null}
@@ -457,7 +461,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
         <div className="min-w-0 space-y-6 @4xl:order-1">
           <section className="card p-5" aria-labelledby="h-resumo">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="h-resumo" className="font-display text-lg leading-snug text-ink">Resumo</h2>
+              <h2 id="h-resumo" className="text-title-3 text-ink">Resumo</h2>
               {p.ai_status === "done" && <span className="badge border-line text-muted"><Sparkles size={11} aria-hidden />Gerado por IA</span>}
             </div>
             {p.ai_status === "done" ? (
@@ -489,7 +493,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {leituras.length > 0 && (
             <section className="card p-5" aria-labelledby="h-leitura">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 id="h-leitura" className="font-display text-lg leading-snug text-ink">De onde saiu esta leitura</h2>
+                <h2 id="h-leitura" className="text-title-3 text-ink">De onde saiu esta leitura</h2>
                 <span className="text-caption tabular-nums text-muted">{conferidas} de {leituras.length} conferidas no texto</span>
               </div>
               <dl className="mt-3 divide-y divide-line text-small">
@@ -507,12 +511,12 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           )}
 
           <section className="card p-5" aria-labelledby="h-texto">
-            <h2 id="h-texto" className="font-display text-lg leading-snug text-ink">Texto integral</h2>
+            <h2 id="h-texto" className="text-title-3 text-ink">Texto integral</h2>
             {texto ? <TextoIntegral texto={texto} tituloId="h-texto" /> : <p className="mt-2 text-small text-muted">O DJEN não enviou o texto desta comunicação. Use a certidão ou abra no tribunal.</p>}
           </section>
 
           <section className="card p-5 text-small" aria-labelledby="h-origem">
-            <h2 id="h-origem" className="font-display text-lg leading-snug text-ink">De onde veio</h2>
+            <h2 id="h-origem" className="text-title-3 text-ink">De onde veio</h2>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-ink @2xl:grid-cols-2 [&_dt]:text-caption [&_dt]:font-medium">
               <div><dt className="text-muted">Fonte</dt><dd>DJEN (Diário de Justiça Eletrônico Nacional){edital ? " · Plataforma de Editais" : ""}</dd></div>
               <div><dt className="text-muted">Disponibilizada no DJEN</dt><dd className="tabular-nums">{fmtBR(String(p.data_disponibilizacao).slice(0, 10))}</dd></div>

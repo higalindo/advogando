@@ -110,7 +110,7 @@ export function ScreenTip({ seen }: { seen: string[] }) {
 
   return (
     <aside ref={boxRef} aria-label="Dica desta tela"
-      className="card fixed bottom-4 right-4 z-30 w-[min(22rem,calc(100vw-2rem))] border-brand/30 p-4 shadow-[var(--shadow-pop)]">
+      className="card fixed bottom-4 right-4 z-30 w-[min(22rem,calc(100vw-2rem))] border-brand/30 p-4 shadow-overlay">
       <div className="flex items-start gap-3">
         <Lightbulb size={18} className="mt-0.5 shrink-0 text-brand" aria-hidden />
         <div className="min-w-0 flex-1">

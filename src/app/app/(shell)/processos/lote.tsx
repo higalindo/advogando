@@ -145,10 +145,10 @@ export function LoteProcessos({ clients, membros, userId }: {
 
       {itens && itens.length > 0 && (
         <>
-          <div className="max-h-80 overflow-auto rounded-xl border border-line">
-            <table className="w-full text-sm">
+          <div className="max-h-80 overflow-auto rounded-[14px] border border-line bg-sheet">
+            <table className="data-table">
               <caption className="sr-only">Prévia dos processos encontrados no texto</caption>
-              <thead className="sticky top-0 border-b border-line bg-sunken text-left text-overline text-muted">
+              <thead className="sticky top-0 z-[1]">
                 <tr>
                   <th scope="col" className="p-2">
                     <input type="checkbox" aria-label="Marcar todos os novos"
@@ -159,7 +159,7 @@ export function LoteProcessos({ clients, membros, userId }: {
                   {porLinha && <><th scope="col" className="p-2">Cliente</th><th scope="col" className="p-2">Área</th></>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody>
                 {itens.map((i) => (
                   <tr key={i.numero}>
                     <td className="p-2">
@@ -235,7 +235,7 @@ export function LoteProcessos({ clients, membros, userId }: {
       )}
 
       {resultado && (
-        <div role="status" aria-live="polite" className="rounded-xl border border-brand/30 bg-brand-50 px-3 py-2 text-sm">
+        <div role="status" aria-live="polite" className="rounded-[14px] border border-brand-100 bg-brand-50 px-4 py-3 text-sm">
           <p className="font-semibold">
             {resultado.criados} processo{resultado.criados === 1 ? " cadastrado" : "s cadastrados"}
             {resultado.jaExistiam > 0 && ` · ${resultado.jaExistiam} já existia${resultado.jaExistiam === 1 ? "" : "m"}`}.

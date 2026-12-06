@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Lock, KeyRound, History, EyeOff, Download, CreditCard, ServerCog, UserCheck, CircleAlert } from "lucide-react";
 import { FaqList } from "@/components/marketing/faq-list";
-import { Breadcrumb, CtaBand, IconTile, SectionHeader } from "@/components/marketing/section";
+import { Breadcrumb, CtaBand, IconTile, Overline, SectionHeader } from "@/components/marketing/section";
+import { Escudo } from "@/components/illustrations";
 import { JsonLd } from "@/components/json-ld";
 import { SITE } from "@/lib/site";
 import { breadcrumbLd, pageMeta } from "@/lib/seo";
@@ -33,28 +34,34 @@ const FAQ = [
 
 export default function SegurancaPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 pt-10">
+    <div className="mx-auto max-w-6xl px-4 pt-12 sm:pt-16">
       <JsonLd data={breadcrumbLd([{ name: "Segurança e LGPD", path: "/seguranca" }])} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Segurança e LGPD" }]} />
-      <h1 className="mt-6 max-w-3xl text-display text-ink">Segurança, sigilo e LGPD</h1>
-      <p className="mt-5 max-w-2xl text-[1.0625rem] leading-7 text-ink-2">
-        Advogado lida com informação sensível todo dia. Por isso explicamos aqui, sem letra miúda, como os dados do escritório são guardados, quem pode ver e o que vai para a IA.
-      </p>
+      <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1fr_auto]">
+        <div>
+          <Overline>Segurança e LGPD</Overline>
+          <h1 className="mt-5 max-w-3xl font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem] lg:text-[3.75rem]">Segurança, sigilo e LGPD.<br /><em className="font-serif font-medium italic text-brand-700">Sem letra miúda.</em></h1>
+          <p className="mt-6 max-w-2xl text-[1.0625rem] leading-7 text-ink-2">
+            Advogado lida com informação sensível todo dia. Por isso explicamos aqui como os dados do escritório são guardados, quem pode ver e o que vai para a IA.
+          </p>
+        </div>
+        <Escudo size={200} className="hidden text-ink-2 lg:block" />
+      </div>
 
-      <ul className="mt-12 grid gap-x-10 gap-y-8 border-t border-line pt-10 sm:grid-cols-2">
+      <ul className="mt-16 grid gap-4 sm:grid-cols-2">
         {ITEMS.map(({ icon, t, d }) => (
-          <li key={t} className="flex gap-4">
+          <li key={t} className="flex gap-4 rounded-[14px] border border-line bg-sheet p-6 shadow-sheet">
             <IconTile icon={icon} />
             <div>
-              <h2 className="text-ui font-semibold text-ink">{t}</h2>
+              <h2 className="text-[1rem] leading-6 font-semibold text-ink">{t}</h2>
               <p className="mt-1.5 max-w-[60ch] text-small text-ink-2">{d}</p>
             </div>
           </li>
         ))}
       </ul>
 
-      <section aria-labelledby="limites" className="mt-14 rounded-2xl border border-warn/40 bg-warn-50 p-6 sm:p-8">
-        <h2 id="limites" className="flex items-center gap-2.5 text-heading text-ink"><CircleAlert className="size-5 shrink-0 text-warn" aria-hidden />Limites que preferimos dizer antes</h2>
+      <section aria-labelledby="limites" className="mt-14 rounded-[14px] border border-warn/30 bg-warn-50/70 p-6 sm:p-8">
+        <h2 id="limites" className="flex items-center gap-2.5 text-title-2 text-ink"><CircleAlert className="size-5 shrink-0 text-warn" aria-hidden />Limites que preferimos dizer antes</h2>
         <ul className="mt-4 space-y-2.5 text-small text-ink-2">
           {[
             "O serviço depende da disponibilidade do DJEN. Se o diário ficar fora do ar, o app mostra a hora da última consulta bem-sucedida.",
@@ -64,15 +71,15 @@ export default function SegurancaPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="faq-seg" className="mt-20 grid gap-10 lg:grid-cols-[1fr_2fr]">
+      <section aria-labelledby="faq-seg" className="mt-24 grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
         <div>
-          <SectionHeader id="faq-seg" eyebrow="LGPD" title="Perguntas sobre dados" />
+          <SectionHeader id="faq-seg" eyebrow="LGPD" title="Perguntas sobre dados" voice="e sobre a IA." />
           <p className="mt-4 text-small text-ink-2">Detalhes completos na <Link href="/privacidade" className="font-semibold text-brand-700 underline underline-offset-4">Política de privacidade</Link> e nos <Link href="/termos" className="font-semibold text-brand-700 underline underline-offset-4">Termos de uso</Link>.</p>
         </div>
         <FaqList items={FAQ} />
       </section>
 
-      <div className="mt-20">
+      <div className="mt-24">
         <CtaBand title="Comece o dia sabendo o que chegou e o que vence." note="Sem fidelidade · cancele quando quiser" />
       </div>
     </div>

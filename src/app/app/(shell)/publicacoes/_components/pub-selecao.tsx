@@ -83,7 +83,7 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
   }
 
   return (
-    <div className="sticky top-16 z-20 rounded-lg border border-line bg-sheet p-2 shadow-[var(--shadow-pop)]" role="region" aria-label="Ações em lote">
+    <div className="sticky top-16 z-20 rounded-[14px] border border-line bg-sheet p-2 shadow-raised" role="region" aria-label="Ações em lote">
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex cursor-pointer items-center gap-2 px-1 text-ui" htmlFor={`${uid}-todos`}>
           <input ref={todosRef} id={`${uid}-todos`} type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={todos}

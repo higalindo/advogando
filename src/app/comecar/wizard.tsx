@@ -112,8 +112,8 @@ export function SignupWizard() {
 
   return (
     <div>
-      <p className="eyebrow" aria-live="polite">Etapa {step} de 3</p>
-      <ol aria-label="Etapas do cadastro" className="mt-2 flex flex-wrap gap-4 border-b border-line pb-4">
+      <p className="overline-rule text-overline text-muted" aria-live="polite">Etapa {step} de 3</p>
+      <ol aria-label="Etapas do cadastro" className="mt-4 flex flex-wrap gap-4 border-b border-line pb-5">
         {steps.map((s, i) => (
           <li key={s} aria-current={step === i + 1 ? "step" : undefined} className={`flex items-center gap-2 text-ui ${step === i + 1 ? "font-semibold text-ink" : "font-normal text-muted"}`}>
             <span aria-hidden className={`grid size-7 place-items-center rounded-full border text-caption font-semibold tabular ${step > i + 1 ? "border-brand-600 bg-brand-50 text-brand-700" : step === i + 1 ? "border-ink bg-ink text-sheet" : "border-line-strong/60"}`}>
@@ -128,7 +128,7 @@ export function SignupWizard() {
       {step === 1 && (
         <form onSubmit={next1} className="mt-8 space-y-5">
           <div>
-            <h1 className="text-display text-ink">Comece seus 7 dias grátis</h1>
+            <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem]">Comece seus<br /><em className="font-serif font-medium italic text-brand-700">7 dias grátis.</em></h1>
             <p className="mt-3 text-body text-ink-2">{TRIAL_RULE} Você entra com o e-mail do cadastro.</p>
           </div>
           <div><label className="label" htmlFor="name">Seu nome *</label><input id="name" required minLength={2} autoComplete="name" className="input" value={form.name} onChange={(e) => set("name", e.target.value)} /></div>
@@ -247,7 +247,7 @@ export function SignupWizard() {
         <div className="mt-10 space-y-5">
           {result.trialEligible ? (
             <>
-              <h1 className="text-display text-ink">Cadastro feito.</h1>
+              <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem]">Cadastro feito.</h1>
               <p className="text-body text-ink-2">Último passo: criar o seu acesso. Entre com o e-mail <strong>{result.email}</strong> pelo Google ou peça, na próxima tela, um código de 6 dígitos para esse e-mail. Faça isso neste mesmo navegador para aproveitar os dados que você já preencheu.</p>
               <p className="text-body text-ink-2">Depois de configurar o escritório, cadastre o cartão em Escritório › Plano: os 7 dias grátis começam nessa hora e a primeira cobrança é só no 8º dia. Logo em seguida, buscamos suas publicações dos últimos 30 dias.</p>
             </>

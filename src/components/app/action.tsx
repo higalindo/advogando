@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { Plus } from "lucide-react";
+import { Carimbo } from "@/components/app/bits";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -114,7 +115,7 @@ export function ActionButton({ action, children, className = "btn-ghost", confir
         {pending ? "…" : children}
       </button>
       {err && <span role="alert" className="mt-1.5 text-caption text-danger">{err}</span>}
-      {done && doneText && <span role="status" className="mt-1.5 text-caption text-brand-700">{doneText}</span>}
+      {done && doneText && <span role="status" className="mt-1.5"><Carimbo>{doneText}</Carimbo></span>}
     </span>
   );
 }
@@ -157,7 +158,9 @@ export function ActionForm({ action, children, className, submitLabel = "Salvar"
       {children}
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : submitLabel}</button>
-        {msg && <span role="status" className={`text-small ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</span>}
+        {msg && (msg.ok
+          ? <span role="status"><Carimbo>{msg.text}</Carimbo></span>
+          : <span role="status" className="text-small text-danger">{msg.text}</span>)}
       </div>
     </form>
   );

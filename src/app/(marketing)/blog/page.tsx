@@ -21,7 +21,7 @@ export default function BlogIndex() {
   const posts = getAllPosts();
   const categories = getCategories();
   return (
-    <div className="mx-auto max-w-5xl px-4 pt-10">
+    <div className="mx-auto max-w-5xl px-4 pt-12 sm:pt-16">
       <JsonLd data={[
         {
           "@context": "https://schema.org", "@type": "Blog", "@id": `${abs("/blog")}#blog`, name: `Blog do ${SITE.name}`, url: abs("/blog"), inLanguage: "pt-BR",
@@ -31,7 +31,7 @@ export default function BlogIndex() {
         breadcrumbLd([{ name: "Blog", path: "/blog" }]),
       ]} />
       <Breadcrumb items={[{ href: "/", label: "Início" }, { label: "Blog" }]} />
-      <SectionHeader as="h1" eyebrow="Guias" title="Blog sobre prazos e DJEN" lead="Prazos, DJEN e rotina de escritório, explicados com a lei, exemplos com datas e fontes oficiais." className="mt-6" />
+      <SectionHeader as="h1" eyebrow="Guias" title="Blog sobre prazos e DJEN" lead="Prazos, DJEN e rotina de escritório, explicados com a lei, exemplos com datas e fontes oficiais." className="mt-10" />
       {categories.length > 1 && (
         <nav aria-label="Categorias do blog" className="mt-8 flex flex-wrap gap-2">
           {categories.map((c) => (

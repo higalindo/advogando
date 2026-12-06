@@ -63,15 +63,16 @@ export const LABEL_COLOR_NAME: Record<LabelColor, string> = {
   slate: "Cinza", red: "Vermelho", amber: "Âmbar", green: "Verde", teal: "Verde-água", blue: "Azul", violet: "Violeta", pink: "Rosa",
 };
 /** Classes literais (o Tailwind só gera o que aparece escrito no código). Legíveis no tema claro e no escuro. */
+/* Etiquetas pastel (tokens tag-*: fundo, borda e tinta escura próprias, AA no claro e no escuro). */
 export const LABEL_CLASS: Record<LabelColor, string> = {
-  slate: "border-slate-500/30 bg-slate-500/15 text-ink",
-  red: "border-red-500/30 bg-red-500/15 text-ink",
-  amber: "border-amber-500/40 bg-amber-500/20 text-ink",
-  green: "border-green-600/30 bg-green-600/15 text-ink",
-  teal: "border-teal-500/30 bg-teal-500/15 text-ink",
-  blue: "border-blue-500/30 bg-blue-500/15 text-ink",
-  violet: "border-violet-500/30 bg-violet-500/15 text-ink",
-  pink: "border-pink-500/30 bg-pink-500/15 text-ink",
+  slate: "border-tag-stone-line bg-tag-stone text-tag-stone-ink",
+  red: "border-deadline-critical-line bg-deadline-critical-bg text-danger-700",
+  amber: "border-tag-amber-line bg-tag-amber text-tag-amber-ink",
+  green: "border-tag-lime-line bg-tag-lime text-tag-lime-ink",
+  teal: "border-tag-teal-line bg-tag-teal text-tag-teal-ink",
+  blue: "border-tag-sky-line bg-tag-sky text-tag-sky-ink",
+  violet: "border-tag-violet-line bg-tag-violet text-tag-violet-ink",
+  pink: "border-tag-rose-line bg-tag-rose text-tag-rose-ink",
 };
 export const LABEL_DOT: Record<LabelColor, string> = {
   slate: "bg-slate-500", red: "bg-red-500", amber: "bg-amber-500", green: "bg-green-600",

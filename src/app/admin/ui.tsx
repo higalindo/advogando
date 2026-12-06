@@ -1,20 +1,21 @@
 import { Children, type ReactNode } from "react";
-import { Inbox } from "lucide-react";
+import { CaixaEntrada } from "@/components/illustrations";
 
 /** Indicador do painel: rótulo curto, número grande tabular e uma linha de contexto opcional. */
 export const Stat = ({ label, value, sub }: { label: string; value: ReactNode; sub?: string }) => (
   <div className="card flex flex-col p-5">
-    <p className="text-small font-medium text-muted">{label}</p>
-    <p className="mt-2 text-[1.75rem] leading-none font-semibold tracking-tight tabular-nums text-ink">{value}</p>
+    <p className="text-overline text-muted">{label}</p>
+    <p className="mt-3 font-mono text-[1.75rem] leading-none font-semibold tracking-[-0.02em] tabular-nums slashed-zero text-ink">{value}</p>
     {sub && <p className="mt-2 text-caption text-muted">{sub}</p>}
   </div>
 );
 
 /** Título da página (serifa) com descrição opcional logo abaixo. */
 export const H1 = ({ children, desc }: { children: ReactNode; desc?: ReactNode }) => (
-  <header className="mb-6">
-    <h1 className="text-title text-ink">{children}</h1>
-    {desc && <p className="mt-1.5 max-w-3xl text-body text-ink-2">{desc}</p>}
+  <header className="mb-8">
+    <p className="eyebrow mb-2">Plataforma</p>
+    <h1 className="text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{children}</h1>
+    {desc && <p className="mt-2 max-w-3xl text-body text-ink-2">{desc}</p>}
   </header>
 );
 
@@ -28,8 +29,8 @@ export function Table({ head, children, empty = "Nada por aqui ainda." }: { head
           {vazio ? (
             <tr>
               <td colSpan={head.length} className="py-10 text-center">
-                <Inbox className="mx-auto size-6 text-muted" aria-hidden />
-                <p className="mt-2 text-small text-muted">{empty}</p>
+                <div className="mx-auto flex justify-center text-ink-2" aria-hidden><CaixaEntrada size={96} /></div>
+                <p className="mt-3 text-small text-muted">{empty}</p>
               </td>
             </tr>
           ) : children}

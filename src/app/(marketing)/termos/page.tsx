@@ -14,15 +14,16 @@ export const metadata: Metadata = pageMeta({
 // NEXT_PUBLIC_LEGAL_NAME, NEXT_PUBLIC_LEGAL_CNPJ e NEXT_PUBLIC_LEGAL_FORO.
 export default function Termos() {
   return (
-    <article className="mx-auto max-w-3xl px-4 pt-14">
+    <article className="mx-auto max-w-[calc(720px+2rem)] px-4 pt-12 sm:pt-16">
       <JsonLd data={breadcrumbLd([{ name: "Termos de uso", path: "/termos" }])} />
-      <p className="eyebrow">Institucional</p>
-      <h1 className="mt-3 text-display text-ink">Termos de uso</h1>
-      <dl className="mt-6 grid gap-x-6 gap-y-2 rounded-2xl border border-line bg-sheet p-5 text-small sm:grid-cols-[auto_1fr]">
+      <p className="overline-rule text-overline text-muted">Institucional</p>
+      <h1 className="mt-5 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">Termos de uso</h1>
+      <p className="mt-4 font-serif text-[1.1875rem] leading-[1.75rem] italic text-brand-700">As regras do serviço, em linguagem direta.</p>
+      <dl className="mt-8 grid gap-x-6 gap-y-2 rounded-[14px] border border-line bg-sheet p-5 text-small shadow-sheet sm:grid-cols-[auto_1fr] sm:p-6">
         <dt className="text-muted">Versão</dt><dd className="mono text-ink">05/12/2026</dd>
         <dt className="text-muted">Fornecedor</dt><dd className="text-ink">{legalIdentity()}</dd>
       </dl>
-      <div className="prose-adv text-document mt-4">
+      <div className="prose-adv text-document mt-6 max-w-[720px]!">
       <h2>1. O serviço</h2>
       <p>O {SITE.name} é um software que consulta o Diário de Justiça Eletrônico Nacional (DJEN) pelas inscrições na OAB informadas pelo escritório, organiza as comunicações, gera resumos com inteligência artificial, sugere prazos processuais com a memória de cálculo e envia lembretes dos prazos confirmados. Inclui agenda, quadro de tarefas, processos, clientes, financeiro básico e exportação de dados. O {SITE.name} não presta serviço jurídico.</p>
       <h2>2. Ferramenta de apoio</h2>

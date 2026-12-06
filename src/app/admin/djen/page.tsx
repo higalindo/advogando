@@ -149,7 +149,7 @@ export default async function AdminDjen() {
         </div>
       </section>
 
-      <h2 className="mb-3 text-heading text-ink">Rodadas da captura</h2>
+      <h2 className="mb-3 text-overline text-ink-2">Rodadas da captura</h2>
       <Table head={["Início", "Fim", "Origem", "OABs", "Novas", "Erros"]}>
         {(runs ?? []).map((r) => {
           const errs = (r.errors ?? []) as { oab?: string; error?: string }[];

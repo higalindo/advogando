@@ -189,8 +189,8 @@ export function ResumoHoraForm({ value }: { value: number | null }) {
 function OQueMuda({ itens }: { itens: string[] }) {
   if (!itens.length) return null;
   return (
-    <div className="rounded-xl bg-sunken p-3 text-sm" aria-live="polite">
-      <p className="font-semibold">O que muda</p>
+    <div className="rounded-[14px] border border-line bg-sunken/70 p-4 text-sm" aria-live="polite">
+      <p className="text-overline text-ink-2">O que muda</p>
       <ul className="mt-1 list-disc pl-5 text-ink-2">{itens.map((t) => <li key={t}>{t}</li>)}</ul>
     </div>
   );
@@ -205,7 +205,7 @@ export function PixBox({ qrCode, qrCodeUrl }: { qrCode: string; qrCodeUrl?: stri
       {qrCodeUrl && /^https:\/\//.test(qrCodeUrl) && <img src={qrCodeUrl} alt="QR Code Pix" width={180} height={180} className="rounded-lg border border-line" />}
       <div className="min-w-0 flex-1 space-y-2">
         <p className="text-sm text-ink-2">Abra o app do banco, escolha Pix copia e cola e cole o código. A liberação é automática em instantes.</p>
-        <code className="mono block max-h-20 overflow-y-auto break-all rounded-lg bg-sunken p-2 text-xs">{qrCode}</code>
+        <code className="mono block max-h-20 overflow-y-auto break-all rounded-lg border border-line bg-sunken p-2.5 text-xs">{qrCode}</code>
         <button className="btn-primary" type="button" onClick={async () => { await navigator.clipboard.writeText(qrCode); setCopied(true); }}>{copied ? "Copiado!" : "Copiar código Pix"}</button>
       </div>
     </div>
@@ -310,26 +310,26 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
 
   if (pix) return (
     <div className="card p-5">
-      <h2 className="text-heading text-ink">Pague com Pix: {brl(total)}</h2>
+      <h2 className="text-title-3 text-ink">Pague com Pix: <span className="font-mono tabular-nums">{brl(total)}</span></h2>
       {pix.reused && <p className="mt-1 text-sm text-ink-2" role="status">Já existia um Pix desta assinatura ainda válido: é o mesmo QR Code de antes. Pague só uma vez.</p>}
       <PixBox qrCode={pix.qrCode} qrCodeUrl={pix.qrCodeUrl} />
     </div>
   );
   if (pendente) return (
     <div className="card p-5" role="status">
-      <h2 className="text-heading text-ink">Pagamento em processamento</h2>
+      <h2 className="text-title-3 text-ink">Pagamento em processamento</h2>
       <p className="mt-1 text-sm text-ink-2">O cartão foi enviado e a confirmação costuma chegar em alguns minutos. Esta página se atualiza com a situação do plano; não é preciso pagar de novo.</p>
     </div>
   );
   if (agendado) return (
     <div className="card p-5" role="status">
-      <h2 className="text-heading text-ink">Assinatura reativada</h2>
+      <h2 className="text-title-3 text-ink">Assinatura reativada</h2>
       <p className="mt-1 text-body text-ink-2">{agendado}</p>
     </div>
   );
   if (testeOk) return (
     <div className="card p-5" role="status">
-      <h2 className="text-heading text-ink">Cartão cadastrado. Bom teste!</h2>
+      <h2 className="text-title-3 text-ink">Cartão cadastrado. Bom teste!</h2>
       <p className="mt-1 text-body text-ink-2">{testeOk}</p>
     </div>
   );
@@ -337,12 +337,12 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
   return (
     <form onSubmit={onSubmit} className="space-y-6">
       <fieldset>
-        <legend className="mb-3 text-heading text-ink">Escolha o plano</legend>
+        <legend className="mb-3 text-overline text-ink-2">Escolha o plano</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Object.values(PLANS).map((p) => (
-            <label key={p.code} className={`card cursor-pointer p-5 transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${plan === p.code ? "border-brand ring-4 ring-brand/15" : "hover:border-ink"}`}>
+            <label key={p.code} className={`card cursor-pointer p-5 transition-settle focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${plan === p.code ? "border-brand shadow-raised ring-4 ring-brand/15" : "hover:-translate-y-0.5 hover:border-line-strong/50 hover:shadow-raised"}`}>
               <input type="radio" name="plan" className="sr-only" checked={plan === p.code} onChange={() => setPlan(p.code)} />
-              <span className="flex items-center justify-between gap-2 font-display text-lg text-ink">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 font-sans text-brand-700">mais escolhido</span>}</span>
+              <span className="flex items-center justify-between gap-2 font-display text-[1.1875rem] font-semibold leading-[1.625rem] text-ink">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 font-sans text-brand-700">mais escolhido</span>}</span>
               <span className="mono mt-2 block text-2xl font-semibold tracking-[-0.01em] text-ink">{brl(p.priceCents)}<span className="font-sans text-sm font-normal text-muted">/mês</span></span>
               <span className="mt-1 block text-sm text-ink-2">{p.oabs} OAB{p.oabs > 1 ? "s" : ""} · {p.tagline}</span>
             </label>
@@ -357,9 +357,9 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
 
       <fieldset className="card space-y-4 p-5">
         <legend className="sr-only">Pagamento</legend>
-        <div className="flex gap-2">
+        <div className={SEG} role="group" aria-label="Forma de pagamento">
           {([["credit_card", trial ? "Cartão: 7 dias grátis" : "Cartão de crédito"], ["pix", trial ? "Pix: assinar agora, sem teste" : "Pix"]] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)} className={method === k ? "btn-primary" : "btn-ghost"}>{l}</button>
+            <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)} className={segItem(method === k)}>{l}</button>
           ))}
         </div>
         {semChaveCartao && (
@@ -414,6 +414,13 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
   );
 }
 
+/* ---------------- Controle segmentado (pílulas) ---------------- */
+
+/** Trilho em papel afundado com pílulas; a ativa sobe para o papel do cartão com a sombra leve. 44px de altura. */
+const SEG = "inline-flex max-w-full flex-wrap gap-1 rounded-full border border-line bg-sunken p-1";
+const segItem = (on: boolean) =>
+  `inline-flex min-h-9 items-center justify-center rounded-full px-3.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
+
 /* ---------------- Abas (?parte=) com rolagem no celular ---------------- */
 
 export function EscritorioTabs({ tabs, current }: { tabs: [string, string][]; current: string }) {
@@ -423,16 +430,16 @@ export function EscritorioTabs({ tabs, current }: { tabs: [string, string][]; cu
     el?.scrollIntoView({ block: "nearest", inline: "center" });
   }, [current]);
   return (
-    <div className="relative mb-5">
-      <nav ref={ref} aria-label="Partes do escritório" className="relative flex snap-x gap-1 overflow-x-auto border-b border-line [scrollbar-width:none]">
+    <div className="relative mb-6">
+      <nav ref={ref} aria-label="Partes do escritório" className="relative flex snap-x gap-1 overflow-x-auto rounded-full border border-line bg-sunken/70 p-1 [scrollbar-width:none]">
         {tabs.map(([key, label]) => (
           <Link key={key} href={`/app/escritorio?parte=${key}`} scroll={false} aria-current={current === key ? "page" : undefined}
-            className={`snap-start whitespace-nowrap border-b-2 px-3 py-2.5 text-ui focus-visible:outline-2 focus-visible:outline-brand ${current === key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+            className={`snap-start whitespace-nowrap rounded-full px-3.5 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${current === key ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
             {label}
           </Link>
         ))}
       </nav>
-      <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-6 bg-linear-to-l from-canvas sm:hidden" />
+      <span aria-hidden className="pointer-events-none absolute inset-y-px right-px w-8 rounded-r-full bg-linear-to-l from-sunken sm:hidden" />
     </div>
   );
 }
@@ -451,8 +458,8 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
   return (
     <>
       <button type="button" className="btn-ghost" onClick={open}><Pencil size={15} aria-hidden /> Corrigir nome e cidade</button>
-      <dialog ref={dlg} aria-labelledby="dlg-office-t" className="card m-auto w-[min(92vw,420px)] p-0 text-ink backdrop:bg-ink/40">
-        <form className="space-y-4 p-5" onSubmit={(e) => {
+      <dialog ref={dlg} aria-labelledby="dlg-office-t" className="m-auto w-[min(92vw,440px)] rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-ink/35 backdrop:backdrop-blur-[2px]">
+        <form className="space-y-4 p-6" onSubmit={(e) => {
           e.preventDefault();
           setErr(null);
           start(async () => {
@@ -460,7 +467,10 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
             if (r.ok) { dlg.current?.close(); router.refresh(); } else setErr({ text: r.error, field: r.field });
           });
         }}>
-          <h2 id="dlg-office-t" className="text-heading text-ink">Nome e cidade do escritório</h2>
+          <div>
+            <h2 id="dlg-office-t" className="text-title-3 text-ink">Nome e cidade do escritório</h2>
+            <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Aparece no topo, nos convites e nos relatórios.</p>
+          </div>
           <div>
             <label className="label" htmlFor="of-nome">Nome</label>
             <input id="of-nome" className="input" value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={120}
@@ -473,7 +483,7 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
             <p id="of-cidade-hint" className="hint">Deixe em branco para não mostrar cidade.</p>
           </div>
           {err && <p id="of-err" role="alert" className="text-sm text-danger">{err.text}</p>}
-          <div className="flex justify-end gap-2">
+          <div className="-mx-6 -mb-6 flex justify-end gap-2 rounded-b-[14px] border-t border-line bg-sunken/50 px-6 py-4">
             <button type="button" className="btn-ghost" onClick={() => dlg.current?.close()}>Cancelar</button>
             <button className="btn-primary" disabled={pending || !changed || n.trim().length < 2}>{pending ? "Salvando…" : "Salvar"}</button>
           </div>
@@ -548,7 +558,7 @@ export function AiSettingsForm({ value, canEdit }: { value: AiSettings; canEdit:
   }
   efeitos.push("Vale para todo o escritório.");
   const item = (k: keyof AiSettings, titulo: string, desc: string, desligado: string) => (
-    <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+    <label className="flex items-start gap-3 rounded-[14px] border border-line bg-sheet p-4 shadow-sheet transition-quick hover:border-line-strong/40">
       <input type="checkbox" role="switch" className="mt-0.5 size-4" checked={v[k]} disabled={!canEdit || pending}
         aria-describedby={`ai-${k}-d`} onChange={(e) => setV({ ...v, [k]: e.target.checked })} />
       <span>
@@ -614,9 +624,9 @@ export function PersonalPrefsForm({ value }: { value: ProfilePrefs }) {
     }}>
       <fieldset>
         <legend className="label">Densidade das listas</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className={SEG}>
           {([["conforto", "Confortável"], ["compacta", "Compacta"]] as const).map(([k, l]) => (
-            <label key={k} className={`btn cursor-pointer border focus-within:ring-4 focus-within:ring-brand/15 ${v.densidade === k ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink hover:bg-sunken"}`}>
+            <label key={k} className={`${segItem(v.densidade === k)} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}>
               <input type="radio" name="densidade" className="sr-only" checked={v.densidade === k} onChange={() => setV({ ...v, densidade: k })} />{l}
             </label>
           ))}
@@ -647,8 +657,8 @@ export function ThemePicker() {
     document.documentElement.classList.toggle("dark", dark);
   };
   return (
-    <div className="mt-3 flex gap-2" role="group" aria-label="Tema">
-      {[["auto", "Automático"], ["light", "Claro"], ["dark", "Escuro"]].map(([k, l]) => <button key={k} type="button" aria-pressed={t === k} onClick={() => apply(k)} className={t === k ? "btn-primary" : "btn-ghost"}>{l}</button>)}
+    <div className={`mt-3 ${SEG}`} role="group" aria-label="Tema">
+      {[["auto", "Automático"], ["light", "Claro"], ["dark", "Escuro"]].map(([k, l]) => <button key={k} type="button" aria-pressed={t === k} onClick={() => apply(k)} className={segItem(t === k)}>{l}</button>)}
     </div>
   );
 }
