@@ -57,7 +57,7 @@ test("datas do teste: último dia e 1ª cobrança no 8º dia (Brasília)", () =>
   assert.equal(fim.getTime(), brt("2026-12-08T00:00:00"));
   // Começou às 22h (já dia seguinte em UTC): vale o dia de Brasília.
   assert.equal(trialEndsAtFrom(brt("2026-12-01T22:00:00")).getTime(), brt("2026-12-08T00:00:00"));
-  // start_at do Pagar.me (data): o mesmo dia da cobrança mostrado no app; fim de ciclo 00:00 UTC fica no próprio dia.
+  // Dia de início da cobrança (exibido no app): o mesmo dia da cobrança mostrado no app; fim de ciclo 00:00 UTC fica no próprio dia.
   assert.equal(subscriptionStartDate(fim), "2026-12-08");
   assert.equal(subscriptionStartDate("2027-01-08T00:00:00Z"), "2027-01-08");
   assert.deepEqual(trialDates(fim), { lastDay: "2026-12-07", chargeDay: "2026-12-08" });
@@ -70,16 +70,15 @@ test("datas do teste: último dia e 1ª cobrança no 8º dia (Brasília)", () =>
   assert.equal(brDay(Date.parse("2026-12-08T02:00:00Z")), "2026-12-07");
 });
 
-test("avisos do teste: 2 dias antes e no último dia, sem repetir", () => {
+test("avisos do teste: só no último dia (o de 2 dias antes foi desligado), sem repetir", () => {
   const fim = new Date(brt("2026-12-08T10:00:00")).toISOString(); // teste até 07/12, cobrança em 08/12
   assert.equal(trialNoticeDue(fim, brt("2026-12-04T09:00:00"), []), null);        // faltam 3 dias
-  assert.equal(trialNoticeDue(fim, brt("2026-12-05T09:00:00"), []), "trial_d2");  // faltam 2 dias
-  assert.equal(trialNoticeDue(fim, brt("2026-12-05T09:00:00"), ["trial_d2"]), null);
-  assert.equal(trialNoticeDue(fim, brt("2026-12-06T09:00:00"), []), "trial_d2");  // cron falhou ontem
+  assert.equal(trialNoticeDue(fim, brt("2026-12-05T09:00:00"), []), null);        // faltam 2 dias: sem aviso
+  assert.equal(trialNoticeDue(fim, brt("2026-12-06T09:00:00"), []), null);        // falta 1 dia: sem aviso
   assert.equal(trialNoticeDue(fim, brt("2026-12-07T09:00:00"), ["trial_d2"]), "trial_d0");
-  assert.equal(trialNoticeDue(fim, brt("2026-12-07T09:00:00"), []), "trial_d0");  // só o do último dia
+  assert.equal(trialNoticeDue(fim, brt("2026-12-07T09:00:00"), []), "trial_d0");  // último dia
   assert.equal(trialNoticeDue(fim, brt("2026-12-07T09:00:00"), ["trial_d0"]), null);
-  assert.equal(trialNoticeDue(fim, brt("2026-12-08T09:00:00"), ["trial_d2"]), "trial_d0"); // antes da cobrança
+  assert.equal(trialNoticeDue(fim, brt("2026-12-08T09:00:00"), []), "trial_d0"); // cron falhou ontem, antes da cobrança
   assert.equal(trialNoticeDue(fim, brt("2026-12-08T11:00:00"), []), null);        // já cobrou
   assert.equal(trialNoticeDue(null, brt("2026-12-05T09:00:00"), []), null);
   const t = trialNoticeText("trial_d2", fim, 19990);

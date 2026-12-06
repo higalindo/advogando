@@ -2,6 +2,7 @@ import { Gift } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ensureReferralCode, REFERRAL_MAX_POR_ANO, REFERRAL_MAX_CREDITO } from "@/lib/indicacao";
 import { dmy } from "@/components/app/bits";
+import { appUrl } from "@/lib/site";
 import { Pessoas } from "@/components/illustrations";
 import { ReferralLink, AceiteRegras } from "../indique-client";
 import { quando, type EscCtx } from "./types";
@@ -41,7 +42,7 @@ const Regras = () => (
     <li>Quem indica precisa estar com a assinatura ativa.</li>
     <li>Não vale indicar a si mesmo, alguém da própria equipe ou uma OAB que o escritório já monitora.</li>
     <li>Até {REFERRAL_MAX_POR_ANO} indicações premiadas por ano e até {REFERRAL_MAX_CREDITO} meses acumulados.</li>
-    <li>O crédito é usado sozinho, 1 mês por renovação: no Pix, a mensalidade do mês não é gerada; no cartão, a próxima cobrança é adiada em 1 mês.</li>
+    <li>O crédito é usado sozinho, 1 mês por renovação: a próxima cobrança no cartão é adiada em 1 mês.</li>
     <li>O crédito não vira dinheiro e não passa para outro escritório.</li>
   </ul>
 );
@@ -49,7 +50,6 @@ const Regras = () => (
 /** Indique um colega (item 136): aceite das regras, link, indicações, meses de crédito e uso automático. */
 export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
   const { office, perms, role } = ctx;
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
   const admin = createAdminClient();
   const [aceite, pausa] = await Promise.all([aceiteDoEscritorio(office.id), programaPausado()]);
   const podeAceitar = role === "owner" || role === "admin" || perms.has("plano.ver");
@@ -70,7 +70,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
 
   // O código só é criado depois do aceite.
   const code = await ensureReferralCode(office.id);
-  if (!code || !site) {
+  if (!code) {
     return <p role="status" className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">O programa de indicação fica disponível após a atualização do sistema. Tente de novo mais tarde.</p>;
   }
   const [{ data: refs }, { data: off }, { count: cadastros }, usosRes, quemAceitou] = await Promise.all([
@@ -92,7 +92,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
   const usos = usosRes.error ? null : ((usosRes.data ?? []) as Uso[]);
   const aceitouNome = (quemAceitou.data as { full_name?: string | null; email?: string } | null);
   // UTMs para o painel de marketing saber de onde veio o cadastro (o código do parceiro continua valendo sozinho)
-  const link = `${site}/comecar?parceiro=${code}&utm_source=indicacao&utm_medium=cliente&utm_campaign=indique-um-colega`;
+  const link = `${appUrl("/comecar")}?parceiro=${code}&utm_source=indicacao&utm_medium=cliente&utm_campaign=indique-um-colega`;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">

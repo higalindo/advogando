@@ -3,8 +3,13 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
-import { PLANS, brl, planTotalCents, planOabLimit, EXTRA_OAB_CENTS, UFS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm, type PlanCode } from "@/lib/plans";
+import {
+  PLANS, brl, planTotalCents, planOabLimit, EXTRA_OAB_CENTS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm,
+  annualSavingsCents, cycleName, cycleSuffix, ANNUAL_FREE_MONTHS, ANNUAL_MONTHS_CHARGED, subscriptionStartDate,
+  type PlanCode, type BillingCycle,
+} from "@/lib/plans";
 import { track } from "@/components/tracking";
+import { useCartaoStripe, CartaoStripe, concluirAutenticacao, postJson, STRIPE_PK, SEM_PAGAMENTO_MSG } from "@/components/app/stripe-cartao";
 import { CidadeUf } from "@/components/cidade-uf";
 import { separarCidadeUf } from "@/lib/municipios";
 import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/doc";
@@ -198,169 +203,187 @@ function OQueMuda({ itens }: { itens: string[] }) {
   );
 }
 
-/* ---------------- Checkout (Pagar.me) ---------------- */
+/* ---------------- Checkout (cartão na Stripe, embutido na página) ---------------- */
 
-export function PixBox({ qrCode, qrCodeUrl }: { qrCode: string; qrCodeUrl?: string | null }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <div className="mt-3 flex flex-wrap items-center gap-4">
-      {qrCodeUrl && /^https:\/\//.test(qrCodeUrl) && <img src={qrCodeUrl} alt="QR Code Pix" width={180} height={180} className="rounded-lg border border-line" />}
-      <div className="min-w-0 flex-1 space-y-2">
-        <p className="text-sm text-ink-2">Abra o app do banco, escolha Pix copia e cola e cole o código. A liberação é automática em instantes.</p>
-        <code className="mono block max-h-20 overflow-y-auto break-all rounded-lg border border-line bg-sunken p-2.5 text-xs">{qrCode}</code>
-        <button className="btn-primary" type="button" onClick={async () => { await navigator.clipboard.writeText(qrCode); setCopied(true); }}>{copied ? "Copiado!" : "Copiar código Pix"}</button>
-      </div>
-    </div>
-  );
-}
+type Resultado =
+  | { kind: "trialing"; text: string }
+  | { kind: "active"; text: string }
+  | { kind: "pending" }
+  | { kind: "scheduled"; text: string }
+  | { kind: "card_updated"; text: string };
 
 /**
- * Formulário do plano. Com `trial`, o cartão começa o teste grátis (nada é cobrado hoje; 1ª cobrança no fim do
- * teste) e o Pix fica como "assinar agora, sem teste". Sem `trial`, assina com cobrança agora (cartão ou Pix).
+ * Formulário do plano: escolha do plano, Mensal/Anual, CPF/CNPJ do titular e o cartão (formulário da Stripe
+ * embutido na nossa página; a autenticação do banco abre num modal da própria Stripe, sem sair daqui).
+ * Com `trial`, o cartão começa o teste grátis (nada é cobrado hoje; 1ª cobrança no fim do teste).
+ * Sem `trial`, assina com a cobrança na hora; com `inicioEm`, só cadastra o cartão e a 1ª cobrança fica para essa data.
  */
-export function Checkout({ publicKey, currentPlan, trial = null, initialExtra = 0, ativas = null }: {
-  publicKey: string; currentPlan: PlanCode;
+export function Checkout({ currentPlan, currentCycle = "monthly", trial = null, initialExtra = 0, ativas = null, inicioEm = null }: {
+  currentPlan: PlanCode;
+  /** Ciclo da assinatura atual (o seletor começa nele). */
+  currentCycle?: BillingCycle;
   /** endsAt: fim do teste já marcado (troca de cartão/plano no teste) ou null (o teste começa agora). */
   trial?: { endsAt: string | null; preauth: boolean } | null;
   /** OABs adicionais contratadas hoje (offices.extra_oabs): o campo começa com elas, para não derrubá-las sem querer. */
   initialExtra?: number;
   /** OABs ativas hoje: avisa e pede confirmação quando o novo plano monitora menos que isso. */
   ativas?: number | null;
+  /**
+   * ISO de quando a 1ª cobrança acontece, quando a nova assinatura NÃO cobra hoje (reativação dentro do
+   * período já pago ou cortesia vigente sem assinatura paga). O servidor decide de novo; isto é só o texto.
+   */
+  inicioEm?: string | null;
 }) {
   const router = useRouter();
+  const cartao = useCartaoStripe();
   const [plan, setPlan] = useState<PlanCode>(currentPlan);
+  const [cycle, setCycle] = useState<BillingCycle>(currentCycle);
   const extraAtual = allowsExtraOabs(currentPlan) ? Math.max(0, Math.min(90, Math.trunc(initialExtra) || 0)) : 0;
   const [extra, setExtra] = useState(extraAtual);
-  const limiteNovo = planOabLimit(plan, allowsExtraOabs(plan) ? extra : 0);
+  const extraOabs = allowsExtraOabs(plan) ? extra : 0;
+  const limiteNovo = planOabLimit(plan, extraOabs);
   const excedentes = ativas != null && ativas > limiteNovo ? ativas - limiteNovo : 0;
-  const [method, setMethod] = useState<"credit_card" | "pix">(publicKey ? "credit_card" : "pix");
+  const trava = useRef(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [pix, setPix] = useState<{ qrCode: string; qrCodeUrl?: string; reused?: boolean } | null>(null);
-  const [pendente, setPendente] = useState(false);
-  const [testeOk, setTesteOk] = useState<string | null>(null);
-  const [agendado, setAgendado] = useState<string | null>(null);
+  const [docErr, setDocErr] = useState<string | null>(null);
   const [doc, setDoc] = useState("");
-  const [cep, setCep] = useState("");
-  const [campoErr, setCampoErr] = useState<{ doc?: string; cep?: string }>({});
-  const total = planTotalCents(plan, extra);
-  const comTeste = !!trial && method === "credit_card";
+  // Teste recusado (CPF/CNPJ, OAB ou cartão já usados): oferece assinar com cobrança hoje.
+  // Com setupIntentId, o cartão já foi salvo e é reaproveitado (não precisa digitar de novo).
+  const [semTeste, setSemTeste] = useState<{ msg: string; setupIntentId?: string } | null>(null);
+  const [forcarSemTeste, setForcarSemTeste] = useState(false);
+  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const total = planTotalCents(plan, extraOabs, cycle);
+  const mensal = planTotalCents(plan, extraOabs, "monthly");
+  const anual = planTotalCents(plan, extraOabs, "annual");
+  const economia = annualSavingsCents(plan, extraOabs);
+  const comTeste = !!trial && !forcarSemTeste;
   const datasTeste = trial ? trialDates(trial.endsAt ?? trialEndsAtFrom()) : null;
-  // Sem a chave pública do Pagar.me o cartão não pode ser tokenizado no navegador: avisa antes de enviar.
-  const semChaveCartao = method === "credit_card" && !publicKey;
+  // Sem cobrança hoje (fora do teste): dia da 1ª cobrança, igual ao da mensagem do servidor.
+  const diaInicio = !comTeste && inicioEm && Number.isFinite(Date.parse(inicioEm)) ? subscriptionStartDate(inicioEm) : null;
+  const extraUnit = cycle === "annual" ? EXTRA_OAB_CENTS * ANNUAL_MONTHS_CHARGED : EXTRA_OAB_CENTS;
+  const pronto = cartao.estado === "pronto";
   useEffect(() => { track("InitiateCheckout", { value: total / 100, currency: "BRL" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function enviar(opts: { semTeste?: boolean; setupIntentId?: string } = {}) {
+    if (trava.current) return;
     setErr(null);
-    const f = new FormData(e.currentTarget);
-    const s = (k: string) => String(f.get(k) ?? "").trim();
-    // Conferência no navegador (o servidor confere de novo): CPF/CNPJ com dígito verificador e CEP com 8 números.
-    const docD = onlyDigits(doc), cepD = onlyDigits(cep);
-    const erros: { doc?: string; cep?: string } = {};
-    if (!(docD.length === 11 ? isValidCPF(docD) : docD.length === 14 ? isValidCNPJ(docD) : false)) erros.doc = "CPF ou CNPJ inválido. Confira os números.";
-    if (cepD.length !== 8) erros.cep = "CEP inválido: digite os 8 números.";
-    setCampoErr(erros);
-    if (erros.doc || erros.cep) {
-      setErr(erros.doc ?? erros.cep ?? null);
-      document.getElementById(erros.doc ? "ck-doc" : "ck-cep")?.focus();
+    // Conferência no navegador (o servidor confere de novo): CPF/CNPJ com dígito verificador.
+    const docD = onlyDigits(doc);
+    if (!(docD.length === 11 ? isValidCPF(docD) : docD.length === 14 ? isValidCNPJ(docD) : false)) {
+      setDocErr("CPF ou CNPJ inválido. Confira os números.");
+      document.getElementById("ck-doc")?.focus();
       return;
     }
-    if (semChaveCartao) { setErr("Pagamento com cartão ainda não configurado. Use o Pix ou fale com o suporte."); return; }
+    setDocErr(null);
+    const api = cartao.api.current;
+    if (!STRIPE_PK) { setErr(SEM_PAGAMENTO_MSG); return; }
+    if (!api || !pronto) { setErr("Aguarde o formulário do cartão carregar."); return; }
     if (excedentes > 0 && !window.confirm(`O plano ${PLANS[plan].name} monitora até ${limiteNovo} ${limiteNovo === 1 ? "OAB" : "OABs"} e hoje há ${ativas} ativas. Quando o plano passar a valer, ${excedentes === 1 ? "a OAB mais recente será pausada" : `as ${excedentes} OABs mais recentes serão pausadas`}. Continuar?`)) return;
+    const testeAgora = comTeste && !opts.semTeste;
+    const base = { plan, extraOabs, cycle, trial: testeAgora, document: docD };
+    trava.current = true;
     setBusy(true);
     try {
-      let cardToken: string | undefined;
-      if (method === "credit_card") {
-        if (!publicKey) throw new Error("Pagamento com cartão ainda não configurado. Use o Pix ou fale com o suporte.");
-        const [mm, yy] = s("exp").split("/");
-        // Tokenização direto no Pagar.me: o número do cartão não passa pelo nosso servidor.
-        const r = await fetch(`https://api.pagar.me/core/v5/tokens?appId=${encodeURIComponent(publicKey)}`, {
-          method: "POST", headers: { "content-type": "application/json" },
-          body: JSON.stringify({ type: "card", card: { number: s("number").replace(/\D/g, ""), holder_name: s("holder"), exp_month: Number(mm), exp_year: Number(yy?.length === 2 ? `20${yy}` : yy), cvv: s("cvv") } }),
+      const { stripe, elements } = api;
+      let setupIntentId = opts.setupIntentId;
+      if (!setupIntentId) {
+        // 1. Confere os campos do cartão; 2. prepara o SetupIntent no servidor; 3. a Stripe salva o cartão (3DS se o banco pedir).
+        const { error: campos } = await elements.submit();
+        if (campos) throw new Error(campos.message || "Confira os dados do cartão.");
+        const r = await postJson("/api/checkout/intent", base);
+        if (!r.ok) {
+          if (r.status === 409 && r.j.code === "trial_used") {
+            // O botão principal passa a assinar sem o teste (não reenvia trial=true).
+            setForcarSemTeste(true);
+            setSemTeste({ msg: String(r.j.error ?? "O teste grátis já foi usado.") });
+            return;
+          }
+          throw new Error(String(r.j.error ?? "Não foi possível iniciar o pagamento. Tente de novo."));
+        }
+        const { error: falha, setupIntent } = await stripe.confirmSetup({
+          elements, clientSecret: String(r.j.clientSecret ?? ""), confirmParams: { return_url: window.location.href }, redirect: "if_required",
         });
-        const j = await r.json().catch(() => ({}));
-        if (!r.ok || !j.id) throw new Error("Cartão recusado. Confira número, validade e CVV.");
-        cardToken = j.id;
+        if (falha) throw new Error(falha.message || "O cartão não foi aceito. Confira os dados ou use outro cartão.");
+        if (!setupIntent?.id || setupIntent.status !== "succeeded") throw new Error("O cartão ainda não foi confirmado. Tente de novo.");
+        setupIntentId = setupIntent.id;
       }
-      const res = await fetch("/api/checkout", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          plan, extraOabs: allowsExtraOabs(plan) ? extra : 0, method, cardToken, document: docD, trial: comTeste,
-          address: { line_1: s("line_1"), zip_code: cepD, city: s("city"), state: s("state") },
-        }),
-      });
-      const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error ?? "Pagamento não processado.");
-      // Formatos de /api/checkout: { ok, pix } (Pix novo), { ok, reused: true, pix } (mesmo Pix ainda válido),
-      // { ok, status: "pending" } (cartão aceito, confirmação chega pelo webhook) e
-      // { ok, status: "trialing", trialEndsAt } (teste grátis começou; 1ª cobrança no fim do teste) e
-      // { ok, status: "scheduled", message } (reativação no período já pago: 1ª cobrança no fim dele).
-      if (j.status === "scheduled") {
-        setAgendado(String(j.message ?? "Assinatura reativada. A próxima cobrança será no fim do período já pago."));
-        router.refresh();
-        setBusy(false);
-        return;
+      // 4. Começa o teste ou assina com a cobrança na hora.
+      const f = await postJson("/api/checkout", { ...base, setupIntentId });
+      if (!f.ok) {
+        if (f.status === 409 && f.j.code === "trial_used") {
+          // O botão principal passa a assinar sem o teste; o aviso oferece reaproveitar o cartão já salvo.
+          setForcarSemTeste(true);
+          setSemTeste({ msg: String(f.j.error ?? "O teste grátis já foi usado."), setupIntentId });
+          return;
+        }
+        throw new Error(String(f.j.error ?? "Pagamento não processado. Tente de novo."));
       }
-      if (j.status === "trialing") {
-        const d = trialDates(String(j.trialEndsAt ?? trialEndsAtFrom().toISOString()));
+      let status = String(f.j.status ?? "");
+      // 5. O banco pediu autenticação para a cobrança: modal da Stripe e conferência no servidor.
+      if (status === "action") status = await concluirAutenticacao(stripe, String(f.j.clientSecret ?? ""), String(f.j.subscriptionId ?? ""));
+      const plano = `${PLANS[plan].name} ${cycleName(cycle)}`;
+      if (status === "trialing") {
+        const d = trialDates(String(f.j.trialEndsAt ?? trialEndsAtFrom().toISOString()));
         track("StartTrial", { value: 0, currency: "BRL", predicted_ltv: total / 100 });
-        setTesteOk(`Teste grátis até ${ddmm(d.lastDay)}. A primeira cobrança, de ${brl(total)}, será em ${ddmm(d.chargeDay)}. Cancele antes disso em 1 clique, aqui no Plano.`);
-        router.refresh();
-        setBusy(false);
-        return;
+        setResultado({ kind: "trialing", text: `Teste grátis até ${ddmm(d.lastDay)}. A primeira cobrança, de ${brl(total)} (plano ${plano}), será em ${ddmm(d.chargeDay)}. Cancele antes disso em 1 clique, aqui no Plano.` });
+      } else if (status === "scheduled") {
+        setResultado({ kind: "scheduled", text: String(f.j.message ?? "Assinatura reativada. A próxima cobrança será no fim do período já pago.") });
+      } else if (status === "card_updated") {
+        setResultado({ kind: "card_updated", text: String(f.j.message ?? "Cartão atualizado. As próximas cobranças usam o cartão novo.") });
+      } else if (status === "active") {
+        track("Purchase", { value: total / 100, currency: "BRL", method: "credit_card" });
+        setResultado({ kind: "active", text: `Pagamento aprovado: ${brl(total)} no cartão. Plano ${plano} ativo.` });
+      } else if (status === "pending") {
+        setResultado({ kind: "pending" });
+      } else {
+        throw new Error("Resposta inesperada do pagamento. Atualize a página para ver a situação do plano.");
       }
-      if (!j.reused) track("Purchase", { value: total / 100, currency: "BRL", method });
-      if (j.pix?.qrCode) setPix({ qrCode: j.pix.qrCode, qrCodeUrl: j.pix.qrCodeUrl, reused: !!j.reused });
-      else if (j.status === "pending") { setPendente(true); router.refresh(); }
-      else router.refresh();
-    } catch (e) { setErr((e as Error).message); }
-    setBusy(false);
+      setSemTeste(null);
+      router.refresh();
+    } catch (e) {
+      // Qualquer erro que não seja "teste já usado" (recusa, 3DS não confirmado, falha): o cartão salvo não é
+      // reaproveitado na próxima tentativa (a mesma chave devolveria a tentativa já encerrada); digita de novo.
+      setSemTeste((s) => (s?.setupIntentId ? { msg: s.msg } : s));
+      setErr(e instanceof Error && e.message ? e.message : "Pagamento não processado. Tente de novo.");
+    } finally {
+      trava.current = false;
+      setBusy(false);
+    }
   }
 
-  if (pix) return (
-    <div className="card p-5">
-      <h2 className="text-title-3 text-ink">Pague com Pix: <span className="font-mono tabular-nums">{brl(total)}</span></h2>
-      {pix.reused && <p className="mt-1 text-sm text-ink-2" role="status">Já existia um Pix desta assinatura ainda válido: é o mesmo QR Code de antes. Pague só uma vez.</p>}
-      <PixBox qrCode={pix.qrCode} qrCodeUrl={pix.qrCodeUrl} />
-    </div>
-  );
-  if (pendente) return (
-    <div className="card p-5" role="status">
-      <h2 className="text-title-3 text-ink">Pagamento em processamento</h2>
-      <p className="mt-1 text-sm text-ink-2">O cartão foi enviado e a confirmação costuma chegar em alguns minutos. Esta página se atualiza com a situação do plano; não é preciso pagar de novo.</p>
-    </div>
-  );
-  if (agendado) return (
-    <div className="card p-5" role="status">
-      <h2 className="text-title-3 text-ink">Assinatura reativada</h2>
-      <p className="mt-1 text-body text-ink-2">{agendado}</p>
-    </div>
-  );
-  if (testeOk) return (
-    <div className="card p-5" role="status">
-      <h2 className="text-title-3 text-ink">Cartão cadastrado. Bom teste!</h2>
-      <p className="mt-1 text-body text-ink-2">{testeOk}</p>
-    </div>
-  );
+  if (resultado) {
+    const titulo = resultado.kind === "trialing" ? "Cartão cadastrado. Bom teste!"
+      : resultado.kind === "active" ? "Assinatura ativa"
+      : resultado.kind === "scheduled" ? "Cartão cadastrado"
+      : resultado.kind === "card_updated" ? "Cartão atualizado" : "Pagamento em processamento";
+    return (
+      <div className="card p-5" role="status">
+        <h2 className="text-title-3 text-ink">{titulo}</h2>
+        <p className="mt-1 text-body text-ink-2">{resultado.kind === "pending"
+          ? "O cartão foi enviado e a confirmação costuma chegar em alguns minutos. Esta página se atualiza com a situação do plano; não é preciso pagar de novo."
+          : resultado.text}</p>
+      </div>
+    );
+  }
 
   return (
-    <form onSubmit={onSubmit} className="space-y-6">
+    <form onSubmit={(e) => { e.preventDefault(); void enviar(forcarSemTeste ? { semTeste: true } : {}); }} className="space-y-6" noValidate>
       <fieldset>
         <legend className="mb-3 text-overline text-ink-2">Escolha o plano</legend>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {Object.values(PLANS).map((p) => (
             <label key={p.code} className={`card cursor-pointer p-5 transition-settle focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand ${plan === p.code ? "border-brand shadow-raised ring-4 ring-brand/15" : "hover:-translate-y-0.5 hover:border-line-strong/50 hover:shadow-raised"}`}>
-              <input type="radio" name="plan" className="sr-only" checked={plan === p.code} onChange={() => setPlan(p.code)} />
+              <input type="radio" name="plan" className="sr-only" checked={plan === p.code} onChange={() => setPlan(p.code)} disabled={busy} />
               <span className="flex items-center justify-between gap-2 font-display text-[1.1875rem] font-semibold leading-[1.625rem] text-ink">{p.name}{p.recommended && <span className="badge border-brand/30 bg-brand-50 font-sans text-brand-700">mais escolhido</span>}</span>
-              <span className="mono mt-2 block text-2xl font-semibold tracking-[-0.01em] text-ink">{brl(p.priceCents)}<span className="font-sans text-sm font-normal text-muted">/mês</span></span>
+              <span className="mono mt-2 block text-2xl font-semibold tracking-[-0.01em] text-ink">{brl(planTotalCents(p.code, 0, cycle))}<span className="font-sans text-sm font-normal text-muted">{cycleSuffix(cycle)}</span></span>
               <span className="mt-1 block text-sm text-ink-2">{p.oabs} OAB{p.oabs > 1 ? "s" : ""} · {p.tagline}</span>
             </label>
           ))}
         </div>
         {allowsExtraOabs(plan) && (
-          <label className="mt-3 flex items-center gap-3 text-sm">OABs adicionais ({brl(EXTRA_OAB_CENTS)} cada)
-            <input type="number" min={0} max={90} value={extra} onChange={(e) => setExtra(Math.max(0, Math.min(90, Number(e.target.value) || 0)))} className="input w-24" aria-describedby="ck-extra-hint" />
+          <label className="mt-3 flex items-center gap-3 text-sm">OABs adicionais ({brl(extraUnit)}{cycleSuffix(cycle)} cada)
+            <input type="number" min={0} max={90} value={extra} disabled={busy} onChange={(e) => setExtra(Math.max(0, Math.min(90, Number(e.target.value) || 0)))} className="input w-24" aria-describedby="ck-extra-hint" />
             <span id="ck-extra-hint" className="text-caption text-muted">Total de adicionais{extraAtual > 0 ? ` (hoje: ${extraAtual})` : ""}</span>
           </label>
         )}
@@ -371,59 +394,71 @@ export function Checkout({ publicKey, currentPlan, trial = null, initialExtra = 
         )}
       </fieldset>
 
-      <fieldset className="card space-y-4 p-5">
-        <legend className="sr-only">Pagamento</legend>
-        <div className={SEG} role="group" aria-label="Forma de pagamento">
-          {([["credit_card", trial ? "Cartão: 7 dias grátis" : "Cartão de crédito"], ["pix", trial ? "Pix: assinar agora, sem teste" : "Pix"]] as const).map(([k, l]) => (
-            <button key={k} type="button" aria-pressed={method === k} onClick={() => setMethod(k)} className={segItem(method === k)}>{l}</button>
+      <fieldset>
+        <legend className="mb-3 text-overline text-ink-2">Forma de cobrança</legend>
+        <div className={SEG} role="radiogroup" aria-label="Mensal ou anual">
+          {([["monthly", `Mensal · ${brl(mensal)}/mês`], ["annual", `Anual · ${brl(anual)}/ano`]] as const).map(([k, l]) => (
+            <label key={k} className={`${segItem(cycle === k)} cursor-pointer focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-brand`}>
+              <input type="radio" name="cycle" className="sr-only" checked={cycle === k} onChange={() => setCycle(k)} disabled={busy} />{l}
+            </label>
           ))}
         </div>
-        {semChaveCartao && (
-          <p role="alert" className="rounded-lg border border-warn/40 bg-warn-50 px-3 py-2 text-sm text-ink">
-            O pagamento com cartão ainda não está configurado neste ambiente. Use o Pix ou fale com o suporte.
-          </p>
-        )}
-        {method === "credit_card" ? (
-          <div className="grid gap-3 sm:grid-cols-4">
-            <label className="text-sm font-medium text-ink sm:col-span-4">Número do cartão<input name="number" required inputMode="numeric" autoComplete="cc-number" className="input mono mt-1" /></label>
-            <label className="text-sm font-medium text-ink sm:col-span-2">Nome impresso<input name="holder" required autoComplete="cc-name" className="input mt-1" /></label>
-            <label className="text-sm font-medium text-ink">Validade<input name="exp" required placeholder="MM/AA" autoComplete="cc-exp" className="input mono mt-1" /></label>
-            <label className="text-sm font-medium text-ink">CVV<input name="cvv" required inputMode="numeric" autoComplete="cc-csc" maxLength={4} className="input mono mt-1" /></label>
-          </div>
-        ) : <p className="text-sm text-ink-2">{trial ? "No Pix não há teste grátis: a assinatura começa com o pagamento de hoje. " : ""}Geramos um Pix a cada mês. Você recebe o aviso 3 dias antes do vencimento.</p>}
-        <div className="grid gap-3 sm:grid-cols-4">
-          <label className="text-sm font-medium text-ink sm:col-span-2">CPF ou CNPJ do pagador
+        <p className="hint" aria-live="polite">{cycle === "annual"
+          ? `${brl(anual)}/ano · ${ANNUAL_FREE_MONTHS} meses grátis (economize ${brl(economia)})`
+          : `Cobrado todo mês. No anual: ${brl(anual)}/ano, ${ANNUAL_FREE_MONTHS} meses grátis.`}</p>
+      </fieldset>
+
+      <fieldset className="card space-y-4 p-5">
+        <legend className="sr-only">Cartão de crédito</legend>
+        <p id="ck-cartao-t" className="text-heading text-ink">Cartão de crédito</p>
+        <CartaoStripe cartao={cartao} rotuloId="ck-cartao-t" />
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-sm font-medium text-ink">CPF ou CNPJ do titular do cartão
             <input id="ck-doc" name="document" required inputMode="numeric" autoComplete="off" maxLength={18} className="input mono mt-1"
-              value={doc} aria-invalid={!!campoErr.doc} aria-describedby={campoErr.doc ? "ck-doc-erro" : undefined}
+              value={doc} disabled={busy} aria-invalid={!!docErr} aria-describedby={docErr ? "ck-doc-erro" : undefined}
               onChange={(e) => {
                 const d = onlyDigits(e.target.value).slice(0, 14);
                 setDoc(d.length <= 11 ? maskCPF(d) : maskCNPJ(d));
-                if (campoErr.doc) setCampoErr((c) => ({ ...c, doc: undefined }));
+                if (docErr) setDocErr(null);
               }} />
-            {campoErr.doc && <span id="ck-doc-erro" className="mt-1 block text-small text-danger">{campoErr.doc}</span>}
+            {docErr && <span id="ck-doc-erro" className="mt-1 block text-small text-danger">{docErr}</span>}
           </label>
-          <label className="text-sm font-medium text-ink sm:col-span-2">CEP
-            <input id="ck-cep" name="zip" required inputMode="numeric" autoComplete="postal-code" maxLength={9} className="input mono mt-1"
-              value={cep} aria-invalid={!!campoErr.cep} aria-describedby={campoErr.cep ? "ck-cep-erro" : undefined}
-              onChange={(e) => {
-                const d = onlyDigits(e.target.value).slice(0, 8);
-                setCep(d.length > 5 ? `${d.slice(0, 5)}-${d.slice(5)}` : d);
-                if (campoErr.cep) setCampoErr((c) => ({ ...c, cep: undefined }));
-              }} />
-            {campoErr.cep && <span id="ck-cep-erro" className="mt-1 block text-small text-danger">{campoErr.cep}</span>}
-          </label>
-          <label className="text-sm font-medium text-ink sm:col-span-2">Endereço (rua, número)<input name="line_1" required className="input mt-1" /></label>
-          <CidadeUf required nameCidade="city" nameUf="state" label="Cidade da cobrança" className="sm:col-span-2" />
         </div>
-        {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
+        <div aria-live="polite">
+          {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
+          {semTeste && (
+            <div role="alert" className="space-y-3 rounded-lg border border-warn/40 bg-warn-50 px-3 py-3 text-sm text-ink">
+              <p>{semTeste.msg}</p>
+              <button type="button" className="btn-primary" disabled={busy || !pronto}
+                onClick={() => { setForcarSemTeste(true); void enviar({ semTeste: true, setupIntentId: semTeste.setupIntentId }); }}>
+                {busy ? "Processando…" : `Assinar com cobrança hoje: ${brl(total)}`}
+              </button>
+            </div>
+          )}
+        </div>
         {comTeste && datasTeste && (
           <p className="rounded-lg bg-sunken px-3 py-2 text-small text-ink-2" aria-live="polite">
-            Nada é cobrado hoje. Teste até <span className="text-data">{ddmm(datasTeste.lastDay)}</span>; a primeira cobrança, de <span className="text-data">{brl(total)}</span>, é feita automaticamente em <span className="text-data">{ddmm(datasTeste.chargeDay)}</span>. Para não ser cobrado, cancele antes em 1 clique, aqui no Plano.
-            {trial?.preauth ? " Para validar o cartão e o limite, fazemos agora uma autorização de R$ 1,00, cancelada na hora (não vira cobrança)." : ""}
+            Nada é cobrado hoje. Teste até <span className="text-data">{ddmm(datasTeste.lastDay)}</span>. 1ª cobrança em <span className="text-data">{ddmm(datasTeste.chargeDay)}</span>: <span className="text-data">{brl(total)}</span>{cycle === "annual" ? " (o ano todo)" : ""}, automática no cartão. Para não ser cobrado, cancele antes em 1 clique, aqui no Plano.
+            {trial?.preauth ? " Para validar o cartão, fazemos agora uma autorização de R$ 1,00, cancelada na hora (não vira cobrança)." : ""}
           </p>
         )}
-        <button className="btn-brand w-full" disabled={busy || semChaveCartao}>{busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : `Assinar por ${brl(total)}/mês`}</button>
-        <p className="text-center text-small text-muted">Sem fidelidade. Cancele quando quiser.</p>
+        {!comTeste && diaInicio && (
+          <p className="text-small text-ink-2" aria-live="polite">Sem cobrança hoje. 1ª cobrança em <span className="text-data">{ddmm(diaInicio)}</span>: <span className="text-data">{brl(total)}</span>{cycle === "annual" ? " (o ano todo), automática no cartão." : ", e depois todo mês, automática no cartão."}</p>
+        )}
+        {!comTeste && !diaInicio && (
+          <p className="text-small text-ink-2" aria-live="polite">Cobrança hoje: <span className="text-data">{brl(total)}</span>{cycle === "annual" ? ", pelos próximos 12 meses." : ", e depois todo mês."}</p>
+        )}
+        {trial && !semTeste && (
+          <p className="text-center text-small">
+            {forcarSemTeste
+              ? <button type="button" className="underline" disabled={busy} onClick={() => { setErr(null); setForcarSemTeste(false); }}>Voltar ao teste grátis (nada é cobrado hoje)</button>
+              : <button type="button" className="underline" disabled={busy} onClick={() => { setErr(null); setForcarSemTeste(true); }}>Assinar agora, sem teste (cobrança hoje)</button>}
+          </p>
+        )}
+        <button className="btn-brand w-full" disabled={busy || !pronto} aria-busy={busy}>
+          {busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : diaInicio ? "Cadastrar cartão" : `Assinar por ${brl(total)}${cycleSuffix(cycle)}`}
+        </button>
+        <p className="text-center text-small text-muted">Sem fidelidade. Cancele quando quiser. O cartão é guardado pela Stripe, não por nós.</p>
       </fieldset>
     </form>
   );

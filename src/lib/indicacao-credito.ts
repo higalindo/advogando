@@ -1,5 +1,5 @@
 import "server-only";
-import { postponeSubscriptionBilling } from "@/lib/pagarme";
+import { postponeSubscriptionBilling } from "@/lib/stripe";
 import type { createAdminClient } from "@/lib/supabase/server";
 
 /**
@@ -9,8 +9,8 @@ import type { createAdminClient } from "@/lib/supabase/server";
  *  - O consumo é atômico e idempotente no banco (consume_referral_credit, migração 20261208000600_1):
  *    uma linha por (assinatura, ciclo) em referral_credit_uses, crédito -1 e fim do período +1 mês na mesma transação.
  *  - Pix: o cron gera um Pix por ciclo. Com crédito, o Pix do ciclo não é gerado e o período anda 1 mês.
- *  - Cartão: o Pagar.me cobra sozinho. Com crédito, o período anda 1 mês e a próxima cobrança é adiada
- *    para a nova data (PATCH billing-date). Se o Pagar.me não aceitar até o vencimento antigo, o mês volta
+ *  - Cartão: a Stripe cobra sozinho. Com crédito, o período anda 1 mês e a próxima cobrança é adiada
+ *    para a nova data. Se a Stripe não aceitar até o vencimento antigo, o mês volta
  *    para o crédito (refund_referral_credit) e, se a cobrança do ciclo não foi paga, o período volta ao anterior.
  * Sem a migração (função ausente), nada é consumido e a cobrança segue normal.
  */
@@ -31,6 +31,38 @@ export async function referralCredits(sb: SB, officeIds: string[]): Promise<Map<
     if (error) return out;
     for (const o of (data ?? []) as { id: string; referral_credit_months: number | null }[]) out.set(o.id, Number(o.referral_credit_months ?? 0));
   }
+  return out;
+}
+
+/** Mensagem para quem tenta trocar/reativar enquanto um uso de crédito ainda está "pending" (adiamento em curso). */
+export const CREDITO_PENDENTE_MSG = "Estamos aplicando seu crédito de indicação; tente de novo em alguns minutos.";
+
+/**
+ * Assinaturas (entre as dadas) cujo período foi estendido por crédito de indicação já confirmado na Stripe
+ * (uso "done"). Numa assinatura agendada (ativa, sem pagamento), o fim dela inclui esse mês pago com
+ * crédito: ao substituir ou cancelar, o fim conta como período já pago (não é zerado). Uso "pending" NÃO conta:
+ * o cron ainda pode devolvê-lo (refund_referral_credit) e o escritório ganharia o mês e o crédito; quem troca ou
+ * reativa recusa antes com idsComCreditoPendente. Sem a tabela: vazio. Lança se a consulta falhar por outro motivo.
+ */
+export async function idsComCreditoUsado(sb: SB, subscriptionIds: string[]): Promise<Set<string>> {
+  return idsPorStatusCredito(sb, subscriptionIds, "done");
+}
+
+/** Assinaturas (entre as dadas) com uso de crédito ainda "pending" (adiamento na Stripe não confirmado). */
+export async function idsComCreditoPendente(sb: SB, subscriptionIds: string[]): Promise<Set<string>> {
+  return idsPorStatusCredito(sb, subscriptionIds, "pending");
+}
+
+async function idsPorStatusCredito(sb: SB, subscriptionIds: string[], status: "pending" | "done"): Promise<Set<string>> {
+  const out = new Set<string>();
+  if (!subscriptionIds.length) return out;
+  const { data, error } = await sb.from("referral_credit_uses").select("subscription_id")
+    .in("subscription_id", subscriptionIds).eq("pagarme_status", status);
+  if (error) {
+    if (/does not exist|schema cache/i.test(error.message)) return out;
+    throw new Error(`referral_credit_uses: ${error.message}`);
+  }
+  for (const r of (data ?? []) as { subscription_id: string | null }[]) if (r.subscription_id) out.add(r.subscription_id);
   return out;
 }
 
@@ -55,11 +87,11 @@ const dmy = (iso: string) => new Date(iso).toLocaleDateString("pt-BR", { timeZon
 
 export async function notifyCreditUsed(sb: SB, officeId: string, newEnd: string) {
   await notifySocios(sb, officeId, "Mês pago com crédito de indicação",
-    `Usamos 1 mês do crédito de indicação. A próxima mensalidade fica para ${dmy(newEnd)}.`);
+    `Usamos 1 mês do crédito de indicação. A próxima cobrança fica para ${dmy(newEnd)}.`);
 }
 
 /**
- * Cartão: consome crédito das assinaturas que renovam nos próximos 3 dias e adia a cobrança no Pagar.me;
+ * Cartão: consome crédito das assinaturas que renovam nos próximos 3 dias e adia a cobrança na Stripe;
  * depois, repete os adiamentos pendentes e resolve os que não deram certo até o vencimento antigo.
  */
 export async function applyCardReferralCredits(sb: SB, now = new Date()): Promise<{ usados: number; adiados: number; devolvidos: number; erros: string[] }> {
@@ -68,11 +100,11 @@ export async function applyCardReferralCredits(sb: SB, now = new Date()): Promis
 
   // 1) Novos usos
   const { data: subs, error } = await sb.from("subscriptions")
-    .select("id, office_id, pagarme_subscription_id, current_period_end")
-    .eq("payment_method", "credit_card").eq("status", "active").not("pagarme_subscription_id", "is", null)
+    .select("id, office_id, stripe_subscription_id, current_period_end")
+    .eq("payment_method", "credit_card").eq("status", "active").not("stripe_subscription_id", "is", null)
     .gt("current_period_end", now.toISOString()).lt("current_period_end", new Date(now.getTime() + 3 * DAY).toISOString());
   if (error) erros.push(`cartão: ${error.message}`);
-  const lista = (subs ?? []) as { id: string; office_id: string; pagarme_subscription_id: string; current_period_end: string }[];
+  const lista = (subs ?? []) as { id: string; office_id: string; stripe_subscription_id: string; current_period_end: string }[];
   const creditos = await referralCredits(sb, [...new Set(lista.map((s) => s.office_id))]);
   for (const s of lista) {
     if ((creditos.get(s.office_id) ?? 0) < 1) continue;
@@ -80,31 +112,31 @@ export async function applyCardReferralCredits(sb: SB, now = new Date()): Promis
     if (!use) continue;
     usados++;
     creditos.set(s.office_id, (creditos.get(s.office_id) ?? 1) - 1);
-    if (await tryPostpone(sb, use.use_id, s.pagarme_subscription_id, use.new_end)) adiados++;
+    if (await tryPostpone(sb, use.use_id, s.stripe_subscription_id, use.new_end)) adiados++;
     await notifyCreditUsed(sb, s.office_id, use.new_end);
   }
 
-  // 2) Adiamentos pendentes (falha de rede no Pagar.me): tenta de novo até o vencimento antigo.
+  // 2) Adiamentos pendentes (falha de rede na Stripe): tenta de novo até o vencimento antigo.
   const { data: pend, error: pErr } = await sb.from("referral_credit_uses")
-    .select("id, office_id, subscription_id, old_period_end, new_period_end, created_at, subscriptions(pagarme_subscription_id)")
+    .select("id, office_id, subscription_id, old_period_end, new_period_end, created_at, subscriptions(stripe_subscription_id)")
     .eq("pagarme_status", "pending").limit(200);
   if (pErr && !/does not exist|schema cache/i.test(pErr.message)) erros.push(`pendentes: ${pErr.message}`);
-  type Pend = { id: string; office_id: string; subscription_id: string; old_period_end: string; new_period_end: string; created_at: string; subscriptions: { pagarme_subscription_id: string | null } | { pagarme_subscription_id: string | null }[] | null };
+  type Pend = { id: string; office_id: string; subscription_id: string; old_period_end: string; new_period_end: string; created_at: string; subscriptions: { stripe_subscription_id: string | null } | { stripe_subscription_id: string | null }[] | null };
   for (const u of (pend ?? []) as unknown as Pend[]) {
     const sub = Array.isArray(u.subscriptions) ? u.subscriptions[0] : u.subscriptions;
-    const pgId = sub?.pagarme_subscription_id ?? null;
+    const pgId = sub?.stripe_subscription_id ?? null;
     const venceu = Date.parse(u.old_period_end) < now.getTime();
     if (!venceu && pgId) {
       if (await tryPostpone(sb, u.id, pgId, u.new_period_end)) adiados++;
       continue;
     }
-    // Passou do vencimento antigo sem adiar: o Pagar.me cobrou (ou tentou) na data antiga. Devolve o mês.
+    // Passou do vencimento antigo sem adiar: a Stripe cobrou (ou tentou) na data antiga. Devolve o mês.
     if (Date.parse(u.old_period_end) + 2 * DAY > now.getTime()) continue; // espera o webhook da fatura
     const { count } = await sb.from("payments").select("id", { count: "exact", head: true })
       .eq("subscription_id", u.subscription_id).eq("status", "paid").gte("created_at", u.created_at);
     const pago = (count ?? 0) > 0;
     const { data: ok, error: rErr } = await sb.rpc("refund_referral_credit", {
-      p_use: u.id, p_reason: "O adiamento da cobrança no Pagar.me não foi confirmado a tempo.", p_revert_period: !pago,
+      p_use: u.id, p_reason: "O adiamento da cobrança na Stripe não foi confirmado a tempo.", p_revert_period: !pago,
     });
     if (rErr) { erros.push(`devolução ${u.id}: ${rErr.message}`); continue; }
     if (ok) {
@@ -124,7 +156,7 @@ async function tryPostpone(sb: SB, useId: string, pgSubId: string, newEnd: strin
     return true;
   } catch (e) {
     const msg = (e as Error).message.slice(0, 300);
-    console.error("crédito de indicação: adiamento no Pagar.me", useId, msg);
+    console.error("crédito de indicação: adiamento na Stripe", useId, msg);
     await sb.from("referral_credit_uses").update({ pagarme_error: msg, updated_at: new Date().toISOString() }).eq("id", useId).eq("pagarme_status", "pending");
     return false;
   }

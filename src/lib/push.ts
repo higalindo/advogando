@@ -7,7 +7,7 @@ function setup() {
   if (configured) return true;
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) return false;
-  webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? `mailto:${process.env.NEXT_PUBLIC_SITE_EMAIL ?? "contato@advogando.com.br"}`, pub, priv);
+  webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? `mailto:${process.env.NEXT_PUBLIC_SITE_EMAIL ?? "contato@advogando.io"}`, pub, priv);
   configured = true;
   return true;
 }

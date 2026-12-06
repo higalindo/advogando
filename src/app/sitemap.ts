@@ -9,7 +9,7 @@ const at = (d: string) => new Date(`${d}T12:00:00-03:00`);
 /**
  * Todas as páginas públicas indexáveis. Datas vêm do front matter dos artigos (updated ?? date)
  * ou de SITE_UPDATED para as páginas fixas (não mudam a cada build).
- * Fora daqui de propósito: /entrar, /app, /admin, /auth, /convite, tags com menos de TAG_MIN_POSTS artigos.
+ * Fora daqui de propósito: /entrar e /comecar (moram no host do painel), /app, /admin, /auth, /convite, tags com menos de TAG_MIN_POSTS artigos.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
   const posts = getAllPosts();
@@ -22,7 +22,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: abs("/blog"), lastModified: at(lastPost), changeFrequency: "weekly", priority: 0.8 },
     { url: abs("/seguranca"), lastModified: site, changeFrequency: "monthly", priority: 0.6 },
     { url: abs("/perguntas-frequentes"), lastModified: site, changeFrequency: "monthly", priority: 0.7 },
-    { url: abs("/comecar"), lastModified: site, changeFrequency: "monthly", priority: 0.6 },
     { url: abs("/termos"), lastModified: site, changeFrequency: "yearly", priority: 0.2 },
     { url: abs("/privacidade"), lastModified: site, changeFrequency: "yearly", priority: 0.2 },
   ];

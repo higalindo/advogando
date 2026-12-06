@@ -6,6 +6,7 @@ import { subscriptionGrantsAccess, normalizePlan, type SubAccessRow, type PlanCo
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { funcaoPadrao } from "@/lib/permissions";
 import { PREVIEW_COOKIE, verifyPreview, previewClient, type PreviewPayload } from "@/lib/preview";
+import { isPlatformAdmin } from "@/lib/admin-plataforma";
 
 export type Ctx = Awaited<ReturnType<typeof requireUser>>;
 
@@ -77,7 +78,7 @@ export async function requireOffice() {
     meta_dias: Number.isInteger(meta) && meta >= 0 && meta <= 10 ? meta : 2,
   };
   // Teste com cartão que acabou e o cron ainda não passou: vira assinatura ativa agora (sem perder o acesso
-  // entre o fim do teste e a confirmação da 1ª cobrança). Ver settleEndedTrials em src/lib/pagarme.ts.
+  // entre o fim do teste e a confirmação da 1ª cobrança). Ver settleEndedTrials em src/lib/cobranca.ts.
   if (office.status === "trialing" && office.trial_ends_at && Date.parse(office.trial_ends_at) <= Date.now()) {
     if (await settleTrialNow(office.id)) office.status = "active";
   }
@@ -153,11 +154,10 @@ export async function isPreviewing(): Promise<boolean> {
   return !!(await previewCookie());
 }
 
-/** Admin da plataforma: checa no banco E na lista de e-mails do ambiente. */
+/** Admin da plataforma (regra única em isPlatformAdmin: lista de e-mails do ambiente + flag no banco + conta não bloqueada). */
 export async function requirePlatformAdmin() {
   const ctx = await requireUser();
-  const allow = (process.env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  if (!ctx.profile?.is_platform_admin || !allow.includes((ctx.user.email ?? "").toLowerCase())) redirect("/app/hoje");
+  if (!(await isPlatformAdmin(ctx.user.id, ctx.user.email))) redirect("/app/hoje");
   return ctx;
 }
 
@@ -244,7 +244,7 @@ const paidAccessStatus = cache(async (officeId: string): Promise<RevokedStatus |
 /** Fim do teste com cartão na hora (por requisição, com cache). True se o escritório virou "active". Falha → false. */
 const settleTrialNow = cache(async (officeId: string): Promise<boolean> => {
   try {
-    const { settleEndedTrials } = await import("@/lib/pagarme");
+    const { settleEndedTrials } = await import("@/lib/cobranca");
     return (await settleEndedTrials(createAdminClient(), [officeId])).includes(officeId);
   } catch {
     return false;

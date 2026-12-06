@@ -63,7 +63,11 @@ export async function enforceOabLimit(sb: SB, officeId: string, plan: string, ex
   }
 }
 
-export type BillingIssueKind = "valor_divergente" | "pago_apos_cancelamento";
+export type BillingIssueKind = "valor_divergente" | "pago_apos_cancelamento" | "assinatura_desconhecida" | "cobranca_sem_registro" | "bonus_anual_pendente"
+  /** Assinatura que devia ter sido cancelada na Stripe e não foi (a Stripe não confirmou): cancelar no painel. */
+  | "cancelamento_pendente";
+/** Pendências que não são "pagamento recebido": o escritório não recebe o aviso "Recebemos seu pagamento". */
+const SEM_AVISO_DE_PAGAMENTO: readonly BillingIssueKind[] = ["cancelamento_pendente"];
 
 /**
  * Pagamento confirmado que não ativou nada (valor divergente, pago depois do cancelamento): fica registrado
@@ -94,7 +98,7 @@ export async function recordBillingIssue(sb: SB, i: {
         });
       }
     }
-    if (novo && i.officeId) {
+    if (novo && i.officeId && !SEM_AVISO_DE_PAGAMENTO.includes(i.kind)) {
       await avisar(sb, i.officeId, "Recebemos seu pagamento",
         "Estamos conferindo o pagamento antes de liberar o plano. Se precisar de algo, fale com o suporte; não é preciso pagar de novo.",
         "/app/escritorio?parte=plano");

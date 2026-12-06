@@ -4,18 +4,18 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
   ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).host
   : "*.supabase.co";
 
-// CSP: libera somente o necessário (Supabase, Pagar.me, Google Tag, Meta Pixel, Cloudflare Turnstile).
+// CSP: libera somente o necessário (Supabase, Stripe, Google Tag, Meta Pixel, Cloudflare Turnstile).
 // Vale para todas as rotas. As páginas públicas são estáticas (sem nonce possível), por isso o
 // 'unsafe-inline' fica aqui. Nas rotas do middleware (app, admin, entrar, comecar, auth, convite)
 // src/middleware.ts acrescenta uma CSP com nonce e 'strict-dynamic' (manter as listas em sincronia).
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://connect.facebook.net https://checkout.pagar.me https://api.pagar.me https://www.googleadservices.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com`,
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://connect.facebook.net https://js.stripe.com https://*.js.stripe.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://www.facebook.com https://www.google-analytics.com https://*.googleusercontent.com https://*.pagar.me https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://www.google.com https://www.google.com.br",
+  "img-src 'self' data: blob: https://www.facebook.com https://www.google-analytics.com https://*.googleusercontent.com https://*.stripe.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://www.google.com https://www.google.com.br",
   "font-src 'self' data:",
-  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://api.pagar.me https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://www.google.com https://challenges.cloudflare.com`,
-  "frame-src https://www.googletagmanager.com https://td.doubleclick.net https://*.doubleclick.net https://challenges.cloudflare.com",
+  `connect-src 'self' https://${supabaseHost} wss://${supabaseHost} https://api.stripe.com https://merchant-ui-api.stripe.com https://errors.stripe.com https://q.stripe.com https://r.stripe.com https://m.stripe.network https://www.google-analytics.com https://*.google-analytics.com https://www.googletagmanager.com https://connect.facebook.net https://www.googleadservices.com https://googleads.g.doubleclick.net https://*.doubleclick.net https://www.google.com https://challenges.cloudflare.com`,
+  "frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://www.googletagmanager.com https://td.doubleclick.net https://*.doubleclick.net https://challenges.cloudflare.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self' https://accounts.google.com",

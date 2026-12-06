@@ -63,10 +63,30 @@ export const PLAN_FEATURES = [
 /** Regra do teste grátis, igual em todo lugar (site, cadastro, FAQ, chat, ajuda). */
 export const TRIAL_RULE = "7 dias grátis. Cadastre o cartão; a primeira cobrança é só no 8º dia e você cancela em 1 clique antes disso.";
 
-export function planTotalCents(plan: PlanCode | string, extraOabs = 0) {
+/* ---------------- Ciclo de cobrança: mensal ou anual ---------------- */
+
+/** Mensal (cobrado todo mês) ou anual (cobrado 1 vez por ano). */
+export type BillingCycle = "monthly" | "annual";
+export const BILLING_CYCLES = ["monthly", "annual"] as const;
+/** No anual, paga-se 10 mensalidades pelos 12 meses: 2 meses grátis. */
+export const ANNUAL_MONTHS_CHARGED = 10;
+export const ANNUAL_FREE_MONTHS = 12 - ANNUAL_MONTHS_CHARGED;
+/** Ciclo a partir de qualquer valor (aceita "anual"/"mensal"); o padrão é mensal. */
+export const parseCycle = (v: unknown): BillingCycle => (v === "annual" || v === "anual" ? "annual" : "monthly");
+export const cycleName = (c: BillingCycle) => (c === "annual" ? "Anual" : "Mensal");
+/** Sufixo do preço: "/mês" ou "/ano". */
+export const cycleSuffix = (c: BillingCycle) => (c === "annual" ? "/ano" : "/mês");
+
+/** Valor de UMA cobrança do plano no ciclo (no anual, 10× o mensal, incluindo as OABs adicionais). */
+export function planTotalCents(plan: PlanCode | string, extraOabs = 0, cycle: BillingCycle = "monthly") {
   const code = normalizePlan(plan);
-  return PLANS[code].priceCents + (code === EXTRA_OAB_PLAN ? Math.max(0, extraOabs) * EXTRA_OAB_CENTS : 0);
+  const mensal = PLANS[code].priceCents + (code === EXTRA_OAB_PLAN ? Math.max(0, extraOabs) * EXTRA_OAB_CENTS : 0);
+  return cycle === "annual" ? mensal * ANNUAL_MONTHS_CHARGED : mensal;
 }
+
+/** Quanto o anual economiza em relação a 12 mensalidades (= 2 mensalidades). */
+export const annualSavingsCents = (plan: PlanCode | string, extraOabs = 0) =>
+  planTotalCents(plan, extraOabs) * 12 - planTotalCents(plan, extraOabs, "annual");
 
 export function planOabLimit(plan: PlanCode | string, extraOabs = 0) {
   const code = normalizePlan(plan);
@@ -87,11 +107,11 @@ const DAY_MS = 86_400_000;
 
 /** Carência curta: pagamento vencido e não pago perde o acesso depois destes dias. */
 export const BILLING_GRACE_DAYS = 5;
-/** Folga para a renovação no cartão (o evento do Pagar.me pode chegar com atraso). */
+/** Folga para a renovação no cartão (o evento da Stripe pode chegar com atraso). */
 export const CARD_RENEWAL_TOLERANCE_DAYS = 2;
 /**
  * Situações de assinatura que ainda podem cobrar ou ser pagas.
- * "trialing": assinatura no cartão criada no teste grátis, com a 1ª cobrança agendada (start_at) para o fim do teste.
+ * "trialing": assinatura no cartão criada no teste grátis, com a 1ª cobrança agendada (trial_end na Stripe) para o fim do teste.
  */
 export const LIVE_SUB_STATUSES = ["active", "paid", "past_due", "pending", "future", "trialing"] as const;
 
@@ -113,6 +133,20 @@ export function addOneMonth(d: Date) {
   r.setUTCDate(Math.min(day, last));
   return r;
 }
+
+/** Soma meses de calendário (dia 31 cai no último dia do mês de destino). */
+export function addMonths(d: Date, n: number) {
+  const r = new Date(d.getTime());
+  const day = r.getUTCDate();
+  r.setUTCDate(1);
+  r.setUTCMonth(r.getUTCMonth() + n);
+  const last = new Date(Date.UTC(r.getUTCFullYear(), r.getUTCMonth() + 1, 0)).getUTCDate();
+  r.setUTCDate(Math.min(day, last));
+  return r;
+}
+
+/** Fim de um período do ciclo a partir de `d` (1 mês ou 12 meses). */
+export const addCycle = (d: Date, cycle: BillingCycle) => addMonths(d, cycle === "annual" ? 12 : 1);
 
 /**
  * A assinatura ainda garante acesso em `now`?
@@ -168,8 +202,8 @@ export const brMidnight = (ymd: string) => new Date(`${ymd}T00:00:00-03:00`);
 
 /**
  * Fim do teste a partir do momento em que ele começa: 00:00 (Brasília) do dia da 1ª cobrança (início + 7 dias).
- * O Pagar.me trata start_at como DATA (ver subscriptionStartDate): alinhar o fim do teste ao início do dia da
- * cobrança faz o "cancele até" mostrado no app coincidir com o dia em que a cobrança acontece.
+ * A Stripe recebe esse instante como trial_end: alinhar o fim do teste ao início do dia da cobrança faz o
+ * "cancele até" mostrado no app coincidir com o dia em que a cobrança acontece.
  * Ex.: começou em 01/12 às 10h → fim 08/12 00:00 → teste até 07/12, 1ª cobrança em 08/12.
  */
 export function trialEndsAtFrom(start: Date | number = Date.now()) {
@@ -177,9 +211,9 @@ export function trialEndsAtFrom(start: Date | number = Date.now()) {
 }
 
 /**
- * Data (AAAA-MM-DD) enviada ao Pagar.me como start_at (campo do tipo "date"; a API devolve 00:00 UTC desse dia).
+ * Dia (AAAA-MM-DD) de início/retomada da cobrança, para exibir nas mensagens do app.
  * Usa o dia em UTC do instante: para o fim do teste (00:00 Brasília = 03:00 UTC) é o mesmo dia de Brasília;
- * para o fim de um ciclo do Pagar.me (00:00 UTC) é o próprio dia do ciclo. Nunca cai num dia antes do instante.
+ * para um fim de ciclo às 00:00 UTC é o próprio dia do ciclo. Nunca cai num dia antes do instante.
  */
 export function subscriptionStartDate(startAt: Date | string) {
   return new Date(startAt).toISOString().slice(0, 10);
@@ -198,16 +232,15 @@ export type TrialNotice = "trial_d2" | "trial_d0";
 
 /**
  * Aviso de fim de teste devido hoje (cron diário, idempotente pelo registro do que já foi enviado):
- *  - "trial_d2": faltam 1 ou 2 dias para o último dia de teste;
  *  - "trial_d0": é o último dia de teste (ou já passou dele, mas a cobrança ainda não aconteceu).
- * Se o cron falhar num dia, o aviso sai no dia seguinte; o de 2 dias não sai se já for o último dia.
+ * O aviso de 2 dias antes ("trial_d2") foi desligado: o tipo continua para ler registros antigos.
+ * Se o cron falhar num dia, o aviso sai no dia seguinte (enquanto a cobrança não acontece).
  */
 export function trialNoticeDue(trialEndsAt: string | null, now: number, sent: readonly string[]): TrialNotice | null {
   const end = trialEndsAt ? Date.parse(trialEndsAt) : NaN;
   if (!Number.isFinite(end) || end <= now) return null;
   const left = daysBetweenYmd(brDay(now), trialDates(trialEndsAt!).lastDay);
   if (left <= 0) return sent.includes("trial_d0") ? null : "trial_d0";
-  if (left <= 2) return sent.includes("trial_d2") || sent.includes("trial_d0") ? null : "trial_d2";
   return null;
 }
 

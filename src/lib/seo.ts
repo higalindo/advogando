@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SITE, abs } from "@/lib/site";
+import { SITE, abs, appUrl } from "@/lib/site";
 import { PLANS, PLAN_FEATURES } from "@/lib/plans";
 
 /**
@@ -101,7 +101,7 @@ export function softwareApplicationLd() {
     offers: {
       "@type": "AggregateOffer", priceCurrency: "BRL", lowPrice: price(plans[0].priceCents), highPrice: price(plans[plans.length - 1].priceCents), offerCount: plans.length,
       offers: plans.map((p) => ({
-        "@type": "Offer", name: `Plano ${p.name}`, price: price(p.priceCents), priceCurrency: "BRL", url: abs(`/comecar?plano=${p.code}`),
+        "@type": "Offer", name: `Plano ${p.name}`, price: price(p.priceCents), priceCurrency: "BRL", url: appUrl(`/comecar?plano=${p.code}`),
         availability: "https://schema.org/InStock", category: "subscription", seller: { "@id": ORG_ID },
         priceSpecification: { "@type": "UnitPriceSpecification", price: price(p.priceCents), priceCurrency: "BRL", billingDuration: "P1M", unitText: "mês" },
       })),

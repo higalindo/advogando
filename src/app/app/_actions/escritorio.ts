@@ -11,7 +11,9 @@ import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { sha256 } from "@/lib/security";
+import { appUrl } from "@/lib/site";
 import { validarOab } from "@/lib/oab";
+import { decidirInclusaoOab, encerrarTesteECobrarAgora, reservarTesteOab, liberarTesteOab, OAB_CORRIDA_MSG } from "@/lib/teste-oab";
 import { onlyDigits } from "@/lib/doc";
 import { UFS } from "@/lib/plans";
 import { syncOabNowAction } from "@/app/app/actions";
@@ -39,6 +41,10 @@ async function ctxWithAccess() {
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
 const NEGADO = (o: string) => fail(`Sua função não permite ${o}. Fale com um sócio.`);
+/** Quem pode concordar com a cobrança na hora (fim do teste): sócio que gerencia o plano, como no /api/checkout. */
+async function podeCobrarPlano(ctx: Ctx) {
+  return (ctx.role === "owner" || ctx.role === "admin") && (await can(ctx, "plano.gerenciar"));
+}
 const isAdminRole = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
 
 async function belongsOab(ctx: Ctx, id: string) {
@@ -243,8 +249,20 @@ export async function setMemberOab(userId: string, input: { uf: string; number: 
         const digitos = check.numero ?? onlyDigits(number).replace(/^0+/, "");
         const sufixo = /([A-Z])$/.exec(number)?.[1] ?? "";
         const base = { office_id: ctx.office.id, uf, number: `${digitos}${sufixo}`, holder_name: check.holderName, verified: check.verified, verified_source: check.source };
-        let ins = await admin.from("oabs").insert({ ...base, owner_id: userId });
+        // OAB que já teve o teste grátis em outra conta, com o escritório em teste: não entra sozinha na captura.
+        // Quem gerencia o plano inclui em Captura, concordando com a cobrança na hora.
+        const decisao = await decidirInclusaoOab(admin, ctx.office, uf, digitos, { confirmou: false, podeCobrar: false }).catch(() => null);
+        if (!decisao) {
+          aviso = "OAB salva, mas não deu para incluir na busca do DJEN agora. Inclua em Captura.";
+        } else if (decisao.tipo !== "livre") {
+          aviso = "OAB salva. Ela já teve o teste grátis em outra conta: para buscar as publicações dela, um sócio que gerencia o plano precisa incluí-la em Escritório › Captura (o teste deste escritório termina e a mensalidade é cobrada na hora).";
+        } else {
+        const res = decisao.reservar ? await reservarTesteOab(admin, uf, digitos, ctx.office.id).catch(() => null) : { r: "ok" as const, inserida: false };
+        let ins = res?.r === "ok"
+          ? await admin.from("oabs").insert({ ...base, owner_id: userId })
+          : { error: { message: res ? OAB_CORRIDA_MSG : "falha ao conferir o teste" } };
         if (ins.error && /owner_id/.test(ins.error.message)) ins = await admin.from("oabs").insert(base);
+        if (ins.error && res?.r === "ok" && res.inserida) await liberarTesteOab(admin, uf, digitos, ctx.office.id);
         if (ins.error) {
           aviso = ins.error.message.includes("Limite")
             ? "OAB salva. O plano chegou ao limite de OABs monitoradas: troque de plano ou pause outra OAB para buscar as publicações desta."
@@ -252,6 +270,7 @@ export async function setMemberOab(userId: string, input: { uf: string; number: 
         } else {
           await setOnboardingStep(ctx.office.id, "oab");
           await logActivity(ctx.office.id, ctx.user.id, "oab.added", "oab", `${uf}${base.number}`, { owner_id: userId, origem: "oab_da_pessoa" });
+        }
         }
       }
     }
@@ -414,8 +433,6 @@ export async function inviteMember(form: FormData): Promise<{ ok: true; link: st
     oab_uf: String(form.get("oab_uf") ?? "").toUpperCase(), oab_number: String(form.get("oab_number") ?? ""),
   });
   if (!p.success) { const i = p.error.issues[0]; return fail(i?.message ?? "Confira o convite.", i?.path?.[0] != null ? String(i.path[0]) : undefined); }
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!site) return fail("Convites indisponíveis: endereço do site não configurado.");
   const f = (await funcoes(ctx)).find((x) => x.key === p.data.function_key);
   if (!f) return fail("Escolha a função.", "function_key");
   if (f.base === "admin" && !isAdminRole(ctx)) return fail("Só sócios convidam outro sócio.", "function_key");
@@ -448,7 +465,7 @@ export async function inviteMember(form: FormData): Promise<{ ok: true; link: st
     const basic = await admin.from("office_invites").insert({ office_id: row.office_id, email, role: row.role, token_hash: row.token_hash, invited_by: row.invited_by });
     if (basic.error) return fail("Não foi possível criar o convite.");
   }
-  const link = `${site}/convite/${token}`;
+  const link = appUrl(`/convite/${token}`);
   await avisarSeTemConta(email, ctx.office.id, ctx.office.name, link);
   await setOnboardingStep(ctx.office.id, "equipe");
   await logActivity(ctx.office.id, ctx.user.id, "member.invited", "invite", email, { role: row.role, function_key: f.key });
@@ -461,8 +478,6 @@ export async function resendInvite(inviteId: string): Promise<{ ok: true; link: 
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "equipe.convidar"))) return NEGADO("convidar pessoas");
   if (!uuid.safeParse(inviteId).success) return fail("Convite não encontrado.");
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!site) return fail("Convites indisponíveis: endereço do site não configurado.");
   const admin = createAdminClient();
   const { data: inv } = await admin.from("office_invites").select("id, email, role, function_key, accepted_at, revoked_at")
     .eq("id", inviteId).eq("office_id", ctx.office.id).maybeSingle();
@@ -473,7 +488,7 @@ export async function resendInvite(inviteId: string): Promise<{ ok: true; link: 
     token_hash: sha256(token), expires_at: new Date(Date.now() + 7 * 86_400_000).toISOString(), last_sent_at: new Date().toISOString(),
   }).eq("id", inviteId).eq("office_id", ctx.office.id);
   if (error) return fail("Não foi possível gerar o novo link.");
-  const link = `${site}/convite/${token}`;
+  const link = appUrl(`/convite/${token}`);
   await avisarSeTemConta(String(inv.email), ctx.office.id, ctx.office.name, link);
   await logActivity(ctx.office.id, ctx.user.id, "member.invite_resent", "invite", String(inv.email), { function_key: inv.function_key ?? null });
   revalidateEscritorio();
@@ -503,7 +518,27 @@ export async function revokeInvite(inviteId: string): Promise<R> {
  * OABs: incluir com dono e atribuir pessoa (item 52)
  * ==================================================================== */
 
-export async function addOabWithOwner(form: FormData): Promise<R> {
+/**
+ * Pré-conferência da tela Captura: a OAB já teve o teste grátis em outra conta e o escritório está em teste?
+ * "confirmar": a pessoa precisa concordar com o fim do teste e a cobrança na hora (caixa no formulário).
+ * "sem-permissao": só um sócio que gerencia o plano pode incluir esta OAB agora.
+ */
+export async function conferirTesteOab(input: { uf: string; numero: string }): Promise<{ ok: true; tipo: "livre" | "confirmar" | "sem-permissao"; mensagem?: string } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await can(ctx, "oab.gerenciar"))) return NEGADO("incluir OABs");
+  const uf = String(input?.uf ?? "").toUpperCase();
+  if (!(UFS as readonly string[]).includes(uf)) return fail("Escolha a UF.");
+  const numero = onlyDigits(String(input?.numero ?? "")).replace(/^0+/, "").slice(0, 7);
+  if (!numero) return fail("Informe o número.");
+  try {
+    const d = await decidirInclusaoOab(createAdminClient(), ctx.office, uf, numero, { confirmou: false, podeCobrar: await podeCobrarPlano(ctx) });
+    return d.tipo === "confirmar" || d.tipo === "sem-permissao" ? { ok: true, tipo: d.tipo, mensagem: d.mensagem } : { ok: true, tipo: "livre" };
+  } catch {
+    return fail("Não foi possível conferir agora. Tente de novo.");
+  }
+}
+
+export async function addOabWithOwner(form: FormData): Promise<{ ok: true; aviso?: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "oab.gerenciar"))) return NEGADO("incluir OABs");
   const p = z.object({
@@ -525,20 +560,50 @@ export async function addOabWithOwner(form: FormData): Promise<R> {
   const admin = createAdminClient();
   const { data: existentes } = await admin.from("oabs").select("number").eq("office_id", ctx.office.id).eq("uf", p.data.uf).limit(200);
   if ((existentes ?? []).some((o) => onlyDigits(String(o.number)).replace(/^0+/, "") === digitos)) return fail("Essa OAB já está cadastrada.", "number");
+  // Teste grátis por OAB: a que já teve o teste em outra conta só entra num escritório em teste com a
+  // concordância de quem gerencia o plano (o teste termina e a mensalidade é cobrada na hora).
+  let decisao: Awaited<ReturnType<typeof decidirInclusaoOab>>;
+  try {
+    decisao = await decidirInclusaoOab(admin, ctx.office, p.data.uf, digitos, { confirmou: String(form.get("confirmar_cobranca") ?? "") === "1", podeCobrar: await podeCobrarPlano(ctx) });
+  } catch {
+    return fail("Não foi possível conferir o teste grátis desta OAB agora. Tente de novo.");
+  }
+  if (decisao.tipo === "confirmar" || decisao.tipo === "sem-permissao") return fail(decisao.mensagem, "number");
+  // Teste correndo: a OAB fica registrada com este escritório ANTES de entrar (corrida com outra conta → pergunta de novo).
+  let reservou = false;
+  if (decisao.tipo === "livre" && decisao.reservar) {
+    const r = await reservarTesteOab(admin, p.data.uf, digitos, ctx.office.id).catch(() => null);
+    if (!r) return fail("Não foi possível conferir o teste grátis desta OAB agora. Tente de novo.");
+    if (r.r === "outro") return fail(OAB_CORRIDA_MSG, "number");
+    reservou = r.inserida;
+  }
   const base = { office_id: ctx.office.id, uf: p.data.uf, number, holder_name: check.holderName, verified: check.verified, verified_source: check.source };
   let { error } = await admin.from("oabs").insert({ ...base, owner_id: ownerId });
   if (error && /owner_id/.test(error.message)) ({ error } = await admin.from("oabs").insert(base));
+  if (error && reservou) await liberarTesteOab(admin, p.data.uf, digitos, ctx.office.id);
   if (error) {
     if (error.message.includes("Limite")) return fail(error.message, "number");
     if (error.code === "23505") return fail("Essa OAB já está cadastrada.", "number");
     console.error("addOabWithOwner", error.message);
     return fail("Não foi possível incluir a OAB. Tente de novo.");
   }
+  let aviso: string | undefined;
+  if (decisao.tipo === "cobrar") {
+    const r = await encerrarTesteECobrarAgora(admin, ctx.office.id);
+    if (!r.ok) {
+      // Nada mudou no teste: a OAB sai de novo, para não ficar no escritório sem a cobrança combinada.
+      await admin.from("oabs").delete().eq("office_id", ctx.office.id).eq("uf", p.data.uf).eq("number", number);
+      return fail(r.error);
+    }
+    aviso = r.mensagem;
+    await logActivity(ctx.office.id, ctx.user.id, "trial.ended_by_oab", "office", ctx.office.id, { oab: `${p.data.uf}${number}`, modo: r.modo });
+  }
   if (ownerId) await admin.from("office_members").update({ oab_uf: p.data.uf, oab_number: base.number }).eq("office_id", ctx.office.id).eq("user_id", ownerId).is("oab_number", null);
   await setOnboardingStep(ctx.office.id, "oab");
   await logActivity(ctx.office.id, ctx.user.id, "oab.added", "oab", `${p.data.uf}${base.number}`, { owner_id: ownerId });
   revalidateEscritorio();
-  return { ok: true };
+  if (decisao.tipo === "cobrar") revalidatePath("/app", "layout");
+  return aviso ? { ok: true, aviso } : { ok: true };
 }
 
 export async function setOabOwner(oabId: string, userId: string | null): Promise<R> {

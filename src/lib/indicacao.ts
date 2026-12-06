@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/server";
  * Indique um colega (item 136).
  *  - Cada escritório tem um código (offices.referral_code). O link é /comecar?parceiro=<código>;
  *    o cadastro já guarda o parâmetro em signup_leads.utm.parceiro.
- *  - No 1º pagamento do escritório indicado (webhook do Pagar.me), `qualifyReferral` registra a indicação
+ *  - No 1º pagamento do escritório indicado (webhook da Stripe), `qualifyReferral` registra a indicação
  *    e dá 1 mês de crédito para cada lado (offices.referral_credit_months), com as travas abaixo.
  *  - A indicação só vale pelo lead consumido no onboarding (mesmo navegador e e-mail da conta).
  *  - O cron de cobrança usa o crédito sozinho na próxima renovação (1 mês por ciclo; src/lib/indicacao-credito.ts).

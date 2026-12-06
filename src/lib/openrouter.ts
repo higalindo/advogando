@@ -60,7 +60,7 @@ export async function aiChat(opts: AiCallOptions) {
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
-      "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL ?? "https://advogando.com.br",
+      "HTTP-Referer": process.env.NEXT_PUBLIC_SITE_URL ?? "https://advogando.io",
       "X-Title": "Advogando",
     },
     body: JSON.stringify({

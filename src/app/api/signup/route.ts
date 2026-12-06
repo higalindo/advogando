@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/server";
 import { rateLimit, sameOrigin, sha256, clientIp } from "@/lib/security";
 import { trialKeys, validarOab } from "@/lib/oab";
+import { oabTrialKeys } from "@/lib/oab-chaves";
+import { OAB_TESTE_USADO, avisoCadastroOabTestada } from "@/lib/teste-oab";
 import { UFS, PLAN_CODES, parsePlan, allowsExtraOabs, type PlanCode } from "@/lib/plans";
 
 export const runtime = "nodejs";
@@ -30,6 +32,8 @@ const step2 = z.object({
   officeName: z.string().trim().max(120).optional(),
   acceptTerms: z.literal(true),
   marketing: z.boolean().default(false),
+  // Concordou em começar sem teste grátis porque a OAB já teve o teste em outra conta (cobrança na hora).
+  cobrarAgora: z.boolean().default(false),
 });
 
 export async function POST(req: Request) {
@@ -65,11 +69,22 @@ export async function POST(req: Request) {
     const oab = await validarOab(p.data.oabUf, p.data.oabNumber);
     if (!oab.ok) return NextResponse.json({ error: oab.message, field: "oab" }, { status: 422 });
 
-    // Teste grátis só para quem nunca testou (e-mail; cartão e CPF/CNPJ são conferidos no /api/checkout)
-    // (só informativo: a concessão de fato acontece no onboarding, com as mesmas chaves normalizadas)
+    // Teste grátis só para quem nunca testou: e-mail e OAB (cartão e CPF/CNPJ são conferidos no /api/checkout).
+    // A concessão de fato acontece no onboarding, com as mesmas chaves normalizadas.
     const keys = trialKeys({ email: lead.email });
-    const { data: used } = await sb.from("trial_registry").select("key").in("key", keys.check);
-    const trialEligible = !used?.length;
+    const oabKeys = oabTrialKeys(oab.uf ?? p.data.oabUf, oab.numero ?? p.data.oabNumber);
+    const { data: used, error: usedErr } = await sb.from("trial_registry").select("key").in("key", [...keys.check, ...(oabKeys?.check ?? [])]);
+    if (usedErr) return NextResponse.json({ error: "Não foi possível conferir agora. Tente de novo em instantes." }, { status: 500 });
+    const usadas = ((used ?? []) as { key: string }[]).map((r) => r.key);
+    const emailUsado = usadas.some((k) => !k.startsWith("oab:"));
+    const oabTesteUsado = usadas.some((k) => k.startsWith("oab:"));
+    if (oabTesteUsado && !emailUsado && !p.data.cobrarAgora) {
+      return NextResponse.json({
+        error: avisoCadastroOabTestada(oab.uf ?? p.data.oabUf, oab.numero ?? p.data.oabNumber, p.data.plan, p.data.extraOabs),
+        code: OAB_TESTE_USADO, field: "oab",
+      }, { status: 409 });
+    }
+    const trialEligible = !emailUsado && !oabTesteUsado;
 
     await sb.from("signup_leads").update({
       plan: p.data.plan, extra_oabs: allowsExtraOabs(p.data.plan) ? p.data.extraOabs : 0,
@@ -78,7 +93,7 @@ export async function POST(req: Request) {
       accepted_terms_at: new Date().toISOString(), marketing_opt_in: p.data.marketing, step: 3,
     }).eq("id", leadId);
 
-    return NextResponse.json({ ok: true, trialEligible, oabVerified: oab.verified, email: lead.email });
+    return NextResponse.json({ ok: true, trialEligible, oabTesteUsado: oabTesteUsado && !emailUsado, oabVerified: oab.verified, email: lead.email });
   }
 
   return NextResponse.json({ error: "Etapa inválida" }, { status: 400 });

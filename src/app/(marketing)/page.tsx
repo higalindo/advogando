@@ -336,7 +336,7 @@ export default function Home() {
         <div className="mt-4">
           <div className="rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-7">
             <h3 className="flex items-center gap-2 text-ui font-semibold text-ink"><ShieldCheck className="size-5 text-brand-700" aria-hidden /> O que fazemos</h3>
-            <p className="mt-2 text-small text-ink-2">Conexões e dados criptografados, pagamento direto no Pagar.me (o número do cartão não passa por nós) e exportação completa quando você quiser.</p>
+            <p className="mt-2 text-small text-ink-2">Conexões e dados criptografados, pagamentos processados pela Stripe (o número do cartão não passa por nós) e exportação completa quando você quiser.</p>
           </div>
         </div>
       </section>

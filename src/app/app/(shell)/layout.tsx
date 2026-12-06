@@ -1,7 +1,9 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import { ShieldCheck } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";
+import { isPlatformAdmin } from "@/lib/admin-plataforma";
 import { SideNav, NewMenu, CommandPalette, NotificationBell, CaptureStrip, MobileNavButton, type StepsData, type NotifItem } from "@/components/app/nav";
 import { HelpMenu } from "@/components/app/help-menu";
 import { AccountMenu } from "@/components/app/account-menu";
@@ -93,13 +95,15 @@ export default async function AppShell({ children }: { children: React.ReactNode
   // Financeiro visível? Sócio sempre; os demais precisam de office_members.can_finance e de "fin.ver" (mesma regra de finContext).
   const finQ = podeVerFinanceiro(ctx).catch(() => true);
   const permsQ = permsFor(ctx).catch(() => new Set<Perm>());
+  // Selo ADMIN: mesma regra do adminGuard (lista de e-mails + flag no banco + conta não bloqueada). Falha → não mostra.
+  const adminQ = isPlatformAdmin(user.id, user.email).catch(() => false);
 
   const contar = async (p: PromiseLike<{ count: number | null; error: unknown }>) => {
     const r = await p;
     return r.error ? 0 : r.count ?? 0;
   };
 
-  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procN, equipeN, offices, verFinanceiro, perms] = await Promise.all([
+  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procN, equipeN, offices, verFinanceiro, perms, ehAdmin] = await Promise.all([
     novasQ,
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "sugerido"),
     supabase.from("notifications").select("id, title, body, link, read_at, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(12),
@@ -118,6 +122,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     officesQ,
     finQ,
     permsQ,
+    adminQ,
   ]);
   const escondidas = verFinanceiro ? [] : ["/app/financeiro"];
   // "+ Novo" e Ctrl K sem o que a pessoa não pode criar. Sem permissões lidas (erro), não esconde nada.
@@ -194,6 +199,12 @@ export default async function AppShell({ children }: { children: React.ReactNode
             <NewMenu hidden={novoEscondidos} />
           </div>
           <div className="flex items-center gap-1">
+            {ehAdmin && (
+              <Link href="/admin" title="Área de administrador" aria-label="ADMIN: Área de administrador"
+                className="mr-1 inline-flex items-center gap-1 rounded-full border border-line bg-sheet px-2.5 py-1 text-overline text-ink-2 shadow-sheet transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                <ShieldCheck className="size-3.5" strokeWidth={1.75} aria-hidden />ADMIN
+              </Link>
+            )}
             <HelpMenu />
             <NotificationBell items={(notifs ?? []) as NotifItem[]} unread={naoLidas ?? 0} />
             <span className="mx-1.5 hidden h-6 w-px bg-line md:block" aria-hidden />

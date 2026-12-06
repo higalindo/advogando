@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import { requireUser, requireOffice } from "@/lib/auth";
+import { isPlatformAdmin } from "@/lib/admin-plataforma";
 import { createAdminClient } from "@/lib/supabase/server";
 import { sameOrigin } from "@/lib/security";
 import { ANEXO_MAX_BYTES, type Anexo } from "../status";
@@ -58,10 +59,9 @@ export async function GET(req: Request) {
     return err("Anexo inválido.", 400);
   }
 
-  // Admin da plataforma (mesma regra de requirePlatformAdmin: banco + lista do ambiente) lê qualquer chamado.
-  const { user, profile } = await requireUser();
-  const allow = (process.env.PLATFORM_ADMIN_EMAILS ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
-  const staff = !!profile?.is_platform_admin && allow.includes((user.email ?? "").toLowerCase());
+  // Admin da plataforma (regra única em isPlatformAdmin, src/lib/admin-plataforma.ts) lê qualquer chamado.
+  const { user } = await requireUser();
+  const staff = await isPlatformAdmin(user.id, user.email);
 
   const admin = createAdminClient();
   let ticket: Ticket | null = null;

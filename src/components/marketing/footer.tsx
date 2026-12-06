@@ -54,7 +54,7 @@ export function MarketingFooter() {
             Resumos e prazos sugeridos devem ser conferidos pelo advogado responsável.
           </p>
           <p>
-            © {new Date().getFullYear()} {legalIdentity()}. Pagamentos processados pelo Pagar.me · Cancele quando quiser, sem multa.
+            © {new Date().getFullYear()} {legalIdentity()}. Pagamentos processados pela Stripe ·Cancele quando quiser, sem multa.
           </p>
         </div>
       </div>

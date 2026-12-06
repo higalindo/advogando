@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { BellRing } from "lucide-react";
-import { SITE } from "@/lib/site";
+import { appUrl } from "@/lib/site";
 import { QrCode } from "@/app/app/(shell)/hoje/qr";
 import { CopiarLink } from "@/app/app/(shell)/hoje/copiar-link";
 
@@ -11,7 +11,7 @@ import { CopiarLink } from "@/app/app/(shell)/hoje/copiar-link";
  * O QR é gerado aqui mesmo (hoje/qr.tsx é puro, sem dependência de servidor).
  */
 export function InstalarPainel({ onDone }: { onDone?: () => void }) {
-  const url = `${SITE.url}/app/hoje`;
+  const url = appUrl("/app/hoje");
   return (
     <div className="space-y-5">
       <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start sm:gap-5">

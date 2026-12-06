@@ -1,5 +1,6 @@
 "use server";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
+import { appUrl } from "@/lib/site";
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -8,6 +9,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { calcularPrazo, fromISO, toISO, isRecesso, type Holiday } from "@/lib/prazos";
 import { holidaysFor, hojeBR, syncDjen, syncProcessoPorNumero } from "@/lib/sync";
 import { validarOab } from "@/lib/oab";
+import { decidirInclusaoOab, reservarTesteOab, liberarTesteOab, OAB_CORRIDA_MSG } from "@/lib/teste-oab";
 import { isValidCNJ, maskCNJ, tribunalFromCNJ } from "@/lib/cnj";
 import { validarDocumento, onlyDigits, normalizeBusca, formatDoc } from "@/lib/doc";
 import { UFS } from "@/lib/plans";
@@ -696,8 +698,23 @@ export async function addOabAction(form: FormData): Promise<R> {
   const number = `${digitos}${sufixo}`;
   const { data: existentes } = await ctx.supabase.from("oabs").select("number").eq("office_id", ctx.office.id).eq("uf", p.data.uf).limit(200);
   if ((existentes ?? []).some((o) => onlyDigits(String(o.number)).replace(/^0+/, "") === digitos)) return fail("Essa OAB já está cadastrada.", "number");
+  // Teste grátis por OAB: a que já teve o teste em outra conta, com o escritório em teste, só entra por
+  // Escritório › Captura, onde quem gerencia o plano concorda com o fim do teste e a cobrança na hora.
+  const admin = createAdminClient();
+  const decisao = await decidirInclusaoOab(admin, ctx.office, p.data.uf, digitos, { confirmou: false, podeCobrar: false }).catch(() => null);
+  if (!decisao) return fail("Não foi possível conferir o teste grátis desta OAB agora. Tente de novo.");
+  if (decisao.tipo !== "livre") return fail("Esta OAB já teve o teste grátis em outra conta. Inclua em Escritório › Captura: o teste deste escritório termina e a mensalidade é cobrada na hora.", "number");
+  // Teste correndo: a OAB fica registrada com este escritório ANTES de entrar.
+  let reservou = false;
+  if (decisao.reservar) {
+    const r = await reservarTesteOab(admin, p.data.uf, digitos, ctx.office.id).catch(() => null);
+    if (!r) return fail("Não foi possível conferir o teste grátis desta OAB agora. Tente de novo.");
+    if (r.r === "outro") return fail(OAB_CORRIDA_MSG, "number");
+    reservou = r.inserida;
+  }
   // insert via service role (RLS não permite insert direto de OAB), com o trigger de limite do plano
-  const { error } = await createAdminClient().from("oabs").insert({ office_id: ctx.office.id, uf: p.data.uf, number, holder_name: check.holderName, verified: check.verified, verified_source: check.source });
+  const { error } = await admin.from("oabs").insert({ office_id: ctx.office.id, uf: p.data.uf, number, holder_name: check.holderName, verified: check.verified, verified_source: check.source });
+  if (error && reservou) await liberarTesteOab(admin, p.data.uf, digitos, ctx.office.id);
   if (error) {
     if (error.message.includes("Limite")) return fail(error.message);
     if (error.code === "23505") return fail("Essa OAB já está cadastrada.", "number");
@@ -813,8 +830,6 @@ export async function inviteMemberAction(form: FormData): Promise<{ ok: true; li
   if (!p.success) return { ok: false, error: "E-mail inválido." };
   // Convidar alguém como sócio exige ser sócio.
   if (p.data.role === "admin" && !isSocio(ctx)) return { ok: false, error: "Só sócios convidam outro sócio." };
-  const site = process.env.NEXT_PUBLIC_SITE_URL;
-  if (!site) return { ok: false, error: "NEXT_PUBLIC_SITE_URL não configurada." };
   const email = p.data.email.toLowerCase();
   if (email === (ctx.user.email ?? "").toLowerCase()) return { ok: false, error: "Você já faz parte do escritório." };
   const token = randomBytes(24).toString("base64url");
@@ -826,7 +841,7 @@ export async function inviteMemberAction(form: FormData): Promise<{ ok: true; li
   }
   const { error } = await admin.from("office_invites").insert({ office_id: ctx.office.id, email, role: p.data.role, token_hash: sha256(token), invited_by: ctx.user.id });
   if (error) return { ok: false, error: "Não foi possível criar o convite." };
-  const link = `${site.replace(/\/+$/, "")}/convite/${token}`;
+  const link = appUrl(`/convite/${token}`);
   if (!existing) await admin.auth.admin.inviteUserByEmail(email, { redirectTo: link }).catch(() => null);
   await setOnboardingStep(ctx.office.id, "equipe");
   await logActivity(ctx.office.id, ctx.user.id, "member.invited", "invite", email, { role: p.data.role });

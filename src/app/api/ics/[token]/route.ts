@@ -6,7 +6,7 @@
  */
 import { createAdminClient } from "@/lib/supabase/server";
 import { isUserBlocked, sha256 } from "@/lib/security";
-import { SITE } from "@/lib/site";
+import { SITE, appUrl } from "@/lib/site";
 import { hojeBR } from "@/lib/sync";
 import { fromISO, toISO } from "@/lib/prazos";
 
@@ -110,7 +110,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ token: 
     // Nome do prazo sem o prefixo "Prazo: " do evento (evita "Meta interna: Prazo: …").
     const nomePrazo = e.deadlines?.title?.trim() || e.title.replace(/^Prazo:\s*/i, "");
     const summary = `${isPrazo ? "" : `${LABEL[e.kind] ?? "Compromisso"}: `}${e.title}${aConfirmar ? " (a confirmar)" : ""}`;
-    const link = isPrazo && e.deadline_id ? `${SITE.url}/app/agenda?abrir=prazo:${e.deadline_id}` : `${SITE.url}/app/agenda?abrir=evento:${e.id}`;
+    const link = isPrazo && e.deadline_id ? appUrl(`/app/agenda?abrir=prazo:${e.deadline_id}`) : appUrl(`/app/agenda?abrir=evento:${e.id}`);
     lines.push("BEGIN:VEVENT", `UID:${e.id}@${host}`, `DTSTAMP:${now}`);
     if (e.all_day || isPrazo) {
       const day = isPrazo && e.deadlines?.data_fim ? e.deadlines.data_fim : brDay(e.starts_at);

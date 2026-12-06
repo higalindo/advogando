@@ -4,7 +4,7 @@ import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Clock, Hourglass, List
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
-import { SITE } from "@/lib/site";
+import { appUrl } from "@/lib/site";
 import { ActionButton } from "@/components/app/action";
 import {
   Empty, SectionHeader, DataCurta, Urgencia, VenceEm, SituacaoPrazo, dm, dmy,
@@ -686,9 +686,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               <div className="mt-2"><VerComoInstalar className="btn-ghost px-3 py-1.5 text-small" /></div>
               <p className="mt-2 text-small text-ink-2">Aponte a câmera do celular para o código ou envie o endereço para você. No celular, escolha &quot;Adicionar à tela de início&quot; e ative os avisos para receber o lembrete do prazo na véspera.</p>
               <div className="mt-3 hidden justify-center sm:flex">
-                <QrCode text={`${SITE.url}/app/hoje`} label={`Código QR com o endereço ${SITE.url}/app/hoje`} className="size-36 rounded-lg border border-line" />
+                <QrCode text={appUrl("/app/hoje")} label={`Código QR com o endereço ${appUrl("/app/hoje")}`} className="size-36 rounded-lg border border-line" />
               </div>
-              <div className="mt-3"><CopiarLink url={`${SITE.url}/app/hoje`} /></div>
+              <div className="mt-3"><CopiarLink url={appUrl("/app/hoje")} /></div>
               <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
                 <Link href="/app/notificacoes?aba=preferencias" className="btn-link text-small">Ativar avisos neste aparelho</Link>
                 <Link href="/app/ajuda#celular" className="btn-link text-small">Passo a passo no iPhone e no Android</Link>

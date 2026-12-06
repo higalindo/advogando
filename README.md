@@ -2,7 +2,9 @@
 
 SaaS para advogados: captura as publicações do DJEN pela OAB, resume com IA, sugere o prazo com a conta explicada e organiza agenda, board, processos, clientes e financeiro.
 
-**Stack:** Next.js 15 (App Router) · Supabase (Postgres + Auth + RLS) · Vercel (região `gru1`) · OpenRouter (IA) · Pagar.me v5 (cartão e Pix).
+**Stack:** Next.js 15 (App Router) · Supabase (Postgres + Auth + RLS) · Vercel (região `gru1`) · OpenRouter (IA) · Stripe (cartão de crédito; planos mensal e anual).
+
+**Domínios:** site público em `https://advogando.io`, painel em `https://app.advogando.io` (veja [Domínios](#domínios)).
 
 ---
 
@@ -15,7 +17,7 @@ SaaS para advogados: captura as publicações do DJEN pela OAB, resume com IA, s
 | `src/app/entrar` | Login: Google, código por e-mail ou senha |
 | `src/app/app` | App logado: Hoje, Publicações, Agenda, Board, Processos, Clientes, Financeiro, Escritório, Ajuda |
 | `src/app/admin` | Painel da plataforma: métricas, escritórios, usuários, assinaturas, IA, captura, atividade, leads/chat, configurações (Pixel/Google Tag, modelos de IA, FAQ do chat, feriados) |
-| `src/app/api` | Crons (DJEN, fila de IA, cobrança), cadastro, onboarding, chat, checkout, webhook Pagar.me, exportação |
+| `src/app/api` | Crons (DJEN, fila de IA, cobrança), cadastro, onboarding, chat, checkout, webhook da Stripe, exportação |
 | `src/lib/prazos.ts` | Motor de prazos determinístico (CPC 219/220, Lei 11.419 art. 4º, CPP 798/798-A) |
 | `src/lib/djen.ts` / `sync.ts` | Cliente da API do DJEN e sincronização |
 | `supabase/migrations` | Schema, RLS, seeds (feriados 2026–2027, FAQ do chat, configurações) |
@@ -68,7 +70,7 @@ npm run typecheck
 3. **Auth › Providers**
    - *Email*: ligado. Em **Auth › Email Templates › Magic Link**, use `{{ .Token }}` no corpo para enviar o **código de 6 dígitos** (o login usa código, não link).
    - *Google*: crie o OAuth Client no Google Cloud e cole Client ID/Secret. URI de redirecionamento: `https://<projeto>.supabase.co/auth/v1/callback`.
-4. **Auth › URL Configuration**: Site URL = `NEXT_PUBLIC_SITE_URL`; Redirect URLs = `https://seu-dominio/auth/callback` e `https://seu-dominio/convite/**` (e os equivalentes em `http://localhost:3000` para dev).
+4. **Auth › URL Configuration**: Site URL = `https://app.advogando.io` (o `NEXT_PUBLIC_APP_URL`); Redirect URLs = `https://app.advogando.io/**` e `https://advogando.io/**` (e `http://localhost:3000/**` para dev). Veja [Domínios](#domínios).
    Convites de equipe: o sócio gera um link (vale 7 dias); a pessoa entra com o e-mail convidado e aceita. Ninguém é incluído num escritório sem aceitar.
 5. **SMTP próprio** (Auth › SMTP): o envio padrão do Supabase tem limite baixo; use Resend, SES ou similar.
 6. Administrador da plataforma (dupla checagem proposital):
@@ -95,11 +97,13 @@ npm run typecheck
 2. Variáveis de ambiente: todas as de `.env.example` (Production e Preview). Resumo:
    | Variável | Obrigatória | Para quê |
    |---|---|---|
-   | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_NAME` | sim | Links de convite, e-mails, SEO (URL sem barra no final) |
+   | `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SITE_NAME` | sim | Site público (`https://advogando.io`): SEO, sitemap, links públicos (URL sem barra no final) |
+   | `NEXT_PUBLIC_APP_URL` | sim | Painel (`https://app.advogando.io`): links de convite e de e-mail do painel, redirecionamentos entre domínios. Vazia: tudo num domínio só |
    | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | sim | Banco e login (a service role só no servidor) |
    | `CRON_SECRET` | sim | Autoriza os crons (`Authorization: Bearer ...`) |
    | `OPENROUTER_API_KEY`, `OPENROUTER_DEFAULT_MODEL` | sim | IA |
-   | `PAGARME_SECRET_KEY`, `NEXT_PUBLIC_PAGARME_PUBLIC_KEY`, `PAGARME_WEBHOOK_USER`, `PAGARME_WEBHOOK_PASSWORD` | sim | Cobrança |
+   | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | sim | Cobrança (cartão) |
+   | `STRIPE_API_VERSION`, `STRIPE_CARD_PREAUTH` | não | Versão fixa da API da Stripe; `"1"` liga a autorização de R$ 1,00 que valida o cartão no teste grátis |
    | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | para push | Avisos no celular |
    | `DATAJUD_API_KEY` | para andamentos | Chave pública da API do DataJud (CNJ), usada para buscar andamentos e situação do processo por tribunal. Pegue a chave vigente na página da API Pública do DataJud; o CNJ troca a chave de tempos em tempos. Sem ela, a captura do DJEN continua normal e só os andamentos ficam de fora |
    | `INFOSIMPLES_TOKEN` | não | Conferência da OAB no CNA (pago) |
@@ -117,15 +121,21 @@ npm run typecheck
    - Lembretes de prazo (`/api/cron/lembretes`): `0 8-14 * * *` (de hora em hora, 5h às 11h) e `0 16 * * *` (13h). Às 7h saem meta interna, véspera, dia fatal e vencido sem baixa; o resumo do dia sai na hora que cada pessoa escolheu em **Avisos › Preferências** (5h a 11h, padrão 7h); às 13h, reforço do dia fatal sem baixa. Cada aviso sai no máximo uma vez por dia (`deadline_reminders`, `reminder_digests`). Para testar: `GET /api/cron/lembretes?slot=manha` ou `?slot=tarde` com o `CRON_SECRET`.
    São 10 entradas em `vercel.json`: o plano **Hobby** da Vercel não aceita tantas nem crons de hora em hora; use o plano **Pro** (ou chame as rotas por um agendador externo com o `CRON_SECRET`). A Vercel envia `Authorization: Bearer $CRON_SECRET`.
    Rotas de cron recusam chamada sem o `CRON_SECRET`.
-5. Domínio próprio + HTTPS. Os cabeçalhos de segurança (CSP, HSTS, X-Frame-Options etc.) estão em `next.config.ts`.
+5. Domínio próprio + HTTPS (veja [Domínios](#domínios)). Os cabeçalhos de segurança (CSP, HSTS, X-Frame-Options etc.) estão em `next.config.ts` e, com nonce, em `src/middleware.ts` (manter as duas listas iguais).
 
-## Pagar.me
+## Domínios
 
-1. Pegue as chaves em **Configurações › Chaves** (`sk_` e `pk_`; use as de teste no começo).
-2. **Domínio**: cadastre o domínio do site nas configurações da conta — a tokenização do cartão no navegador (`/tokens?appId=pk_...`) só funciona em domínios autorizados.
-3. **Webhook**: URL `https://seu-dominio/api/webhooks/pagarme`, com **autenticação Basic** usando `PAGARME_WEBHOOK_USER`/`PAGARME_WEBHOOK_PASSWORD`. Eventos: `invoice.paid`, `invoice.payment_failed`, `charge.paid`, `charge.payment_failed`, `charge.refunded`, `charge.chargedback`, `order.paid`, `order.payment_failed`, `subscription.canceled`.
-4. Cartão: assinatura recorrente mensal no Pagar.me. Pix: o cron de cobrança gera um Pix por ciclo 3 dias antes do vencimento e avisa o titular.
-5. O número do cartão nunca passa pelo servidor do Advogando (só o token).
+- **Vercel**: no mesmo projeto, adicione `advogando.io`, `www.advogando.io` e `app.advogando.io`. Defina `NEXT_PUBLIC_SITE_URL=https://advogando.io` e `NEXT_PUBLIC_APP_URL=https://app.advogando.io`.
+- **Redirecionamentos** (`src/middleware.ts` + `src/lib/dominio.ts`, só com `NEXT_PUBLIC_APP_URL` definida): `www.advogando.io` → `advogando.io`; no site, `/app`, `/admin`, `/entrar`, `/comecar`, `/auth` e `/convite` vão para o mesmo caminho em `app.advogando.io` (o login e os cookies da sessão ficam lá); a raiz de `app.advogando.io` leva a `/app`. Em `localhost` e `*.vercel.app` nada muda.
+- **Supabase Auth › URL Configuration**: Site URL `https://app.advogando.io`; Redirect URLs `https://app.advogando.io/**` e `https://advogando.io/**`.
+- **E-mails**: contato e remetente em `@advogando.io` (ex.: `contato@advogando.io`).
+
+## Stripe
+
+1. Pegue as chaves em **Desenvolvedores › Chaves de API** (`sk_` e `pk_`; use as de teste no começo): `STRIPE_SECRET_KEY` e `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
+2. **Webhook**: endpoint `https://advogando.io/api/webhooks/stripe`, eventos `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`, `customer.subscription.updated`, `charge.refunded`, `charge.dispute.created`. Copie o segredo de assinatura (`whsec_...`) para `STRIPE_WEBHOOK_SECRET`.
+3. Opcionais: `STRIPE_API_VERSION` (fixa a versão da API) e `STRIPE_CARD_PREAUTH` (`"1"` liga a autorização de R$ 1,00 que valida o cartão no teste grátis).
+4. Só cartão de crédito. Planos mensal e anual (o anual cobra 10 mensalidades por 12 meses). O número do cartão nunca passa pelo servidor do Advogando (o formulário é da Stripe).
 
 ## OpenRouter (IA)
 
@@ -161,7 +171,7 @@ O CNA (OAB) não tem API pública e usa reCAPTCHA. A conferência é em camadas:
 - [ ] Revisar **Termos** e **Privacidade** com advogado e preencher razão social, CNPJ, encarregado (DPO) e foro.
 - [ ] Trocar a chave do OpenRouter que circulou em conversa e usar uma nova só nas variáveis da Vercel.
 - [ ] Testar a captura do DJEN em produção (região `gru1`) com uma OAB real.
-- [ ] Testar cartão e Pix no sandbox do Pagar.me, incluindo o webhook.
+- [ ] Testar cartão (mensal e anual) no modo de teste da Stripe, incluindo o webhook.
 - [ ] Cadastrar feriados locais/suspensões dos tribunais mais usados pelos clientes (Admin › Configurações › Feriados).
 - [ ] Configurar SMTP próprio no Supabase.
 - [ ] Gerar chaves VAPID para push.

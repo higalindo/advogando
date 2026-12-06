@@ -40,7 +40,7 @@ export default function Privacidade() {
         <li><strong>Conteúdo processual:</strong> comunicações públicas do DJEN destinadas às OABs monitoradas, processos, clientes, prazos e lançamentos financeiros que o escritório cadastrar.</li>
         <li><strong>Chat do site:</strong> as mensagens que você escreve e um identificador aleatório de visitante guardado no seu navegador (localStorage). As perguntas podem ser enviadas ao provedor de IA para gerar a resposta. Não escreva dados de clientes no chat.</li>
         <li><strong>Notificações:</strong> se você permitir, o endereço técnico de notificação do seu navegador, para enviar avisos de publicação e de prazo.</li>
-        <li><strong>Pagamento:</strong> processado pelo Pagar.me. Não armazenamos o número do cartão.</li>
+        <li><strong>Pagamento:</strong> processado pela Stripe, só no cartão de crédito. Para a cobrança, tratamos nome, e-mail e CPF/CNPJ do pagador, o plano e o ciclo (mensal ou anual) e o histórico de pagamentos. Os dados do cartão são digitados direto no formulário seguro da Stripe e tratados por ela; guardamos só a bandeira, o final do cartão e os identificadores da Stripe. Não armazenamos o número do cartão.</li>
         <li><strong>Uso:</strong> registros de acesso e ações no sistema (trilha de auditoria), exigidos pelo Marco Civil da Internet.</li>
         <li><strong>Medição de anúncios:</strong> cookies do Google e da Meta apenas com o seu consentimento, dado no aviso de cookies.</li>
       </ul>
@@ -58,7 +58,7 @@ export default function Privacidade() {
       <p>Para gerar resumos, o texto das publicações é enviado a provedores de IA por meio do OpenRouter, que podem processar os dados fora do Brasil. Não autorizamos o uso dos dados para treinar modelos. O sócio pode desligar a IA em Escritório › IA. As perguntas feitas no chat do site também podem ser processadas por IA.</p>
 
       <h2>Com quem compartilhamos</h2>
-      <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Pagar.me), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional. Não vendemos dados.</p>
+      <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Stripe, Inc. e Stripe Brasil, que podem processar os dados fora do Brasil), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional. Não vendemos dados.</p>
       <p>Também usamos:</p>
       <ul>
         <li><strong>Cloudflare Turnstile:</strong> verificação contra robôs nas telas de entrada e cadastro. A Cloudflare recebe dados técnicos do navegador e da conexão (como o endereço IP) só para confirmar que o acesso é de uma pessoa (legítimo interesse: segurança e prevenção de abuso).</li>

@@ -57,7 +57,7 @@ export default function ComecarPage() {
         <ul className="relative mt-12 space-y-3 rounded-[14px] border border-white/12 bg-white/[0.04] p-5 text-small text-white/85">
           <li className="flex gap-2.5"><CreditCard className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> {TRIAL_RULE}</li>
           <li className="flex gap-2.5"><UserCheck className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> Você confirma cada prazo; a IA só sugere.</li>
-          <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> Sem fidelidade e sem multa. Prefere Pix? Assine direto, sem teste.</li>
+          <li className="flex gap-2.5"><ShieldCheck className="mt-0.5 size-4 shrink-0 text-panel-accent" aria-hidden /> Sem fidelidade e sem multa.</li>
         </ul>
       </aside>
     </div>

@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
@@ -73,8 +73,12 @@ export function SignupWizard() {
     plan: normalizePlan(planoParam) as PlanCode, // aceita ?plano= antigo (mesa, sala, andar, sede)
     extraOabs: 0, oabUf: "", oabNumber: "", officeName: "", acceptTerms: false, marketing: false,
   });
-  const [result, setResult] = useState<{ trialEligible: boolean; email: string } | null>(null);
+  const [result, setResult] = useState<{ trialEligible: boolean; oabTesteUsado: boolean; email: string } | null>(null);
   const [oabPronta, setOabPronta] = useState(false);
+  // OAB que já teve o teste grátis em outra conta: aviso do servidor e concordância com a cobrança na hora.
+  const [avisoTeste, setAvisoTeste] = useState<string | null>(null);
+  const [aceitaCobranca, setAceitaCobranca] = useState(false);
+  useEffect(() => { setAvisoTeste(null); setAceitaCobranca(false); }, [form.oabUf, form.oabNumber, form.plan, form.extraOabs]);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const emailFix = sugestaoEmail(form.email);
 
@@ -82,8 +86,9 @@ export function SignupWizard() {
     setBusy(true); setError(null);
     try {
       const r = await fetch("/api/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-      let d: { error?: string; trialEligible?: boolean; email?: string } = {};
+      let d: { error?: string; code?: string; trialEligible?: boolean; oabTesteUsado?: boolean; email?: string } = {};
       try { d = await r.json(); } catch { /* resposta sem JSON */ }
+      if (r.status === 409 && d.code === "oab_teste_usado" && d.error) { setAvisoTeste(d.error); setAceitaCobranca(false); return null; }
       if (!r.ok) { setError(traduzErro(d.error)); return null; }
       return d;
     } catch { setError("Sem conexão. Confira sua internet e tente de novo."); return null; } finally { setBusy(false); }
@@ -102,12 +107,13 @@ export function SignupWizard() {
     e.preventDefault();
     if (!form.acceptTerms) return setError("Para continuar, aceite os termos de uso e a política de privacidade.");
     if (!oabPronta) return setError("Confira a OAB: marque que o nome do titular mostrado é o certo (ou aguarde a conferência terminar).");
-    const d = await submit({ step: 2, plan: form.plan, extraOabs: form.extraOabs, oabUf: form.oabUf, oabNumber: form.oabNumber, officeName: form.officeName, acceptTerms: true, marketing: form.marketing });
+    if (avisoTeste && !aceitaCobranca) return setError("Esta OAB já teve o teste grátis. Para continuar com ela, marque que concorda com a cobrança na hora.");
+    const d = await submit({ step: 2, plan: form.plan, extraOabs: form.extraOabs, oabUf: form.oabUf, oabNumber: form.oabNumber, officeName: form.officeName, acceptTerms: true, marketing: form.marketing, cobrarAgora: !!avisoTeste && aceitaCobranca });
     if (d) {
       track("CompleteRegistration", { plan: form.plan });
       const email = d.email ?? form.email;
       try { sessionStorage.setItem("adv-login-email", email); } catch { /* ok */ }
-      setResult({ trialEligible: !!d.trialEligible, email }); setStep(3);
+      setResult({ trialEligible: !!d.trialEligible, oabTesteUsado: !!d.oabTesteUsado, email }); setStep(3);
     }
   }
 
@@ -178,7 +184,7 @@ export function SignupWizard() {
           <div className="flex items-start justify-between gap-4">
             <div>
               <h1 className="text-title text-ink">Escolha o plano e informe a OAB</h1>
-              <p className="mt-2 text-body text-ink-2">Falta pouco. Nada é cobrado agora. O cartão é pedido no app, depois de criar o acesso; a primeira cobrança é só no 8º dia.</p>
+              <p className="mt-2 text-body text-ink-2">Falta pouco. Nada é cobrado agora. O cartão é pedido no app, depois de criar o acesso; a primeira cobrança é só no 8º dia. Lá você escolhe pagar por mês ou por ano (2 meses grátis).</p>
               <p className="mt-2 text-caption text-muted">Seus dados: {form.name} · {form.email} · <span className="tabular">{form.phone}</span></p>
             </div>
             <button type="button" onClick={() => { setError(null); setStep(1); }} className="btn-link shrink-0">← Voltar</button>
@@ -230,6 +236,15 @@ export function SignupWizard() {
             </div>
             <p id="oab-dica" className="hint">É a OAB que vamos acompanhar no DJEN. Pode colar no formato &quot;SP 123456&quot;. Não precisa estar no seu nome: mostramos o titular para você confirmar.</p>
             <OabTitular uf={form.oabUf} numero={form.oabNumber} onChange={setOabPronta} className="mt-3" />
+            {avisoTeste && (
+              <div role="alert" className="mt-3 rounded-[12px] border border-warn/40 bg-warn-50 p-3.5 text-small text-ink">
+                <p>{avisoTeste}</p>
+                <label className="mt-2.5 flex cursor-pointer items-start gap-2.5">
+                  <input type="checkbox" required className="mt-0.5 size-4 shrink-0" checked={aceitaCobranca} onChange={(e) => setAceitaCobranca(e.target.checked)} />
+                  <span>Concordo em começar sem o teste grátis, com o plano cobrado na hora no cartão de crédito.</span>
+                </label>
+              </div>
+            )}
           </fieldset>
 
           <div><label className="label" htmlFor="office">Nome do escritório (opcional)</label><input id="office" autoComplete="organization" className="input" value={form.officeName} onChange={(e) => set("officeName", e.target.value)} /></div>
@@ -242,8 +257,8 @@ export function SignupWizard() {
               <span>Quero receber novidades e ofertas do {SITE.name} por e-mail e WhatsApp.<span className="mt-0.5 block text-caption text-muted">Opcional. Você pode sair a qualquer momento.</span></span></label>
           </div>
 
-          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo a OAB…</> : "Iniciar meu teste grátis"}</button>
-          <p className="text-center text-caption text-muted">Você não paga nada hoje. Cancele em 1 clique antes do 8º dia e nada é cobrado.</p>
+          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo a OAB…</> : avisoTeste ? "Concordo e continuar" : "Iniciar meu teste grátis"}</button>
+          {!avisoTeste && <p className="text-center text-caption text-muted">Você não paga nada hoje. Cancele em 1 clique antes do 8º dia e nada é cobrado.</p>}
         </form>
       )}
 
@@ -257,8 +272,10 @@ export function SignupWizard() {
             </>
           ) : (
             <>
-              <h1 className="text-title text-ink">Você já usou o teste grátis.</h1>
-              <p className="text-body text-ink-2">Este e-mail já teve um teste grátis. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações.</p>
+              <h1 className="text-title text-ink">{result.oabTesteUsado ? "Cadastro feito, sem teste grátis." : "Você já usou o teste grátis."}</h1>
+              <p className="text-body text-ink-2">{result.oabTesteUsado
+                ? <>Último passo: criar o seu acesso com o e-mail <strong>{result.email}</strong>. Depois de configurar o escritório, cadastre o cartão em Escritório › Plano: o plano é cobrado na hora e a captura das publicações começa em seguida.</>
+                : "Este e-mail já teve um teste grátis. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações."}</p>
             </>
           )}
           <div className="flex flex-wrap gap-3">

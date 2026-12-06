@@ -2,20 +2,29 @@ import Link from "next/link";
 import {
   PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, allowsExtraOabs, normalizePlan,
   cancellationOutcome, cancellationMessage, canceledState, canceledStateText, reactivationStart, trialDates, brDay, ddmm,
+  parseCycle, cycleName, cycleSuffix, annualSavingsCents, subscriptionGrantsAccess, subscriptionStartDate,
 } from "@/lib/plans";
+import { cardPreauthEnabled } from "@/lib/stripe";
+import { TrocarParaAnual } from "@/components/app/stripe-cartao";
 import { dmy, SectionHeader } from "@/components/app/bits";
 import { Moeda } from "@/components/illustrations";
-import { Checkout, PixBox } from "../client";
+import { Checkout } from "../client";
 import { CancelarAssinatura, ReativarAssinatura } from "../plano-client";
 import { NEGADO, type EscCtx } from "./types";
 
 const STATUS_PG: Record<string, string> = { paid: "pago", pending: "aguardando", failed: "recusado", canceled: "cancelado", refunded: "estornado", chargedback: "contestado", processing: "processando" };
 
 type SubView = {
-  plan: string; extra_oabs: number; amount_cents: number; payment_method: string | null; status: string;
-  current_period_end: string | null; trial_ends_at: string | null; canceled_at: string | null;
+  id: string; plan: string; extra_oabs: number; amount_cents: number; billing_cycle: string | null; payment_method: string | null; status: string;
+  stripe_subscription_id: string | null;
+  current_period_end: string | null; trial_ends_at: string | null; canceled_at: string | null; created_at: string | null;
   card_brand: string | null; card_last4: string | null;
 };
+
+/** Assinatura paga no cartão. A cortesia do admin (sem forma de pagamento, valor 0) é mostrada à parte. */
+const isPaga = (s: SubView) => s.payment_method === "credit_card";
+/** Cortesia do admin: sem forma de pagamento e sem assinatura na Stripe. */
+const isCortesia = (s: SubView) => !s.payment_method && !s.stripe_subscription_id;
 
 const cartao = (s: SubView | null | undefined) =>
   s?.card_last4 ? `cartão ${s.card_brand ? `${s.card_brand[0].toUpperCase()}${s.card_brand.slice(1).toLowerCase()} ` : ""}final ${s.card_last4}` : "cartão";
@@ -25,19 +34,42 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
   if (!perms.has("plano.ver")) return <p className="text-sm text-muted">{NEGADO}</p>;
   const [{ data: subsData }, { data: pays }, { count: ativas }] = await Promise.all([
     supabase.from("subscriptions")
-      .select("plan, extra_oabs, amount_cents, payment_method, status, current_period_end, trial_ends_at, canceled_at, card_brand, card_last4")
+      .select("id, plan, extra_oabs, amount_cents, billing_cycle, payment_method, status, stripe_subscription_id, current_period_end, trial_ends_at, canceled_at, created_at, card_brand, card_last4")
       .eq("office_id", office.id).order("created_at", { ascending: false }).limit(10),
-    supabase.from("payments").select("id, amount_cents, method, status, paid_at, created_at, pix_qr_code, pix_qr_code_url, pix_expires_at").eq("office_id", office.id).order("created_at", { ascending: false }).limit(12),
+    supabase.from("payments").select("id, amount_cents, status, paid_at, created_at").eq("office_id", office.id).order("created_at", { ascending: false }).limit(12),
     supabase.from("oabs").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("active", true),
   ]);
   const subs = (subsData ?? []) as SubView[];
   const live = subs.filter((s) => (LIVE_SUB_STATUSES as readonly string[]).includes(s.status));
-  const now = Date.now();
-  // Assinatura que vale hoje: a paga/ativa; senão a em atraso; senão a última cancelada (acesso até o fim do período).
-  const sub = live.find((s) => s.status === "active" || s.status === "paid") ?? live.find((s) => s.status === "past_due") ?? subs.find((s) => s.status === "canceled") ?? null;
+  const now: number = Date.now();
+  // Assinatura PAGA que vale hoje (cartão): a ativa; senão a em atraso; senão a última cancelada (acesso até o fim do período).
+  // A cortesia do admin não é assinatura paga: aparece à parte ("Cortesia até dd/mm/aaaa").
+  const livePagas = live.filter(isPaga);
+  const temPagaViva = livePagas.length > 0;
+  // Assinaturas de cartão vivas que já cobraram (pagamento pago delas). As que nunca cobraram e esperam o fim da
+  // cortesia/período ("agendadas") podem ser trocadas pelo formulário sem cobrança (mesma regra do /api/checkout).
+  const idsCartao = livePagas.filter((s) => !!s.stripe_subscription_id).map((s) => s.id);
+  const { data: pagosData } = idsCartao.length
+    ? await supabase.from("payments").select("subscription_id").eq("office_id", office.id).eq("status", "paid").in("subscription_id", idsCartao)
+    : { data: [] as { subscription_id: string | null }[] };
+  const cobrou = new Set(((pagosData ?? []) as { subscription_id: string | null }[]).map((r) => r.subscription_id).filter((x): x is string => !!x));
+  const isAgendada = (s: SubView) => isPaga(s) && !!s.stripe_subscription_id && !cobrou.has(s.id)
+    && ((s.status === "active" && !!s.current_period_end && Date.parse(s.current_period_end) > now)
+      || (s.status === "trialing" && office.status !== "trialing"));
+  const agendadas = livePagas.filter(isAgendada);
+  const pagasValendo = livePagas.filter((s) => !isAgendada(s) && s.status !== "pending" && s.status !== "future");
+  const sub = livePagas.find((s) => s.status === "active" || s.status === "paid") ?? livePagas.find((s) => s.status === "past_due")
+    ?? subs.find((s) => s.status === "canceled" && isPaga(s)) ?? null;
   const subTeste = live.find((s) => s.status === "trialing") ?? null;
   const cardPending = live.some((s) => s.status === "pending" && s.payment_method === "credit_card");
-  const pendingPix = (pays ?? []).find((p) => p.method === "pix" && p.status !== "paid" && p.status !== "canceled" && p.pix_qr_code && p.pix_expires_at && new Date(p.pix_expires_at) > new Date());
+  // Cortesia vigente (sem forma de pagamento, fim no futuro; a "canceled" por engano também vale): a de fim mais distante.
+  const cortesia = subs
+    .filter((s) => isCortesia(s) && (s.status === "active" || s.status === "canceled") && !!s.current_period_end && Date.parse(s.current_period_end) > now)
+    .sort((a, b) => Date.parse(b.current_period_end!) - Date.parse(a.current_period_end!))[0] ?? null;
+  const mostraPago = !!sub && sub.status !== "canceled";
+  // Ciclo da assinatura que vale hoje (sem coluna preenchida: mensal) e o valor de uma cobrança dele.
+  const ciclo = parseCycle(mostraPago ? sub?.billing_cycle : cortesia?.billing_cycle ?? sub?.billing_cycle);
+  const valorCiclo = sub && sub.status !== "canceled" && sub.amount_cents > 0 ? sub.amount_cents : planTotalCents(office.plan, office.extra_oabs, ciclo);
   const limite = planOabLimit(office.plan, office.extra_oabs);
   const noLimite = office.status === "active" && (ativas ?? 0) >= limite;
 
@@ -50,8 +82,28 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
 
   const input = { officeStatus: office.status, trialEndsAt: office.trial_ends_at, subs };
   const outcome = cancellationOutcome(input, now);
-  const cancelada = canceledState(input, now);
-  const reativa = cancelada ? reactivationStart(input, now) : null;
+  // Cancelada/Reativar: só assinatura de cartão (a cortesia não é reativada pelo painel).
+  const inputCartao = { ...input, subs: subs.filter(isPaga) };
+  const cancelada = canceledState(inputCartao, now);
+  const reativa = cancelada ? reactivationStart(inputCartao, now) : null;
+  const fimCortesia = cortesia ? Date.parse(cortesia.current_period_end!) : NaN;
+  // Reativar com cortesia vigente: a 1ª cobrança nunca cai antes do fim dela (mesma regra da ação).
+  const reativaEm = reativa?.kind === "paid"
+    ? new Date(Math.max(Date.parse(reativa.startAt), Number.isFinite(fimCortesia) ? fimCortesia : 0)).toISOString() : null;
+  // Quando a próxima assinatura NÃO cobra hoje (mesma regra do /api/checkout):
+  //  - com cortesia vigente: sempre, no maior fim entre a cortesia e o período já cobrado;
+  //  - sem cortesia e sem assinatura de cartão valendo (as agendadas não contam): no fim do período pago de uma cancelada.
+  const reativaPaga = reactivationStart(inputCartao, now);
+  const fimsPagos = [
+    ...(reativaPaga.kind === "paid" ? [Date.parse(reativaPaga.startAt)] : []),
+    ...(cortesia ? pagasValendo.map((s) => (s.current_period_end ? Date.parse(s.current_period_end) : NaN)).filter((t) => Number.isFinite(t) && t > now) : []),
+  ];
+  const fimPago = fimsPagos.length ? Math.max(...fimsPagos) : NaN;
+  const inicioPorCortesia = Number.isFinite(fimCortesia) && !(Number.isFinite(fimPago) && fimPago > fimCortesia);
+  const inicioCalc = Number.isFinite(fimCortesia) ? new Date(Number.isFinite(fimPago) ? Math.max(fimCortesia, fimPago) : fimCortesia).toISOString()
+    : !pagasValendo.length && reativaPaga.kind === "paid" ? reativaPaga.startAt : null;
+  // A menos de 2 minutos do fim, o servidor cobra na hora (não dá para agendar).
+  const inicioEm = inicioCalc && Date.parse(inicioCalc) - now >= 2 * 60_000 ? inicioCalc : null;
 
   const situacao = testeReservado ? "Teste grátis reservado: cadastre o cartão para começar"
     : cancelada ? canceledStateText(cancelada)
@@ -67,16 +119,24 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
   // Cancelar: só sócios com "plano.gerenciar", e só quando existe assinatura que ainda pode cobrar.
   const gerencia = perms.has("plano.gerenciar");
   const socio = role === "owner" || role === "admin";
-  const podeCancelar = socio && gerencia && outcome.kind !== "none";
-  const publicKey = process.env.NEXT_PUBLIC_PAGARME_PUBLIC_KEY ?? "";
-  const preauth = (process.env.PAGARME_CARD_PREAUTH ?? "1").trim() !== "0";
-  const checkout = <Checkout publicKey={publicKey} currentPlan={office.plan} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} />;
-  const checkoutTeste = <Checkout publicKey={publicKey} currentPlan={office.plan} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} trial={{ endsAt: testeReservado ? null : office.trial_ends_at, preauth }} />;
+  // A cortesia sozinha não tem o que cancelar (ela segue até o fim).
+  const podeCancelar = socio && gerencia && outcome.kind !== "none" && live.some((s) => !isCortesia(s));
+  const preauth = cardPreauthEnabled();
+  const checkout = <Checkout currentPlan={office.plan} currentCycle={ciclo} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} inicioEm={inicioEm} />;
+  const checkoutTeste = <Checkout currentPlan={office.plan} currentCycle={subTeste ? parseCycle(subTeste.billing_cycle) : "monthly"} initialExtra={office.extra_oabs ?? 0} ativas={ativas ?? null} trial={{ endsAt: testeReservado ? null : office.trial_ends_at, preauth }} />;
+  // Trocar do mensal para o anual: assinatura PAGA (cartão, na Stripe) mensal e vigente que JÁ COBROU, escritório
+  // ativo, sem cancelamento e sem cortesia vigente. Durante a cortesia (ou com a assinatura só agendada), o anual é
+  // escolhido no formulário abaixo, que agenda a 1ª cobrança sem cobrar hoje.
+  const podeAnual = office.status === "active" && socio && gerencia && !cancelada && !cortesia && !!sub && isPaga(sub) && !!sub.stripe_subscription_id
+    && cobrou.has(sub.id) && (sub.status === "active" || sub.status === "paid") && subscriptionGrantsAccess(sub, now) && parseCycle(sub.billing_cycle) === "monthly";
+  const diaInicio = inicioEm ? subscriptionStartDate(inicioEm) : null;
+  const planoSub = sub ? normalizePlan(sub.plan) : office.plan;
+  const extraSub = sub && allowsExtraOabs(planoSub) ? sub.extra_oabs : 0;
   const planoTeste = subTeste ? normalizePlan(subTeste.plan) : office.plan;
 
   return (
     <div className="space-y-6">
-      {semTeste && <p className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Este e-mail, CPF/CNPJ ou cartão já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
+      {semTeste && <p className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Este escritório começa sem o teste grátis: o e-mail, o CPF/CNPJ, o cartão ou a OAB já usou o teste de 7 dias (cada um tem um teste só). Escolha um plano para ativar a captura: a primeira cobrança é feita na hora, no cartão.</p>}
       <div className="card flex flex-wrap items-center gap-5 p-6">
         <Moeda size={88} className="shrink-0 text-ink-2 max-sm:hidden" />
         <div className="min-w-0 flex-1">
@@ -84,22 +144,24 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
           <p className="mt-1.5 text-title-2 text-ink">{situacao}</p>
           {emTeste && subTeste && datas ? (
             <p className="text-small text-muted">
-              Plano {PLANS[planoTeste].name} · primeira cobrança de <span className="text-data">{brl(subTeste.amount_cents)}</span> em <span className="text-data">{ddmm(datas.chargeDay)}</span> no {cartao(subTeste)}.
+              Plano {PLANS[planoTeste].name} {cycleName(parseCycle(subTeste.billing_cycle))} · primeira cobrança de <span className="text-data">{brl(subTeste.amount_cents)}</span> em <span className="text-data">{ddmm(datas.chargeDay)}</span> no {cartao(subTeste)}.
               Cancele antes disso e nada é cobrado.
             </p>
           ) : (
             <p className="text-small text-muted">
-              <span className="text-data">{(ativas ?? 0)} de {limite}</span> OAB(s) em uso · <span className="text-data">{brl(planTotalCents(office.plan, office.extra_oabs))}</span>/mês
-              {sub?.payment_method && sub.status !== "canceled" ? ` · ${sub.payment_method === "pix" ? "Pix" : cartao(sub)}` : ""}
-              {periodo}
+              <span className="text-data">{(ativas ?? 0)} de {limite}</span> OAB(s) em uso
+              {mostraPago || !cortesia ? <> · {cycleName(ciclo)} · <span className="text-data">{brl(valorCiclo)}</span>{cycleSuffix(ciclo)}</> : null}
+              {mostraPago && sub?.payment_method ? ` · ${cartao(sub)}` : ""}
+              {mostraPago ? periodo : ""}
             </p>
           )}
+          {cortesia && <p className="text-small text-muted">Cortesia até <span className="text-data">{dmy(cortesia.current_period_end)}</span>{agendadas.length ? `. Depois dela, a assinatura no ${cartao(agendadas[0])} começa sozinha.` : pagasValendo.length || !gerencia ? "." : ": cadastre o cartão abaixo para seguir depois dela (a 1ª cobrança fica para o fim da cortesia)."}</p>}
           {office.status === "past_due" && <p className="mt-1 text-small text-danger">Regularize o pagamento em poucos dias para não perder o acesso.</p>}
         </div>
         {cancelada && reativa && reativa.kind !== "now" && socio && gerencia && (
           <ReativarAssinatura detalhe={reativa.kind === "trial"
             ? `Sem cobrança agora. A primeira será em ${ddmm(trialDates(reativa.startAt).chargeDay)}.`
-            : `Sem cobrança em dobro. A próxima será em ${ddmm(brDay(reativa.startAt))}, fim do período já pago.`} />
+            : `Sem cobrança em dobro. A próxima será em ${ddmm(brDay(reativaEm ?? reativa.startAt))}, fim do período já pago${reativaEm && reativaEm !== reativa.startAt ? " e da cortesia" : ""}.`} />
         )}
       </div>
 
@@ -113,11 +175,8 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
       )}
 
       {cardPending && <p className="card p-4 text-sm" role="status">Pagamento no cartão em processamento. A confirmação costuma chegar em alguns minutos.</p>}
-      {pendingPix && (
-        <div className="card p-5">
-          <h2 className="text-heading text-ink">Pix aguardando pagamento: <span className="font-mono tabular-nums">{brl(pendingPix.amount_cents)}</span></h2>
-          <PixBox qrCode={pendingPix.pix_qr_code!} qrCodeUrl={pendingPix.pix_qr_code_url} />
-        </div>
+      {podeAnual && (
+        <TrocarParaAnual valorAnoCents={planTotalCents(planoSub, extraSub, "annual")} economiaCents={annualSavingsCents(planoSub, extraSub)} final={sub?.card_last4 ?? null} />
       )}
 
       {/* Teste grátis com cartão: começar (reservado ou teste antigo sem cartão) ou trocar cartão/plano durante o teste. */}
@@ -165,8 +224,11 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
       {/* E2E-16: troca de plano pelo próprio escritório ativo. */}
       {office.status === "active" && gerencia && (
         <details id="trocar-plano" className="card scroll-mt-24 p-5" open={noLimite}>
-          <summary className="cursor-pointer text-heading text-ink">{cancelada ? "Assinar de novo, com outro plano ou forma de pagamento" : "Trocar de plano"}</summary>
-          <p className="mt-2 text-sm text-muted">O novo plano começa quando o pagamento for confirmado. Nessa hora a assinatura atual é cancelada e os dias restantes dela não são devolvidos.</p>
+          <summary className="cursor-pointer text-heading text-ink">{cortesia && !pagasValendo.length && !agendadas.length ? "Cadastrar cartão para depois da cortesia" : cancelada ? "Assinar de novo, com outro plano ou cartão" : "Trocar de plano, ciclo ou cartão"}</summary>
+          <p className="mt-2 text-sm text-muted">{diaInicio
+            ? `Sem cobrança hoje. O plano escolhido passa a valer em ${ddmm(diaInicio)}, no fim ${inicioPorCortesia ? "da cortesia" : "do período já pago"}, com a 1ª cobrança no cartão. Até lá, nada muda.`
+            : "O novo plano começa quando o pagamento for confirmado. Nessa hora a assinatura atual é cancelada e os dias restantes dela não são devolvidos."}
+            {temPagaViva ? " Mesmo plano, OABs e ciclo: só o cartão é trocado, sem cobrança." : ""}</p>
           <div className="mt-4">{checkout}</div>
         </details>
       )}
@@ -176,14 +238,14 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
           <ul className="card divide-y divide-line text-sm">
             {pays.map((p) => (
               <li key={p.id} className="flex min-h-11 items-center justify-between gap-3 px-4 py-2.5">
-                <span><span className="text-data">{dmy(p.paid_at ?? p.created_at)}</span> · {p.method === "pix" ? "Pix" : "Cartão"}</span>
+                <span><span className="text-data">{dmy(p.paid_at ?? p.created_at)}</span> · Cartão</span>
                 <span><span className="text-data text-ink">{brl(p.amount_cents)}</span> · <span className={`badge ${p.status === "paid" ? "border-success/30 bg-success-50 text-success-700" : "border-line bg-sunken text-muted"}`}>{STATUS_PG[p.status] ?? p.status}</span></span>
               </li>
             ))}
           </ul>
         </section>
       ) : null}
-      <p className="text-small text-muted">Pagamentos processados pelo Pagar.me. Não guardamos o número do cartão. Pediu o cancelamento até 7 dias depois da primeira cobrança? Fale com o suporte para o reembolso. <Link className="underline" href="/termos#assinatura">Termos</Link></p>
+      <p className="text-small text-muted">Pagamentos processados pela Stripe. Não guardamos o número do cartão. Pediu o cancelamento até 7 dias depois da primeira cobrança? Fale com o suporte para o reembolso. <Link className="underline" href="/termos#assinatura">Termos</Link></p>
     </div>
   );
 }

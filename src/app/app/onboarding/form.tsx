@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CidadeUf, type CidadeUfValor } from "@/components/cidade-uf";
 import { carregarMunicipios } from "@/lib/municipios";
 import { SenhaForm } from "@/components/app/senha-form";
@@ -24,6 +24,10 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
   const [oabUf, setOabUf] = useState(defaults.oabUf);
   const [oabNumber, setOabNumber] = useState(defaults.oabNumber);
   const [oabPronta, setOabPronta] = useState(false);
+  // OAB que já teve o teste grátis em outra conta: aviso do servidor e concordância com a cobrança na hora.
+  const [avisoTeste, setAvisoTeste] = useState<string | null>(null);
+  const [aceitaCobranca, setAceitaCobranca] = useState(false);
+  useEffect(() => { setAvisoTeste(null); setAceitaCobranca(false); }, [oabUf, oabNumber]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -48,16 +52,18 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
     if (!oabUf) return setErr("Escolha a UF da OAB.");
     if (!oabNumber.trim()) return setErr("Informe o número da OAB.");
     if (!oabPronta) return setErr("Confira a OAB: marque que o nome do titular mostrado é o certo (ou aguarde a conferência terminar).");
+    if (avisoTeste && !aceitaCobranca) return setErr("Esta OAB já teve o teste grátis. Para continuar com ela, marque que concorda com a cobrança na hora.");
     setBusy(true); setErr(null);
     let ok = false;
     try {
       const r = await fetch("/api/onboarding", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ officeName: officeName.trim(), city: city.trim(), worksAlone: worksAlone ?? true, oabUf, oabNumber: oabNumber.trim(), ...(askName ? { fullName: fullName.trim() } : {}) }),
+        body: JSON.stringify({ officeName: officeName.trim(), city: city.trim(), worksAlone: worksAlone ?? true, oabUf, oabNumber: oabNumber.trim(), cobrarAgora: !!avisoTeste && aceitaCobranca, ...(askName ? { fullName: fullName.trim() } : {}) }),
       });
-      const j = await r.json().catch(() => ({})) as { error?: string; field?: string; trialEligible?: boolean; blocked?: boolean };
+      const j = await r.json().catch(() => ({})) as { error?: string; code?: string; field?: string; trialEligible?: boolean; blocked?: boolean };
       if (r.status === 401) { setErr("Sua sessão expirou. Entre novamente."); router.replace("/entrar?next=/app/onboarding"); return; }
       if (j.blocked) { router.replace("/entrar?bloqueado=1"); return; }
+      if (r.status === 409 && j.code === "oab_teste_usado" && j.error) { setAvisoTeste(j.error); setAceitaCobranca(false); setStep(3); return; }
       if (!r.ok) {
         setErr(j.error ?? "Não foi possível concluir. Tente de novo.");
         if (j.field === "office") setStep(1); else if (j.field === "oab") setStep(3);
@@ -152,8 +158,17 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
             </div>
           </div>
           <OabTitular uf={oabUf} numero={oabNumber} onChange={setOabPronta} />
+          {avisoTeste && (
+            <div role="alert" className="rounded-[12px] border border-warn/40 bg-warn-50 p-3.5 text-small text-ink">
+              <p>{avisoTeste}</p>
+              <label className="mt-2.5 flex cursor-pointer items-start gap-2.5">
+                <input type="checkbox" required className="mt-0.5 size-4 shrink-0" checked={aceitaCobranca} onChange={(e) => setAceitaCobranca(e.target.checked)} />
+                <span>Concordo em começar sem o teste grátis, com a mensalidade cobrada na hora no cartão de crédito.</span>
+              </label>
+            </div>
+          )}
           {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
-          <button className="btn-brand w-full" disabled={busy} aria-busy={busy}>{busy ? "Conferindo a OAB…" : "Começar a monitorar"}</button>
+          <button className="btn-brand w-full" disabled={busy} aria-busy={busy}>{busy ? "Conferindo a OAB…" : avisoTeste ? "Concordo e continuar" : "Começar a monitorar"}</button>
           <button type="button" className="btn-link" disabled={busy} onClick={() => { setErr(null); setStep(2); }}>Voltar</button>
         </form>
       )}

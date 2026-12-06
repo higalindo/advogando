@@ -24,12 +24,11 @@ const soDigitos = (s: string | null | undefined) => String(s ?? "").replace(/\D/
 /**
  * Chaves anti-abuso do teste grátis (tabela trial_registry).
  *  - `claim`: chaves canônicas gravadas quando o teste é concedido (e-mail canônico e CPF/CNPJ se houver).
- *    O cartão tem chave própria (pagarme.ts), gravada no /api/checkout.
+ *    O cartão tem chave própria (stripe.ts), gravada no /api/checkout.
  *  - `check`: `claim` + a variante antiga do e-mail (só em minúsculas), para que registros anteriores à
  *    normalização continuem barrando um segundo teste.
- * A OAB NÃO entra: a mesma inscrição pode estar em mais de um escritório (ex.: o advogado testa sozinho e depois
- * o escritório assina um plano maior com todas as OABs, ou a secretaria cadastra a OAB do advogado).
- * Chaves "oab:" antigas que ainda existam na tabela deixam de ser consultadas.
+ * A OAB tem chave própria (oab-chaves.ts) e regra própria (teste-oab.ts): a mesma inscrição pode estar em mais de
+ * um escritório, mas só tem um teste; incluí-la depois exige concordar com a cobrança na hora.
  */
 export function trialKeys(input: { email: string; documento?: string | null }) {
   const claim = [`email:${sha256(canonicalEmail(input.email))}`];

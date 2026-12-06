@@ -1,28 +1,25 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/server";
-import { createPixOrder, cancelPendingPixPayments, settleEndedTrials, cancelCharge } from "@/lib/pagarme";
+import { settleEndedTrials } from "@/lib/cobranca";
 import { revokeUnpaidOffices } from "@/lib/auth";
-import { referralCredits, consumeCredit, cycleKeyOf, notifyCreditUsed, applyCardReferralCredits } from "@/lib/indicacao-credito";
+import { applyCardReferralCredits } from "@/lib/indicacao-credito";
 import { sendPush } from "@/lib/push";
-import { planTotalCents, CARD_RENEWAL_TOLERANCE_DAYS, BILLING_GRACE_DAYS, trialNoticeDue, trialNoticeText, trialDates, type PlanCode } from "@/lib/plans";
+import { CARD_RENEWAL_TOLERANCE_DAYS, trialNoticeDue, trialNoticeText, trialDates } from "@/lib/plans";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 const DAY = 86_400_000;
-/** Pix da primeira assinatura expira em 3 dias; depois disso a tentativa pendente é descartada. */
-const PIX_PENDING_MAX_DAYS = 4;
 
 /**
  * Rotina diária de cobrança:
- *  0) Teste com cartão vencido → assinatura "active" até o fim do teste (a 1ª cobrança é do Pagar.me, no start_at).
- *  1) Teste vencido sem cartão → "expired" (fica só leitura). 1b) Avisos de fim de teste (2 dias antes e no último dia).
- *  2) Pix da primeira assinatura não pago (pendente há mais de 4 dias) → assinatura cancelada (não dá acesso).
- *  3) Pix: gera o Pix do próximo ciclo 3 dias antes do vencimento e avisa o escritório (com crédito de indicação, usa 1 mês em vez de gerar o Pix).
- *  3b) Cartão com crédito de indicação: usa 1 mês e adia a próxima cobrança no Pagar.me.
- *  4) Período pago vencido sem pagamento (Pix não pago; cartão sem renovação confirmada) → past_due.
+ *  0) Teste com cartão vencido → assinatura "active" até o fim do teste (a 1ª cobrança é feita pela Stripe nesse dia).
+ *  1) Teste vencido sem cartão → "expired" (fica só leitura). 1b) Aviso de fim de teste (só no último dia).
+ *  3b) Cartão com crédito de indicação: usa 1 mês e adia a próxima cobrança na Stripe.
+ *  4) Período pago vencido sem pagamento (cartão sem renovação confirmada; Pix antigo, que não é mais gerado) → past_due.
+ * A cobrança é só no cartão, feita pela própria Stripe (mensal ou anual); o Pix foi desligado.
  *  5) Acesso: escritório active/past_due sem assinatura que cubra hoje (fim do período pago, + carência curta
  *     se pendente; cancelada só até o fim do período) → "expired" ou "canceled". Regra em billingRevocation (src/lib/auth.ts), que requireOffice também aplica na hora.
  * Todas as checagens de acesso do app (officeHasAccess, office_has_access no banco, hasAccess dos crons)
@@ -34,7 +31,7 @@ export async function GET(req: Request) {
   const now = new Date();
   const errors: string[] = [];
 
-  // 0) Teste com cartão que terminou: vira assinatura ativa com a 1ª cobrança agendada no Pagar.me (start_at).
+  // 0) Teste com cartão que terminou: vira assinatura ativa com a 1ª cobrança feita pela Stripe no fim do teste.
   let trialsSettled: string[] = [];
   try { trialsSettled = await settleEndedTrials(sb, null, now.getTime()); }
   catch (e) { errors.push(`teste com cartão: ${(e as Error).message.slice(0, 120)}`); }
@@ -60,87 +57,10 @@ export async function GET(req: Request) {
     }
   }
 
-  // 1b) Avisos de fim de teste (2 dias antes e no último dia), uma vez cada (billing_notices é único por escritório/tipo/fim).
+  // 1b) Aviso de fim de teste (só no último dia), uma vez (billing_notices é único por escritório/tipo/fim).
   let trialNotices = 0;
   try { trialNotices = await sendTrialNotices(sb, now.getTime()); }
   catch (e) { errors.push(`avisos do teste: ${(e as Error).message.slice(0, 120)}`); }
-
-  // 2) Primeiro Pix nunca pago
-  const { data: stale, error: e2 } = await sb.from("subscriptions").select("id")
-    .eq("payment_method", "pix").eq("status", "pending").is("pagarme_subscription_id", null)
-    .lt("created_at", new Date(now.getTime() - PIX_PENDING_MAX_DAYS * DAY).toISOString());
-  if (e2) errors.push(`pix pendente: ${e2.message}`);
-  for (const s of (stale ?? []) as { id: string }[]) {
-    await cancelPendingPixPayments(sb, s.id);
-    const t = new Date().toISOString();
-    await sb.from("subscriptions").update({ status: "canceled", canceled_at: t, updated_at: t }).eq("id", s.id).eq("status", "pending");
-  }
-
-  // 3) Pix do próximo ciclo
-  const in3days = new Date(now.getTime() + 3 * DAY).toISOString();
-  const { data: pixSubs, error: e3 } = await sb.from("subscriptions")
-    .select("id, office_id, status, plan, extra_oabs, amount_cents, pagarme_customer_id, current_period_end, offices(status)")
-    .eq("payment_method", "pix").in("status", ["active", "past_due"]).lt("current_period_end", in3days)
-    .gt("current_period_end", new Date(now.getTime() - BILLING_GRACE_DAYS * DAY).toISOString());
-  if (e3) errors.push(`pix ciclo: ${e3.message}`);
-  let pixCreated = 0, creditUsed = 0;
-  const creditos = await referralCredits(sb, [...new Set(((pixSubs ?? []) as { office_id: string }[]).map((s) => s.office_id))]);
-  for (const s of (pixSubs ?? []) as unknown as { id: string; office_id: string; status: string; plan: PlanCode; extra_oabs: number; amount_cents: number | null; pagarme_customer_id: string | null; current_period_end: string | null; offices: { status: string } | null }[]) {
-    if (!s.pagarme_customer_id || !s.current_period_end) continue;
-    if (s.offices && !["active", "past_due"].includes(s.offices.status)) continue;
-    const cycleKey = s.current_period_end.slice(0, 10);
-    // Já existe Pix deste ciclo pago ou ainda pagável? Se o anterior expirou sem pagamento (past_due), gera outro.
-    // (limit(1): com mais de uma linha, maybeSingle() devolveria erro e duplicaria a cobrança)
-    const { data: exists, error: exErr } = await sb.from("payments").select("id").eq("subscription_id", s.id).eq("method", "pix")
-      .gte("created_at", new Date(now.getTime() - 9 * DAY).toISOString())
-      .or(`status.eq.paid,pix_expires_at.gt.${now.toISOString()}`).limit(1).maybeSingle();
-    if (exErr || exists) continue;
-    // Indique um colega: com crédito, o ciclo não gera Pix; o período anda 1 mês (consumo atômico e idempotente no banco).
-    if (s.status === "active" && (creditos.get(s.office_id) ?? 0) > 0) {
-      const use = await consumeCredit(sb, s.id, cycleKeyOf(s.current_period_end), "pix");
-      if (use) {
-        creditos.set(s.office_id, (creditos.get(s.office_id) ?? 1) - 1);
-        creditUsed++;
-        await notifyCreditUsed(sb, s.office_id, use.new_end);
-        continue;
-      }
-    }
-    try {
-      // Valor CONTRATADO da assinatura (como no cartão, que mantém o preço gravado no Pagar.me). Reajuste de tabela
-      // só vale com mudança explícita da assinatura, com aviso. Linhas antigas sem valor: preço da tabela.
-      const valor = s.amount_cents && s.amount_cents > 0 ? s.amount_cents : planTotalCents(s.plan, s.extra_oabs);
-      const order = await createPixOrder({
-        customerId: s.pagarme_customer_id, plan: s.plan, extraOabs: s.extra_oabs, officeId: s.office_id, cycleKey, amountCents: valor,
-        idempotencyKey: `pix-${s.office_id}-${cycleKey}-${now.toISOString().slice(0, 10)}`,
-      });
-      const ch = order.charges?.[0];
-      const qr = ch?.last_transaction?.qr_code;
-      // Mesma validação do checkout: sem cobrança, sem QR ou com pedido recusado não grava nem avisa (tenta amanhã).
-      if (!ch || !qr || ["failed", "canceled"].includes(ch.status) || ["failed", "canceled"].includes(order.status)) {
-        if (ch?.id && !["failed", "canceled"].includes(ch.status)) await cancelCharge(ch.id).catch((e) => console.error("cron billing: desfazer Pix sem QR", ch.id, (e as Error).message));
-        errors.push(`pix ${s.id}: pedido sem cobrança ou QR (${ch?.status ?? order.status})`);
-        continue;
-      }
-      const { error: insErr } = await sb.from("payments").insert({
-        office_id: s.office_id, subscription_id: s.id, pagarme_order_id: order.id, pagarme_charge_id: ch.id,
-        amount_cents: valor, method: "pix", status: ch.status ?? "pending",
-        pix_qr_code: qr, pix_qr_code_url: ch.last_transaction?.qr_code_url,
-        pix_expires_at: ch.last_transaction?.expires_at,
-      });
-      if (insErr) {
-        // Já gravado por outra execução (mesma cobrança): segue sem cancelar. Senão, o pedido não ficaria órfão no Pagar.me.
-        if (insErr.code !== "23505") await cancelCharge(ch.id).catch((e) => console.error("cron billing: desfazer Pix", ch.id, (e as Error).message));
-        errors.push(`pix ${s.id}: ${insErr.message}`);
-        continue;
-      }
-      const { data: owners } = await sb.from("office_members").select("user_id").eq("office_id", s.office_id).in("role", ["owner", "admin"]);
-      await sb.from("notifications").insert((owners ?? []).map((o) => ({
-        user_id: o.user_id, office_id: s.office_id, title: "Pix da mensalidade disponível", body: "Pague em Escritório › Plano para não interromper a captura.", link: "/app/escritorio?parte=plano",
-      })));
-      await sendPush((owners ?? []).map((o) => o.user_id), { title: "Pix da mensalidade disponível", body: "Pague para não interromper a captura.", url: "/app/escritorio?parte=plano" });
-      pixCreated++;
-    } catch (e) { errors.push(`pix ${s.id}: ${(e as Error).message.slice(0, 120)}`); /* tenta de novo amanhã */ }
-  }
 
   // 3b) Cartão: crédito de indicação adia a próxima cobrança em 1 mês (ver src/lib/indicacao-credito.ts)
   let cardCredit = { usados: 0, adiados: 0, devolvidos: 0 };
@@ -179,7 +99,7 @@ export async function GET(req: Request) {
 
   if (errors.length) console.error("cron billing", errors);
   return NextResponse.json({
-    trialsSettled: trialsSettled.length, trialNotices, expiredTrials: expiredTrials.length, stalePixCanceled: stale?.length ?? 0, pixCreated, referralPix: creditUsed, referralCard: cardCredit,
+    trialsSettled: trialsSettled.length, trialNotices, expiredTrials: expiredTrials.length, referralCard: cardCredit,
     pastDue: lapsedOffices.length, revoked: revoked.length, errors: errors.length,
   }, { status: errors.length ? 500 : 200 });
 }
@@ -188,7 +108,7 @@ type SB = ReturnType<typeof createAdminClient>;
 
 /**
  * Avisos de fim do teste com cartão: "Seu teste termina em dd/mm; a primeira cobrança de R$ X será em dd/mm."
- * No sino (notifications) e no celular (push) de titular e sócios, 2 dias antes e no último dia.
+ * No sino (notifications) e no celular (push) de titular e sócios, só no último dia (o de 2 dias antes foi desligado).
  * Idempotente: grava billing_notices (único por escritório + tipo + dia da cobrança) ANTES de avisar.
  */
 async function sendTrialNotices(sb: SB, now: number) {
@@ -199,7 +119,7 @@ async function sendTrialNotices(sb: SB, now: number) {
   const list = (subs ?? []) as { id: string; office_id: string; amount_cents: number; trial_ends_at: string }[];
   if (!list.length) return 0;
   const { data: sentRows, error: sErr } = await sb.from("billing_notices").select("office_id, kind, ref")
-    .in("office_id", [...new Set(list.map((s) => s.office_id))]).in("kind", ["trial_d2", "trial_d0"]);
+    .in("office_id", [...new Set(list.map((s) => s.office_id))]).in("kind", ["trial_d0"]);
   if (sErr) throw new Error(sErr.message);
   let n = 0;
   for (const s of list) {

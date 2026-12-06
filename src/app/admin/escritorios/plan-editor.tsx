@@ -11,8 +11,9 @@ const SITUACOES: [Situacao, string][] = [["trialing", "Em teste"], ["active", "A
 const rotulo = (lista: [string, string][], v: string) => lista.find(([k]) => k === v)?.[1] ?? v;
 
 /**
- * Ajuste manual de plano/situação (cortesia, correção). Não mexe no Pagar.me: a cobrança continua lá,
- * e a confirmação diz isso. `cobranca`: tem assinatura viva no Pagar.me (null = não deu para saber).
+ * Ajuste manual de plano/situação (correção). Não mexe na Stripe: a cobrança continua lá,
+ * e a confirmação diz isso. `cobranca`: tem assinatura viva na Stripe (null = não deu para saber).
+ * Para mês ou ano grátis, use "Dar 1 mês grátis" / "Dar 1 ano grátis" (darCortesia), que adia a cobrança na Stripe.
  */
 export function PlanEditor({ id, plan: planRaw, status, cobranca = null }: { id: string; plan: string; status: string; cobranca?: boolean | null }) {
   const plan = normalizePlan(planRaw); // linha ainda não migrada pode trazer mesa/sala/andar/sede
@@ -46,8 +47,8 @@ export function PlanEditor({ id, plan: planRaw, status, cobranca = null }: { id:
           if (!SITUACOES.some(([k]) => k === s)) { setMsg({ ok: false, t: "Escolha uma situação válida." }); return; }
           const corta = s === "canceled" || s === "expired";
           const aviso = cobranca === false
-            ? "Isto só muda o Advogando; nada é alterado no Pagar.me."
-            : `Isto NÃO altera a assinatura no Pagar.me${cobranca === null ? " (se houver)" : ""}: a cobrança continua no valor atual${corta ? ", mesmo com o acesso cortado" : ""}, e o próximo pagamento confirmado volta o escritório para Ativo no plano da assinatura.`;
+            ? "Isto só muda o Advogando; nada é alterado na Stripe."
+            : `Isto NÃO altera a assinatura na Stripe${cobranca === null ? " (se houver)" : ""}: a cobrança continua no valor atual${corta ? ", mesmo com o acesso cortado" : ""}, e o próximo pagamento confirmado volta o escritório para Ativo no plano da assinatura.`;
           if (!confirm(`Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?
 
 ${aviso}`)) return;

@@ -2,9 +2,12 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { logActivity } from "@/lib/auth";
-import { PLAN_CODES, parsePlan, normalizePlan, allowsExtraOabs, addDaysYmd, brDay, brMidnight, type PlanCode } from "@/lib/plans";
-import { createCardSubscription, cancelSubscription, getSubscription, isPagarmeConfigured, PagarmeError } from "@/lib/pagarme";
+import { PLAN_CODES, BILLING_CYCLES, parsePlan, normalizePlan, allowsExtraOabs, addDaysYmd, brDay, brMidnight, type PlanCode, type BillingCycle } from "@/lib/plans";
+import { postponeSubscriptionBilling, isStripeConfigured } from "@/lib/stripe";
 import { adminGuard, SEM_PERMISSAO } from "./guard";
+import { fimCortesia, bloqueioCortesia, diaBR, tentativaVelha, STRIPE_ADIAVEIS, type CortesiaSub } from "./cortesia";
+import { encerrarTentativasVelhas } from "@/lib/cobrar-agora";
+import { comTravaCobranca, TRAVA_OCUPADA_MSG } from "@/lib/trava-cobranca";
 
 type R = { ok: true } | { ok: false; error: string };
 const fail = (error: string): R => ({ ok: false, error });
@@ -215,17 +218,24 @@ export async function setUserBlocked(userId: string, blocked: boolean): Promise<
 /**
  * Teste grátis: em teste, soma ao fim atual (ou a hoje, se já venceu); expirado ou cancelado volta a teste por N dias.
  * Escritório pagante (ativo ou inadimplente) não vira teste: a situação é de cobrança e muda só em "ajustar".
+ * Roda com a trava de cobrança do escritório: uma troca de plano/cartão no teste ao mesmo tempo poderia deixar a
+ * assinatura nova cobrando no fim antigo.
  */
 export async function extendTrial(officeId: string, days: number): Promise<R> {
   const g = await adminGuard();
   if (!g) return fail(SEM_PERMISSAO);
-  const { ctx, sb } = g;
+  const { sb } = g;
   if (typeof officeId !== "string" || !idRe.test(officeId) || !Number.isInteger(days) || days < 1 || days > 60) return fail("Valores inválidos.");
+  return comTravaCobranca(sb, officeId, () => fail(TRAVA_OCUPADA_MSG), () => extendTrialComTrava(g, officeId, days));
+}
+
+async function extendTrialComTrava(g: NonNullable<Awaited<ReturnType<typeof adminGuard>>>, officeId: string, days: number): Promise<R> {
+  const { ctx, sb } = g;
   const { data: o, error: e1 } = await sb.from("offices").select("id, status, trial_ends_at").eq("id", officeId).maybeSingle();
   if (e1) return fail("Não foi possível ler o escritório.");
   if (!o) return fail("Escritório não encontrado.");
   if (o.status === "active" || o.status === "past_due") {
-    return fail("Escritório com assinatura: o teste não se aplica. Para cortesia, use \"ajustar\".");
+    return fail("Escritório com assinatura: o teste não se aplica. Para cortesia, use \"Dar 1 mês grátis\" ou \"Dar 1 ano grátis\".");
   }
   const agora = Date.now();
   const fimAtual = o.trial_ends_at ? new Date(o.trial_ends_at).getTime() : NaN;
@@ -233,65 +243,33 @@ export async function extendTrial(officeId: string, days: number): Promise<R> {
   // Fim alinhado a 00:00 (Brasília) do dia da cobrança, como no início do teste (trialEndsAtFrom).
   const until = brMidnight(addDaysYmd(brDay(base), days)).toISOString();
 
-  // Teste com cartão: a 1ª cobrança está agendada no Pagar.me para o fim ANTIGO. Só mudar offices.trial_ends_at
-  // cobraria no meio do teste estendido. A assinatura é refeita no mesmo cartão com a cobrança no fim novo.
-  let movida: { de: string; para: string } | null = null;
+  // Teste com cartão: a 1ª cobrança está agendada na Stripe para o fim ANTIGO. Só mudar offices.trial_ends_at
+  // cobraria no meio do teste estendido. O fim do teste é movido na própria assinatura da Stripe (sem cobrança).
+  let movida: { assinatura: string; para: string } | null = null;
   if (o.status === "trialing") {
     const { data: ts, error: tsErr } = await sb.from("subscriptions")
-      .select("id, plan, extra_oabs, amount_cents, pagarme_subscription_id, pagarme_customer_id, pagarme_card_id, card_brand, card_last4")
+      .select("id, stripe_subscription_id")
       .eq("office_id", officeId).eq("status", "trialing").order("created_at", { ascending: false }).limit(1).maybeSingle();
     if (tsErr) return fail("Não foi possível ler a assinatura do teste.");
-    if (ts?.pagarme_subscription_id) {
-      if (!ts.pagarme_card_id || !ts.pagarme_customer_id) {
-        return fail("Teste com cartão sem cartão salvo: não dá para adiar a cobrança daqui. Peça ao cliente para cadastrar o cartão de novo em Escritório › Plano.");
-      }
-      if (!isPagarmeConfigured()) return fail("Pagar.me não configurado neste ambiente: a cobrança do teste não pode ser adiada.");
-      const plan = normalizePlan(ts.plan);
-      let nova: Awaited<ReturnType<typeof createCardSubscription>>;
-      try {
-        nova = await createCardSubscription({
-          customerId: ts.pagarme_customer_id, cardId: ts.pagarme_card_id, plan, extraOabs: allowsExtraOabs(plan) ? ts.extra_oabs : 0,
-          officeId, startAt: until, idempotencyKey: `ext-${ts.id}-${until.slice(0, 10)}`,
-        });
-      } catch (e) {
-        console.error("extendTrial: nova assinatura", (e as Error).message);
-        return fail("O Pagar.me não aceitou adiar a cobrança agora. Nada foi alterado. Tente de novo.");
-      }
-      if (nova.status === "failed" || nova.status === "canceled") return fail("O Pagar.me recusou o cartão salvo. Nada foi alterado.");
-      const desfazer = async () => { try { await cancelSubscription(nova.id); } catch (e) { console.error("extendTrial: desfazer", nova.id, (e as Error).message); } };
-      try { await cancelSubscription(ts.pagarme_subscription_id); }
+    if (ts?.stripe_subscription_id) {
+      if (!isStripeConfigured()) return fail("Stripe não configurada neste ambiente: a cobrança do teste não pode ser adiada.");
+      try { await postponeSubscriptionBilling(ts.stripe_subscription_id as string, until); }
       catch (e) {
-        const gone = await getSubscription(ts.pagarme_subscription_id)
-          .then((r) => r.status === "canceled", (err) => err instanceof PagarmeError && err.status === 404);
-        if (!gone) {
-          console.error("extendTrial: cancelar assinatura antiga", ts.id, (e as Error).message);
-          await desfazer();
-          return fail("O Pagar.me não cancelou a cobrança antiga. Nada foi alterado. Tente de novo.");
-        }
+        console.error("extendTrial: adiar na Stripe", (e as Error).message);
+        return fail("A Stripe não aceitou adiar a cobrança agora. Nada foi alterado. Tente de novo.");
       }
-      const t = new Date().toISOString();
-      // Uma assinatura "trialing" por escritório: a antiga sai antes de gravar a nova.
-      const { error: cErr } = await sb.from("subscriptions").update({ status: "canceled", canceled_at: t, updated_at: t, current_period_end: null }).eq("id", ts.id).eq("status", "trialing");
-      const { error: iErr } = cErr ? { error: cErr } : await sb.from("subscriptions").insert({
-        office_id: officeId, pagarme_customer_id: ts.pagarme_customer_id, pagarme_subscription_id: nova.id, pagarme_card_id: ts.pagarme_card_id,
-        card_brand: ts.card_brand, card_last4: ts.card_last4, plan, extra_oabs: allowsExtraOabs(plan) ? ts.extra_oabs : 0, amount_cents: ts.amount_cents,
-        payment_method: "credit_card", status: "trialing", trial_ends_at: until, current_period_end: null,
-      });
-      if (iErr) {
-        console.error("extendTrial: gravar assinatura nova", iErr.message);
-        await desfazer();
-        return fail("A cobrança antiga foi cancelada, mas a nova não foi registrada. O escritório ficou sem cobrança agendada: peça ao cliente para cadastrar o cartão de novo em Escritório › Plano.");
-      }
-      movida = { de: ts.pagarme_subscription_id, para: nova.id };
+      const { error: uErr } = await sb.from("subscriptions").update({ trial_ends_at: until, updated_at: new Date().toISOString() }).eq("id", ts.id).eq("status", "trialing");
+      if (uErr) console.error("extendTrial: gravar fim do teste na assinatura", uErr.message);
+      movida = { assinatura: ts.stripe_subscription_id as string, para: until };
     }
   }
 
   // .eq("status") evita sobrescrever uma mudança feita entre a leitura e a gravação (ex.: webhook de pagamento).
   const { data, error } = await sb.from("offices").update({ status: "trialing", trial_ends_at: until }).eq("id", officeId).eq("status", o.status).select("id");
-  if (error) return fail(movida ? "A 1ª cobrança foi adiada no Pagar.me, mas o novo fim do teste não foi gravado. Tente de novo." : "Não foi possível estender o teste.");
+  if (error) return fail(movida ? "A 1ª cobrança foi adiada na Stripe, mas o novo fim do teste não foi gravado. Tente de novo." : "Não foi possível estender o teste.");
   if (!data?.length) {
     return fail(movida
-      ? "A 1ª cobrança foi adiada no Pagar.me, mas a situação do escritório mudou antes de gravar o novo fim do teste. Atualize a página e confira."
+      ? "A 1ª cobrança foi adiada na Stripe, mas a situação do escritório mudou antes de gravar o novo fim do teste. Atualize a página e confira."
       : "A situação do escritório mudou. Atualize a página e tente de novo.");
   }
   await log(officeId, ctx.user.id, "admin.trial.extended", "office", officeId, { days, status_antes: o.status, fim_antes: o.trial_ends_at, fim_novo: until, assinatura: movida });
@@ -324,7 +302,7 @@ export async function setOfficePlan(officeId: string, planIn: PlanCode, status: 
   const { data, error } = await sb.from("offices").update({ plan, status }).eq("id", officeId).eq("status", o.status).eq("plan", o.plan).select("id");
   if (error) return fail("Não foi possível salvar.");
   if (!data?.length) return fail("A situação do escritório mudou. Atualize a página e tente de novo.");
-  // Este registro NÃO é melhor esforço: o cron de cobrança (enforceBillingAccess em lib/pagarme.ts) lê
+  // Este registro NÃO é melhor esforço: o corte por falta de pagamento (billingRevocation em lib/auth.ts e enforceBillingAccess em lib/cobranca.ts) lê
   // "admin.office.plan_changed" com office_id para respeitar o ajuste manual. Sem ele, o próximo cron desfaria a mudança.
   const meta = { plan, status, plan_antes: o.plan, status_antes: o.status };
   const registro = { office_id: officeId, user_id: ctx.user.id, action: "admin.office.plan_changed", entity: "office", entity_id: officeId, meta };
@@ -339,6 +317,128 @@ export async function setOfficePlan(officeId: string, planIn: PlanCode, status: 
       : "O plano foi salvo, mas o registro no histórico falhou. Confira o escritório: a cobrança automática pode desfazer o ajuste.");
   }
   revalidatePath("/admin/escritorios");
+  return { ok: true };
+}
+
+/**
+ * Cortesia: 1 mensalidade ou 1 anuidade grátis para um escritório cadastrado.
+ *  - Grava uma linha em subscriptions "active", sem forma de pagamento (payment_method null), valor 0, no ciclo
+ *    escolhido, com o período até (fim do período pago ou do teste que ainda vale, senão agora) + 1 ou 12 meses.
+ *    subscriptionGrantsAccess/billingRevocation dão acesso a essa linha até o fim do período (+ carência), e o cron
+ *    de cobrança não a marca como atrasada (só olha payment_method pix/credit_card).
+ *  - Assinatura viva na Stripe (ativa ou em teste com cartão): a próxima cobrança é adiada para o novo fim ANTES de
+ *    gravar (se a Stripe falhar, nada é gravado). A linha dela acompanha o novo fim (current_period_end na ativa,
+ *    trial_ends_at na de teste), para não cair em atraso no meio da cortesia nem cobrar duas vezes depois.
+ *  - Cobrança em atraso ou pagamento em processamento na Stripe: recusa (a fatura aberta continuaria sendo cobrada).
+ *    Tentativa de pagamento abandonada (pending/future há mais de 3 minutos) é encerrada antes (fatura anulada).
+ *  - Roda com a trava de cobrança do escritório (src/lib/trava-cobranca.ts).
+ *  - O escritório fica "active", mesmo se estava em teste, expirado ou cancelado.
+ */
+export async function darCortesia(officeId: string, ciclo: BillingCycle): Promise<R> {
+  const g = await adminGuard();
+  if (!g) return fail(SEM_PERMISSAO);
+  const { sb } = g;
+  if (typeof officeId !== "string" || !idRe.test(officeId) || !(BILLING_CYCLES as readonly string[]).includes(ciclo)) return fail("Valores inválidos.");
+  // Mesma trava das operações de pagamento do escritório: a cortesia não corre junto com checkout, reativação etc.
+  return comTravaCobranca(sb, officeId, () => fail(TRAVA_OCUPADA_MSG), () => darCortesiaComTrava(g, officeId, ciclo));
+}
+
+async function darCortesiaComTrava(g: NonNullable<Awaited<ReturnType<typeof adminGuard>>>, officeId: string, ciclo: BillingCycle): Promise<R> {
+  const { ctx, sb } = g;
+  const rotulo = ciclo === "annual" ? "1 ano grátis" : "1 mês grátis";
+
+  const { data: o, error: e1 } = await sb.from("offices").select("id, plan, extra_oabs, status, trial_ends_at").eq("id", officeId).maybeSingle();
+  if (e1) return fail("Não foi possível ler o escritório.");
+  if (!o) return fail("Escritório não encontrado.");
+  const lerSubs = () => sb.from("subscriptions")
+    .select("id, status, current_period_end, trial_ends_at, stripe_subscription_id, created_at").eq("office_id", officeId);
+  let { data: subsData, error: e2 } = await lerSubs();
+  if (e2) return fail("Não foi possível ler as assinaturas do escritório.");
+  // Tentativa de cobrança no cartão abandonada (pending/future há mais de 3 minutos): é encerrada aqui (fatura
+  // anulada, 3DS pendente cancelado) para não travar a cortesia. A recente continua bloqueando (pode estar sendo paga).
+  if (((subsData ?? []) as CortesiaSub[]).some((s) => !!s.stripe_subscription_id && tentativaVelha(s))) {
+    if (!isStripeConfigured()) return fail("Stripe não configurada neste ambiente: a tentativa de pagamento em aberto não pode ser encerrada. Nada foi alterado.");
+    let velhas: Awaited<ReturnType<typeof encerrarTentativasVelhas>>;
+    try { velhas = await encerrarTentativasVelhas(sb, officeId); }
+    catch (e) { console.error("darCortesia: encerrar tentativas velhas", (e as Error).message); return fail("Não foi possível encerrar a tentativa de pagamento em aberto. Nada foi alterado. Tente de novo."); }
+    if (velhas.pagas) return fail("Um pagamento deste escritório acabou de ser confirmado na Stripe. Nada foi alterado. Atualize a página e confira antes de dar a cortesia.");
+    ({ data: subsData, error: e2 } = await lerSubs());
+    if (e2) return fail("Não foi possível ler as assinaturas do escritório.");
+  }
+  const subs = (subsData ?? []) as (CortesiaSub & { id: string })[];
+
+  const bloqueio = bloqueioCortesia(subs);
+  if (bloqueio) return fail(bloqueio);
+
+  // Clique duplo: cortesia gravada para este escritório há menos de 1 minuto não é repetida.
+  const { data: recente, error: eRec } = await sb.from("subscriptions").select("id")
+    .eq("office_id", officeId).eq("status", "active").is("payment_method", null).eq("amount_cents", 0)
+    .gte("created_at", new Date(Date.now() - 60_000).toISOString()).limit(1);
+  if (eRec) return fail("Não foi possível conferir as cortesias recentes do escritório. Nada foi alterado.");
+  if (recente?.length) return fail("Este escritório acabou de receber uma cortesia (há menos de 1 minuto). Nada foi alterado. Confira a lista antes de dar outra.");
+
+  const now = Date.now();
+  const fim = fimCortesia({ status: o.status as string, trial_ends_at: (o.trial_ends_at as string | null) ?? null }, subs, ciclo, now);
+  const fimISO = fim.toISOString();
+  const ate = diaBR(fim);
+
+  // 1) Stripe primeiro: sem adiar a próxima cobrança, a cortesia cobraria no meio do período grátis.
+  const vivas = subs.filter((s) => !!s.stripe_subscription_id && (STRIPE_ADIAVEIS as readonly string[]).includes(s.status));
+  if (vivas.length && !isStripeConfigured()) return fail("Stripe não configurada neste ambiente: a próxima cobrança não pode ser adiada. Nada foi alterado.");
+  const adiadas: string[] = [];
+  for (const s of vivas) {
+    try {
+      await postponeSubscriptionBilling(s.stripe_subscription_id as string, fim);
+      adiadas.push(s.stripe_subscription_id as string);
+    } catch (e) {
+      console.error("darCortesia: adiar na Stripe", s.stripe_subscription_id, (e as Error).message);
+      return fail(adiadas.length
+        ? `A Stripe adiou só parte das cobranças deste escritório. Nada foi gravado aqui. Tente de novo (repetir não cobra nem adia em dobro).`
+        : "A Stripe não aceitou adiar a próxima cobrança agora. Nada foi alterado. Tente de novo.");
+    }
+  }
+
+  // 2) Linha da cortesia. Se falhar, repetir é seguro: o início é recalculado igual e a Stripe recebe a mesma data.
+  const plan = normalizePlan(o.plan);
+  const extra = allowsExtraOabs(plan) ? Number(o.extra_oabs ?? 0) : 0;
+  const t = new Date(now).toISOString();
+  const { data: nova, error: eIns } = await sb.from("subscriptions").insert({
+    office_id: officeId, plan, extra_oabs: extra, amount_cents: 0, status: "active", payment_method: null,
+    billing_cycle: ciclo, current_period_end: fimISO, created_at: t, updated_at: t,
+  }).select("id").single();
+  if (eIns || !nova) {
+    console.error("darCortesia: gravar", eIns?.message);
+    return fail(adiadas.length
+      ? `A próxima cobrança foi adiada na Stripe para ${ate}, mas a cortesia não foi gravada. Tente de novo (não cobra nem adia em dobro).`
+      : "Não foi possível gravar a cortesia. Tente de novo.");
+  }
+
+  // 3) Assinaturas da Stripe acompanham o novo fim: a ativa não cai em atraso no cron; a de teste só vira ativa
+  //    (settleEndedTrials) e cobra no fim da cortesia. Uma nova tentativa em caso de falha.
+  const pendencias: string[] = [];
+  for (const s of vivas) {
+    const patch = s.status === "trialing"
+      ? { trial_ends_at: fimISO, updated_at: t }
+      : { current_period_end: fimISO, updated_at: t };
+    let { error } = await sb.from("subscriptions").update(patch).eq("id", s.id).eq("status", s.status);
+    if (error) ({ error } = await sb.from("subscriptions").update(patch).eq("id", s.id).eq("status", s.status));
+    if (error) { console.error("darCortesia: alinhar assinatura", s.id, error.message); pendencias.push(s.id); }
+  }
+
+  // 4) Escritório ativo (em teste, expirado ou cancelado também).
+  let { error: eOff } = await sb.from("offices").update({ status: "active" }).eq("id", officeId);
+  if (eOff) ({ error: eOff } = await sb.from("offices").update({ status: "active" }).eq("id", officeId));
+
+  await log(officeId, ctx.user.id, "admin.cortesia", "office", officeId, {
+    ciclo, fim: fimISO, status_antes: o.status, cortesia_id: nova.id, stripe_adiadas: adiadas, pendencias,
+  });
+  revalidatePath("/admin/escritorios");
+  revalidatePath("/admin/assinaturas");
+
+  if (eOff) return fail(`Cortesia de ${rotulo} gravada até ${ate}, mas o escritório não foi marcado como ativo. Use "ajustar" e marque "Ativo".`);
+  if (pendencias.length) {
+    return fail(`Cortesia de ${rotulo} gravada até ${ate} e cobrança adiada na Stripe, mas a assinatura do cartão não foi atualizada aqui. Confira em Assinaturas.`);
+  }
   return { ok: true };
 }
 

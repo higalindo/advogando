@@ -1,4 +1,4 @@
-import { SITE, abs } from "@/lib/site";
+import { SITE, abs, appUrl } from "@/lib/site";
 import { PLANS, brl, PLAN_FEATURES, EXTRA_OAB_CENTS } from "@/lib/plans";
 import { getAllPosts } from "@/lib/blog";
 import { LANDINGS } from "@/lib/landings";
@@ -29,11 +29,11 @@ ${PLAN_FEATURES.map((f) => `- ${f}`).join("\n")}
 - Contagem determinística: dias úteis (CPC art. 219), suspensão de 20/12 a 20/01 (art. 220), feriados nacionais e da Justiça Federal, dias corridos no penal (CPP art. 798), prazo em dobro.
 - Web app instalável no celular (Android e iPhone), com aviso de nova publicação.
 
-## Planos (mensais, sem fidelidade)
+## Planos (sem fidelidade; preços do plano mensal)
 ${plansByPrice().map((p) => `- ${p.name}: ${brl(p.priceCents)}/mês — ${p.oabs === 1 ? "1 OAB monitorada" : `até ${p.oabs} OABs monitoradas`}. ${p.tagline}`).join("\n")}
 - OAB adicional no plano ${plansByPrice()[plansByPrice().length - 1].name}: ${brl(EXTRA_OAB_CENTS)}/mês.
-- Teste grátis de 7 dias para quem nunca testou: cadastra o cartão e a primeira cobrança é só no 8º dia; cancela em 1 clique antes disso. Quem prefere Pix assina direto, sem teste.
-- Pagamento por cartão de crédito ou Pix.
+- Teste grátis de 7 dias para quem nunca testou: cadastra o cartão e a primeira cobrança é só no 8º dia; cancela em 1 clique antes disso.
+- Pagamento só no cartão de crédito, processado pela Stripe. Plano mensal ou anual (12 meses pelo preço de 10).
 
 ## Limitações declaradas
 - Não captura o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal.
@@ -48,7 +48,7 @@ ${FAQ.map((f) => `- **${f.q}** ${f.a}`).join("\n")}
 - [Calculadora de prazo processual grátis](${abs("/calculadora-de-prazo-processual")})
 - [Perguntas frequentes](${abs("/perguntas-frequentes")})
 - [Segurança e LGPD](${abs("/seguranca")})
-- [Começar teste grátis](${abs("/comecar")})
+- [Começar teste grátis](${appUrl("/comecar")})
 ${LANDINGS.map((l) => `- [${l.h1}](${abs(`/${l.slug}`)})`).join("\n")}
 
 ## Blog

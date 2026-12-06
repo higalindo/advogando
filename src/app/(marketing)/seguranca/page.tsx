@@ -20,7 +20,7 @@ const ITEMS = [
   { icon: History, t: "Trilha de auditoria", d: "Inclusão de OAB, convites, assinatura e exportações ficam registrados com a pessoa e o horário. Só sócios consultam." },
   { icon: EyeOff, t: "IA com limites claros", d: "Somente o texto da publicação, que já é público no DJEN, vai para o provedor de IA, sem autorização de uso para treino. O sócio pode desligar os resumos; a captura e a contagem continuam." },
   { icon: ServerCog, t: "Criptografia", d: "Conexões sempre por HTTPS (TLS) e dados criptografados em repouso pelo provedor de banco de dados." },
-  { icon: CreditCard, t: "Pagamento fora dos nossos servidores", d: "Cartão e Pix são processados pelo Pagar.me. O número do cartão não passa pelo nosso sistema." },
+  { icon: CreditCard, t: "Pagamento fora dos nossos servidores", d: "Os pagamentos no cartão de crédito são processados pela Stripe. O número do cartão não passa pelo nosso sistema." },
   { icon: Download, t: "Portabilidade", d: "Exporte processos, clientes, prazos, publicações, agenda, tarefas e financeiro em JSON ou CSV, a qualquer momento." },
   { icon: UserCheck, t: "Decisão humana", d: "Nenhum prazo vira definitivo sem a confirmação de alguém do escritório. A IA sugere; o advogado decide." },
 ];

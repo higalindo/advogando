@@ -126,16 +126,17 @@ export function ActionButton({ action, children, className = "btn-ghost", confir
  * Avisa antes de sair da página com dados não salvos.
  */
 export function ActionForm({ action, children, className, submitLabel = "Salvar", onDone }: {
-  action: (fd: FormData) => Promise<R>; children: ReactNode; className?: string; submitLabel?: string; onDone?: () => void;
+  /** Sucesso pode trazer um aviso (fica na tela por mais tempo no lugar de "Salvo."). */
+  action: (fd: FormData) => Promise<R | { ok: true; aviso?: string }>; children: ReactNode; className?: string; submitLabel?: string; onDone?: () => void;
 }) {
   const ref = useRef<HTMLFormElement>(null);
   const [pending, start] = useTransition();
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; aviso?: boolean } | null>(null);
   useLeaveGuard(ref);
   // "Salvo." some sozinho; erro some quando a pessoa volta a mexer no formulário.
   useEffect(() => {
     if (!msg?.ok) return;
-    const t = setTimeout(() => setMsg(null), 5000);
+    const t = setTimeout(() => setMsg(null), msg.aviso ? 20_000 : 5000);
     return () => clearTimeout(t);
   }, [msg]);
   return (
@@ -149,7 +150,12 @@ export function ActionForm({ action, children, className, submitLabel = "Salvar"
         start(async () => {
           try {
             const r = await action(fd);
-            if (r.ok) { ref.current?.reset(); setMsg({ ok: true, text: "Salvo." }); onDone?.(); }
+            if (r.ok) {
+              ref.current?.reset();
+              const aviso = "aviso" in r && r.aviso ? r.aviso : null;
+              setMsg(aviso ? { ok: true, text: aviso, aviso: true } : { ok: true, text: "Salvo." });
+              onDone?.();
+            }
             else setMsg({ ok: false, text: r.error });
           } catch {
             setMsg({ ok: false, text: "Não foi possível salvar. Confira a conexão e tente de novo." });
@@ -160,7 +166,7 @@ export function ActionForm({ action, children, className, submitLabel = "Salvar"
       <div className="mt-4 flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : submitLabel}</button>
         {msg && (msg.ok
-          ? <span role="status"><Carimbo>{msg.text}</Carimbo></span>
+          ? msg.aviso ? <span role="status" className="text-small text-ink">{msg.text}</span> : <span role="status"><Carimbo>{msg.text}</Carimbo></span>
           : <span role="status" className="text-small text-danger">{msg.text}</span>)}
       </div>
     </form>

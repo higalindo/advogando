@@ -4,6 +4,8 @@ import { z } from "zod";
 import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isUserBlocked, rateLimit, rateLimitKey, sameOrigin } from "@/lib/security";
 import { trialKeys, validarOab } from "@/lib/oab";
+import { oabTrialKeys } from "@/lib/oab-chaves";
+import { OAB_TESTE_USADO, avisoCadastroOabTestada } from "@/lib/teste-oab";
 import { logActivity } from "@/lib/auth";
 import { UFS, normalizePlan, allowsExtraOabs } from "@/lib/plans";
 
@@ -29,6 +31,8 @@ const schema = z.object({
   // Nome de quem está criando a conta (só para o perfil, quando ainda não há nome). Não precisa ser o titular da OAB.
   fullName: z.string({ invalid_type_error: "Informe seu nome." })
     .trim().max(120, "O nome pode ter até 120 caracteres.").optional(),
+  // A pessoa concordou em começar sem teste grátis (a OAB já teve o teste em outra conta): cobrança na hora.
+  cobrarAgora: z.boolean().optional().default(false),
 });
 
 const FIELD_OF: Record<string, "office" | "oab"> = { officeName: "office", city: "office", worksAlone: "office", fullName: "office", oabUf: "oab", oabNumber: "oab" };
@@ -103,18 +107,28 @@ export async function POST(req: Request) {
     const oab = await validarOab(p.data.oabUf, p.data.oabNumber);
     if (!oab.ok) return fail(oab.message, 422, { field: "oab" });
 
-    // Teste grátis: uma vez por e-mail canônico (cartão e CPF/CNPJ são conferidos no /api/checkout). A OAB não conta.
+    // Teste grátis: uma vez por e-mail canônico e uma vez por OAB (cartão e CPF/CNPJ são conferidos no /api/checkout).
     const keys = trialKeys({ email });
-    const { data: used, error: usedErr } = await sb.from("trial_registry").select("key").in("key", keys.check);
+    const oabKeys = oabTrialKeys(oab.uf ?? p.data.oabUf, oab.numero ?? p.data.oabNumber);
+    const { data: used, error: usedErr } = await sb.from("trial_registry").select("key").in("key", [...keys.check, ...(oabKeys?.check ?? [])]);
     if (usedErr) return fail("Não foi possível concluir agora. Tente de novo em instantes.", 500);
-    let trialEligible = !used?.length;
+    const usadas = ((used ?? []) as { key: string }[]).map((r) => r.key);
+    const emailUsado = usadas.some((k) => !k.startsWith("oab:"));
+    const oabUsada = usadas.some((k) => k.startsWith("oab:"));
+    // OAB que já teve o teste em outra conta: a pessoa precisa concordar em começar sem teste (cobrança na hora).
+    // Se o e-mail também já usou o teste, não há teste a perder: segue como hoje (assina em Plano).
+    if (oabUsada && !emailUsado && !p.data.cobrarAgora) {
+      return fail(avisoCadastroOabTestada(oab.uf ?? p.data.oabUf, oab.numero ?? p.data.oabNumber, normalizePlan(lead?.plan), lead?.extra_oabs ?? 0), 409, { field: "oab", code: OAB_TESTE_USADO });
+    }
+    const claimKeys = [...keys.claim, ...(oabKeys ? [oabKeys.claim] : [])];
+    let trialEligible = !emailUsado && !oabUsada;
     if (trialEligible) {
       // Reserva atômica (INSERT ... ON CONFLICT DO NOTHING RETURNING): só um pedido leva cada chave.
       const { data: ins, error: insErr } = await sb.from("trial_registry")
-        .upsert(keys.claim.map((key) => ({ key })), { onConflict: "key", ignoreDuplicates: true }).select("key");
+        .upsert(claimKeys.map((key) => ({ key })), { onConflict: "key", ignoreDuplicates: true }).select("key");
       if (insErr) return fail("Não foi possível concluir agora. Tente de novo em instantes.", 500);
       claimed = ((ins ?? []) as { key: string }[]).map((r) => r.key);
-      if (claimed.length < keys.claim.length) {
+      if (claimed.length < claimKeys.length) {
         trialEligible = false; // outra conta levou alguma chave ao mesmo tempo
         if (claimed.length) await sb.from("trial_registry").delete().in("key", claimed);
         claimed = [];
@@ -160,12 +174,12 @@ export async function POST(req: Request) {
     } else if (!profileName && informado) {
       await sb.from("profiles").update({ full_name: informado }).eq("id", user.id);
     }
-    await logActivity(done, user.id, "office.created", "office", done, { trialEligible, oabVerified: oab.verified, leadId: lead?.id ?? null });
+    await logActivity(done, user.id, "office.created", "office", done, { trialEligible, oabVerified: oab.verified, leadId: lead?.id ?? null, ...(oabUsada ? { oabTesteUsado: true } : {}) });
 
     // A busca dos últimos 30 dias (DJEN + resumos por IA) NÃO roda aqui: o teste só fica reservado e começa quando
     // o cartão é cadastrado (/api/checkout com trial=true), que dispara a busca nessa hora.
 
-    return NextResponse.json({ ok: true, officeId: done, trialEligible, oabVerified: oab.verified });
+    return NextResponse.json({ ok: true, officeId: done, trialEligible, oabVerified: oab.verified, oabTesteUsado: oabUsada });
   } catch (e) {
     console.error("onboarding", (e as Error).message);
     return fail("Não foi possível criar o escritório. Tente de novo.", 500);

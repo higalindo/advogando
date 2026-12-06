@@ -11,13 +11,13 @@ registerHooks({
     return next(spec, ctx);
   },
 });
-const { origemConfere } = await import("../src/lib/security.ts");
+const { origemConfere, hostDaUrl } = await import("../src/lib/security.ts");
 
 const H = (o: Record<string, string>) => ({ get: (n: string) => o[n.toLowerCase()] ?? null });
-const SITE = { site: "https://advogando.com.br", production: true };
+const SITE = { site: "https://advogando.io", production: true };
 
 test("Origin do próprio site passa; de outro site é recusado", () => {
-  assert.equal(origemConfere(H({ origin: "https://advogando.com.br" }), SITE), true);
+  assert.equal(origemConfere(H({ origin: "https://advogando.io" }), SITE), true);
   assert.equal(origemConfere(H({ origin: "https://malicioso.com" }), SITE), false);
   assert.equal(origemConfere(H({ origin: "null" }), SITE), false);
 });
@@ -33,11 +33,11 @@ test("sem Origin: decide pelo Sec-Fetch-Site", () => {
   assert.equal(origemConfere(H({ "sec-fetch-site": "cross-site" }), SITE), false);
   assert.equal(origemConfere(H({ "sec-fetch-site": "same-site" }), SITE), false);
   // Sec-Fetch-Site manda mais que o Referer
-  assert.equal(origemConfere(H({ "sec-fetch-site": "cross-site", referer: "https://advogando.com.br/app" }), SITE), false);
+  assert.equal(origemConfere(H({ "sec-fetch-site": "cross-site", referer: "https://advogando.io/app" }), SITE), false);
 });
 
 test("sem Origin nem Sec-Fetch-Site: vale o Referer da mesma origem", () => {
-  assert.equal(origemConfere(H({ referer: "https://advogando.com.br/entrar" }), SITE), true);
+  assert.equal(origemConfere(H({ referer: "https://advogando.io/entrar" }), SITE), true);
   assert.equal(origemConfere(H({ referer: "https://malicioso.com/x" }), SITE), false);
   assert.equal(origemConfere(H({}), SITE), false);
 });
@@ -52,4 +52,12 @@ test("origem: aceita o host da própria requisição (domínio da Vercel ou de p
   assert.equal(origemConfere(H({ origin: "https://advogando-abc123.vercel.app" }), vercel), true);
   assert.equal(origemConfere(H({ origin: "https://malicioso.com" }), vercel), false);
   assert.equal(origemConfere(H({ origin: "https://advogando-abc123.vercel.app.malicioso.com" }), vercel), false);
+});
+
+test("origem: painel em domínio próprio (NEXT_PUBLIC_APP_URL) é aceito", () => {
+  const app = { ...SITE, hosts: [hostDaUrl("https://app.advogando.io"), hostDaUrl(undefined), hostDaUrl("lixo")] };
+  assert.equal(origemConfere(H({ origin: "https://app.advogando.io" }), app), true);
+  assert.equal(origemConfere(H({ origin: "https://advogando.io" }), app), true);
+  assert.equal(origemConfere(H({ origin: "https://app.advogando.io.malicioso.com" }), app), false);
+  assert.equal(origemConfere(H({ referer: "https://app.advogando.io/app/hoje" }), app), true);
 });

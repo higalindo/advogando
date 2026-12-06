@@ -116,6 +116,16 @@ export function origemConfere(h: HeaderGetter, opts: { method?: string; site?: s
   return !!referer && hostOk(referer);
 }
 
+/** Host de uma URL ("https://app.advogando.io" → "app.advogando.io"); null se vazia ou inválida. */
+export function hostDaUrl(url?: string | null) {
+  if (!url) return null;
+  try {
+    return new URL(url).host;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Checagem de origem para POSTs vindos do navegador (defesa extra contra CSRF).
  * Só para rotas chamadas pelo próprio site: crons e webhooks NÃO usam (não mandam Origin).
@@ -130,6 +140,8 @@ export async function sameOrigin(method = "POST") {
       process.env.VERCEL_URL,
       process.env.VERCEL_BRANCH_URL,
       process.env.VERCEL_PROJECT_PRODUCTION_URL,
+      // Painel em domínio próprio (ex.: app.advogando.io): fetch e server actions saem de lá.
+      hostDaUrl(process.env.NEXT_PUBLIC_APP_URL),
     ],
     // Mesmo endereço usado no resto do site (NEXT_PUBLIC_SITE_URL, com o domínio oficial como padrão).
     site: SITE.url,
