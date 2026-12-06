@@ -94,13 +94,15 @@ type HeaderGetter = { get(name: string): string | null };
  *  3. Sem os dois (navegador antigo): vale o Referer da mesma origem; sem Referer, recusa.
  * GET/HEAD/OPTIONS não alteram estado e passam.
  */
-export function origemConfere(h: HeaderGetter, opts: { method?: string; site?: string; production?: boolean } = {}) {
+export function origemConfere(h: HeaderGetter, opts: { method?: string; site?: string; production?: boolean; hosts?: (string | null | undefined)[] } = {}) {
   const method = (opts.method ?? "POST").toUpperCase();
   if (method === "GET" || method === "HEAD" || method === "OPTIONS") return true;
   const hostOk = (url: string) => {
     try {
       const host = new URL(url).host;
       if (opts.site && host === new URL(opts.site).host) return true;
+      // O próprio host da requisição (domínio da Vercel, domínio de preview, domínio próprio): Origin igual ao host é mesma origem.
+      if (opts.hosts?.some((x) => !!x && x.toLowerCase() === host.toLowerCase())) return true;
       return !opts.production && /^localhost(:\d+)?$/.test(host);
     } catch {
       return false;
@@ -119,8 +121,16 @@ export function origemConfere(h: HeaderGetter, opts: { method?: string; site?: s
  * Só para rotas chamadas pelo próprio site: crons e webhooks NÃO usam (não mandam Origin).
  */
 export async function sameOrigin(method = "POST") {
-  return origemConfere(await headers(), {
+  const h = await headers();
+  return origemConfere(h, {
     method,
+    hosts: [
+      h.get("x-forwarded-host")?.split(",")[0]?.trim(),
+      h.get("host"),
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ],
     // Mesmo endereço usado no resto do site (NEXT_PUBLIC_SITE_URL, com o domínio oficial como padrão).
     site: SITE.url,
     production: process.env.NODE_ENV === "production",

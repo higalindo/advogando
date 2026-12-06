@@ -46,3 +46,10 @@ test("métodos que não alteram estado passam sem cabeçalho", () => {
   assert.equal(origemConfere(H({}), { ...SITE, method: "GET" }), true);
   assert.equal(origemConfere(H({}), { ...SITE, method: "delete" }), false);
 });
+
+test("origem: aceita o host da própria requisição (domínio da Vercel ou de preview)", () => {
+  const vercel = { ...SITE, hosts: ["advogando-abc123.vercel.app", null] };
+  assert.equal(origemConfere(H({ origin: "https://advogando-abc123.vercel.app" }), vercel), true);
+  assert.equal(origemConfere(H({ origin: "https://malicioso.com" }), vercel), false);
+  assert.equal(origemConfere(H({ origin: "https://advogando-abc123.vercel.app.malicioso.com" }), vercel), false);
+});
