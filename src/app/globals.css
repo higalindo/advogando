@@ -592,3 +592,31 @@ html.dense main .text-sm { line-height: 1.3rem; }
   .hero-demo-barra { animation: none; width: 100%; }
   .hero-demo-entra, .phone-alert-entra { animation: none; opacity: 1; transform: none; }
 }
+
+/* Site: elementos entram suavemente ao rolar a página (CSS puro, sem JS; navegador sem suporte mostra tudo parado). */
+@keyframes site-revela { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes site-revela-escala { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .revela { animation: site-revela linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
+    .revela-tela { animation: site-revela-escala linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
+    .revela-grupo > * { animation: site-revela linear both; animation-timeline: view(); animation-range: entry 5% entry 60%; }
+    .revela-grupo > :nth-child(2) { animation-range: entry 12% entry 70%; }
+    .revela-grupo > :nth-child(3) { animation-range: entry 19% entry 80%; }
+    .revela-grupo > :nth-child(n+4) { animation-range: entry 26% entry 90%; }
+  }
+}
+/* Cartões do site que reagem ao mouse. */
+.cartao-vivo { transition: translate .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease, border-color .35s ease; }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .cartao-vivo:hover { translate: 0 -3px; box-shadow: var(--shadow-raised); border-color: var(--color-line-strong); }
+}
+/* Número em destaque com leve brilho da marca passando (faixa de números do site). */
+@keyframes site-brilho { 0%, 70% { background-position: 120% 0; } 100% { background-position: -20% 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .numero-brilho {
+    background: linear-gradient(100deg, var(--color-ink) 40%, var(--color-brand-600) 50%, var(--color-ink) 60%) 120% 0 / 250% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: site-brilho 6s ease-in-out 3;
+  }
+}

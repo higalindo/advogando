@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { PLANS, PLAN_FEATURES, EXTRA_OAB_CENTS, brl, allowsExtraOabs } from "@/lib/plans";
+import { PLANS, PLAN_FEATURES, EXTRA_OAB_CENTS, preco as brl, allowsExtraOabs } from "@/lib/plans";
 
 const plans = Object.values(PLANS);
 
@@ -31,10 +31,6 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
                   <dd className="text-data text-ink">{brl(Math.round(p.priceCents / p.oabs))}</dd>
                 </div>
               )}
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-ink-2">Usuários</dt>
-                <dd className="text-ink">Ilimitados</dd>
-              </div>
               {allowsExtraOabs(p.code) && (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-ink-2">OAB extra</dt>
@@ -56,8 +52,8 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
         ))}
       </ul>
       <div className="mt-8 rounded-[14px] border border-line bg-canvas p-6 sm:p-8">
-        <p className="overline-rule text-overline text-muted">Tudo incluso em todos os planos</p>
-        <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+        <p className="text-overline text-muted">Incluso em todos os planos</p>
+        <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           {PLAN_FEATURES.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-small text-ink-2"><Check className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />{f}</li>
           ))}
@@ -76,11 +72,11 @@ export function PricingTable() {
     { label: "Custo por OAB", values: plans.map((p) => brl(Math.round(p.priceCents / p.oabs))), num: true },
     { label: "OAB extra", values: plans.map((p) => (allowsExtraOabs(p.code) ? `${brl(EXTRA_OAB_CENTS)}/mês` : "Via plano maior")) },
     { label: "Usuários", values: plans.map(() => "Ilimitados") },
-    ...PLAN_FEATURES.map((f) => ({ label: f, values: plans.map(() => "✓") })),
+    { label: "Todos os recursos da lista acima", values: plans.map(() => "✓") },
   ];
   return (
-    <div className="relative overflow-x-auto rounded-[14px] border border-line bg-sheet shadow-sheet">
-      <table className="w-full min-w-[640px] text-[0.875rem] tabular-nums">
+    <div className="relative rounded-[14px] border border-line bg-sheet shadow-sheet">
+      <table className="w-full text-[0.875rem] tabular-nums">
         <caption className="sr-only">Comparativo dos planos</caption>
         <thead>
           <tr className="border-b border-line bg-sunken">
@@ -92,7 +88,7 @@ export function PricingTable() {
         </thead>
         <tbody>
           {rows.map((r, ri) => (
-            <tr key={r.label} className={`border-line hover:bg-sunken/60 ${ri === 0 ? "" : ri === 5 ? "border-t-2" : "border-t"}`}>
+            <tr key={r.label} className={`border-line hover:bg-sunken/60 ${ri === 0 ? "" : "border-t"}`}>
               <th scope="row" className="px-4 py-3 text-left font-normal text-ink-2">{r.label}</th>
               {r.values.map((v, i) => (
                 <td key={i} className={`px-4 py-3 text-center ${r.num ? "text-data text-ink" : "text-ink-2"}`}>

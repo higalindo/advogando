@@ -76,6 +76,9 @@ export function planOabLimit(plan: PlanCode | string, extraOabs = 0) {
 export const brl = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
+/** Preço para vitrine (site, planos, cadastro): "R$79,90", sem o espaço entre o símbolo e o número. */
+export const preco = (cents: number) => brl(cents).replace(/\s/g, "");
+
 export const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"] as const;
 
 /* ---------------- Regras de acesso pela cobrança ---------------- */

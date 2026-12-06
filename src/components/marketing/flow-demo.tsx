@@ -76,7 +76,7 @@ export function FlowDemo() {
                 </blockquote>
               </div>
               <div className={aside}>
-                <Nota t="Sem abrir o diário.">A publicação chega sozinha, consultada pela sua OAB de hora em hora nos dias úteis.</Nota>
+                <Nota t="Sem abrir o diário.">A publicação chega sozinha pela sua OAB, sem ninguém abrir o diário.</Nota>
                 <Nota t="O trecho que importa fica marcado.">Prazos, ordens, datas e valores aparecem destacados no texto integral.</Nota>
                 <button type="button" onClick={() => { setActive(1); refs.current[1]?.focus(); }} className="btn-link inline-flex items-center gap-1">Ver o resumo <ArrowRight className="size-4" aria-hidden /></button>
               </div>

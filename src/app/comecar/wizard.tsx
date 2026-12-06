@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
-import { PLANS, UFS, brl, EXTRA_OAB_CENTS, TRIAL_RULE, normalizePlan, allowsExtraOabs, planTotalCents, EXTRA_OAB_PLAN, type PlanCode } from "@/lib/plans";
+import { PLANS, UFS, preco as brl, EXTRA_OAB_CENTS, TRIAL_RULE, normalizePlan, allowsExtraOabs, planTotalCents, EXTRA_OAB_PLAN, type PlanCode } from "@/lib/plans";
 import { track } from "@/components/tracking";
 import { SITE } from "@/lib/site";
 

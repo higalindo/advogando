@@ -40,7 +40,7 @@ export function HeroDemo() {
 
   return (
     <figure className="relative min-w-0">
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 -inset-y-10 -z-10 lg:-inset-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_70%_30%,color-mix(in_srgb,var(--color-brand)_10%,transparent),transparent_70%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 -inset-y-10 -z-10 lg:-inset-x-4 lg:-inset-y-10 rounded-[3rem] bg-[radial-gradient(ellipse_at_70%_30%,color-mix(in_srgb,var(--color-brand)_10%,transparent),transparent_70%)]" />
       <div
         ref={ref}
         onMouseEnter={() => setPausado(true)}
@@ -72,7 +72,7 @@ export function HeroDemo() {
           {i === 2 && (
             <Painel key="p2" destaque="pendente" rotulo="Prazo sugerido">
               <p className="font-display text-[2.5rem] leading-none font-semibold tabular-nums text-ink">{DEMO.fatal}</p>
-              <p className="mt-2 text-small text-ink-2">Réplica: 15 dias úteis a partir de 01/12, pulando o recesso (CPC, art. 220).</p>
+              <p className="mt-2 text-small text-ink-2">Réplica: 15 dias úteis a partir de 01/12, pulando a suspensão de fim de ano (CPC, art. 220).</p>
             </Painel>
           )}
           {i === 3 && (

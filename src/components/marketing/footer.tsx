@@ -8,8 +8,8 @@ const linkCls = "rounded-sm text-ink-2 hover:text-ink hover:underline underline-
 export function MarketingFooter() {
   return (
     <footer className="mt-28 border-t border-line bg-canvas">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-2 md:grid-cols-5">
-        <div className="space-y-4 md:col-span-2">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="space-y-4 sm:col-span-3 lg:col-span-2">
           <Logo />
           <p className="max-w-xs font-serif text-[1.0625rem] leading-[1.5rem] italic text-brand-700">{SITE.tagline}</p>
           <div className="flex flex-wrap gap-2 pt-1">
@@ -48,7 +48,7 @@ export function MarketingFooter() {
         </nav>
       </div>
       <div className="border-t border-line">
-        <div className="mx-auto max-w-6xl space-y-1 px-4 py-6 text-caption text-muted">
+        <div className="mx-auto max-w-6xl space-y-1 px-4 pb-24 pt-6 text-caption text-muted sm:pb-6">
           <p>
             O {SITE.name} é um software de apoio à gestão de escritórios de advocacia e não presta serviço jurídico.
             Resumos e prazos sugeridos devem ser conferidos pelo advogado responsável.

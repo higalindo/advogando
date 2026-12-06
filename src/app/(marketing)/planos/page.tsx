@@ -6,7 +6,7 @@ import { CtaBand, IconTile, SectionHeader } from "@/components/marketing/section
 import { FaqList } from "@/components/marketing/faq-list";
 import { JsonLd } from "@/components/json-ld";
 import { FAQ_COBRANCA } from "@/lib/faq";
-import { PLANS, PLAN_FEATURES, brl } from "@/lib/plans";
+import { PLANS, preco as brl } from "@/lib/plans";
 import { SITE } from "@/lib/site";
 import { pageMeta, cheapestPlan, softwareApplicationLd, breadcrumbLd } from "@/lib/seo";
 
@@ -50,12 +50,12 @@ export default function PlanosPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="comparativo" className="mt-28">
+      <section aria-labelledby="comparativo" className="mt-28 hidden md:block">
         <SectionHeader
           id="comparativo"
           eyebrow="Linha a linha"
           title="Comparativo dos planos"
-          lead={`Os ${PLAN_FEATURES.length} recursos abaixo estão em todos os planos. A diferença é o número de OABs monitoradas.`}
+          lead="Todos os recursos estão em todos os planos. A diferença é o número de OABs monitoradas."
         />
         <div className="mt-10"><PricingTable /></div>
       </section>

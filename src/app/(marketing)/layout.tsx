@@ -39,7 +39,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <JsonLd data={[organizationLd(), websiteLd()]} />
       <a href="#conteudo" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[70] focus:rounded-lg focus:bg-sheet focus:px-4 focus:py-2 focus:font-semibold focus:shadow-[var(--shadow-pop)] focus:outline-2 focus:outline-brand">Pular para o conteúdo</a>
       <MarketingHeader />
-      <main id="conteudo" tabIndex={-1} className="outline-none">{children}</main>
+      <main id="conteudo" tabIndex={-1} className="overflow-x-clip outline-none">{children}</main>
       <MarketingFooter />
       <ChatWidget />
       <Tracking metaPixelId={tracking?.meta_pixel_id} googleTagId={tracking?.google_tag_id} adsConversion={tracking?.google_ads_conversion} />

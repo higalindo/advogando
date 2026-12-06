@@ -19,7 +19,7 @@ function useNaTela<T extends HTMLElement>() {
     const el = ref.current;
     if (!el) return;
     if (!("IntersectionObserver" in window)) { setOn(true); return; }
-    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.4 });
+    const io = new IntersectionObserver(([e]) => setOn(e.isIntersecting), { threshold: 0.2 });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -148,7 +148,7 @@ export function PrazoContagem() {
         <p className="mt-4 flex min-h-5 items-center gap-1.5 text-small text-ink-2">
           {pronto
             ? <><Check className="size-4 text-brand-700" aria-hidden /> Data fatal <span className="mono font-semibold text-ink">{DEMO.fatal}</span> · meta interna <span className="mono">{DEMO.meta.slice(0, 5)}</span></>
-            : <span className="text-muted">Fins de semana e recesso ficam fora da conta.</span>}
+            : <span className="text-muted">Fins de semana e a suspensão de fim de ano ficam fora da conta.</span>}
         </p>
       </div>
     </Moldura>
@@ -175,13 +175,14 @@ export function AgendaSemana() {
   const [ref, naTela] = useNaTela<HTMLDivElement>();
   return (
     <Moldura icone={<CalendarDays className="size-3.5" aria-hidden />} rotulo="Agenda · semana" label="Exemplo de semana na Agenda, com prazos confirmados e sugeridos fictícios">
-      <div ref={ref} className="grid grid-cols-5 gap-1.5">
+      <div ref={ref} className="grid grid-cols-1 gap-2 sm:grid-cols-5 sm:gap-1.5">
         {SEMANA.map((d, di) => (
-          <div key={d.dia} className="min-w-0">
-            <p className="flex items-baseline gap-1 border-b border-line pb-1.5 text-caption uppercase text-muted">
+          <div key={d.dia} className="flex min-w-0 items-start gap-3 border-b border-line pb-2 last:border-b-0 sm:block sm:border-b-0 sm:pb-0">
+            <p className="flex w-14 shrink-0 items-baseline gap-1 pt-1 text-caption uppercase text-muted sm:w-auto sm:border-b sm:border-line sm:pb-1.5 sm:pt-0">
               {d.dia} <span className={`font-display text-[1rem] normal-case ${d.n === "13" ? "text-brand-700" : "text-ink"}`}>{d.n}</span>
             </p>
-            <ul className="mt-2 space-y-1.5">
+            <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5 sm:mt-2 sm:block sm:space-y-1.5">
+              {d.itens.length === 0 && <li className="pt-1 text-caption text-muted sm:hidden">livre</li>}
               {d.itens.map((it, ii) => (
                 <li
                   key={it.t}
@@ -189,7 +190,7 @@ export function AgendaSemana() {
                   style={naTela ? { animationDelay: `${(di * 2 + ii) * 90}ms` } : undefined}
                 >
                   {it.h && <span className="block font-mono tabular-nums opacity-80">{it.h}</span>}
-                  <span className="block truncate font-medium">{it.tipo === "sugerido" ? "A confirmar · " : ""}{it.t}</span>
+                  <span className="block font-medium [overflow-wrap:anywhere]">{it.tipo === "sugerido" ? "A confirmar · " : ""}{it.t}</span>
                 </li>
               ))}
             </ul>
@@ -241,7 +242,7 @@ export function QuadroMini() {
         />
       )}
     >
-      <div ref={ref} className="grid grid-cols-4 gap-1.5">
+      <div ref={ref} className="grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-1.5">
         {COLUNAS.map((c, ci) => (
           <div key={c} className="min-w-0 rounded-[10px] bg-sunken p-1.5">
             <p className="truncate px-1 pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted">{c}</p>
@@ -250,14 +251,14 @@ export function QuadroMini() {
                 <li key={`m-${atual}`} className={`rounded-md border border-brand-100 bg-sheet p-1.5 shadow-raised ${semMov ? "" : "animate-assenta"}`}>
                   <p className="truncate text-[0.75rem] leading-tight font-semibold text-ink">{DEMO.ato}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-1 text-[0.625rem] text-ink-2">
-                    <span className="font-mono tabular-nums">{ci === 3 ? "feito" : "fatal 21/01"}</span>
-                    <span aria-hidden className="grid size-4 place-items-center rounded-full bg-ink text-[0.5rem] font-semibold text-sheet">MC</span>
+                    <span className="min-w-0 truncate whitespace-nowrap font-mono tabular-nums">{ci === 3 ? "feito" : "fatal 21/01"}</span>
+                    <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-ink text-[0.5rem] font-semibold text-sheet">MC</span>
                   </p>
                 </li>
               )}
               {FIXOS[c].map((k) => (
                 <li key={k.t} className="rounded-md border border-line bg-sheet p-1.5">
-                  <p className="truncate text-[0.75rem] leading-tight font-medium text-ink-2">{k.t}</p>
+                  <p className="text-[0.75rem] leading-tight font-medium text-ink-2">{k.t}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-1 text-[0.625rem] text-muted">
                     <span className="truncate font-mono tabular-nums">{k.p}</span>
                     <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-sunken text-[0.5rem] font-semibold text-ink-2">{k.resp}</span>

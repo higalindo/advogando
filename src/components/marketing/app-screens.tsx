@@ -50,25 +50,25 @@ const INBOX: {
   titulo: string; partes: string; trib: string; cnj: string; prazo?: Prazo;
 }[] = [
   {
-    data: "14/01", nova: true, urg: "media", cat: { label: "Intimação com prazo", cls: "border-warn/40 bg-warn-50 text-ink" },
+    data: "27/11", nova: true, urg: "media", cat: { label: "Intimação com prazo", cls: "border-warn/40 bg-warn-50 text-ink" },
     titulo: "Autor tem 15 dias para a réplica à contestação", partes: "Construtora Horizonte Ltda. x Banco Exemplo S.A.",
     trib: "TJSP", cnj: "1000123-45.2026.8.26.0100",
-    prazo: { status: "sugerido", fim: "04/02", sit: "faltam 15 dias úteis", tom: "ok" },
+    prazo: { status: "sugerido", fim: "21/01", sit: "faltam 15 dias úteis", tom: "ok" },
   },
   {
-    data: "14/01", nova: true, urg: "alta", cat: { label: "Sentença", cls: "border-danger/30 bg-danger-50 text-danger" },
+    data: "27/11", nova: true, urg: "alta", cat: { label: "Sentença", cls: "border-danger/30 bg-danger-50 text-danger" },
     titulo: "Pedido julgado procedente; prazo para recurso", partes: "Paulo Henrique Lima x Banco Meridional S.A.",
     trib: "TJRJ", cnj: "0804512-33.2026.8.19.0001",
-    prazo: { status: "sugerido", fim: "21/01", sit: "faltam 2 dias úteis", tom: "danger" },
+    prazo: { status: "sugerido", fim: "04/12", sit: "faltam 5 dias úteis", tom: "warn" },
   },
   {
-    data: "13/01", nova: false, cat: { label: "Decisão", cls: "border-info/30 bg-info-50 text-info" },
+    data: "26/11", nova: false, cat: { label: "Decisão", cls: "border-info/30 bg-info-50 text-info" },
     titulo: "Audiência de instrução marcada para 03/02, às 14h", partes: "Renata Alves x Transportes Sul Ltda.",
     trib: "TRT2", cnj: "0012345-67.2026.5.02.0011",
-    prazo: { status: "confirmado", fim: "03/02", sit: "faltam 14 dias úteis", tom: "ok" },
+    prazo: { status: "confirmado", fim: "03/02", sit: "às 14h, na Agenda", tom: "ok" },
   },
   {
-    data: "13/01", nova: false, cat: { label: "Despacho", cls: "border-line bg-sheet text-ink-2" },
+    data: "26/11", nova: false, cat: { label: "Despacho", cls: "border-line bg-sheet text-ink-2" },
     titulo: "Juntada de petição da parte contrária", partes: "União Federal x Comercial Ipê Ltda.",
     trib: "TRF3", cnj: "5001987-20.2026.4.03.6100",
   },
@@ -81,9 +81,9 @@ export function InboxScreen() {
   return (
     <ScreenFrame path="Publicações › Para ler" active="Publicações" label="Tela da caixa de publicações do Advogando, com quatro publicações fictícias">
       <div className="space-y-3 p-3 sm:p-4">
-        <div className="flex gap-1 overflow-x-auto">
+        <div className="flex flex-wrap gap-1.5">
           {([["Para ler", 2], ["A confirmar", 2], ["Leia e decida", 0], ["Lidas", null]] as const).map(([t, n], i) => (
-            <span key={t} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-ui ${i === 0 ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2"}`}>
+            <span key={t} className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-ui sm:px-3 ${i === 0 ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2"}`}>
               {t}
               {n != null && (
                 <span className={`rounded-sm px-1.5 font-mono text-caption font-semibold tabular-nums ${i === 0 ? "bg-sheet/20" : t === "A confirmar" ? "bg-warn-50 text-warn" : "bg-sunken text-muted"}`}>{n}</span>
@@ -94,9 +94,9 @@ export function InboxScreen() {
         <ul className="card divide-y divide-line overflow-hidden">
           {INBOX.map((p, idx) => (
             <li key={p.cnj} className={`flex gap-3 border-l-4 px-3 py-3 sm:px-4 sm:py-3.5 ${idx === 0 ? "border-l-brand bg-brand-50" : "border-l-transparent"}`}>
-              <div className="w-12 shrink-0 text-center">
+              <div className="w-10 shrink-0 text-center sm:w-12">
                 <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums ${p.nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{p.data}</p>
-                <p className="text-caption leading-tight text-muted">disponib.</p>
+                <p className="hidden text-caption leading-tight text-muted sm:block">disponib.</p>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -105,15 +105,15 @@ export function InboxScreen() {
                   <span className={`badge ${p.cat.cls}`}>{p.cat.label}</span>
                 </div>
                 <p className={`mt-1.5 text-[0.9375rem] leading-snug ${p.nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{p.titulo}</p>
-                <p className="mt-0.5 truncate text-small text-ink-2">{p.partes}</p>
+                <p className="mt-0.5 text-small text-ink-2 sm:truncate">{p.partes}</p>
                 <p className="mt-0.5 truncate font-mono text-caption tabular-nums text-muted">{p.trib} · {p.cnj}</p>
                 {p.prazo && (
                   <p className="mt-1.5 text-caption">
-                    <span className={p.prazo.status === "sugerido" ? `font-semibold ${idx === 0 ? "text-warn-700" : "text-warn"}` : "font-semibold text-brand-700"}>
+                    <span className={p.prazo.status === "sugerido" ? `block sm:inline font-semibold ${idx === 0 ? "text-warn-700" : "text-warn"}` : "block sm:inline font-semibold text-brand-700"}>
                       {p.prazo.status === "sugerido" ? "Prazo a confirmar" : "Prazo confirmado"}
                     </span>
-                    <span className="font-mono tabular-nums text-ink-2"> · {p.prazo.fim}</span>
-                    <span className={TOM[p.prazo.tom]}> · {p.prazo.sit}</span>
+                    <span className="font-mono tabular-nums text-ink-2"><span className="hidden sm:inline"> · </span>{p.prazo.fim}</span>
+                    <span className={`whitespace-nowrap ${TOM[p.prazo.tom]}`}> · {p.prazo.sit}</span>
                   </p>
                 )}
               </div>
