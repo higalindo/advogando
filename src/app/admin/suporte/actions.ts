@@ -41,7 +41,14 @@ export async function staffReply(ticketId: string, body: string): Promise<R> {
   const notif = { user_id: t.user_id, office_id: t.office_id, title, body: resumo, link };
   const { error: e1 } = await sb.from("notifications").insert({ ...notif, kind: "suporte" });
   if (e1) await sb.from("notifications").insert(notif);
-  try { await sendPush([t.user_id], { title, body: resumo, url: link }); } catch { /* aviso é melhor esforço */ }
+  // Push: respeita "Respostas do suporte" (profiles.prefs.notify_support; padrão ligado) e não mostra o texto da resposta.
+  try {
+    const { data: pf } = await sb.from("profiles").select("prefs").eq("id", t.user_id).maybeSingle();
+    const prefs = (pf as { prefs?: Record<string, unknown> | null } | null)?.prefs;
+    if (!prefs || prefs.notify_support !== false) {
+      await sendPush([t.user_id], { title, body: `${t.subject.slice(0, 120)}. Toque para ler a resposta.`, url: link });
+    }
+  } catch { /* aviso é melhor esforço */ }
   try { await logActivity(t.office_id, ctx.user.id, "admin.support.replied", "support_ticket", t.id); } catch { /* log é melhor esforço */ }
   revalidar(t.id);
   return { ok: true };

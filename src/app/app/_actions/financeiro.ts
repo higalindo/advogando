@@ -8,6 +8,7 @@ import { normalizeBusca, onlyDigits } from "@/lib/doc";
 import { asciiPix, normalizePixKey, type PixKeyType } from "@/lib/pix";
 import { finContext, type FinPerms } from "@/components/app/financeiro/guard";
 import { BUCKET_COMPROVANTES, caminhoValido } from "@/components/app/financeiro/comprovante-path";
+import { caminhoLevantamentoValido, pastaLevantamento } from "@/app/app/(shell)/financeiro/_lib/comprovante-levantamento";
 import { gerarParcelas, CONTRACT_COLS, type ContractRow } from "@/components/app/financeiro/contracts";
 import {
   CANAL_CONTATO, CATEGORIA_DESPESA, METODO, QUEM_PAGOU, TIPO_CONTRATO, TIPO_LEVANTAMENTO, TIPO_RECEITA,
@@ -46,6 +47,9 @@ const SEM_PERM: Record<keyof FinPerms, Fail> = {
   lancar: { ok: false, error: "Sua função não permite lançar no financeiro. Peça a um sócio." },
   baixar: { ok: false, error: "Sua função não permite registrar pagamentos. Peça a um sócio." },
   excluir: { ok: false, error: "Sua função não permite excluir no financeiro. Peça a um sócio." },
+  contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um sócio." },
+  exportar: { ok: false, error: "Sua função não permite exportar relatórios do financeiro. Peça a um sócio." },
+  configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um sócio." },
 };
 
 /** Contexto para escrita: acesso ao financeiro, permissão da função e escritório fora do modo leitura. */
@@ -107,16 +111,18 @@ type EntryFields = {
   client_id: string | null; process_id: string | null; notes: string | null;
 };
 
-async function parseEntry(ctx: Ctx, form: FormData, kind: "receita" | "despesa"): Promise<{ ok: true; data: EntryFields } | Fail> {
+async function parseEntry(ctx: Ctx, form: FormData, kind: "receita" | "despesa", maxDesc = 200): Promise<{ ok: true; data: EntryFields } | Fail> {
   const description = txt(form, "description");
   if (description.length < 2) return fail("Descreva o lançamento.", "description");
-  if (description.length > 200) return fail("Descrição longa demais (máx. 200).", "description");
+  if (description.length > maxDesc) return fail(`Descrição longa demais (máx. ${maxDesc}).`, "description");
   const amount = parseMoney(form.get("amount"));
   if (!amount) return fail("Informe um valor maior que zero.", "amount");
   const due = txt(form, "due_date");
   if (due && !isISO(due)) return fail("Data inválida.", "due_date");
   const category = opt(form, "category");
   if (category && category.length > 60) return fail("Categoria longa demais.", "category");
+  // Campo "tipo" presente e vazio = a pessoa não escolheu (o formulário novo pede o tipo); ausente = honorário.
+  if (kind === "receita" && form.has("tipo") && !txt(form, "tipo")) return fail("Escolha o tipo.", "tipo");
   const tipo = kind === "receita" ? (opt(form, "tipo") ?? "honorario") : null;
   if (tipo && !(tipo in TIPO_RECEITA)) return fail("Tipo inválido.", "tipo");
   const notes = opt(form, "notes");
@@ -141,7 +147,8 @@ export async function createEntryAction(form: FormData): Promise<{ ok: true; id:
   const ctx = g.ctx;
   try {
     const kind = txt(form, "kind") === "despesa" ? "despesa" : "receita";
-    const p = await parseEntry(ctx, form, kind);
+    // Formulário novo de "a receber": descrição curta (vai na mensagem de cobrança), até 120.
+    const p = await parseEntry(ctx, form, kind, kind === "receita" && form.get("desc_curta") === "1" ? 120 : 200);
     if (!p.ok) return p;
     const repetir = Math.trunc(Number(txt(form, "repetir") || "1"));
     if (!Number.isFinite(repetir) || repetir < 1 || repetir > 24) return fail("Repetir: de 1 a 24 meses.", "repetir");
@@ -365,6 +372,7 @@ export async function logContactAction(entryId: string, channel: string, note?: 
 export async function createContractAction(form: FormData): Promise<{ ok: true; id: string; criadas: number } | Fail> {
   const g = await gate("lancar"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     const kind = txt(form, "kind");
     if (!(kind in TIPO_CONTRATO)) return fail("Escolha o tipo de contrato.", "kind");
@@ -395,6 +403,9 @@ export async function createContractAction(form: FormData): Promise<{ ok: true; 
       const pct = parsePct(pctRaw);
       if (!pct) return fail(PCT_FAIXA, "success_pct");
       row.success_pct = pct;
+      const base = txt(form, "success_base");
+      if (base.length > 120) return fail("\"Sobre o quê\": até 120 caracteres.", "success_base");
+      if (base) row.success_base = base;
     } else {
       if (!isISO(first)) return fail("Informe o primeiro vencimento.", "first_due");
       row.first_due = first;
@@ -422,7 +433,13 @@ export async function createContractAction(form: FormData): Promise<{ ok: true; 
       }
     }
 
-    const { data, error } = await ctx.supabase.from("fin_contracts").insert(row).select(CONTRACT_COLS).single();
+    let { data, error } = await ctx.supabase.from("fin_contracts").insert(row).select(CONTRACT_COLS).single();
+    // Sem a coluna success_base (migração 20261210000700_1 pendente): salva sem o "Sobre o quê" (vai na observação).
+    if (error && "success_base" in row && /success_base|column|schema cache/i.test(error.message)) {
+      const { success_base, ...semBase } = row;
+      semBase.notes = [`Sobre: ${String(success_base)}`, row.notes].filter(Boolean).join("\n").slice(0, 1000);
+      ({ data, error } = await ctx.supabase.from("fin_contracts").insert(semBase).select(CONTRACT_COLS).single());
+    }
     if (error || !data) return fail(ERRO);
     const c = data as ContractRow;
     const gen = await gerarParcelas(ctx.supabase, c, hojeBR());
@@ -445,6 +462,7 @@ const CANCEL_CONTRATO = "Contrato cancelado";
 export async function setContractStatusAction(id: string, status: "ativo" | "encerrado" | "cancelado"): Promise<R> {
   const g = await gate("lancar"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     if (!["ativo", "encerrado", "cancelado"].includes(status)) return fail("Situação inválida.");
     if (!UUID.test(id)) return fail("Contrato não encontrado.");
@@ -475,6 +493,7 @@ export async function setContractStatusAction(id: string, status: "ativo" | "enc
 export async function deleteContractAction(id: string): Promise<R> {
   const g = await gate("excluir"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     if (!(await belongs(ctx, "fin_contracts", id))) return fail("Contrato não encontrado.");
     const { count } = await ctx.supabase.from("financial_entries").select("id", { count: "exact", head: true })
@@ -515,18 +534,31 @@ export async function createExpenseAction(form: FormData): Promise<{ ok: true; i
     const amount = parseMoney(form.get("amount"));
     if (!amount) return fail("Informe o valor.", "amount");
     const hoje = hojeBR();
-    const spentOn = txt(form, "spent_on") || hoje;
+    // Vence em / Paga em (opcionais; "Paga em" em branco = ainda não paga). Formulário antigo (só "Data"): paga na data.
+    const novoFormato = form.has("paid_on");
+    const dueDate = txt(form, "due_date") || null;
+    if (dueDate && !isISO(dueDate)) return fail("Vencimento inválido.", "due_date");
+    const paidOnRaw = txt(form, "paid_on") || null;
+    if (paidOnRaw && (!isISO(paidOnRaw) || paidOnRaw > hoje)) return fail("Data do pagamento inválida (não pode ser futura).", "paid_on");
+    const spentOn = txt(form, "spent_on") || paidOnRaw || dueDate || hoje;
     if (!isISO(spentOn)) return fail("Data inválida.", "spent_on");
+    const paidOn = novoFormato ? paidOnRaw : spentOn;
     const paidBy = txt(form, "paid_by") || "escritorio";
     if (!(paidBy in QUEM_PAGOU)) return fail("Quem pagou?", "paid_by");
     const reimbursable = paidBy !== "cliente" && form.get("reimbursable") === "on";
     const due = txt(form, "reimburse_due") || addDaysISO(hoje, 10);
     if (reimbursable && !isISO(due)) return fail("Vencimento do reembolso inválido.", "reimburse_due");
 
-    const { data, error } = await ctx.supabase.from("fin_expenses").insert({
+    const base = {
       office_id: ctx.office.id, process_id: processId, client_id: pi.clientId, description, category, amount_cents: amount,
       spent_on: spentOn, paid_by: paidBy, paid_by_user: paidBy === "advogado" ? ctx.user.id : null, reimbursable, created_by: ctx.user.id,
-    }).select("id").single();
+    };
+    let { data, error } = await ctx.supabase.from("fin_expenses").insert({ ...base, due_date: dueDate, paid_on: paidBy === "cliente" ? paidOn ?? spentOn : paidOn }).select("id").single();
+    // Sem as colunas novas (migração 20261210000700_1 pendente): grava como antes (a data vira a do gasto).
+    if (error && /due_date|paid_on|column|schema cache/i.test(error.message)) {
+      ({ data, error } = await ctx.supabase.from("fin_expenses").insert(base).select("id").single());
+    }
+    if (error && /category/i.test(error.message)) return fail("Esta categoria ainda não está disponível no banco. Escolha outra ou peça para aplicar a migração do financeiro.", "category");
     if (error || !data) return fail(ERRO);
     const id = String((data as { id: string }).id);
 
@@ -592,9 +624,84 @@ export async function deleteExpenseAction(id: string): Promise<R> {
   }
 }
 
+/** Marca a despesa como paga (com a data) ou volta para "não paga" (date = null). */
+export async function setExpensePaidAction(id: string, date: string | null): Promise<R> {
+  const g = await gate("lancar"); if (!g.ok) return g;
+  const ctx = g.ctx;
+  try {
+    if (!UUID.test(id)) return fail("Despesa não encontrada.");
+    const hoje = hojeBR();
+    const d = date === null ? null : (date || hoje);
+    if (d !== null && (!isISO(d) || d > hoje)) return fail("Data do pagamento inválida (não pode ser futura).");
+    const { data, error } = await ctx.supabase.from("fin_expenses").update({ paid_on: d })
+      .eq("id", id).eq("office_id", ctx.office.id).select("process_id").maybeSingle();
+    if (error) return fail(/paid_on|column|schema cache/i.test(error.message) ? "Aplique a migração do financeiro para marcar despesas como pagas." : ERRO);
+    if (!data) return fail("Despesa não encontrada.");
+    await log(ctx, d ? "fin.expense.paid" : "fin.expense.unpaid", "fin_expense", id, { paid_on: d });
+    reval((data as { process_id: string | null }).process_id);
+    return { ok: true };
+  } catch {
+    return fail(ERRO);
+  }
+}
+
 /* ---------------------------------------------------------------------
  * Levantamentos e repasse
  * ------------------------------------------------------------------- */
+
+/** Apaga os comprovantes do levantamento no bucket (pasta `${office}/levantamentos/${id}`). */
+async function removerComprovantesLevantamento(officeId: string, levId: string) {
+  try {
+    if (!UUID.test(officeId) || !UUID.test(levId)) return;
+    const bucket = createAdminClient().storage.from(BUCKET_COMPROVANTES);
+    const prefix = pastaLevantamento(officeId, levId);
+    const { data } = await bucket.list(prefix, { limit: 100 });
+    const paths = ((data ?? []) as { name: string }[]).map((f) => `${prefix}/${f.name}`).filter((p) => caminhoLevantamentoValido(officeId, levId, p));
+    if (paths.length) await bucket.remove(paths);
+  } catch {
+    /* arquivo órfão não derruba a exclusão */
+  }
+}
+
+/**
+ * Desfaz (estorna) um levantamento sem apagar: o honorário retido e as retenções de reembolso saem
+ * (os reembolsos voltam a ficar em aberto) e o levantamento fica no histórico como "Desfeito", com quem, quando e por quê.
+ * Só para levantamentos ainda não repassados (desfaça o repasse antes).
+ */
+export async function undoLevantamentoAction(id: string, reason?: string): Promise<R> {
+  const g = await gate("baixar"); if (!g.ok) return g;
+  const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
+  try {
+    if (!UUID.test(id)) return fail("Levantamento não encontrado.");
+    const { data } = await ctx.supabase.from("fin_levantamentos").select("id, process_id, gross_cents, fee_cents, expenses_cents, transfer_status")
+      .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    const lev = data as { id: string; process_id: string | null; gross_cents: number; fee_cents: number; expenses_cents: number; transfer_status: string } | null;
+    if (!lev) return fail("Levantamento não encontrado.");
+    if (lev.transfer_status === "desfeito") return { ok: true };
+    if (lev.transfer_status === "repassado") return fail("O repasse já foi feito. Desfaça o repasse antes de desfazer o levantamento.");
+    const motivo = (reason ?? "").trim().slice(0, 300) || null;
+    // Marca primeiro (só pega a linha se ainda está "a repassar"): sem a migração, nada é apagado.
+    const { data: upd, error } = await ctx.supabase.from("fin_levantamentos")
+      .update({ transfer_status: "desfeito", undone_at: new Date().toISOString(), undone_by: ctx.user.id, undo_reason: motivo })
+      .eq("id", id).eq("office_id", ctx.office.id).eq("transfer_status", "a_repassar").select("id").maybeSingle();
+    if (error) return fail(/undone|desfeito|check|column|schema cache/i.test(error.message) ? "Aplique a migração do financeiro para desfazer levantamentos." : ERRO);
+    if (!upd) return fail("Este levantamento mudou. Recarregue a página.");
+    // Baixas por retenção (reabre os reembolsos pelo trigger) e o título de honorário gerado.
+    await ctx.supabase.from("fin_payments").delete().eq("office_id", ctx.office.id).eq("levantamento_id", id);
+    await ctx.supabase.from("financial_entries").delete().eq("office_id", ctx.office.id).eq("levantamento_id", id);
+    // Sem fin.excluir, a RLS não deixa apagar o título do honorário (o delete acima não pega nada): cancela,
+    // para ele não voltar a aparecer em aberto em A receber depois que a baixa por retenção saiu.
+    await ctx.supabase.from("financial_entries")
+      .update({ canceled_at: new Date().toISOString(), cancel_reason: "Levantamento desfeito" })
+      .eq("office_id", ctx.office.id).eq("levantamento_id", id).is("canceled_at", null);
+    await log(ctx, "fin.levantamento.undone", "fin_levantamento", id, { gross_cents: lev.gross_cents, fee_cents: lev.fee_cents, expenses_cents: lev.expenses_cents, motivo });
+    reval(lev.process_id);
+    return { ok: true };
+  } catch {
+    return fail(ERRO);
+  }
+}
 
 /**
  * Novo levantamento. Campos: process_id, kind, received_on, gross, fee (R$) ou fee_pct (%),
@@ -604,6 +711,7 @@ export async function deleteExpenseAction(id: string): Promise<R> {
 export async function createLevantamentoAction(form: FormData): Promise<{ ok: true; id: string } | Fail> {
   const g = await gate("baixar"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     const processId = opt(form, "process_id");
     if (!processId) return fail("Escolha o processo.", "process_id");
@@ -706,6 +814,7 @@ export async function levantamentoContextAction(processId: string): Promise<Leva
 export async function setRepasseAction(id: string, input: { done: boolean; date?: string; method?: string }): Promise<R> {
   const g = await gate("baixar"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     if (!(await belongs(ctx, "fin_levantamentos", id))) return fail("Levantamento não encontrado.");
     const hoje = hojeBR();
@@ -731,7 +840,8 @@ export async function setRepasseAction(id: string, input: { done: boolean; date?
     // Ao desfazer, o UPDATE só pega a linha se ela ainda está "repassado" (dois cliques ou duas abas: só um desfaz).
     const gravar = (p: Record<string, unknown>) => {
       let q = ctx.supabase.from("fin_levantamentos").update(p).eq("id", id).eq("office_id", ctx.office.id);
-      if (!input.done) q = q.eq("transfer_status", "repassado");
+      // Marcar: só se ainda está "a repassar" (levantamento desfeito não recebe repasse).
+      q = input.done ? q.eq("transfer_status", "a_repassar") : q.eq("transfer_status", "repassado");
       return q.select("process_id").maybeSingle();
     };
     let { data, error } = await gravar({ ...patch, ...undone });
@@ -740,7 +850,7 @@ export async function setRepasseAction(id: string, input: { done: boolean; date?
       ({ data, error } = await gravar(patch));
     }
     if (error) return fail(ERRO);
-    if (!data) return fail(input.done ? "Levantamento não encontrado." : "Este repasse já está em aberto.");
+    if (!data) return fail(input.done ? "Este levantamento já foi repassado ou desfeito. Recarregue a página." : "Este repasse já está em aberto.");
     await log(ctx, input.done ? "fin.repasse.done" : "fin.repasse.undone", "fin_levantamento", id, meta);
     reval((data as { process_id: string | null } | null)?.process_id ?? null);
     return { ok: true };
@@ -753,6 +863,7 @@ export async function setRepasseAction(id: string, input: { done: boolean; date?
 export async function deleteLevantamentoAction(id: string): Promise<R> {
   const g = await gate("excluir"); if (!g.ok) return g;
   const ctx = g.ctx;
+  if (!ctx.fin.contratos) return SEM_PERM.contratos;
   try {
     if (!UUID.test(id)) return fail("Levantamento não encontrado.");
     const { data } = await ctx.supabase.from("fin_levantamentos").select("id, process_id, gross_cents").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
@@ -763,6 +874,7 @@ export async function deleteLevantamentoAction(id: string): Promise<R> {
     await ctx.supabase.from("financial_entries").delete().eq("office_id", ctx.office.id).eq("levantamento_id", id);
     const { error } = await ctx.supabase.from("fin_levantamentos").delete().eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível excluir.");
+    await removerComprovantesLevantamento(ctx.office.id, id);
     await log(ctx, "fin.levantamento.deleted", "fin_levantamento", id, { gross_cents: lev.gross_cents });
     reval(lev.process_id);
     return { ok: true };
@@ -780,9 +892,9 @@ export async function deleteLevantamentoAction(id: string): Promise<R> {
  * charge_message, reminders_enabled ("on"), remind_before_days, remind_on_due ("on"), remind_after_days ("1, 7, 15").
  */
 export async function saveFinSettingsAction(form: FormData): Promise<R> {
-  const g = await gate("lancar"); if (!g.ok) return g;
+  // Sócios sempre; demais com "fin.configurar" (Escritório › Funções).
+  const g = await gate("configurar"); if (!g.ok) return g;
   const ctx = g.ctx;
-  if (!ctx.isSocio) return SO_SOCIO;
   try {
     const rawKey = txt(form, "pix_key");
     const rawType = txt(form, "pix_key_type") as PixKeyType | "";
@@ -801,19 +913,36 @@ export async function saveFinSettingsAction(form: FormData): Promise<R> {
     if (signature && signature.length > 200) return fail("Assinatura longa demais (máx. 200).", "receipt_signature");
     const message = opt(form, "charge_message");
     if (message && message.length > 1000) return fail("Mensagem longa demais (máx. 1000).", "charge_message");
-    const before = Math.trunc(Number(txt(form, "remind_before_days") || "3"));
+    // Régua v2 (interruptores): "Vence em N dias" liga/desliga; 1, 7 e 15 dias depois são caixas; outros dias à parte.
+    const v2 = form.get("regua_v2") === "1";
+    const before = v2 && form.get("remind_before_on") !== "on" ? 0 : Math.trunc(Number(txt(form, "remind_before_days") || "3"));
     if (!Number.isFinite(before) || before < 0 || before > 30) return fail("Antes do vencimento: de 0 a 30 dias.", "remind_before_days");
-    const afterRaw = txt(form, "remind_after_days");
-    const after = [...new Set(afterRaw.split(/[^\d]+/).filter(Boolean).map(Number))].filter((n) => n >= 1 && n <= 120).sort((a, b) => a - b).slice(0, 6);
-    if (afterRaw && !after.length) return fail("Depois do vencimento: dias entre 1 e 120, separados por vírgula.", "remind_after_days");
+    const afterRaw = v2 ? txt(form, "remind_after_extra") : txt(form, "remind_after_days");
+    const extra = afterRaw.split(/[^\d]+/).filter(Boolean).map(Number);
+    if (afterRaw && !extra.some((n) => n >= 1 && n <= 120)) return fail("Depois do vencimento: dias entre 1 e 120, separados por vírgula.", v2 ? "remind_after_extra" : "remind_after_days");
+    const fixos = v2 ? [1, 7, 15].filter((n) => form.get(`after_${n}`) === "on") : [];
+    const after = [...new Set([...fixos, ...extra])].filter((n) => n >= 1 && n <= 120).sort((a, b) => a - b).slice(0, 8);
+    const chargeSignature = opt(form, "charge_signature");
+    if (chargeSignature && chargeSignature.length > 120) return fail("Assinatura da mensagem: até 120 caracteres.", "charge_signature");
+    const transferDays = v2 && form.get("remind_transfer_on") !== "on" ? 0 : Math.trunc(Number(txt(form, "remind_transfer_days") || "5"));
+    if (!Number.isFinite(transferDays) || transferDays < 0 || transferDays > 60) return fail("Repasse a fazer: de 1 a 60 dias.", "remind_transfer_days");
 
-    const { error } = await ctx.supabase.from("fin_settings").upsert({
+    const baseRow = {
       office_id: ctx.office.id, pix_key: pixKey, pix_key_type: pixType, pix_name: pixName, pix_city: pixCity,
       receipt_header: header, receipt_signature: signature, charge_message: message,
       reminders_enabled: form.get("reminders_enabled") === "on", remind_before_days: before,
       remind_on_due: form.get("remind_on_due") === "on", remind_after_days: after,
       updated_by: ctx.user.id, updated_at: new Date().toISOString(),
-    }, { onConflict: "office_id" });
+    };
+    const novos = v2 ? {
+      charge_signature: chargeSignature, remind_transfer_days: transferDays,
+      remind_after_no_contact: form.get("remind_after_no_contact") === "on", remind_counts_only: form.get("remind_counts_only") === "on",
+    } : {};
+    let { error } = await ctx.supabase.from("fin_settings").upsert({ ...baseRow, ...novos }, { onConflict: "office_id" });
+    // Sem as colunas novas (migração 20261210000700_1 pendente): salva o resto.
+    if (error && v2 && /charge_signature|remind_|column|schema cache/i.test(error.message)) {
+      ({ error } = await ctx.supabase.from("fin_settings").upsert(baseRow, { onConflict: "office_id" }));
+    }
     if (error) return fail(ERRO);
     await log(ctx, "fin.settings.updated", "office", ctx.office.id, { pix: !!pixKey, reminders: form.get("reminders_enabled") === "on" });
     revalidatePath("/app/financeiro", "layout");
@@ -851,7 +980,7 @@ export async function setMemberFinanceAction(userId: string, value: boolean): Pr
 export type FinOption = { id: string; label: string; sub?: string | null; clientId?: string | null; clientName?: string | null };
 
 /** Busca clientes ou processos do escritório (até 12). Sem acesso ao financeiro: lista vazia. */
-export async function searchFinTargets(kind: "clients" | "processes", q: string): Promise<FinOption[]> {
+export async function searchFinTargets(kind: "clients" | "processes", q: string, opts?: { clientId?: string | null }): Promise<FinOption[]> {
   try {
     const ctx = await ctxFin();
     if (!ctx.canFinance) return [];
@@ -868,8 +997,13 @@ export async function searchFinTargets(kind: "clients" | "processes", q: string)
       }
       return ((data ?? []) as { id: string; name: string; document: string | null }[]).map((c) => ({ id: c.id, label: c.name, sub: c.document }));
     }
-    const base = () => ctx.supabase.from("processes").select("id, numero_mask, numero, classe, client_id, clients(name)").eq("office_id", ctx.office.id)
-      .order("created_at", { ascending: false }).limit(12);
+    // Processos de um cliente (ex.: Novo contrato: o processo depende do cliente escolhido).
+    const doCliente = opts?.clientId && UUID.test(opts.clientId) ? opts.clientId : null;
+    if (opts?.clientId && !doCliente) return [];
+    const base = () => {
+      const b = ctx.supabase.from("processes").select("id, numero_mask, numero, classe, client_id, clients(name)").eq("office_id", ctx.office.id);
+      return (doCliente ? b.eq("client_id", doCliente) : b).order("created_at", { ascending: false }).limit(doCliente ? 30 : 12);
+    };
     const digits = onlyDigits(term);
     let data: unknown[] | null = null;
     if (!term) data = (await base()).data;

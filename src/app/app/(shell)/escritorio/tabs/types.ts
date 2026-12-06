@@ -5,7 +5,7 @@ import type { Perm } from "@/lib/permissions";
 export type EscCtx = Awaited<ReturnType<typeof requireOffice>> & { perms: Set<Perm> };
 
 export type EscSearch = {
-  parte?: string; tab?: string; semteste?: string;
+  aba?: string; parte?: string; tab?: string; semteste?: string; convidar?: string;
   // auditoria
   p?: string; quem?: string; acao?: string; de?: string; ate?: string;
 };

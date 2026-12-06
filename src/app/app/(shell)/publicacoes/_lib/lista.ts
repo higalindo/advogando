@@ -4,15 +4,20 @@ import { hojeBR } from "@/lib/sync";
 import { escoposDe, addDiasISO, diaBR, partesResumo } from "@/components/app/bits";
 import { normalizarNome } from "@/lib/text";
 import { isCategoria, type Categoria } from "./categorias";
+import { abaDaSituacao, catDaCategoria, passouRecesso } from "./paridade";
 
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 type Supa = Ctx["supabase"];
 
 /* ---------- Filtros na URL ---------- */
 
-export type Aba = "novas" | "prazo" | "decidir" | "lidas" | "todas" | "ciencia" | "confirmadas" | "arquivadas" | "descartadas";
+/**
+ * "todas" = caixa aberta (para ler e lidas, sem arquivadas e descartadas), como "Todas" nas outras caixas de publicação.
+ * "tudo" (em Mais) = tudo, inclusive sem providência e descartadas (era o "Todas" de antes).
+ */
+export type Aba = "novas" | "prazo" | "decidir" | "lidas" | "todas" | "ciencia" | "confirmadas" | "arquivadas" | "descartadas" | "tudo";
 export const ABAS_PRINCIPAIS: [Aba, string][] = [["novas", "Para ler"], ["prazo", "A confirmar"], ["decidir", "Leia e decida"], ["lidas", "Lidas"], ["todas", "Todas"]];
-export const ABAS_MAIS: [Aba, string][] = [["ciencia", "Só ciência"], ["confirmadas", "Com prazo confirmado"], ["arquivadas", "Sem providência"], ["descartadas", "Descartadas"]];
+export const ABAS_MAIS: [Aba, string][] = [["ciencia", "Só ciência"], ["confirmadas", "Com prazo confirmado"], ["arquivadas", "Sem providência"], ["descartadas", "Descartadas"], ["tudo", "Tudo, inclusive arquivadas"]];
 const TODAS_ABAS = [...ABAS_PRINCIPAIS, ...ABAS_MAIS].map(([k]) => k);
 export const ROTULO_ABA: Record<Aba, string> = Object.fromEntries([...ABAS_PRINCIPAIS, ...ABAS_MAIS]) as Record<Aba, string>;
 
@@ -23,7 +28,10 @@ export const ordemPadrao = (f: Aba): Ordem => (f === "prazo" ? "fatal" : "recent
 export const ordemEfetiva = (f: { f: Aba; ordem: Ordem | "" }): Ordem => f.ordem || ordemPadrao(f.f);
 
 /** "Leia e decida": além de leia_decida, os atos que pedem decisão do advogado. */
-export const CATEGORIAS_DECIDIR: Categoria[] = ["leia_decida", "sentenca", "decisao", "despacho", "acordao", "citacao", "edital"];
+export const CATEGORIAS_DECIDIR: Categoria[] = ["leia_decida", "sentenca", "decisao", "despacho", "acordao", "citacao", "edital", "pagamento"];
+
+/** ?oab=nenhuma: publicações captadas sem OAB do escritório (pelo número do processo ou pelo nome). */
+export const SEM_OAB = "nenhuma";
 
 export type Filtros = { f: Aba; q: string; trib: string; cat: Categoria | ""; oab: string; org: string; ordem: Ordem | ""; p: number };
 export const PAGINA = 30;
@@ -36,8 +44,9 @@ const ORG_ID_RE = /^id:(\d{1,15})$/;
 export const temLetraOuNumero = (s: string) => /[\p{L}\p{N}]/u.test(s);
 
 export function lerFiltros(sp: Record<string, string | string[] | undefined>): Filtros {
-  const f = um(sp.f);
-  const cat = um(sp.cat);
+  // Aliases: ?situacao= (awareness, confirmed, archived, dismissed…) e ?categoria=. Valor desconhecido é ignorado.
+  const f = um(sp.f) || abaDaSituacao(um(sp.situacao));
+  const cat = um(sp.cat) || catDaCategoria(um(sp.categoria));
   const oab = um(sp.oab);
   const ordem = um(sp.ordem);
   const trib = um(sp.trib).toUpperCase().replace(/[^A-Z0-9-]/g, "").slice(0, 12);
@@ -49,7 +58,7 @@ export function lerFiltros(sp: Record<string, string | string[] | undefined>): F
     q: temLetraOuNumero(um(sp.q)) ? um(sp.q).trim().slice(0, 80) : "",
     trib,
     cat: isCategoria(cat) ? cat : "",
-    oab: UUID_RE.test(oab) ? oab : "",
+    oab: UUID_RE.test(oab) || oab === SEM_OAB ? oab : "",
     org: temLetraOuNumero(org) ? org : "",
     ordem: ORDENS.some(([k]) => k === ordem) ? (ordem as Ordem) : "",
     p: Math.min(1000, Math.max(1, Number(um(sp.p)) || 1)),
@@ -89,7 +98,9 @@ export function orgaoDoFiltro(org: string): { id: number | null; nome: string | 
   return m ? { id: Number(m[1]), nome: null } : { id: null, nome: org };
 }
 
-const orBusca = (t: string) => ["ai_title", "ai_ato", "tipo_comunicacao", "orgao", "numero_processo_mask", "texto"].map((c) => `${c}.ilike."%${t}%"`).join(",");
+/** `partes`: busca também nas partes (publications.partes_busca, migração 20261210000200_1). */
+const orBusca = (t: string, partes = true) => ["ai_title", "ai_ato", "tipo_comunicacao", "orgao", "numero_processo_mask", "texto", ...(partes ? ["partes_busca"] : [])]
+  .map((c) => `${c}.ilike."%${t}%"`).join(",");
 
 /* ---------- Itens ---------- */
 
@@ -110,10 +121,13 @@ export type PubItem = {
   categoria: Categoria | null;
   partes: string | null;
   anteriorMonitoramento: boolean;
-  prazo: { status: "sugerido" | "confirmado" | "cumprido"; fim: string | null; meta: string | null } | null;
+  /** Lida ou não lida é uma marca à parte (read_at), também em arquivadas e descartadas. */
+  naoLida: boolean;
+  /** `recesso`: a contagem passou pelo recesso forense e o vencimento caiu depois dele. */
+  prazo: { status: "sugerido" | "confirmado" | "cumprido"; fim: string | null; meta: string | null; recesso: boolean } | null;
 };
 
-export type Contagens = Record<Aba | "canceladas", number>;
+export type Contagens = Partial<Record<Aba | "canceladas", number>>;
 
 export type Lista = {
   itens: PubItem[];
@@ -137,11 +151,11 @@ export type Lista = {
  * `oabs!publications_oab_id_fkey`: com publication_oabs (20261206000008) há dois caminhos publications→oabs
  * (a FK oab_id e a tabela de ligação). Sem a dica, o PostgREST recusa o embed (PGRST201) e a lista inteira falha.
  */
-const COLS_BASE = "id, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, oabs!publications_oab_id_fkey(created_at)";
+const COLS_BASE = "id, read_at, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, oabs!publications_oab_id_fkey(created_at)";
 const COLS_NOVAS = `${COLS_BASE}, categoria`;
 
 type Row = Record<string, unknown>;
-type Dl = { status?: string; data_fim?: string | null; meta_interna?: string | null };
+type Dl = { status?: string; data_fim?: string | null; meta_interna?: string | null; data_inicio?: string | null };
 
 function paraItem(r: Row, dls: Dl[]): PubItem {
   const destinatarios = Array.isArray(r.destinatarios)
@@ -170,7 +184,11 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
     categoria: isCategoria(r.categoria) ? r.categoria : null,
     partes: partesResumo(destinatarios, partesIA),
     anteriorMonitoramento: !!(oab?.created_at && data && data < diaBR(oab.created_at)),
-    prazo: dl ? { status: dl.status as "sugerido" | "confirmado" | "cumprido", fim: dl.data_fim ?? null, meta: dl.meta_interna ?? null } : null,
+    naoLida: r.read_at == null && r.ativo !== false,
+    prazo: dl ? {
+      status: dl.status as "sugerido" | "confirmado" | "cumprido", fim: dl.data_fim ?? null, meta: dl.meta_interna ?? null,
+      recesso: passouRecesso(dl.data_inicio ?? data, dl.data_fim),
+    } : null,
   };
 }
 
@@ -183,6 +201,15 @@ function statusDosPrazos(f: Aba): string[] {
   if (f === "prazo") return ["sugerido"];
   if (f === "confirmadas") return ["confirmado", "cumprido"];
   return ["sugerido", "confirmado"];
+}
+
+/**
+ * Contadores de antes da migração 20261210000200_1: "todas" contava tudo e não havia "tudo".
+ * Ajusta ao significado novo (caixa aberta = para ler + lidas) para o número bater com a lista.
+ */
+function ajustarTodas(c: Contagens): Contagens {
+  if (c.tudo !== undefined) return c;
+  return { ...c, tudo: c.todas, todas: (c.novas ?? 0) + (c.lidas ?? 0) };
 }
 
 /* Builder do PostgREST: tipado como "qualquer filtro encadeável" para reusar entre as duas consultas. */
@@ -211,13 +238,15 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
       case "descartadas": q = q.eq(c("status"), "descartada").eq(c("ativo"), true); break;
       case "ciencia": q = q.neq(c("status"), "descartada").eq(c("ativo"), true); if (comCategoria) q = q.eq(c("categoria"), "so_ciencia"); break;
       case "confirmadas": q = q.eq(c("ativo"), true); break;
-      case "todas": break;
+      case "todas": q = q.in(c("status"), ["nova", "lida"]).eq(c("ativo"), true); break;
+      case "tudo": break;
     }
     if (f.trib) q = q.eq(c("tribunal"), f.trib);
     if (f.cat && comCategoria) q = q.eq(c("categoria"), f.cat);
     if (org.id != null) q = q.eq(c("id_orgao"), org.id);
     if (org.nome) q = q.eq(c("orgao"), org.nome);
-    if (f.oab) q = pivot ? q.eq(c("publication_oabs.oab_id"), f.oab) : q.eq(c("oab_id"), f.oab);
+    if (f.oab === SEM_OAB) q = q.is(c("oab_id"), null);
+    else if (f.oab) q = pivot ? q.eq(c("publication_oabs.oab_id"), f.oab) : q.eq(c("oab_id"), f.oab);
     if (busca.digits) q = q.like(c("numero_processo"), `%${busca.digits}%`);
     return q;
   };
@@ -226,19 +255,19 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
    * `viaPivot`: filtro de OAB por publication_oabs (todas as OABs do escritório citadas na comunicação,
    * migração 20261206000008). Sem a tabela, cai para publications.oab_id (a OAB que capturou).
    */
-  const rodar = async (cols: string, comCategoria: boolean, viaPivot: boolean, pagina: number) => {
+  const rodar = async (cols: string, comCategoria: boolean, viaPivot: boolean, pagina: number, partes = true) => {
     const de = (pagina - 1) * PAGINA, ate = pagina * PAGINA - 1;
-    const pivot = !!f.oab && viaPivot;
+    const pivot = !!f.oab && f.oab !== SEM_OAB && viaPivot;
     const colsPub = pivot ? `${cols}, publication_oabs!inner(oab_id)` : cols;
 
     if (pelosPrazos) {
       // Centrado no prazo: uma linha por prazo (a publicação aparece uma vez, no prazo mais próximo)
       const montar = () => {
         let q: Q = sb.from("deadlines")
-          .select(`id, status, data_fim, meta_interna, created_at, publications!inner(${colsPub})` as "*", { count: "exact" })
+          .select(`id, status, data_fim, data_inicio, meta_interna, created_at, publications!inner(${colsPub})` as "*", { count: "exact" })
           .eq("office_id", officeId).in("status", statusDosPrazos(f.f));
         q = filtrosPub(q, "publications.", comCategoria, pivot);
-        if (busca.texto) q = q.or(orBusca(busca.texto), { referencedTable: "publications" });
+        if (busca.texto) q = q.or(orBusca(busca.texto, partes), { referencedTable: "publications" });
         return q;
       };
       const ordenar = (q: Q, tentarRelacionada: boolean): Q => {
@@ -258,17 +287,17 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
         const pub = d.publications as Row | null;
         if (!pub || vistos.has(String(pub.id))) continue;
         vistos.add(String(pub.id));
-        itens.push(paraItem(pub, [{ status: String(d.status), data_fim: d.data_fim as string | null, meta_interna: d.meta_interna as string | null }]));
+        itens.push(paraItem(pub, [{ status: String(d.status), data_fim: d.data_fim as string | null, meta_interna: d.meta_interna as string | null, data_inicio: d.data_inicio as string | null }]));
       }
       return { error: null, itens, total: (r.count as number | null) ?? 0 };
     }
 
-    const emb = f.f === "confirmadas" ? "deadlines!inner(status, data_fim, meta_interna)" : "deadlines(status, data_fim, meta_interna)";
+    const emb = f.f === "confirmadas" ? "deadlines!inner(status, data_fim, data_inicio, meta_interna)" : "deadlines(status, data_fim, data_inicio, meta_interna)";
     const montar = () => {
       let q: Q = sb.from("publications").select(`${colsPub}, ${emb}` as "*", { count: "exact" }).eq("office_id", officeId);
       q = filtrosPub(q, "", comCategoria, pivot);
       if (f.f === "confirmadas") q = q.in("deadlines.status", ["confirmado", "cumprido"]);
-      if (busca.texto) q = q.or(orBusca(busca.texto));
+      if (busca.texto) q = q.or(orBusca(busca.texto, partes));
       return q;
     };
     const ordenar = (q: Q): Q => {
@@ -283,13 +312,15 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
   };
 
   // Contadores: pub_contagens (20261208000300_1, com órgão); sem ela, pub_counts (sem o filtro de órgão: aí não mostra números).
-  const argsBase = { p_office: officeId, p_q: busca.texto, p_digits: busca.digits, p_trib: f.trib || null, p_cat: f.cat || null, p_oab: f.oab || null };
-  const contagensP = sb.rpc("pub_contagens", { ...argsBase, p_orgao: org.nome, p_id_orgao: org.id })
+  // "Nenhuma OAB do escritório": p_sem_oab só vai quando ligado (antes da migração 20261210000200_1 a função não tem o parâmetro).
+  const semOab = f.oab === SEM_OAB;
+  const argsBase = { p_office: officeId, p_q: busca.texto, p_digits: busca.digits, p_trib: f.trib || null, p_cat: f.cat || null, p_oab: f.oab && !semOab ? f.oab : null };
+  const contagensP = sb.rpc("pub_contagens", { ...argsBase, p_orgao: org.nome, p_id_orgao: org.id, ...(semOab ? { p_sem_oab: true } : {}) })
     .then(async (r) => {
-      if (!r.error && r.data) return r.data as Contagens;
-      if (org.id != null || org.nome) return null;
+      if (!r.error && r.data) return ajustarTodas(r.data as Contagens);
+      if (org.id != null || org.nome || semOab) return null;
       const v = await sb.rpc("pub_counts", argsBase);
-      return v.error || !v.data ? null : (v.data as Contagens);
+      return v.error || !v.data ? null : ajustarTodas(v.data as Contagens);
     }, () => null);
   const tribunaisP = sb.rpc("pub_tribunais", { p_office: officeId })
     .then((r) => (r.error || !Array.isArray(r.data) ? [] : (r.data as { tribunal: string; n: number }[])), () => []);
@@ -303,10 +334,12 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
 
   // Categoria vem da migração 20261206000003; sem ela, refaz sem a coluna (a lista continua funcionando).
   // publication_oabs vem da 20261206000008; sem ela, o filtro de OAB usa publications.oab_id.
+  // partes_busca vem da 20261210000200_1; sem ela, a busca refaz sem as partes.
   const carregar = async (pagina: number) => {
     let r = await rodar(COLS_NOVAS, true, true, pagina);
-    if (r.error && f.oab) r = await rodar(COLS_NOVAS, true, false, pagina);
-    if (r.error) r = await rodar(COLS_BASE, false, false, pagina);
+    if (r.error && busca.texto) r = await rodar(COLS_NOVAS, true, true, pagina, false);
+    if (r.error && f.oab) r = await rodar(COLS_NOVAS, true, false, pagina, false);
+    if (r.error) r = await rodar(COLS_BASE, false, false, pagina, false);
     return r;
   };
   let pagina = f.p;

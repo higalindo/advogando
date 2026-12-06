@@ -7,27 +7,70 @@
 /* ---------- Preferências de compromissos (profiles.prefs) ---------- */
 
 /** Antecedências aceitas, em minutos. */
-export const ANTECEDENCIAS = [15, 30, 60, 120, 1440] as const;
+export const ANTECEDENCIAS = [10, 15, 30, 60, 120, 1440] as const;
 export type Antecedencia = (typeof ANTECEDENCIAS)[number];
-export const ANTECEDENCIA_PADRAO: Antecedencia = 60;
+export const ANTECEDENCIA_PADRAO: Antecedencia = 30;
 
 export const rotuloAntecedencia = (min: number) =>
   min >= 1440 ? "1 dia antes" : min >= 60 ? `${min / 60} h antes` : `${min} min antes`;
 
-export type AgendaPrefs = { lembrete_agenda: boolean; lembrete_agenda_min: Antecedencia; lembrete_dia_inteiro: boolean };
+/**
+ * Quando avisar os compromissos de dia inteiro (profiles.prefs.lembrete_dia_inteiro_modo):
+ * no dia às 8h (padrão), no dia na hora do resumo da manhã, na véspera às 18h, na véspera e no dia (8h), ou não avisar.
+ */
+export const DIA_INTEIRO_MODOS = ["dia_8h", "dia_resumo", "vespera_18h", "vespera_e_dia", "nao"] as const;
+export type DiaInteiroModo = (typeof DIA_INTEIRO_MODOS)[number];
+export const DIA_INTEIRO_PADRAO: DiaInteiroModo = "dia_8h";
+export const ROTULO_DIA_INTEIRO: Record<DiaInteiroModo, string> = {
+  dia_8h: "No dia, às 8h",
+  dia_resumo: "No dia, junto com o resumo da manhã",
+  vespera_18h: "Na véspera, às 18h",
+  vespera_e_dia: "Na véspera (18h) e no dia (8h)",
+  nao: "Não avisar",
+};
+/** Horas (Brasília) dos avisos de dia inteiro. */
+export const HORA_DIA_INTEIRO = 8;
+export const HORA_VESPERA_DIA_INTEIRO = 18;
+
+export type AgendaPrefs = {
+  lembrete_agenda: boolean; lembrete_agenda_min: Antecedencia; lembrete_dia_inteiro: boolean;
+  lembrete_dia_inteiro_modo: DiaInteiroModo;
+};
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** Lê as preferências de compromisso de profiles.prefs, com padrão (ligado, 1 h antes, avisa dia inteiro). */
+/**
+ * Lê as preferências de compromisso de profiles.prefs, com padrão (ligado, 30 min antes, dia inteiro no dia às 8h).
+ * Contas antigas sem o modo: lembrete_dia_inteiro = false vira "não avisar".
+ */
 export function agendaPrefs(prefs: unknown): AgendaPrefs {
   const p = obj(prefs);
   const min = Number(p.lembrete_agenda_min);
+  const modoGravado = (DIA_INTEIRO_MODOS as readonly string[]).includes(String(p.lembrete_dia_inteiro_modo)) ? (p.lembrete_dia_inteiro_modo as DiaInteiroModo) : null;
+  const modo: DiaInteiroModo = modoGravado ?? (p.lembrete_dia_inteiro === false ? "nao" : DIA_INTEIRO_PADRAO);
   return {
     lembrete_agenda: p.lembrete_agenda !== false,
     lembrete_agenda_min: (ANTECEDENCIAS as readonly number[]).includes(min) ? (min as Antecedencia) : ANTECEDENCIA_PADRAO,
-    lembrete_dia_inteiro: p.lembrete_dia_inteiro !== false,
+    lembrete_dia_inteiro: modo !== "nao",
+    lembrete_dia_inteiro_modo: modo,
   };
 }
+
+/** Avisos de dia inteiro que saem para um modo: no dia (e se na hora do resumo) e/ou na véspera. */
+export function diaInteiroAvisa(modo: DiaInteiroModo): { dia: "8h" | "resumo" | null; vespera: boolean } {
+  switch (modo) {
+    case "dia_8h": return { dia: "8h", vespera: false };
+    case "dia_resumo": return { dia: "resumo", vespera: false };
+    case "vespera_18h": return { dia: null, vespera: true };
+    case "vespera_e_dia": return { dia: "8h", vespera: true };
+    default: return { dia: null, vespera: false };
+  }
+}
+
+/* ---------- Preferências de aviso guardadas em profiles.prefs ---------- */
+
+/** Push quando o suporte responde (profiles.prefs.notify_support; padrão ligado). O sino sempre recebe. */
+export const avisaSuporte = (prefs: unknown) => obj(prefs).notify_support !== false;
 
 /* ---------- Hora do resumo da manhã ---------- */
 
@@ -74,6 +117,31 @@ export function proximaRodada(nowMs: number, rodadas: readonly number[] = RODADA
 }
 
 /**
+ * Rodadas extras só da agenda, de 10 em 10 minutos das 5h10 às 20h50 de Brasília
+ * (vercel.json: "/api/cron/lembretes?modo=agenda" em "10,20,30,40,50 8-23 * * *", UTC). As horas cheias ficam com RODADAS_BRT.
+ * Permite avisar 10, 15 ou 30 minutos antes com folga de no máximo 10 minutos.
+ */
+export const AGENDA_A_CADA_MIN = 10;
+export const AGENDA_HORAS_BRT = [5, 20] as const;
+
+/** Há rodada do cron às h:m (Brasília)? */
+export function ehRodada(h: number, m: number, rodadas: readonly number[] = RODADAS_BRT): boolean {
+  if (m === 0) return rodadas.includes(h);
+  return m % AGENDA_A_CADA_MIN === 0 && h >= AGENDA_HORAS_BRT[0] && h <= AGENDA_HORAS_BRT[1];
+}
+
+/** Próxima rodada (hora cheia ou rodada de 10 em 10 minutos da agenda) depois de `nowMs`. */
+export function proximaRodadaAgenda(nowMs: number, rodadas: readonly number[] = RODADAS_BRT): number {
+  const passo = AGENDA_A_CADA_MIN * 60_000;
+  let t = Math.floor(nowMs / passo) * passo + passo; // o fuso de Brasília é de horas inteiras: as marcas batem
+  for (let i = 0; i <= (24 * 60) / AGENDA_A_CADA_MIN; i++, t += passo) {
+    const brt = new Date(t - BRT_OFFSET_MS);
+    if (ehRodada(brt.getUTCHours(), brt.getUTCMinutes(), rodadas)) return t;
+  }
+  return proximaRodada(nowMs, rodadas);
+}
+
+/**
  * O aviso de um compromisso sai nesta rodada? Sai na última rodada antes da hora desejada
  * (início − antecedência): se a próxima rodada já seria tarde, avisa agora. Nunca avisa compromisso já começado.
  */
@@ -84,6 +152,23 @@ export function avisarAgora(startMs: number, antecedenciaMin: number, nowMs: num
 
 /** Até quanto tempo à frente o cron precisa olhar (maior antecedência + maior intervalo entre rodadas). */
 export const JANELA_AGENDA_MS = (1440 + 17 * 60) * 60_000;
+
+/* ---------- Tarefas que vencem (aviso da manhã) ---------- */
+
+export type TarefaAviso = "hoje" | "amanha" | "vencida";
+/** Dias de atraso em que a tarefa vencida ainda é lembrada de manhã (depois disso, só no Board). */
+export const TAREFA_VENCIDA_DIAS = 5;
+
+/** Aviso da manhã de uma tarefa aberta pelo vencimento (AAAA-MM-DD), ou null se não cabe aviso hoje. */
+export function avisoTarefa(due: string | null | undefined, hoje: string): TarefaAviso | null {
+  if (!due) return null;
+  const d = String(due).slice(0, 10);
+  if (d === hoje) return "hoje";
+  const diff = Math.round((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${hoje}T12:00:00Z`)) / 86_400_000);
+  if (diff === 1) return "amanha";
+  if (diff < 0 && -diff <= TAREFA_VENCIDA_DIAS) return "vencida";
+  return null;
+}
 
 /* ---------- Feriados ---------- */
 

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { AlertTriangle, CalendarPlus, ChevronLeft, ChevronRight, Flag, Hourglass, Plus, SlidersHorizontal } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Flag, Hourglass, Plus, SlidersHorizontal } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
@@ -10,10 +10,15 @@ import { Calendario } from "@/components/illustrations";
 import { PageHeader, Empty, situacaoPrazo, feriadosDoTribunal, escoposDe, dm, dmy, type Situacao } from "@/components/app/bits";
 import { TimeGrid, type GridItem, type GridDay } from "@/components/app/time-grid";
 import { QuickView, abrirHref } from "@/components/app/quick-view";
-import { DeadlineForm } from "@/components/app/deadline-form";
 import { GetForm } from "@/components/app/get-form";
-import { EventForm } from "./event-form";
-import { IcsCard, type FeedInfo } from "./ics-card";
+import type { FeriadoDia } from "@/components/app/date-picker";
+import { isLabelColor, type Template } from "../board/board-config";
+import type { FeedInfo } from "./ics-card";
+import { CalendarioDialog } from "./calendario-dialog";
+import { NovoDialog, isTipoNovo, type TipoNovo } from "./novo-dialog";
+import { MenuBarra } from "./menu-barra";
+import type { ProcessoOpcao } from "./processo-combobox";
+import type { EtiquetaOpcao } from "./tarefa-form";
 import { TIPOS, tipo, IconeTipo, plural, FEITO_CLS } from "./tipos";
 
 export const metadata: Metadata = { title: "Agenda" };
@@ -26,6 +31,19 @@ const WD_CURTO = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 const WD_SEG = [1, 2, 3, 4, 5, 6, 0];
 const KINDS_FILTRO = ["prazo", "audiencia", "reuniao", "pericia", "atendimento", "diligencia", "outro"] as const;
 const KINDS_NOVO = ["audiencia", "reuniao", "pericia", "atendimento", "diligencia", "outro"] as const;
+/** "Compromissos" no filtro de tipo reúne reunião, perícia e outro. */
+const COMPROMISSO_KINDS = ["reuniao", "pericia", "outro"] as const;
+/** Opções do filtro Tipo (escolha única, aplica na hora). `sub`: item recuado dentro de Compromissos. */
+const TIPO_OPCOES: { v: string; label: string; icone?: string; sub?: boolean }[] = [
+  { v: "prazo", label: "Prazos", icone: "prazo" },
+  { v: "audiencia", label: "Audiências", icone: "audiencia" },
+  { v: "compromisso", label: "Compromissos", icone: "reuniao" },
+  { v: "reuniao", label: "Só reuniões", sub: true },
+  { v: "pericia", label: "Só perícias", sub: true },
+  { v: "outro", label: "Só outros compromissos", sub: true },
+  { v: "atendimento", label: "Atendimentos ao cliente", icone: "atendimento" },
+  { v: "diligencia", label: "Diligências", icone: "diligencia" },
+];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -60,6 +78,16 @@ function tituloPeriodo(view: View, start: string, end: string, ref: string) {
   return `${prefixo}${fmt(start, { day: "numeric", month: "long", year: "numeric" })} a ${fmt(end, { day: "numeric", month: "long", year: "numeric" })}`;
 }
 
+/** "Fulano x Beltrano e outros" a partir das partes do processo (polo ativo primeiro). */
+function partesTexto(ps: { nome: string; polo: string }[]): string | null {
+  if (!ps.length) return null;
+  const ativos = ps.filter((p) => p.polo === "ativo"), passivos = ps.filter((p) => p.polo === "passivo");
+  const a = ativos[0]?.nome, b = passivos[0]?.nome;
+  const base = a && b ? `${a} x ${b}` : (a ?? b ?? ps[0].nome);
+  const usados = (a ? 1 : 0) + (b ? 1 : 0) || 1;
+  return ps.length > usados ? `${base} e outros` : base;
+}
+
 export default async function Agenda({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const one = (k: string) => { const v = sp[k]; return Array.isArray(v) ? v[v.length - 1] : v; };
@@ -78,28 +106,33 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const hoje = hojeBR();
 
   // ---------- Estado na URL ----------
-  const vRaw = one("v");
+  // visao/data são os nomes atuais; v/d (nomes antigos) continuam valendo em links já espalhados pelo app.
+  const vRaw = one("visao") ?? one("v");
   const view: View = vRaw === "dia" || vRaw === "mes" || vRaw === "lista" ? vRaw : "semana";
-  const dRaw = one("d");
-  const ref = dRaw && ISO.test(dRaw) && toISO(fromISO(dRaw)) === dRaw ? dRaw : hoje;
-  const tipos = many("tipo").filter((t): t is (typeof KINDS_FILTRO)[number] => (KINDS_FILTRO as readonly string[]).includes(t));
+  const dataOk = (s: string | undefined) => !!s && ISO.test(s) && toISO(fromISO(s)) === s;
+  const dRaw = one("d"), dataRaw = one("data");
+  const ref = dataOk(dRaw) ? dRaw! : dataOk(dataRaw) ? dataRaw! : hoje;
+  // Tipo: um valor (filtro da barra) ou vários separados por vírgula (links antigos). "compromisso" = reunião, perícia e outro.
+  const tipoSel = [...new Set(many("tipo").filter((t) => t === "compromisso" || (KINDS_FILTRO as readonly string[]).includes(t)))];
+  const tipos = [...new Set(tipoSel.flatMap((t) => (t === "compromisso" ? [...COMPROMISSO_KINDS] : [t])))] as (typeof KINDS_FILTRO)[number][];
   const respRaw = one("resp") ?? "";
   const resp = respRaw === "meus" ? user.id : UUID.test(respRaw) ? respRaw : "";
   const procRaw = one("proc") ?? "";
   const proc = UUID.test(procRaw) ? procRaw : "";
   const semFds = one("fds") === "0";
   const cumpridos = one("cumpridos") === "1";
-  const comTarefas = one("tarefas") === "1";
+  // Tarefas do Board aparecem por padrão; tarefas=0 esconde.
+  const comTarefas = one("tarefas") !== "0";
   const novo = one("novo") ?? "";
-  const novoData = one("data");
+  const novoData = dataOk(dataRaw) ? dataRaw! : ref;
   const novoHora = one("hora");
   const abrir = one("abrir");
 
   const estado: Record<string, string> = {
-    ...(view !== "semana" ? { v: view } : {}), d: ref,
-    ...(tipos.length ? { tipo: tipos.join(",") } : {}),
+    ...(view !== "semana" ? { visao: view } : {}), data: ref,
+    ...(tipoSel.length ? { tipo: tipoSel.join(",") } : {}),
     ...(respRaw === "meus" || resp ? { resp: respRaw === "meus" ? "meus" : resp } : {}),
-    ...(proc ? { proc } : {}), ...(semFds ? { fds: "0" } : {}), ...(cumpridos ? { cumpridos: "1" } : {}), ...(comTarefas ? { tarefas: "1" } : {}),
+    ...(proc ? { proc } : {}), ...(semFds ? { fds: "0" } : {}), ...(cumpridos ? { cumpridos: "1" } : {}), ...(!comTarefas ? { tarefas: "0" } : {}),
   };
   const href = (over: Record<string, string | null> = {}) => {
     const q: Record<string, string> = { ...estado };
@@ -108,7 +141,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     return `/app/agenda${s ? `?${s}` : ""}`;
   };
   const base = href();
-  const semD = href({ d: null });
+  const semD = href({ data: null });
 
   // ---------- Período ----------
   const refD = fromISO(ref);
@@ -170,7 +203,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         })()
       : Promise.resolve({ data: [] as { id: string; title: string; due_date: string; col: string; assigned_to: string | null }[] }),
     supabase.from("office_members").select("user_id, role, profiles(full_name, email)").eq("office_id", office.id),
-    supabase.from("processes").select("id, numero, numero_mask, tribunal, clients(name)").eq("office_id", office.id).order("created_at", { ascending: false }).limit(500),
+    supabase.from("processes").select("id, numero, numero_mask, tribunal, clients(name)").eq("office_id", office.id).order("created_at", { ascending: false }).limit(novo ? 2000 : 500),
     supabase.from("calendar_feeds").select("id, scope, created_at, last_used_at, token_hint, user_id").eq("office_id", office.id).is("revoked_at", null).order("created_at", { ascending: false }).limit(50),
   ]);
   const evRes = evRes0.error ? await eventsQuery(evCols.replace(", location", "")) : evRes0; // migração da Agenda ainda não aplicada
@@ -199,6 +232,43 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     if (um) procs.unshift(um as unknown as Proc);
   }
   const processos = procs.map((p) => ({ id: p.id, label: `${p.numero_mask ?? p.numero}${p.clients?.name ? ` · ${p.clients.name}` : ""}`, tribunal: p.tribunal }));
+
+  // ---------- Dados só do diálogo "Novo na agenda" ----------
+  const novoAberto = !!novo;
+  let processosNovo: ProcessoOpcao[] = processos;
+  let feriadosPicker: FeriadoDia[] = [];
+  let etiquetas: EtiquetaOpcao[] = [];
+  let modelos: Template[] = [];
+  if (novoAberto) {
+    const tribs = [...new Set(procs.map((p) => p.tribunal).filter(Boolean))] as string[];
+    const [partesRes, ferPickRes, lbRes, mdRes] = await Promise.all([
+      supabase.from("process_parties").select("process_id, nome, polo").eq("office_id", office.id).limit(8000),
+      supabase.from("holidays").select("day, scope, name").in("scope", escoposDe(tribs)).gte("day", addDays(hoje, -400)).lte("day", addDays(hoje, 550)).order("day").limit(4000),
+      supabase.from("task_labels").select("id, name, color, archived_at").eq("office_id", office.id).is("archived_at", null).order("name").limit(500),
+      supabase.from("checklist_templates").select("id, name, steps, keywords, archived_at").eq("office_id", office.id).is("archived_at", null).order("name").limit(200),
+    ]);
+    const partesPor = new Map<string, { nome: string; polo: string }[]>();
+    if (!partesRes.error) {
+      for (const r of (partesRes.data ?? []) as { process_id: string; nome: string; polo: string }[]) {
+        partesPor.set(r.process_id, [...(partesPor.get(r.process_id) ?? []), { nome: r.nome, polo: r.polo }]);
+      }
+    }
+    processosNovo = procs.map((p) => {
+      const ps = partesPor.get(p.id) ?? [];
+      return {
+        id: p.id, label: `${p.numero_mask ?? p.numero}${p.clients?.name ? ` · ${p.clients.name}` : ""}`, tribunal: p.tribunal,
+        numero: p.numero_mask ?? p.numero, partes: partesTexto(ps), busca: [p.numero, p.clients?.name, ...ps.map((x) => x.nome)].filter(Boolean).join(" "),
+      };
+    });
+    feriadosPicker = ferPickRes.error ? [] : ((ferPickRes.data ?? []) as FeriadoDia[]);
+    etiquetas = lbRes.error ? [] : ((lbRes.data ?? []) as { id: string; name: string; color: string }[])
+      .map((l) => ({ id: String(l.id), name: String(l.name), color: isLabelColor(l.color) ? l.color : "slate" }));
+    modelos = mdRes.error ? [] : ((mdRes.data ?? []) as { id: string; name: string; steps: unknown; keywords: unknown }[]).map((m) => ({
+      id: String(m.id), name: String(m.name), archived: false,
+      steps: Array.isArray(m.steps) ? (m.steps as unknown[]).map(String) : [],
+      keywords: Array.isArray(m.keywords) ? (m.keywords as unknown[]).map(String) : [],
+    }));
+  }
   const nomeDe = new Map(membros.map((m) => [m.id, m.label]));
   const feeds: FeedInfo[] = feedsRes.error ? [] : ((feedsRes.data ?? []) as { id: string; scope: string; created_at: string; last_used_at: string | null; token_hint: string | null; user_id: string }[])
     .filter((f) => f.user_id === user.id || socio)
@@ -306,15 +376,34 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   }
   const listaUnica = [...new Set(lista)];
 
-  const kindNovo = (KINDS_NOVO as readonly string[]).includes(novo) ? novo : novo === "compromisso" ? "outro" : null;
-  const novoAberto = !!novo;
-  const filtrosAtivos = tipos.length + (resp ? 1 : 0) + (proc ? 1 : 0);
+  // Tipo pedido na URL (?novo=): os tipos do diálogo e os subtipos de compromisso (reuniao, pericia, outro).
+  const tipoNovo: TipoNovo | null = isTipoNovo(novo) ? novo
+    : (COMPROMISSO_KINDS as readonly string[]).includes(novo) ? "compromisso" : null;
+  const kindNovo = (COMPROMISSO_KINDS as readonly string[]).includes(novo) ? novo : null;
+  const filtrosAtivos = tipoSel.length + (resp ? 1 : 0) + (proc ? 1 : 0);
+  const tipoRotulo = tipoSel.length === 0 ? "Tipo: todos"
+    : tipoSel.length === 1 ? (TIPO_OPCOES.find((o) => o.v === tipoSel[0])?.label ?? "Tipo")
+      : `${tipoSel.length} tipos`;
+  const exibicaoAtiva = (semFds && view !== "dia" && view !== "lista") || cumpridos || !comTarefas;
+  const itemMenu = "transition-quick flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-ui text-ink-2 outline-none hover:bg-sunken hover:text-ink focus-visible:bg-sunken focus-visible:text-ink focus-visible:ring-2 focus-visible:ring-brand/40";
+  const chave = (on: boolean, label: string, hrefOn: string, hint?: string) => (
+    <Link href={hrefOn} scroll={false} role="switch" aria-checked={on} data-menu-item="" className={itemMenu}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-ink">{label}</span>
+        {hint && <span className="block text-caption text-muted">{hint}</span>}
+      </span>
+      <span aria-hidden className={`relative inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${on ? "bg-brand" : "bg-line-strong/40"}`}>
+        <span className={`absolute top-0.5 size-4 rounded-full bg-sheet shadow-sheet transition-transform ${on ? "translate-x-4" : "translate-x-0.5"}`} />
+      </span>
+    </Link>
+  );
 
   return (
     <>
       <PageHeader overline="Prazos e compromissos" title="Agenda" sub="Prazos, audiências e compromissos do escritório. Tracejado: prazo ainda não confirmado.">
-        <Link href={href({ novo: "prazo" }) + "#novo"} className="btn-ghost"><Hourglass size={16} aria-hidden />Lançar prazo</Link>
-        <Link href={href({ novo: "1" }) + "#novo"} className="btn-primary"><Plus size={16} aria-hidden />Novo</Link>
+        <CalendarioDialog feeds={feeds} socio={socio} disponivel={!feedsRes.error} abrirJa={one("calendario") === "1"} />
+        <Link href={href({ novo: "prazo" })} scroll={false} className="btn-ghost"><Hourglass size={16} aria-hidden />Lançar prazo</Link>
+        <Link href={href({ novo: "1" })} scroll={false} className="btn-primary"><Plus size={16} aria-hidden />Novo na agenda</Link>
       </PageHeader>
 
       {verPrazos && totalAConfirmar > 0 && (
@@ -325,124 +414,75 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         </div>
       )}
 
-      {/* ---------- Novo ---------- */}
+      {/* ---------- Novo (diálogo) ---------- */}
       {novoAberto && (
-        <section id="novo" aria-labelledby="h-novo" className="card-raised mb-6 scroll-mt-24 p-6">
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <h2 id="h-novo" className="text-title-2 text-ink">
-              {novo === "prazo" ? "Lançar prazo" : kindNovo ? `Novo: ${kindNovo === "outro" ? "compromisso" : TIPOS[kindNovo].label.toLowerCase()}` : "O que você quer pôr na agenda?"}
-            </h2>
-            <Link href={base} scroll={false} className="btn-link ml-auto text-small">Fechar</Link>
-          </div>
-
-          {(novo === "prazo" || kindNovo) && (
-            <nav aria-label="Tipo do item" className="mb-4 flex flex-wrap gap-1.5">
-              {(["prazo", ...KINDS_NOVO] as string[]).map((k) => {
-                const ativo = k === novo || k === kindNovo;
-                return (
-                  <Link key={k} href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
-                    aria-current={ativo ? "true" : undefined}
-                    className={`transition-quick inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-ui ${ativo ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink"}`}>
-                    <IconeTipo kind={k} size={14} />{k === "outro" ? "Outro" : tipo(k).label}
-                  </Link>
-                );
-              })}
-              <Link href="/app/board?tab=tarefas&novo=1" className="transition-quick inline-flex items-center gap-1.5 rounded-full border border-dashed border-line-strong/50 bg-sheet px-3 py-1.5 text-ui text-ink-2 hover:text-ink"><IconeTipo kind="tarefa" size={14} />Tarefa</Link>
-            </nav>
-          )}
-
-          {novo === "prazo" ? (
-            <DeadlineForm processos={processos} membros={membros} userId={user.id} socio={podeConfirmar}
-              defaults={{ processId: proc || null }} cancelHref={base} doneBase={semD} />
-          ) : kindNovo ? (
-            <EventForm processos={processos} membros={membros} clientes={clientes} userId={user.id} cancelHref={base} doneBase={semD}
-              defaults={{
-                kind: kindNovo, date: novoData && ISO.test(novoData) ? novoData : ref,
-                time: novoHora && /^([01]\d|2[0-3]):[0-5]\d$/.test(novoHora) ? novoHora : undefined,
-                processId: proc || null,
-              }} />
-          ) : (
-            <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-              {([
-                ["prazo", "Prazo", "Com contagem, dobro e prévia do vencimento."],
-                ["audiencia", "Audiência", "Ligada a um processo, com local ou link."],
-                ["reuniao", "Reunião", "Com cliente, equipe ou parte contrária."],
-                ["pericia", "Perícia", "Data, local e assistente técnico."],
-                ["atendimento", "Atendimento", "Consulta ou retorno de cliente."],
-                ["diligencia", "Diligência", "Ida ao fórum, cartório ou órgão."],
-                ["outro", "Outro compromisso", "Qualquer outro item com data."],
-              ] as const).map(([k, l, desc]) => (
-                <li key={k}>
-                  <Link href={href({ novo: k, ...(novoData ? { data: novoData } : {}), ...(novoHora ? { hora: novoHora } : {}) }) + "#novo"} scroll={false}
-                    className="card transition-quick flex h-full items-start gap-3 p-4 hover:-translate-y-px hover:shadow-raised focus-visible:ring-2 focus-visible:ring-brand">
-                    <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${tipo(k).cls}`}><IconeTipo kind={k} size={16} /></span>
-                    <span><span className="block text-ui text-ink">{l}</span><span className="mt-0.5 block text-small text-muted">{desc}</span></span>
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link href="/app/board?tab=tarefas&novo=1" className="card transition-quick flex h-full items-start gap-3 p-4 hover:-translate-y-px hover:shadow-raised">
-                  <span className={`grid size-8 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={16} /></span>
-                  <span><span className="block text-ui text-ink">Tarefa</span><span className="mt-0.5 block text-small text-muted">Vai para o Board, com prazo interno.</span></span>
-                </Link>
-              </li>
-            </ul>
-          )}
-        </section>
+        <NovoDialog key={novo} tipoInicial={tipoNovo} kindInicial={kindNovo} userId={user.id} closeHref={href({ novo: null, hora: null })} doneBase={semD}
+          processos={processosNovo} membros={membros} clientes={clientes} socio={podeConfirmar} feriados={feriadosPicker}
+          hoje={hoje} amanha={addDays(hoje, 1)} etiquetas={etiquetas} modelos={modelos}
+          defaults={{
+            date: novoData,
+            time: novoHora && /^([01]\d|2[0-3]):[0-5]\d$/.test(novoHora) ? novoHora : undefined,
+            processId: proc || null,
+          }} />
       )}
 
       {/* ---------- Navegação ---------- */}
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="flex items-center gap-1">
-          <Link href={href({ d: prev })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Mês anterior" : view === "semana" ? "Semana anterior" : view === "lista" ? "30 dias antes" : "Dia anterior"}><ChevronLeft size={16} /></Link>
-          <Link href={href({ d: hoje })} className="btn-ghost">Hoje</Link>
-          <Link href={href({ d: next })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Próximo mês" : view === "semana" ? "Próxima semana" : view === "lista" ? "30 dias depois" : "Próximo dia"}><ChevronRight size={16} /></Link>
+          <Link href={href({ data: prev })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Mês anterior" : view === "semana" ? "Semana anterior" : view === "lista" ? "30 dias antes" : "Dia anterior"}><ChevronLeft size={16} /></Link>
+          <Link href={href({ data: hoje })} className="btn-ghost">Hoje</Link>
+          <Link href={href({ data: next })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Próximo mês" : view === "semana" ? "Próxima semana" : view === "lista" ? "30 dias depois" : "Próximo dia"}><ChevronRight size={16} /></Link>
         </div>
         <h2 aria-live="polite" className="ml-1 text-title-2 tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
-        <nav aria-label="Visão" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
+        <nav aria-label="Visão da agenda" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
           {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["lista", "Lista"]] as const).map(([k, l]) => (
-            <Link key={k} href={href({ v: k === "semana" ? null : k })} aria-current={view === k ? "page" : undefined}
+            <Link key={k} href={href({ visao: k === "semana" ? null : k })} aria-current={view === k ? "page" : undefined}
               className={`transition-quick rounded-full px-3.5 py-1.5 ${view === k ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>
           ))}
         </nav>
       </div>
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <p className="min-w-0 flex-1 font-voice text-[1.0625rem] leading-6">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
-        <Link href={href({ resp: respRaw === "meus" ? null : "meus" })}
-          className={`transition-quick inline-flex items-center rounded-full border px-3 py-1.5 text-ui ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink"}`}>
-          {respRaw === "meus" ? "Só os meus · ver todos" : "Só os meus"}
-        </Link>
-      </div>
 
-      {/* ---------- Filtros e exibição ---------- */}
-      <details className="card mb-4 p-0">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-4 py-3 text-small">
-          <SlidersHorizontal size={16} aria-hidden className="text-muted" />
-          <span className="text-ui text-ink">Filtros e exibição</span>
-          {filtrosAtivos > 0 && <span className="badge border-ink/20 bg-sunken text-ink">{plural(filtrosAtivos, "filtro", "filtros")}</span>}
-          {semFds && <span className="badge border-line bg-sunken text-muted">sem fim de semana</span>}
-          {cumpridos && <span className="badge border-line bg-sunken text-muted">com cumpridos</span>}
-          {comTarefas && <span className="badge border-line bg-sunken text-muted">com tarefas</span>}
-        </summary>
-        <GetForm action="/app/agenda" className="grid gap-4 border-t border-line px-4 py-4 text-small md:grid-cols-[2fr_1fr_1fr]">
-          {view !== "semana" && <input type="hidden" name="v" value={view} />}
-          <input type="hidden" name="d" value={ref} />
-          <fieldset>
-            <legend className="label">Tipo</legend>
-            <div className="flex flex-wrap gap-x-4 gap-y-1.5">
-              {KINDS_FILTRO.map((k) => (
-                <label key={k} className="flex items-center gap-1.5">
-                  <input type="checkbox" name="tipo" value={k} defaultChecked={tipos.includes(k)} className="size-4" />
-                  <IconeTipo kind={k} size={13} />{k === "outro" ? "Outros" : tipo(k).varios.charAt(0).toUpperCase() + tipo(k).varios.slice(1)}
-                </label>
-              ))}
-            </div>
-            <p className="hint">Nenhum marcado: mostra todos.</p>
-          </fieldset>
-          <div className="space-y-3">
+      {/* ---------- Barra: tipo, exibição, mais filtros ---------- */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 basis-full font-voice text-[1.0625rem] leading-6 md:basis-auto">{nomePeriodo}: {resumo.length ? resumo.join(", ") : "nada marcado"}.</p>
+
+        <MenuBarra titulo="Filtrar por tipo" ativo={tipoSel.length > 0}
+          botao={<>{tipoSel.length === 1 && TIPO_OPCOES.find((o) => o.v === tipoSel[0])?.icone ? <IconeTipo kind={TIPO_OPCOES.find((o) => o.v === tipoSel[0])!.icone!} size={15} /> : null}{tipoRotulo}<ChevronDown size={14} aria-hidden /></>}>
+          <Link href={href({ tipo: null })} scroll={false} role="menuitemradio" aria-checked={tipoSel.length === 0} data-menu-item="" className={itemMenu}>
+            <span className="min-w-0 flex-1 text-ink">Tipo: todos</span>{tipoSel.length === 0 && <Check size={15} aria-hidden className="text-brand-700" />}
+          </Link>
+          {TIPO_OPCOES.map((o) => {
+            const on = tipoSel.length === 1 && tipoSel[0] === o.v;
+            return (
+              <Link key={o.v} href={href({ tipo: o.v })} scroll={false} role="menuitemradio" aria-checked={on} data-menu-item=""
+                className={`${itemMenu} ${o.sub ? "pl-8 text-small" : ""}`}>
+                {o.icone && <IconeTipo kind={o.icone} size={14} />}
+                <span className={`min-w-0 flex-1 ${o.sub ? "" : "text-ink"}`}>{o.label}</span>
+                {on && <Check size={15} aria-hidden className="text-brand-700" />}
+              </Link>
+            );
+          })}
+        </MenuBarra>
+
+        <MenuBarra titulo="Opções de exibição da agenda" rotulo="Exibição" ativo={exibicaoAtiva} alinhar="right"
+          botao={<><Eye size={16} aria-hidden /><span className="max-sm:sr-only">Exibição</span></>}>
+          {(view === "semana" || view === "mes") && chave(semFds, "Ocultar fim de semana", href({ fds: semFds ? null : "0" }))}
+          {chave(cumpridos, "Mostrar cumpridos", href({ cumpridos: cumpridos ? null : "1" }), "Prazos já cumpridos, riscados")}
+          {chave(comTarefas, "Mostrar tarefas", href({ tarefas: comTarefas ? "0" : null }), "Tarefas do Board com vencimento")}
+        </MenuBarra>
+
+        <MenuBarra titulo="Responsável e processo" ativo={!!resp || !!proc} alinhar="right"
+          botao={<><SlidersHorizontal size={16} aria-hidden /><span className="max-sm:sr-only">Mais filtros</span>{(resp || proc) ? <span className="badge border-ink/20 bg-sheet text-ink">{(resp ? 1 : 0) + (proc ? 1 : 0)}</span> : null}</>}>
+          <GetForm action="/app/agenda" className="grid w-72 gap-3 p-1.5 text-small">
+            {view !== "semana" && <input type="hidden" name="visao" value={view} />}
+            <input type="hidden" name="data" value={ref} />
+            {tipoSel.length > 0 && <input type="hidden" name="tipo" value={tipoSel.join(",")} />}
+            {semFds && <input type="hidden" name="fds" value="0" />}
+            {cumpridos && <input type="hidden" name="cumpridos" value="1" />}
+            {!comTarefas && <input type="hidden" name="tarefas" value="0" />}
             <label className="block">
               <span className="label">Responsável</span>
-              <select name="resp" className="input" defaultValue={respRaw === "meus" ? "meus" : resp}>
+              <select name="resp" className="input" defaultValue={respRaw === "meus" ? "meus" : resp} autoFocus>
                 <option value="">Todos</option>
                 <option value="meus">Só os meus</option>
                 {membros.filter((m) => m.id !== user.id).map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
@@ -455,19 +495,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                 {processos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </label>
-          </div>
-          <fieldset className="space-y-1.5">
-            <legend className="label">Exibição</legend>
-            <label className="flex items-center gap-2"><input type="checkbox" name="fds" value="0" defaultChecked={semFds} className="size-4" />Ocultar fim de semana</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="cumpridos" value="1" defaultChecked={cumpridos} className="size-4" />Mostrar prazos cumpridos</label>
-            <label className="flex items-center gap-2"><input type="checkbox" name="tarefas" value="1" defaultChecked={comTarefas} className="size-4" />Mostrar tarefas do Board</label>
-          </fieldset>
-          <div className="flex flex-wrap items-center gap-3 md:col-span-3">
-            <button className="btn-primary">Aplicar</button>
-            <Link href={`/app/agenda?${new URLSearchParams({ ...(view !== "semana" ? { v: view } : {}), d: ref })}`} className="btn-link">Limpar tudo</Link>
-          </div>
-        </GetForm>
-      </details>
+            <button className="btn-primary justify-self-start">Aplicar</button>
+          </GetForm>
+        </MenuBarra>
+
+        <Link href={href({ resp: respRaw === "meus" ? null : "meus" })}
+          className={`transition-quick inline-flex items-center rounded-full border px-3 py-1.5 text-ui ${respRaw === "meus" ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:border-line-strong/60 hover:text-ink"}`}>
+          {respRaw === "meus" ? "Só os meus · ver todos" : "Só os meus"}
+        </Link>
+        {filtrosAtivos > 0 && <Link href={href({ tipo: null, resp: null, proc: null })} className="btn-link text-small">Limpar filtros</Link>}
+      </div>
 
       {/* ---------- Grade ---------- */}
       {view === "semana" || view === "dia" ? (
@@ -475,7 +512,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           days={days.map<GridDay>((d) => ({
             iso: d, label: `${WD_CURTO[dow(d)]} ${Number(d.slice(8))}`, longLabel: longo(d),
             weekend: dow(d) === 0 || dow(d) === 6, today: d === hoje, holiday: marcaDia(d),
-            dayHref: view === "semana" ? href({ v: "dia", d }) : undefined,
+            dayHref: view === "semana" ? href({ visao: "dia", data: d }) : undefined,
           }))}
           items={events.map<GridItem>((e) => {
             const sit = sitDe(e);
@@ -486,7 +523,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
             };
           })}
           extraAllDay={Object.fromEntries(days.map((d) => [d, <>{(metasByDay.get(d) ?? []).map(metaChip)}{(tarefasByDay.get(d) ?? []).map(tarefaChip)}</>]))}
-          slotHref={(d, h) => `${href({ novo: "reuniao", data: d, hora: `${String(h).padStart(2, "0")}:00` })}#novo`}
+          slotHref={(d, h) => href({ novo: "compromisso", data: d, hora: `${String(h).padStart(2, "0")}:00` })}
         />
       ) : view === "mes" ? (
         <div className="card relative overflow-x-auto">
@@ -508,20 +545,22 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
               const marca = marcaDia(d);
               return (
                 <section key={d} aria-label={`${longo(d)}${d === hoje ? " (hoje)" : ""}: ${total ? plural(total, "item", "itens") : "nada marcado"}${marca ? `. ${marca}` : ""}`}
-                  className={`min-h-28 border-b border-r border-line p-1.5 ${!inMonth ? "bg-sunken/50 text-muted" : feriadoDia.has(d) ? "bg-warn-50/60" : fimDeSemana ? "bg-sunken/60" : ""}`}>
-                  <div className="mb-1 flex items-center gap-1">
-                    <Link href={href({ v: "dia", d })} aria-current={d === hoje ? "date" : undefined}
-                      className={`inline-grid size-6 shrink-0 place-items-center rounded-full font-mono text-caption tabular-nums ${d === hoje ? "bg-brand font-semibold text-on-brand" : "hover:bg-sunken"}`}>{Number(d.slice(8))}</Link>
+                  className={`group/dia relative min-h-28 border-b border-r border-line p-1.5 hover:bg-brand-50/40 ${!inMonth ? "bg-sunken/50 text-muted" : feriadoDia.has(d) ? "bg-warn-50/60" : fimDeSemana ? "bg-sunken/60" : ""}`}>
+                  {/* A célula inteira abre o dia; os itens ficam por cima e abrem a gaveta */}
+                  <Link href={href({ visao: "dia", data: d })} aria-label={`Abrir o dia ${longo(d)}${d === hoje ? " (hoje)" : ""}`} aria-current={d === hoje ? "date" : undefined}
+                    className="absolute inset-0 z-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand" />
+                  <div className="pointer-events-none relative z-10 mb-1 flex items-center gap-1">
+                    <span aria-hidden className={`inline-grid size-6 shrink-0 place-items-center rounded-full font-mono text-caption tabular-nums ${d === hoje ? "bg-brand font-semibold text-on-brand" : "group-hover/dia:bg-sunken"}`}>{Number(d.slice(8))}</span>
                     {marca && inMonth && <span className="truncate text-caption font-medium text-warn" title={marca}>{feriadoDia.get(d) ?? "Recesso"}</span>}
                   </div>
-                  <div className="space-y-0.5">
+                  <div className="pointer-events-none relative z-10 space-y-0.5 [&_a]:pointer-events-auto">
                     {list.slice(0, max).map((e) => {
                       const sit = sitDe(e);
                       return <Link key={e.id} href={abrirHref(base, refDe(e))} scroll={false} title={tipDe(e, sit)} className={`block rounded-md border px-1.5 py-0.5 text-caption ${clsDe(e, sit, false)}`}>{conteudo(e, sit, false)}</Link>;
                     })}
                     {shownMetas.map(metaChip)}
                     {shownTasks.map(tarefaChip)}
-                    {hidden > 0 && <Link href={href({ v: "dia", d })} className="block text-caption text-muted hover:underline">+{hidden} {hidden === 1 ? "item" : "itens"}</Link>}
+                    {hidden > 0 && <Link href={href({ visao: "dia", data: d })} className="block text-caption text-muted hover:underline">+{hidden} {hidden === 1 ? "item" : "itens"}</Link>}
                   </div>
                 </section>
               );
@@ -565,14 +604,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           ) : (
             <Empty ilustracao={<Calendario size={128} />} title="Agenda livre por aqui.">
               Nada marcado nestes 30 dias{filtrosAtivos ? " com esses filtros" : ""}.{" "}
-              <Link href={href({ novo: "1" }) + "#novo"} className="btn-link">Pôr algo na agenda</Link>
+              <Link href={href({ novo: "1" })} scroll={false} className="btn-link">Pôr algo na agenda</Link>
             </Empty>
           );
         })()
       )}
 
       {view === "dia" && !(byDay.get(ref)?.length) && !(metasByDay.get(ref)?.length) && (
-        <p className="mt-4 text-small text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref }) + "#novo"} className="btn-link">Pôr algo na agenda</Link></p>
+        <p className="mt-4 text-small text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref })} scroll={false} className="btn-link">Pôr algo na agenda</Link></p>
       )}
 
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted">
@@ -582,15 +621,6 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block size-3 rounded-sm bg-warn-50 ring-1 ring-warn/40" />Feriado ou recesso</span>
         {(view === "semana" || view === "dia") && <span>Arraste um compromisso para remarcar (prazo não se arrasta)</span>}
       </p>
-
-      <details className="card mt-6 p-0">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-ui text-ink">
-          <CalendarPlus size={18} aria-hidden className="text-brand" />Conectar calendário (Google, Outlook, Apple)
-        </summary>
-        <div className="border-t border-line px-4 py-4">
-          <IcsCard feeds={feeds} socio={socio} disponivel={!feedsRes.error} />
-        </div>
-      </details>
 
       <QuickView abrir={abrir} base={base} lista={listaUnica} opcoes={{ processos, membros, clientes, doneBase: semD }} />
     </>

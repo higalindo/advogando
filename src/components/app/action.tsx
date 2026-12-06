@@ -2,10 +2,11 @@
 import { useEffect, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
 import { Plus } from "lucide-react";
 import { Carimbo } from "@/components/app/bits";
+import { confirmarDescarte } from "@/components/app/descartar";
 
 type R = { ok: true } | { ok: false; error: string };
 
-const DESCARTAR = "Descartar o que foi preenchido?";
+const DESCARTAR = "Descartar o que você preencheu?";
 
 /**
  * O formulário tem algo digitado que ainda não foi salvo?
@@ -188,8 +189,13 @@ export function NewPanel({ label, children, open }: { label: string; children: R
           const d = ref.current;
           if (!d?.open) return; // abrindo
           if (isFormDirty(bodyRef.current)) {
-            if (!window.confirm(DESCARTAR)) { e.preventDefault(); return; }
-            bodyRef.current?.querySelectorAll("form").forEach((f) => f.reset());
+            // Pergunta no diálogo do app ("Continuar editando" / "Descartar"); só fecha se descartar.
+            e.preventDefault();
+            void confirmarDescarte({ titulo: DESCARTAR }).then((sim) => {
+              if (!sim) return;
+              bodyRef.current?.querySelectorAll("form").forEach((f) => f.reset());
+              if (ref.current) ref.current.open = false;
+            });
           }
         }}>
         {label}<Plus size={16} aria-hidden className="shrink-0 text-muted transition-transform group-open:rotate-45" />

@@ -47,7 +47,7 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
   const total = count ?? 0;
   const paginas = Math.max(1, Math.ceil(total / POR_PAGINA));
   const qs = (extra: Record<string, string | number>) => {
-    const u = new URLSearchParams({ parte: "auditoria" });
+    const u = new URLSearchParams({ aba: "auditoria" });
     if (quem) u.set("quem", quem); if (acao) u.set("acao", acao); if (de) u.set("de", de); if (ate) u.set("ate", ate);
     for (const [k, v] of Object.entries(extra)) u.set(k, String(v));
     return `/app/escritorio?${u.toString()}`;
@@ -61,7 +61,7 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
   return (
     <div className="space-y-4">
       <form method="get" action="/app/escritorio" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto_auto_auto] sm:items-end" aria-label="Filtrar a trilha">
-        <input type="hidden" name="parte" value="auditoria" />
+        <input type="hidden" name="aba" value="auditoria" />
         <div>
           <label className="label" htmlFor="au-quem">Quem</label>
           <select id="au-quem" name="quem" className="input" defaultValue={quem}>
@@ -88,7 +88,7 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
         </div>
         <div className="flex gap-2">
           <button className="btn-primary">Filtrar</button>
-          {filtrado && <Link href="/app/escritorio?parte=auditoria" className="btn-ghost">Limpar</Link>}
+          {filtrado && <Link href="/app/escritorio?aba=auditoria" className="btn-ghost">Limpar</Link>}
         </div>
       </form>
       {periodoInvalido && (
@@ -130,7 +130,7 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
         </div>
       ) : (
         filtrado ? (
-          <Empty ilustracao={<Lupa size={120} />} title="Nada com estes filtros" action={<Link className="btn-ghost" href="/app/escritorio?parte=auditoria">Ver tudo</Link>} />
+          <Empty ilustracao={<Lupa size={120} />} title="Nada com estes filtros" action={<Link className="btn-ghost" href="/app/escritorio?aba=auditoria">Ver tudo</Link>} />
         ) : (
           <Empty ilustracao={<Escudo size={120} />} title="Nada registrado ainda">
             Cadastros, alterações, exclusões e acessos da equipe aparecem aqui, com data e autor.

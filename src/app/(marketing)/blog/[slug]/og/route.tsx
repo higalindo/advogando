@@ -16,7 +16,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const size = p.title.length > 70 ? 54 : p.title.length > 45 ? 62 : 72;
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#101828", color: "#f7f4ee" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#0a0a0a", color: "#f7f4ee" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", fontSize: 30 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
             <div style={{ width: 48, height: 48, borderRadius: 12, background: "#0e9f8e", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, color: "#fff" }}>{SITE.name.charAt(0).toUpperCase()}</div>

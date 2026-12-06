@@ -21,6 +21,19 @@ async function aceiteDoEscritorio(officeId: string): Promise<{ em: string; por: 
   return l ? { em: l.created_at, por: l.user_id } : null;
 }
 
+/** Programa pausado pelo suporte: site_settings "indicacao" = { pausado: true, motivo?: string }. Sem a chave, segue ativo. */
+async function programaPausado(): Promise<{ pausado: boolean; motivo: string | null }> {
+  const { data, error } = await createAdminClient().from("site_settings").select("value").eq("key", "indicacao").maybeSingle();
+  const v = (error ? null : (data as { value?: { pausado?: unknown; motivo?: unknown } } | null)?.value) ?? null;
+  return { pausado: v?.pausado === true, motivo: typeof v?.motivo === "string" && v.motivo.trim() ? v.motivo.trim().slice(0, 200) : null };
+}
+
+const Pausado = ({ motivo }: { motivo: string | null }) => (
+  <p role="status" className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">
+    O programa de indicação está pausado no momento. {motivo ?? "O que já foi conquistado continua valendo. Quando ele voltar, avisamos aqui."}
+  </p>
+);
+
 const Regras = () => (
   <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
     <li>Vale para escritório novo, cadastrado pelo seu link com o mesmo e-mail que vai assinar.</li>
@@ -38,7 +51,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
   const { office, perms, role } = ctx;
   const site = process.env.NEXT_PUBLIC_SITE_URL;
   const admin = createAdminClient();
-  const aceite = await aceiteDoEscritorio(office.id);
+  const [aceite, pausa] = await Promise.all([aceiteDoEscritorio(office.id), programaPausado()]);
   const podeAceitar = role === "owner" || role === "admin" || perms.has("plano.ver");
 
   if (!aceite) {
@@ -47,6 +60,7 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
         <div className="card h-fit p-5">
           <h2 className="flex items-center gap-2 text-heading text-ink"><Gift size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden /> Indique um colega</h2>
           <p className="mt-1 text-sm text-ink-2">Quem assinar pelo seu link ganha 1 mês de crédito, e o seu escritório também. Antes de ver o link, leia e aceite as regras.</p>
+          {pausa.pausado && <div className="mt-3"><Pausado motivo={pausa.motivo} /></div>}
           <div className="mt-4"><AceiteRegras podeAceitar={podeAceitar} /></div>
         </div>
         <div className="card h-fit p-5 text-sm"><h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Regras</h3><Regras /></div>
@@ -77,11 +91,13 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
   const credito = Number((off as { referral_credit_months?: number } | null)?.referral_credit_months ?? 0);
   const usos = usosRes.error ? null : ((usosRes.data ?? []) as Uso[]);
   const aceitouNome = (quemAceitou.data as { full_name?: string | null; email?: string } | null);
-  const link = `${site}/comecar?parceiro=${code}`;
+  // UTMs para o painel de marketing saber de onde veio o cadastro (o código do parceiro continua valendo sozinho)
+  const link = `${site}/comecar?parceiro=${code}&utm_source=indicacao&utm_medium=cliente&utm_campaign=indique-um-colega`;
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-4">
+        {pausa.pausado && <Pausado motivo={pausa.motivo} />}
         <div className="card flex flex-wrap items-start gap-5 p-6">
           <div className="min-w-0 flex-1">
           <h2 className="flex items-center gap-2 text-heading text-ink"><Gift size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden /> Indique um colega</h2>
@@ -92,16 +108,22 @@ export async function IndiqueTab({ ctx }: { ctx: EscCtx }) {
           <Pessoas size={104} className="shrink-0 text-ink-2 max-sm:hidden" />
         </div>
 
-        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-3 sm:divide-x sm:divide-line [&>div]:sm:pl-5 [&>div:first-child]:sm:pl-0">
+        <h3 className="sr-only">Placar</h3>
+        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-4 sm:divide-x sm:divide-line [&>div]:sm:pl-5 [&>div:first-child]:sm:pl-0">
+          <div>
+            <p className="eyebrow">Entraram pelo link</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{cadastros ?? 0}</p>
+            <p className="text-small text-muted">Cadastros feitos com o seu código.</p>
+          </div>
           <div>
             <p className="eyebrow">Meses de crédito</p>
             <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{credito}</p>
             <p className="text-small text-muted">{credito ? "Usados sozinhos, 1 por renovação da assinatura." : "Nenhum mês a usar ainda."}</p>
           </div>
           <div>
-            <p className="eyebrow">Indicações premiadas</p>
-            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{liberadas}</p>
-            <p className="text-small text-muted">Até {REFERRAL_MAX_POR_ANO} por ano.</p>
+            <p className="eyebrow">Assinaram</p>
+            <p className="mt-1 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{minhas.length}</p>
+            <p className="text-small text-muted">{liberadas} com prêmio. Até {REFERRAL_MAX_POR_ANO} premiadas por ano.</p>
           </div>
           <div>
             <p className="eyebrow">Aguardando pagamento</p>

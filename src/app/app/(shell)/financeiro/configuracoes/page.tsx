@@ -4,15 +4,16 @@ import { PageHeader } from "@/components/app/bits";
 import { ActionButton } from "@/components/app/action";
 import { finContext } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
-import { SettingsForm, type FinSettingsData } from "@/components/app/financeiro/settings-form";
+import { SettingsForm, type FinSettingsData } from "../_ui/settings-form";
 import { PIX_KEY_LABEL, type PixKeyType } from "@/lib/pix";
 import { setMemberFinanceAction } from "@/app/app/_actions/financeiro";
 
 export const metadata: Metadata = { title: "Configurações do financeiro" };
 
 const PADRAO: FinSettingsData = {
-  pix_key: null, pix_key_type: null, pix_name: null, pix_city: null, receipt_header: null, receipt_signature: null, charge_message: null,
+  pix_key: null, pix_key_type: null, pix_name: null, pix_city: null, receipt_header: null, receipt_signature: null, charge_message: null, charge_signature: null,
   reminders_enabled: true, remind_before_days: 3, remind_on_due: true, remind_after_days: [1, 7, 15],
+  remind_after_no_contact: true, remind_transfer_days: 5, remind_counts_only: true,
 };
 
 type Membro = { user_id: string; role: string; can_finance: boolean | null; profiles: { full_name: string | null; email: string } | { full_name: string | null; email: string }[] | null };
@@ -22,12 +23,21 @@ export default async function Configuracoes() {
   const ctx = await finContext();
   if (!ctx.canFinance) return <SemAcesso />;
   const { supabase, office } = ctx;
-  const [{ data: st }, { data: ms, error: msErr }] = await Promise.all([
-    supabase.from("fin_settings").select("pix_key, pix_key_type, pix_name, pix_city, receipt_header, receipt_signature, charge_message, reminders_enabled, remind_before_days, remind_on_due, remind_after_days")
-      .eq("office_id", office.id).maybeSingle(),
+  const BASE = "pix_key, pix_key_type, pix_name, pix_city, receipt_header, receipt_signature, charge_message, reminders_enabled, remind_before_days, remind_on_due, remind_after_days";
+  const NOVAS = "charge_signature, remind_after_no_contact, remind_transfer_days, remind_counts_only";
+  // Sem a migração de paridade, as colunas novas não existem: relê só as antigas.
+  const lerSettings = async () => {
+    const r = await supabase.from("fin_settings").select(`${BASE}, ${NOVAS}`).eq("office_id", office.id).maybeSingle();
+    if (!r.error) return { st: r.data as Record<string, unknown> | null, novas: true };
+    const r2 = await supabase.from("fin_settings").select(BASE).eq("office_id", office.id).maybeSingle();
+    return { st: r2.data as Record<string, unknown> | null, novas: false };
+  };
+  const [{ st, novas }, { data: ms, error: msErr }] = await Promise.all([
+    lerSettings(),
     supabase.from("office_members").select("user_id, role, can_finance, profiles(full_name, email)").eq("office_id", office.id).order("created_at"),
   ]);
   const s: FinSettingsData = { ...PADRAO, ...((st ?? {}) as Partial<FinSettingsData>) };
+  s.remind_transfer_days = Number(s.remind_transfer_days ?? 5);
   s.remind_after_days = Array.isArray(s.remind_after_days) ? s.remind_after_days.map(Number) : PADRAO.remind_after_days;
   const membros = (ms ?? []) as Membro[];
 
@@ -37,11 +47,11 @@ export default async function Configuracoes() {
       <FinNav current="configuracoes" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
-          {ctx.isSocio ? (
-            <SettingsForm s={s} officeName={office.name} officeCity={office.city} />
+          {ctx.fin.configurar ? (
+            <SettingsForm s={s} officeName={office.name} officeCity={office.city} temColunasNovas={novas} />
           ) : (
             <div className="card space-y-2 p-5 text-sm">
-              <p className="font-semibold text-ink">Só sócios alteram estas configurações.</p>
+              <p className="font-semibold text-ink">Sua função não permite alterar estas configurações.</p>
               <p className="text-ink-2">Pix: {s.pix_key ? `${PIX_KEY_LABEL[(s.pix_key_type ?? "aleatoria") as PixKeyType] ?? "Chave"} configurada` : "não configurado"}.</p>
               <p className="text-ink-2">Avisos diários: {s.reminders_enabled ? "ligados" : "desligados"}.</p>
             </div>

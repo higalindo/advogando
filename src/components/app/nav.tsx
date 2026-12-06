@@ -17,9 +17,12 @@ import { relTime } from "@/components/app/bits";
 import { Logo } from "@/components/logo";
 import { useFitDetails } from "@/components/app/fit-panel";
 import {
-  paletteSearch, markNotificationRead, markAllNotificationsRead, setStepsHidden, markStepSeen, type PaletteItem,
+  markNotificationRead, markAllNotificationsRead, setStepsHidden, markStepSeen, type PaletteItem,
 } from "@/app/app/_actions/shell";
+import { paletteSearchV2 } from "@/app/app/_actions/paleta";
 import { processoJaCadastrado } from "@/app/app/_actions/paleta-cnj";
+import { buscaValida, dicaBuscaCurta } from "@/components/app/busca-regras";
+import { InstalarPainel } from "@/components/app/instalar-painel";
 
 export const NAV = [
   { href: "/app/hoje", label: "Hoje", icon: Sun },
@@ -34,17 +37,17 @@ export const NAV = [
 ];
 
 /** Itens do "+ Novo" (e do grupo Criar do Ctrl K). Cada um abre o formulário dentro do módulo. */
-export const NEW_ITEMS: { label: string; href: string; icon: LucideIcon; keywords: string }[] = [
+export const NEW_ITEMS: { label: string; href: string; icon: LucideIcon; keywords: string; grupo?: "agenda" | "mais" }[] = [
+  { label: "Novo processo", href: "/app/processos?novo=1", icon: FilePlus2, keywords: "processo cnj cadastrar" },
   { label: "Lançar prazo", href: "/app/agenda?novo=prazo", icon: Hourglass, keywords: "prazo manual contar dobro" },
   { label: "Nova audiência", href: "/app/agenda?novo=audiencia", icon: Gavel, keywords: "audiencia pericia agenda" },
-  { label: "Atendimento", href: "/app/agenda?novo=atendimento", icon: Handshake, keywords: "atendimento cliente consulta reuniao agenda" },
-  { label: "Diligência", href: "/app/agenda?novo=diligencia", icon: MapPin, keywords: "diligencia forum cartorio protocolo agenda" },
-  { label: "Nova tarefa", href: "/app/board?tab=tarefas&novo=1", icon: ListTodo, keywords: "tarefa board fazer" },
-  { label: "Novo processo", href: "/app/processos?novo=1", icon: FilePlus2, keywords: "processo cnj cadastrar" },
-  { label: "Cadastrar vários processos", href: "/app/processos?lote=1", icon: Files, keywords: "processos lote lista colar varios importar cnj" },
-  { label: "Novo cliente", href: "/app/clientes?novo=1", icon: UserPlus, keywords: "cliente cadastrar cpf cnpj" },
-  { label: "Novo lançamento", href: "/app/financeiro?novo=1", icon: Receipt, keywords: "financeiro honorario receita despesa" },
   { label: "Novo compromisso", href: "/app/agenda?novo=compromisso", icon: CalendarDays, keywords: "reuniao compromisso agenda" },
+  { label: "Novo cliente", href: "/app/clientes?novo=1", icon: UserPlus, keywords: "cliente cadastrar cpf cnpj" },
+  { label: "Nova tarefa", href: "/app/board?tab=tarefas&novo=1", icon: ListTodo, keywords: "tarefa board fazer" },
+  { label: "Novo atendimento ao cliente", href: "/app/agenda?novo=atendimento", icon: Handshake, keywords: "atendimento cliente consulta reuniao agenda", grupo: "agenda" },
+  { label: "Nova diligência", href: "/app/agenda?novo=diligencia", icon: MapPin, keywords: "diligencia forum cartorio protocolo agenda", grupo: "agenda" },
+  { label: "Cadastrar vários processos", href: "/app/processos?lote=1", icon: Files, keywords: "processos lote lista colar varios importar cnj", grupo: "mais" },
+  { label: "Novo lançamento", href: "/app/financeiro?novo=1", icon: Receipt, keywords: "financeiro honorario receita despesa", grupo: "mais" },
 ];
 
 /** Itens do "+ Novo" que levam ao Escritório (abaixo da linha). */
@@ -78,8 +81,22 @@ function useRestoreFocus(open: boolean) {
  * Lateral + Primeiros passos
  * ====================================================================== */
 
-export type StepItem = { key: string; label: string; hint: string; href: string; done: boolean };
+/**
+ * Passo de "Primeiros passos" (fonte: hoje/passos.ts). `cta` = rótulo do botão do passo pendente;
+ * `acao = "instalar"` abre o painel "Receber os avisos no celular" na própria gaveta; `extra` = segundo link;
+ * `aguardando` = motivo quando o passo ainda depende de algo chegar.
+ */
+export type StepItem = {
+  key: string; label: string; hint: string; href: string; done: boolean;
+  aguardando?: string | null; cta?: string; acao?: "instalar"; extra?: { label: string; href: string };
+};
 export type StepsData = { items: StepItem[]; hidden: boolean };
+type StepsView = "lista" | "instalar";
+
+/** Abre a gaveta de Primeiros passos já no painel "Receber os avisos no celular". */
+export function openInstalar() {
+  window.dispatchEvent(new CustomEvent(STEPS_EVENT, { detail: { view: "instalar" } }));
+}
 
 const fmtBadge = (n: number) => (n > 99 ? "99+" : String(n));
 
@@ -105,6 +122,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
   const path = usePathname();
   const [open, setOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
+  const [stepsView, setStepsView] = useState<StepsView>("lista");
   const drawerRef = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [path]);
   useRestoreFocus(open);
@@ -112,7 +130,11 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
     if (open) drawerRef.current?.querySelector<HTMLElement>("button, a")?.focus();
   }, [open]);
   useEffect(() => {
-    const show = () => setStepsOpen(true);
+    const show = (e: Event) => {
+      const v = (e as CustomEvent<{ view?: StepsView } | null>).detail?.view;
+      setStepsView(v === "instalar" ? "instalar" : "lista");
+      setStepsOpen(true);
+    };
     const menu = () => setOpen(true);
     window.addEventListener(STEPS_EVENT, show);
     window.addEventListener(MOBILE_NAV_EVENT, menu);
@@ -120,9 +142,8 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
   }, []);
   useStepTracker(path, steps);
 
-  const links = (
-    <nav className="space-y-0.5" aria-label="Principal">
-      {SIDE_NAV.filter((n) => visivel(n.href, hidden)).map(({ href, label, icon: Icon }) => {
+  // Ajuda fica separada, no rodapé da lateral.
+  const navItem = ({ href, label, icon: Icon }: (typeof SIDE_NAV)[number]) => {
         const active = path.startsWith(href);
         const n = badges[href] ?? 0;
         // Ativo = folha (sheet) com sombra leve sobre o papel; inativo some no canvas.
@@ -137,11 +158,19 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
             ) : null}
           </Link>
         );
-      })}
-    </nav>
+  };
+  const links = (
+    <>
+      <nav className="space-y-0.5" aria-label="Principal">
+        {SIDE_NAV.filter((n) => n.href !== "/app/ajuda" && visivel(n.href, hidden)).map(navItem)}
+      </nav>
+      <nav className="mt-auto space-y-0.5 border-t border-line pt-3" aria-label="Ajuda">
+        {SIDE_NAV.filter((n) => n.href === "/app/ajuda").map(navItem)}
+      </nav>
+    </>
   );
   const pending = steps?.items.filter((s) => !s.done).length ?? 0;
-  const card = steps && !steps.hidden && pending > 0 ? <StepsCard steps={steps} onOpen={() => setStepsOpen(true)} /> : null;
+  const card = steps && !steps.hidden && pending > 0 ? <StepsCard steps={steps} onOpen={() => { setStepsView("lista"); setStepsOpen(true); }} /> : null;
 
   return (
     <>
@@ -164,7 +193,9 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
           </aside>
         </div>
       )}
-      {stepsOpen && steps && <StepsDrawer steps={steps} onClose={() => setStepsOpen(false)} />}
+      {stepsOpen && (steps || stepsView === "instalar") && (
+        <StepsDrawer steps={steps ?? null} view={stepsView} onView={setStepsView} onClose={() => setStepsOpen(false)} />
+      )}
     </>
   );
 }
@@ -188,31 +219,37 @@ function useStepTracker(path: string, steps?: StepsData | null) {
 function StepsCard({ steps, onOpen }: { steps: StepsData; onOpen: () => void }) {
   const total = steps.items.length;
   const done = steps.items.filter((s) => s.done).length;
-  const next = steps.items.find((s) => !s.done);
+  const next = steps.items.find((s) => !s.done && !s.aguardando) ?? steps.items.find((s) => !s.done);
   return (
     <section className="card px-3.5 py-3" aria-label="Primeiros passos">
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="text-overline text-ink-2">Primeiros passos</p>
-        <p className="font-mono text-xs font-medium tabular-nums text-muted">{done}/{total}</p>
-      </div>
-      <div className="mt-2 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
-        <div className="h-1 rounded-full bg-brand transition-settle" style={{ width: `${(done / total) * 100}%` }} />
-      </div>
-      {next && <p className="mt-2 line-clamp-2 text-small text-ink"><span className="text-muted">Próximo:</span> {next.label}</p>}
-      <button type="button" className="btn-link mt-1 text-small text-brand-700" onClick={onOpen}>Ver os passos</button>
+      <button type="button" onClick={onOpen} className="block w-full rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="text-overline text-ink-2">Primeiros passos</span>
+          <span className="font-mono text-xs font-medium tabular-nums text-muted">{done} de {total}</span>
+        </span>
+        <span className="mt-2 block h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={done} aria-label={`${done} de ${total} passos feitos`}>
+          <span className="block h-1 rounded-full bg-brand transition-settle" style={{ width: `${(done / total) * 100}%` }} />
+        </span>
+        {next && <span className="mt-2 line-clamp-2 block text-small text-ink"><span className="text-muted">Próximo:</span> {next.label}</span>}
+        <span className="btn-link mt-1 inline-block text-small text-brand-700">Ver os passos</span>
+      </button>
     </section>
   );
 }
 
-function StepsDrawer({ steps, onClose }: { steps: StepsData; onClose: () => void }) {
+function StepsDrawer({ steps, view, onView, onClose }: {
+  steps: StepsData | null; view: StepsView; onView: (v: StepsView) => void; onClose: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   const titleId = useId();
-  const total = steps.items.length;
-  const done = steps.items.filter((s) => s.done).length;
+  const items = steps?.items ?? [];
+  const total = items.length;
+  const done = items.filter((s) => s.done).length;
   useRestoreFocus(true);
-  useEffect(() => { ref.current?.querySelector<HTMLElement>("button")?.focus(); }, []);
+  useEffect(() => { ref.current?.querySelector<HTMLElement>("button")?.focus(); }, [view]);
+  const instalar = view === "instalar";
   return (
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
       <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
@@ -220,40 +257,61 @@ function StepsDrawer({ steps, onClose }: { steps: StepsData; onClose: () => void
         className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <p className="eyebrow"><span className="font-mono tabular-nums tracking-normal">{done}/{total}</span> feitos</p>
-            <h2 id={titleId} className="mt-1 text-title-2 text-ink">Primeiros passos</h2>
+            {instalar
+              ? (steps ? <button type="button" className="btn-link text-small text-muted" onClick={() => onView("lista")}>← Primeiros passos</button> : <p className="eyebrow">Celular</p>)
+              : <p className="eyebrow"><span className="font-mono tabular-nums tracking-normal">{done} de {total}</span> passos feitos</p>}
+            <h2 id={titleId} className="mt-1 text-title-2 text-ink">{instalar ? "Receba os avisos no celular" : "Primeiros passos"}</h2>
           </div>
           <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} strokeWidth={1.5} /></button>
         </div>
-        <p className="font-voice text-[1.0625rem] leading-6">Os passos se completam sozinhos conforme você usa o Advogando.</p>
-        <ol className="space-y-2">
-          {steps.items.map((s, i) => (
-            <li key={s.key} className={`card flex gap-3 p-3.5 ${s.done ? "opacity-70" : ""}`}>
-              <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full font-mono text-xs font-medium ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
-                {s.done ? <Check size={14} /> : i + 1}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="text-ui text-ink">{s.label}<span className="sr-only">{s.done ? " (feito)" : " (a fazer)"}</span></p>
-                <p className="mt-0.5 text-small text-muted">{s.hint}</p>
-                {!s.done && <Link href={s.href} onClick={onClose} className="btn-link mt-1.5 inline-block text-small text-brand-700">Fazer agora</Link>}
-              </div>
-              <span className={`badge h-fit ${s.done ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line bg-sunken text-muted"}`}>{s.done ? "Feito" : "A fazer"}</span>
-            </li>
-          ))}
-        </ol>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn-ghost" onClick={() => { onClose(); startTour(); }}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
-          <button type="button" className="btn-ghost" disabled={pending}
-            onClick={() => start(async () => {
-              setErr(null);
-              const r = await setStepsHidden(!steps.hidden);
-              if (!r.ok) setErr(r.error); else onClose();
-            })}>
-            {steps.hidden ? "Mostrar na lateral" : "Ocultar da lateral"}
-          </button>
-        </div>
-        {err && <p role="alert" className="text-sm text-danger">{err}</p>}
-        <p className="hint">Dá para abrir esta lista de novo pelo menu “?” do topo.</p>
+        {instalar ? (
+          <>
+            <p className="font-voice text-[1.0625rem] leading-6">Instale o app no telefone e ligue os avisos: prazo e publicação nova chegam mesmo com ele fechado.</p>
+            <InstalarPainel onDone={onClose} />
+          </>
+        ) : steps ? (
+          <>
+            <p className="font-voice text-[1.0625rem] leading-6">Cada passo se completa sozinho quando você faz a ação no app.</p>
+            <div className="h-1.5 overflow-hidden rounded-full bg-sunken" aria-hidden>
+              <div className="h-1.5 rounded-full bg-brand transition-settle" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
+            </div>
+            <ol className="space-y-2">
+              {items.map((s, i) => (
+                <li key={s.key} className={`card flex gap-3 p-3.5 ${s.done ? "opacity-70" : ""}`}>
+                  <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full font-mono text-xs font-medium ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
+                    {s.done ? <Check size={14} /> : i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-ui text-ink">{s.label}<span className="sr-only">{s.done ? " (feito)" : s.aguardando ? " (aguardando)" : " (a fazer)"}</span></p>
+                    <p className="mt-0.5 text-small text-muted">{!s.done && s.aguardando ? s.aguardando : s.hint}</p>
+                    {!s.done && !s.aguardando && (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {s.acao === "instalar"
+                          ? <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => onView("instalar")}>{s.cta ?? "Ver como instalar"}</button>
+                          : <Link href={s.href} onClick={onClose} className="btn-ghost px-3 py-1.5 text-small">{s.cta ?? "Fazer agora"}</Link>}
+                        {s.extra && <Link href={s.extra.href} onClick={onClose} className="btn-link text-small">{s.extra.label}</Link>}
+                      </div>
+                    )}
+                  </div>
+                  <span className={`badge h-fit ${s.done ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line bg-sunken text-muted"}`}>{s.done ? "Feito" : s.aguardando ? "Aguardando" : "A fazer"}</span>
+                </li>
+              ))}
+            </ol>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-ghost" onClick={() => { onClose(); startTour(); }}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
+              <button type="button" className="btn-ghost" disabled={pending}
+                onClick={() => start(async () => {
+                  setErr(null);
+                  const r = await setStepsHidden(!steps.hidden);
+                  if (!r.ok) setErr(r.error); else onClose();
+                })}>
+                {steps.hidden ? "Mostrar primeiros passos" : "Ocultar primeiros passos"}
+              </button>
+            </div>
+            {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+            <p className="hint">Dá para abrir esta lista de novo pelo menu “?” do topo.</p>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -388,11 +446,23 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
   const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="btn-ghost list-none px-3.5 [&::-webkit-details-marker]:hidden" title="Novo (N)"><Plus size={16} strokeWidth={1.75} aria-hidden />Novo</summary>
+      <summary className="btn-ghost list-none px-3.5 [&::-webkit-details-marker]:hidden" title="Novo (N)" data-tour="novo"><Plus size={16} strokeWidth={1.75} aria-hidden />Novo</summary>
       <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-raised" role="menu" aria-label="Criar">
-        {NEW_ITEMS.filter((n) => visivel(n.href, hidden)).map(({ label, href, icon: Icon }) => (
-          <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
-        ))}
+        {(() => {
+          const lista = NEW_ITEMS.filter((n) => visivel(n.href, hidden));
+          return lista.map(({ label, href, icon: Icon, grupo }, i) => {
+            const antes = lista[i - 1]?.grupo;
+            const cabeca = grupo !== antes && grupo
+              ? <div role="presentation" className="mt-1 border-t border-line px-3 pb-1 pt-2 text-overline text-muted">{grupo === "agenda" ? "Outros na Agenda" : "Mais"}</div>
+              : null;
+            return (
+              <div key={href} role="none">
+                {cabeca}
+                <Link href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
+              </div>
+            );
+          });
+        })()}
         {extras.length > 0 && <div className="my-1 border-t border-line" />}
         {extras.map(({ label, href, icon: Icon }) => (
           <Link key={href} href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
@@ -441,8 +511,8 @@ const GO_CMDS: Cmd[] = [
   { id: "go-suporte", group: "Ir para", label: "Suporte", href: "/app/ajuda/suporte", icon: LifeBuoy, keywords: "chamado ticket ajuda contato" },
 ];
 const CREATE_CMDS: Cmd[] = [
-  ...NEW_ITEMS.map((n) => ({ id: `new-${n.href}`, group: "Criar", label: n.label, href: n.href, icon: n.icon, keywords: n.keywords })),
-  { id: "new-ticket", group: "Criar", label: "Abrir chamado no suporte", href: "/app/ajuda/suporte?novo=1", icon: LifeBuoy, keywords: "suporte ajuda erro duvida" },
+  ...NEW_ITEMS.map((n) => ({ id: `new-${n.href}`, group: n.grupo === "agenda" ? "Outros na Agenda" : n.grupo === "mais" ? "Mais" : "Criar", label: n.label, href: n.href, icon: n.icon, keywords: n.keywords })),
+  { id: "new-ticket", group: "Mais", label: "Abrir chamado no suporte", href: "/app/ajuda/suporte?novo=1", icon: LifeBuoy, keywords: "suporte ajuda erro duvida" },
 ];
 const ACTION_CMDS: Cmd[] = [
   { id: "act-atalhos", group: "Ajuda", label: "Atalhos de teclado", run: openShortcuts, icon: Keyboard, keywords: "teclado tecla" },
@@ -459,19 +529,27 @@ const TYPE_ICON: Record<string, LucideIcon> = { Processo: FolderOpen, Cliente: U
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Referência da visão rápida (?abrir=) de um resultado, quando o tipo tem gaveta.
- * Hoje só publicações aparecem na busca com gaveta própria (prazos e compromissos não são resultados da busca).
+ * Referência da visão rápida (?abrir=) de um resultado, quando o tipo tem gaveta:
+ * processo (gaveta do shell, abre em qualquer tela) e publicação (visão rápida do Hoje e da Agenda).
  */
 function quickRef(c: Cmd | undefined): string | null {
-  if (!c?.href || c.type !== "Publicação") return null;
+  if (!c?.href) return null;
+  if (c.type === "Processo") {
+    const m = /^\/app\/processos\/([^/?#]+)$/.exec(c.href);
+    return m && UUID_RE.test(m[1]) ? `processo-${m[1].toLowerCase()}` : null;
+  }
+  if (c.type !== "Publicação") return null;
   const m = /^\/app\/publicacoes\/([^/?#]+)$/.exec(c.href);
   return m && UUID_RE.test(m[1]) ? `pub:${m[1].toLowerCase()}` : null;
 }
 
-/** Onde abrir a gaveta: na própria tela se ela tiver visão rápida (Hoje, Agenda); senão no Hoje. */
+/**
+ * Onde abrir a gaveta: a do processo abre na própria tela (está no shell); a de publicação,
+ * na própria tela se ela tiver visão rápida (Hoje, Agenda), senão no Hoje.
+ */
 function quickHref(ref: string): string {
   const path = window.location.pathname;
-  const temGaveta = path === "/app/hoje" || path === "/app/agenda";
+  const temGaveta = ref.startsWith("processo") || path === "/app/hoje" || path === "/app/agenda";
   const sp = new URLSearchParams(temGaveta ? window.location.search : "");
   sp.delete("abrir");
   sp.set("abrir", ref);
@@ -512,14 +590,14 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
 
   useEffect(() => {
     const term = q.trim();
-    if (term.length < 2) { setResults([]); setLoading(false); setCnjStatus(null); reqId.current++; return; }
+    if (!buscaValida(term)) { setResults([]); setLoading(false); setCnjStatus(null); reqId.current++; return; }
     setLoading(true);
     const id = ++reqId.current;
     const cnj = cnjDigits(term);
     const checaCnj = cnj.length === 20 && term.replace(/[\d\s.\-/]/g, "").length === 0;
     const t = setTimeout(async () => {
       const [r, st] = await Promise.all([
-        paletteSearch(term).catch(() => [] as PaletteItem[]),
+        paletteSearchV2(term).catch(() => [] as PaletteItem[]),
         checaCnj ? processoJaCadastrado(cnj).catch(() => ({ ok: false, existe: false })) : Promise.resolve(null),
       ]);
       if (id !== reqId.current) return; // resposta velha
@@ -552,7 +630,8 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
     // Só oferece quando a checagem no banco é deste mesmo termo, deu certo e não achou o número
     // (falha ou busca atrasada = não oferece; evita cadastro duplicado).
     const checado = cnjStatus !== null && cnjStatus.term === q.trim() && cnjStatus.ok && !cnjStatus.existe;
-    const jaTem = results.some((r) => r.type === "Processo" && cnjDigits(r.label) === cnj);
+    // O rótulo do processo agora é "Autora x Ré"; o número vem no rótulo (sem partes) ou no começo da linha de baixo.
+    const jaTem = results.some((r) => r.type === "Processo" && (cnjDigits(r.label) === cnj || cnjDigits((r.sub ?? "").split(" · ")[0]) === cnj));
     const cadastrar: Cmd[] = soCnj && checado && !loading && !jaTem && visivel("/app/processos?novo=1", esconder)
       ? [{ id: "new-cnj", group: "Processos", label: "Cadastrar este processo", sub: maskCNJ(cnj), href: `/app/processos?novo=1&numero=${cnj}`, icon: FilePlus2 }]
       : [];
@@ -590,7 +669,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   };
 
   const term = q.trim();
-  const status = term.length >= 2 && loading
+  const status = buscaValida(term) && loading
     ? "Buscando…"
     : term && !items.length
       ? "Nada encontrado."
@@ -599,7 +678,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   let lastGroup = "";
   return (
     <>
-      <button onClick={() => setOpen(true)} aria-haspopup="dialog"
+      <button onClick={() => setOpen(true)} aria-haspopup="dialog" data-tour="busca"
         className="hidden h-11 w-full max-w-[36rem] items-center gap-2.5 rounded-lg border border-line bg-sheet px-3.5 text-left text-body text-muted shadow-sheet transition-quick hover:border-line-strong/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex">
         <Search size={17} strokeWidth={1.5} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">Buscar processo, cliente, publicação ou comando…</span>
@@ -613,7 +692,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
             <div className="flex items-center gap-2 px-2">
               <Search size={17} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
               <input ref={inputRef} className="input border-0 px-1 text-base focus:ring-0"
-                placeholder="Número do processo, cliente, trecho da publicação ou comando"
+                placeholder="Número do processo, parte, cliente, publicação ou comando"
                 role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
                 aria-activedescendant={items[active] ? `${listId}-opt-${active}` : undefined}
                 value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKeyDown} />
@@ -639,17 +718,17 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                   </li>
                 );
               })}
-              {term.length >= 2 && !loading && !items.length && (
+              {buscaValida(term) && !loading && !items.length && (
                 <li role="presentation" className="px-3 py-8 text-center text-body text-muted">
                   Nada encontrado para “{term}”. Tente o número do processo só com dígitos ou parte do nome.
                 </li>
               )}
-              {term.length === 1 && <li role="presentation" className="px-3 py-3 text-small text-muted">Digite mais uma letra para buscar.</li>}
+              {dicaBuscaCurta(term) && <li role="presentation" className="px-3 py-3 text-small text-muted">{dicaBuscaCurta(term)}</li>}
             </ul>
             <p className="hint flex flex-wrap gap-x-3 border-t border-line px-3 pt-2">
               <span><kbd className="mono">↑</kbd> <kbd className="mono">↓</kbd> escolher</span>
               <span><kbd className="mono">Enter</kbd> abrir</span>
-              <span className={quickRef(items[active]) ? "text-ink-2" : undefined}><kbd className="mono">Shift Enter</kbd> abrir na visão rápida (publicações)</span>
+              <span className={quickRef(items[active]) ? "text-ink-2" : undefined}><kbd className="mono">Shift Enter</kbd> visão rápida (processos e publicações)</span>
               <span><kbd className="mono">Esc</kbd> fechar</span>
             </p>
           </div>

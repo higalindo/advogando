@@ -1,30 +1,40 @@
 "use client";
 /**
- * Lançar prazo à mão (item 34): cálculo pelo motor, prazo em dobro por "para quem corre"
- * e prévia ao vivo do vencimento antes de salvar. Rota: /app/agenda?novo=prazo
+ * Lançar prazo à mão dentro do diálogo da Agenda: cálculo pelo motor, prazo em dobro por "para quem corre",
+ * prévia ao vivo do vencimento, processo com busca, calendário com feriados e rascunho guardado no navegador.
+ * (Substitui o antigo DeadlineForm de components/app, com os mesmos campos e a mesma ação.)
  */
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { CalendarCheck2, Loader2 } from "lucide-react";
 import { fmtBR } from "@/lib/prazos";
 import { PrazoExplicacao } from "@/components/prazo-explicacao";
-import { DOBRO_OPCOES, type DobroPara, type Marco, type ModoPrazo, type PrazoManualResult } from "@/app/app/(shell)/agenda/prazo-manual";
-import { createPrazoManualAction, previewPrazoManualAction } from "@/app/app/_actions/agenda";
+import { DatePicker, feriadosPara, type FeriadoDia } from "@/components/app/date-picker";
+import { DOBRO_OPCOES, type DobroPara, type Marco, type ModoPrazo, type PrazoManualResult } from "./prazo-manual";
+import { createPrazoManualAction, previewPrazoManualAction } from "../../_actions/agenda";
+import { ProcessoCombobox, type ProcessoOpcao } from "./processo-combobox";
+import { useRascunho, AvisoRascunho, chaveRascunho } from "./rascunho";
 
-export type ProcessoOpcao = { id: string; label: string; tribunal?: string | null };
-export type MembroOpcao = { id: string; label: string };
+type MembroOpcao = { id: string; label: string };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 
-export function DeadlineForm({ processos, membros, userId, socio, defaults = {}, cancelHref, doneBase }: {
+type Campos = {
+  title: string; processId: string; tribunal: string; modo: ModoPrazo; marco: Marco; dataBase: string; dias: string;
+  contagem: "uteis" | "corridos"; dobro: DobroPara; dataFim: string; assignedTo: string; notes: string; confirmar: boolean;
+};
+
+export function PrazoForm({ processos, membros, userId, socio, defaults = {}, doneBase, feriados = [], onCancel }: {
   processos: ProcessoOpcao[];
   membros: MembroOpcao[];
   userId: string;
+  /** pode confirmar o prazo na hora (prazo.confirmar) */
   socio: boolean;
   defaults?: { processId?: string | null; title?: string; dataBase?: string };
-  cancelHref: string;
   /** base da URL após salvar; recebe &d=<fatal>&abrir=prazo:<id> */
   doneBase: string;
+  feriados?: FeriadoDia[];
+  onCancel: () => void;
 }) {
   const router = useRouter();
   const uid = useId();
@@ -32,23 +42,34 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
   const [dirty, setDirty] = useState(false);
   const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
 
-  const [processId, setProcessId] = useState(defaults.processId ?? "");
-  const [tribunal, setTribunal] = useState("");
-  const [modo, setModo] = useState<ModoPrazo>("calcular");
-  const [marco, setMarco] = useState<Marco>("disponibilizacao");
-  const [dataBase, setDataBase] = useState(defaults.dataBase ?? "");
-  const [dias, setDias] = useState("15");
-  const [contagem, setContagem] = useState<"uteis" | "corridos">("uteis");
-  const [dobro, setDobro] = useState<DobroPara>("nao");
-  const [dataFim, setDataFim] = useState("");
-  const [confirmar, setConfirmar] = useState(true);
+  const inicial = (): Campos => ({
+    title: defaults.title ?? "", processId: defaults.processId ?? "", tribunal: "", modo: "calcular", marco: "disponibilizacao",
+    dataBase: defaults.dataBase ?? "", dias: "15", contagem: "uteis", dobro: "nao", dataFim: "", assignedTo: userId, notes: "", confirmar: true,
+  });
+  const [c, setC] = useState<Campos>(inicial);
+  const set = <K extends keyof Campos>(k: K, v: Campos[K]) => { setC((o) => ({ ...o, [k]: v })); setDirty(true); };
+  const { processId, tribunal, modo, marco, dataBase, dias, contagem, dobro, dataFim, confirmar } = c;
+
+  const { retomado, limpar } = useRascunho<Campos>(chaveRascunho(userId, "prazo"), c, dirty, (v) => {
+    setC((o) => {
+      const n = { ...o, ...v };
+      // Processo e data vindos da URL ("Lançar prazo" na página do processo) valem mais que os do rascunho.
+      if (defaults.processId) n.processId = o.processId;
+      if (defaults.dataBase) n.dataBase = o.dataBase;
+      // Rascunho com processo apagado ou responsável que saiu da equipe: volta ao padrão.
+      if (n.processId && !processos.some((x) => x.id === n.processId)) n.processId = o.processId;
+      if (!membros.some((m) => m.id === n.assignedTo)) n.assignedTo = o.assignedTo;
+      return n;
+    });
+    setDirty(true);
+  });
+  const recomecar = () => { limpar(); setC(inicial()); setDirty(false); setErr(null); };
 
   const [preview, setPreview] = useState<{ r: PrazoManualResult; tribunal: string | null } | null>(null);
   const [previewErr, setPreviewErr] = useState<string | null>(null);
   const [calculando, setCalculando] = useState(false);
   const seq = useRef(0);
 
-  // O que falta para calcular (mensagem específica em vez de um aviso genérico).
   const anoOk = (s: string) => ISO.test(s) && Number(s.slice(0, 4)) >= 2000 && Number(s.slice(0, 4)) <= 2100;
   const diasTxt = dias.trim();
   const motivo: string | null = modo === "data"
@@ -61,11 +82,10 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
               : Number(diasTxt) > 365 ? "O prazo pode ter no máximo 365 dias." : null;
   const pronto = !motivo;
   const tituloRef = useRef<HTMLInputElement>(null);
-  // Aberto pelo "+ Novo" ou pelo botão da Agenda: foco no primeiro campo.
   useEffect(() => { tituloRef.current?.focus({ preventScroll: true }); }, []);
   const procTribunal = processos.find((p) => p.id === processId)?.tribunal ?? null;
+  const fer = feriadosPara(feriados, processId ? procTribunal : tribunal || null);
 
-  // Prévia ao vivo (com espera curta para não chamar o servidor a cada tecla)
   useEffect(() => {
     if (!pronto) { setPreview(null); setPreviewErr(null); return; }
     const my = ++seq.current;
@@ -90,17 +110,14 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
   const podeConfirmar = socio && !!processId;
 
   return (
-    <form className="grid gap-4 lg:grid-cols-[1fr_minmax(0,22rem)]" noValidate
+    <form className="grid gap-4 lg:grid-cols-[1fr_minmax(0,20rem)]" noValidate
       onChange={() => setDirty(true)}
       onSubmit={(e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
-        // Data fatal informada direto: não há contagem, então não marca "em dobro" no prazo.
         fd.set("modo", modo); fd.set("marco", marco); fd.set("contagem", contagem); fd.set("dobro_para", modo === "data" ? "nao" : dobro);
         fd.set("confirmar", podeConfirmar && confirmar ? "1" : "0");
-        // Vencimento no passado costuma ser data digitada errada: confirma antes de lançar.
         const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        // Data fatal digitada vale direto; a prévia só se já estiver atualizada (não a de antes da última mudança).
         const fimPrev = modo === "data" ? (ISO.test(dataFim) ? dataFim : undefined) : (!calculando ? preview?.r.dataFim : undefined);
         if (fimPrev && fimPrev < hoje && !window.confirm(`O vencimento (${fmtBR(fimPrev)}) já passou. Lançar mesmo assim?`)) return;
         setErr(null);
@@ -114,35 +131,36 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
           }
           if (!r.ok) {
             setErr({ text: r.error, field: r.field });
-            if (r.field) document.querySelector<HTMLElement>(`[data-df="${uid}"] [name="${r.field}"]`)?.focus();
+            if (r.field) document.querySelector<HTMLElement>(`[data-df="${uid}"] [name="${r.field}"], #${CSS.escape(`${uid}-${r.field}`)}`)?.focus();
             return;
           }
           setDirty(false);
+          limpar();
           const fim = preview?.r.dataFim;
           router.push(`${doneBase}${doneBase.includes("?") ? "&" : "?"}${new URLSearchParams({ ...(fim ? { d: fim } : {}), abrir: `prazo:${r.id}` })}`, { scroll: false });
         });
       }}>
-      <div className="grid gap-3 sm:grid-cols-2" data-df={uid}>
-        <label className="text-sm sm:col-span-2">
-          <span className="label">Nome do prazo</span>
-          <input ref={tituloRef} name="title" required maxLength={200} className="input" defaultValue={defaults.title ?? ""} placeholder="Contestação, Apelação, Manifestação sobre laudo" {...a11y("title")} />
-          {fieldErr("title")}
-        </label>
+      <div className="grid content-start gap-3 sm:grid-cols-2" data-df={uid}>
+        {retomado && <AvisoRascunho onReset={recomecar} className="sm:col-span-2" />}
+
+        <div className="text-sm sm:col-span-2">
+          <ProcessoCombobox processos={processos} value={processId} onChange={(v) => set("processId", v)} id={`${uid}-process_id`}
+            label="Processo" placeholderVazio="Sem processo (fica a confirmar)"
+            error={err?.field === "process_id" ? err.text : undefined} describedBy={`${uid}-proc-hint`} />
+          <p id={`${uid}-proc-hint`} className="hint">{processId ? `Feriados do ${procTribunal ?? "tribunal do processo"} entram na conta.` : "Sem processo o prazo nasce a confirmar. Informe o tribunal para os feriados entrarem na conta."}</p>
+        </div>
 
         <label className="text-sm sm:col-span-2">
-          <span className="label">Processo</span>
-          <select name="process_id" className="input" value={processId} onChange={(e) => setProcessId(e.target.value)} {...a11y("process_id")}>
-            <option value="">Sem processo (fica a confirmar)</option>
-            {processos.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
-          </select>
-          {fieldErr("process_id")}
-          <p className="hint">{processId ? `Feriados do ${procTribunal ?? "tribunal do processo"} entram na conta.` : "Sem processo o prazo nasce a confirmar. Informe o tribunal para os feriados entrarem na conta."}</p>
+          <span className="label">O que precisa ser feito</span>
+          <input ref={tituloRef} name="title" required maxLength={200} className="input" value={c.title} onChange={(e) => set("title", e.target.value)}
+            placeholder="Contestação, apelação, manifestação sobre o laudo" {...a11y("title")} />
+          {fieldErr("title")}
         </label>
 
         {!processId && (
           <label className="text-sm">
             <span className="label">Tribunal</span>
-            <input name="tribunal" className="input uppercase" maxLength={10} value={tribunal} onChange={(e) => setTribunal(e.target.value.toUpperCase())} placeholder="TJSP, TRF3, TRT2" {...a11y("tribunal")} />
+            <input name="tribunal" className="input uppercase" maxLength={10} value={tribunal} onChange={(e) => set("tribunal", e.target.value.toUpperCase())} placeholder="TJSP, TRF3, TRT2" {...a11y("tribunal")} />
             {fieldErr("tribunal")}
           </label>
         )}
@@ -152,7 +170,7 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
           <div className="flex flex-wrap gap-2">
             {([["calcular", "Calcular pela contagem"], ["data", "Já sei a data fatal"]] as const).map(([v, l]) => (
               <label key={v} className={`btn-ghost cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${modo === v ? "border-ink bg-sunken" : ""}`}>
-                <input type="radio" name="modo_ui" className="sr-only" checked={modo === v} onChange={() => setModo(v)} />{l}
+                <input type="radio" name="modo_ui" className="sr-only" checked={modo === v} onChange={() => set("modo", v)} />{l}
               </label>
             ))}
           </div>
@@ -162,35 +180,41 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
           <>
             <label className="text-sm">
               <span className="label">A contagem parte de</span>
-              <select className="input" value={marco} onChange={(e) => setMarco(e.target.value as Marco)}>
+              <select className="input" value={marco} onChange={(e) => set("marco", e.target.value as Marco)}>
                 <option value="disponibilizacao">Disponibilização no DJEN</option>
                 <option value="intimacao">Intimação ou ciência (portal, oficial, carta)</option>
               </select>
             </label>
-            <label className="text-sm">
-              <span className="label">{marco === "intimacao" ? "Data da intimação" : "Data de disponibilização"}</span>
-              <input name="data_base" type="date" required className="input" value={dataBase} onChange={(e) => setDataBase(e.target.value)} {...a11y("data_base")} />
+            <div className="text-sm">
+              <label className="label" htmlFor={`${uid}-data_base`}>{marco === "intimacao" ? "Data da intimação" : "Data da disponibilização"}</label>
+              <DatePicker id={`${uid}-data_base`} name="data_base" label={marco === "intimacao" ? "Data da intimação" : "Data da disponibilização"}
+                value={dataBase} onChange={(v) => set("dataBase", v)} feriados={fer} inputProps={{ required: true, ...a11y("data_base") }} />
               {fieldErr("data_base")}
-            </label>
+              {marco === "disponibilizacao" && <p className="hint">O dia em que o texto saiu no DJEN. Tem só a data da publicação? Use o dia útil anterior a ela.</p>}
+            </div>
             <label className="text-sm">
-              <span className="label">Prazo (dias)</span>
-              <input name="dias" type="number" inputMode="numeric" min={1} max={365} step={1} required className="input" value={dias} onChange={(e) => setDias(e.target.value)} {...a11y("dias")} />
+              <span className="label">Prazo em dias</span>
+              <input name="dias" type="number" inputMode="numeric" min={1} max={365} step={1} required className="input" value={dias} onChange={(e) => set("dias", e.target.value)} {...a11y("dias")} />
               {fieldErr("dias")}
             </label>
-            <label className="text-sm">
-              <span className="label">Contagem</span>
-              <select className="input" value={contagem} onChange={(e) => setContagem(e.target.value as "uteis" | "corridos")}>
-                <option value="uteis">Dias úteis (CPC, art. 219)</option>
-                <option value="corridos">Dias corridos (penal, CPP art. 798)</option>
-              </select>
-            </label>
-            <details className="rounded-lg border border-line px-3 py-2 sm:col-span-2" open={dobro !== "nao"}>
-              <summary className="cursor-pointer text-sm"><span className="font-semibold">Prazo em dobro?</span> <span className="text-ink-2">{dobro === "nao" ? "Não" : `Sim · ${dobroLabel}`}</span></summary>
+            <fieldset className="text-sm">
+              <legend className="label">Contagem</legend>
+              <div className="inline-flex rounded-lg border border-line bg-sunken p-0.5">
+                {([["uteis", "Dias úteis"], ["corridos", "Dias corridos"]] as const).map(([v, l]) => (
+                  <label key={v} className={`cursor-pointer rounded-md px-3 py-1.5 text-ui has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand/40 ${contagem === v ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:text-ink"}`}>
+                    <input type="radio" name="contagem_ui" className="sr-only" checked={contagem === v} onChange={() => set("contagem", v)} />{l}
+                  </label>
+                ))}
+              </div>
+              <p className="hint">{contagem === "uteis" ? "Regra do CPC (art. 219)." : "Penal e alguns prazos materiais (CPP, art. 798)."}</p>
+            </fieldset>
+            <details className="rounded-lg border border-line px-3 py-2 sm:col-span-2" open={dobro !== "nao" || undefined}>
+              <summary className="cursor-pointer text-sm"><span className="font-semibold">Prazo em dobro?</span> <span className="text-ink-2">{dobro === "nao" ? "Sem dobro" : `Em dobro: ${dobroLabel}`}</span></summary>
               <fieldset className="mt-2 space-y-1.5">
-                <legend className="text-xs text-muted">Para quem corre o prazo</legend>
+                <legend className="text-xs text-muted">Para quem corre este prazo (dobra só se o seu cliente for uma destas partes)</legend>
                 {DOBRO_OPCOES.map((o) => (
                   <label key={o.v} className="flex items-start gap-2 text-sm">
-                    <input type="radio" name="dobro_ui" className="mt-0.5 size-4" checked={dobro === o.v} onChange={() => setDobro(o.v)} />
+                    <input type="radio" name="dobro_ui" className="mt-0.5 size-4" checked={dobro === o.v} onChange={() => set("dobro", o.v)} />
                     <span>{o.label}{o.fund && <span className="text-xs text-muted"> · {o.fund}</span>}</span>
                   </label>
                 ))}
@@ -198,29 +222,30 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
             </details>
           </>
         ) : (
-          <label className="text-sm">
-            <span className="label">Data fatal</span>
-            <input name="data_fim" type="date" required className="input" value={dataFim} onChange={(e) => setDataFim(e.target.value)} {...a11y("data_fim")} />
+          <div className="text-sm">
+            <label className="label" htmlFor={`${uid}-data_fim`}>Data fatal</label>
+            <DatePicker id={`${uid}-data_fim`} name="data_fim" label="Data fatal" value={dataFim} onChange={(v) => set("dataFim", v)} feriados={fer}
+              inputProps={{ required: true, ...a11y("data_fim") }} />
             {fieldErr("data_fim")}
-          </label>
+          </div>
         )}
 
         <label className="text-sm">
           <span className="label">Responsável</span>
-          <select name="assigned_to" className="input" defaultValue={userId} {...a11y("assigned_to")}>
+          <select name="assigned_to" className="input" value={c.assignedTo} onChange={(e) => set("assignedTo", e.target.value)} {...a11y("assigned_to")}>
             {membros.map((m) => <option key={m.id} value={m.id}>{m.id === userId ? `${m.label} (você)` : m.label}</option>)}
           </select>
           {fieldErr("assigned_to")}
         </label>
 
         <label className="text-sm sm:col-span-2">
-          <span className="label">Observações</span>
-          <textarea name="notes" rows={2} maxLength={2000} className="input" placeholder="Ex.: prazo fixado pelo juiz no despacho de 03/12" />
+          <span className="label">Observações (opcional)</span>
+          <textarea name="notes" rows={2} maxLength={2000} className="input" value={c.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Ex.: prazo fixado pelo juiz no despacho de 03/12" />
         </label>
 
         {socio ? (
           <label className={`flex items-start gap-2 text-sm sm:col-span-2 ${podeConfirmar ? "" : "text-muted"}`}>
-            <input type="checkbox" className="mt-0.5 size-4" checked={podeConfirmar && confirmar} disabled={!podeConfirmar} onChange={(e) => setConfirmar(e.target.checked)} />
+            <input type="checkbox" className="mt-0.5 size-4" checked={podeConfirmar && confirmar} disabled={!podeConfirmar} onChange={(e) => set("confirmar", e.target.checked)} />
             <span>Já conferi: confirmar agora (vai para a Agenda e o Board).{!podeConfirmar && " Escolha o processo para confirmar na hora."}</span>
           </label>
         ) : (
@@ -229,16 +254,12 @@ export function DeadlineForm({ processos, membros, userId, socio, defaults = {},
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">
           <button className="btn-primary" disabled={pending || !pronto}>{pending ? "Lançando…" : "Lançar prazo"}</button>
-          <button type="button" className="btn-ghost" disabled={pending}
-            onClick={() => { if (dirty && !window.confirm("Descartar o prazo preenchido?")) return; router.push(cancelHref, { scroll: false }); }}>
-            Cancelar
-          </button>
+          <button type="button" className="btn-ghost" disabled={pending} onClick={onCancel}>Cancelar</button>
           {err && !err.field && <span role="alert" className="text-sm text-danger">{err.text}</span>}
         </div>
       </div>
 
-      {/* Prévia ao vivo */}
-      <aside aria-live="polite" aria-busy={calculando} className="rounded-2xl border border-line bg-sunken p-5 text-small lg:sticky lg:top-20 lg:self-start">
+      <aside aria-live="polite" aria-busy={calculando} className="rounded-2xl border border-line bg-sunken p-5 text-small lg:sticky lg:top-0 lg:self-start">
         <p className="eyebrow flex items-center gap-1.5"><CalendarCheck2 size={14} aria-hidden />Prévia</p>
         {!pronto ? (
           <p className="mt-2 text-muted">{motivo}</p>

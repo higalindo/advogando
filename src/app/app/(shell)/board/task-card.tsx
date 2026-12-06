@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { ListChecks, Repeat } from "lucide-react";
+import { Archive, ListChecks, PanelRight, Repeat } from "lucide-react";
 import { moveTaskV2, archiveTask } from "../../_actions/board";
 import { MoveButtons } from "./move-buttons";
+import { CardMenu } from "./card-menu";
 import { DeleteTaskButton } from "./delete-task";
 import { useArrastavel } from "./dnd";
 import { LABEL_CLASS, type LabelColor, type TaskCol } from "./board-config";
@@ -12,14 +13,16 @@ export type Responsavel = { curto: string; nome: string } | null;
 export type LabelChip = { id: string; name: string; color: LabelColor };
 
 /** Cartão de tarefa. O título abre a gaveta de detalhe; mover por botões (acessível por teclado e no celular). */
-export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, responsavel, apoio, tipo, labels, checklist, parado, recorrente, cols, openHref }: {
+export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, responsavel, apoios, tipo, labels, checklist, parado, recorrente, cols, openHref, podeMexer = true }: {
   id: string; col: TaskCol; title: string; priority: string; due: string | null; hoje: string; processo: string | null; cliente: string | null;
-  responsavel: Responsavel; apoio: Responsavel; tipo: string | null; labels: LabelChip[]; checklist: { feitos: number; total: number };
+  responsavel: Responsavel; apoios: NonNullable<Responsavel>[]; tipo: string | null; labels: LabelChip[]; checklist: { feitos: number; total: number };
   parado: number; recorrente: boolean; cols: { key: TaskCol; label: string }[]; openHref: string;
+  /** false: sem mover nem arquivar (função sem "tarefa.editar", ou tarefa de outra pessoa sem "tarefa.outros"). */
+  podeMexer?: boolean;
 }) {
   const late = !!due && due < hoje && col !== "feito";
   const venceHoje = due === hoje && col !== "feito";
-  const arr = useArrastavel({ id, from: col, title });
+  const arr = useArrastavel({ id, from: col, title, desligado: !podeMexer });
   return (
     <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
       <Link href={openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${col === "feito" ? "text-muted line-through" : ""}`}>
@@ -49,27 +52,39 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
         )}
         {recorrente && <span className="text-muted" title="Repete"><Repeat size={12} aria-label="Repete" role="img" /></span>}
         {parado >= 3 && col !== "feito" && <span className="text-muted">parada há {parado}d</span>}
-        <span className={`ml-auto ${responsavel ? "text-ink-2" : "text-muted"}`} title={responsavel ? `Responsável: ${responsavel.nome}${apoio ? ` · Apoio: ${apoio.nome}` : ""}` : undefined}>
-          {responsavel ? responsavel.curto : "sem responsável"}{apoio ? ` + ${apoio.curto}` : ""}
+        <span className={`ml-auto ${responsavel ? "text-ink-2" : "text-muted"}`}
+          title={[responsavel ? `Responsável: ${responsavel.nome}` : null, apoios.length ? `Apoio: ${apoios.map((a) => a.nome).join(", ")}` : null].filter(Boolean).join(" · ") || undefined}>
+          {responsavel ? responsavel.curto : "sem responsável"}{apoios.length === 1 ? ` + ${apoios[0].curto}` : apoios.length > 1 ? ` + ${apoios.length} no apoio` : ""}
         </span>
       </div>
-      <MoveButtons idBase={`t-${id}`} cols={cols} current={col} mover={(k) => moveTaskV2(id, k)} />
+      <div className="mt-1 flex items-end gap-1">
+        <div className="min-w-0 flex-1">{podeMexer && <MoveButtons idBase={`t-${id}`} cols={cols} current={col} mover={(k) => moveTaskV2(id, k)} />}</div>
+        <div className="shrink-0 pb-0.5">
+          <CardMenu titulo={`tarefa ${title}`} rotuloMover="Mover para coluna…" cols={cols} current={col} mover={podeMexer ? (k) => moveTaskV2(id, k) : undefined}
+            itens={[
+              { tipo: "link", label: "Abrir a tarefa", href: openHref, scroll: false, icon: <PanelRight size={14} aria-hidden /> },
+              ...(podeMexer ? [{ tipo: "acao" as const, label: "Arquivar", onSelect: () => archiveTask(id, true), icon: <Archive size={14} aria-hidden />, confirmar: "Arquivar esta tarefa? Ela sai do quadro e pode ser restaurada em Arquivadas." }] : []),
+            ]} />
+        </div>
+      </div>
     </article>
   );
 }
 
 /** Linha de tarefa arquivada, com Restaurar (e Excluir, para quem tem a permissão). */
-export function ArchivedTask({ id, title, quando, openHref, podeExcluir = false }: { id: string; title: string; quando: string; openHref: string; podeExcluir?: boolean }) {
+export function ArchivedTask({ id, title, quando, openHref, podeExcluir = false, podeRestaurar = true }: { id: string; title: string; quando: string; openHref: string; podeExcluir?: boolean; podeRestaurar?: boolean }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
   return (
     <li className="card flex min-h-11 flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
       <Link href={openHref} scroll={false} className="min-w-0 flex-1 truncate font-semibold hover:underline">{title}</Link>
       <span className="text-xs text-muted">arquivada em {quando}</span>
-      <button type="button" className="btn-ghost px-3 py-1 text-small" disabled={pending}
-        onClick={() => start(async () => { setErr(null); const r = await archiveTask(id, false); if (!r.ok) setErr(r.error); })}>
-        {pending ? "Restaurando…" : "Restaurar"}
-      </button>
+      {podeRestaurar && (
+        <button type="button" className="btn-ghost px-3 py-1 text-small" disabled={pending}
+          onClick={() => start(async () => { setErr(null); const r = await archiveTask(id, false); if (!r.ok) setErr(r.error); })}>
+          {pending ? "Restaurando…" : "Restaurar"}
+        </button>
+      )}
       {podeExcluir && <DeleteTaskButton id={id} title={title} compacto />}
       {err && <span role="alert" className="w-full text-small text-danger">{err}</span>}
     </li>

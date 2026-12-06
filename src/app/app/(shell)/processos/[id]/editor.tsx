@@ -4,25 +4,35 @@ import { useRouter } from "next/navigation";
 import { updateProcess } from "../../../_actions/processos";
 import { AREAS, FASES, POLOS, STATUS, maskValorInput, valorInput } from "../dados";
 import { OrigemTag } from "../ia-sugestoes";
+import { ClienteCombobox } from "../cliente-combobox";
 
 export type DadosFicha = {
   status: string; client_id: string | null; polo: string | null; notes: string;
   tribunal: string | null; classe: string | null; orgao: string | null; area: string | null; fase: string | null;
   valor_causa_cents: number | null; responsible_id: string | null;
+  nome_curto: string;
 };
 
-type Campo = "status" | "client_id" | "polo" | "notes" | "tribunal" | "classe" | "orgao" | "area" | "fase" | "valor_causa" | "responsible_id";
+type Campo = "nome_curto" | "status" | "client_id" | "polo" | "notes" | "tribunal" | "classe" | "orgao" | "area" | "fase" | "valor_causa" | "responsible_id";
 
-/** Dados do processo (itens 72 e 73): situação, fase, área, tribunal, classe, vara, valor, responsável, cliente, polo e anotações. */
-export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
+/**
+ * "Editar dados" do processo (modal da ficha): nome curto, cliente (busca), responsável, área, fase, classe,
+ * valor da causa, vara, situação, tribunal, polo do cliente e anotações. Tribunal continua editável (muda o calendário).
+ */
+export function ProcessEditor({ id, dados, origem, clients, membros, userId, onSalvo, semCliente = false }: {
   id: string;
   dados: DadosFicha;
   origem: Record<string, string>;
   clients: { id: string; name: string }[];
   membros: { id: string; nome: string }[];
   userId: string;
+  /** Chamado depois de salvar (o modal fecha). */
+  onSalvo?: () => void;
+  /** Sem cliente.ver: a escolha de cliente vira só leitura. */
+  semCliente?: boolean;
 }) {
   const inicial = {
+    nome_curto: dados.nome_curto,
     status: dados.status, client_id: dados.client_id ?? "", polo: dados.polo ?? "", notes: dados.notes,
     tribunal: dados.tribunal ?? "", classe: dados.classe ?? "", orgao: dados.orgao ?? "", area: dados.area ?? "", fase: dados.fase || "conhecimento",
     valor_causa: valorInput(dados.valor_causa_cents), responsible_id: dados.responsible_id ?? "",
@@ -60,7 +70,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
   const responsavelFora = !!dados.responsible_id && !membros.some((m) => m.id === dados.responsible_id);
 
   return (
-    <form className="card space-y-3 p-5" noValidate onSubmit={(e) => {
+    <form className="space-y-3" noValidate data-dirty={mudou.length ? "1" : undefined} onReset={() => { setV(base); setErros({}); setMsg(null); }} onSubmit={(e) => {
       e.preventDefault();
       if (!mudou.length) { setMsg({ ok: true, text: "Nada para salvar." }); return; }
       const input: Record<string, string | null> = {};
@@ -71,7 +81,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
       start(async () => {
         const r = await updateProcess(id, input as Parameters<typeof updateProcess>[1]);
         // "Salvo." só aparece com a ficha já atualizada (o botão fica em "Salvando…" até lá).
-        if (r.ok) { start(() => { setBase(enviado); setErros({}); setMsg({ ok: true, text: "Salvo." }); router.refresh(); }); return; }
+        if (r.ok) { start(() => { setBase(enviado); setErros({}); setMsg({ ok: true, text: "Salvo." }); router.refresh(); onSalvo?.(); }); return; }
         if (r.field && r.field in inicial) {
           const e: Partial<Record<Campo, string>> = {}; e[r.field as Campo] = r.error; setErros(e);
           setMsg({ ok: false, text: "Não salvamos. Corrija o campo marcado." });
@@ -80,8 +90,13 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
         setMsg({ ok: false, text: r.error });
       });
     }}>
-      <h2 className="text-overline text-ink-2">Dados do processo</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
+      <p className="hint -mt-1">Número e tribunal vêm do CNJ. Mudar o tribunal troca o calendário das próximas contas.</p>
+      <label className="block text-sm font-medium text-ink" htmlFor="pe-nome-curto">Nome curto <span className="font-normal text-muted">(opcional)</span>
+        <input id="pe-nome-curto" className="input mt-1" maxLength={120} value={v.nome_curto} placeholder="Ex.: Silva x Banco Azul (revisional)"
+          onChange={(e) => set("nome_curto", e.target.value)} aria-invalid={erros.nome_curto ? true : undefined} aria-describedby={erros.nome_curto ? "pe-nome_curto-erro" : "pe-nome-curto-ajuda"} />
+        {err("nome_curto") ?? <span id="pe-nome-curto-ajuda" className="hint block">Aparece como título na lista e na ficha. Em branco, usamos &quot;Autor x Réu&quot;.</span>}
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
         <label className="block text-sm font-medium text-ink" htmlFor="pe-status">Situação
           <select id="pe-status" className="input mt-1" value={v.status} onChange={(e) => set("status", e.target.value)} {...aria("status")}>
             {STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
@@ -131,13 +146,14 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
           </select>
           {err("responsible_id")}
         </label>
-        <label className="block text-sm font-medium text-ink" htmlFor="pe-cliente">Cliente
-          <select id="pe-cliente" className="input mt-1" value={v.client_id} onChange={(e) => set("client_id", e.target.value)} {...aria("client_id")}>
-            <option value="">Sem cliente</option>
-            {clients.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-          {err("client_id")}
-        </label>
+        {semCliente ? (
+          <p className="text-sm font-medium text-ink">Cliente<span className="mt-1 block text-small font-normal text-muted">{v.client_id ? "Vinculado (sem acesso ao cadastro)" : "Sem cliente"}</span></p>
+        ) : (
+          <div>
+            <ClienteCombobox id="pe-cliente" name="pe_client_id" clients={clients} value={v.client_id} onChange={(x) => set("client_id", x)} error={erros.client_id} />
+            {v.client_id && <button type="button" className="btn-link mt-1 text-small" onClick={() => set("client_id", "")}>Tirar o cliente</button>}
+          </div>
+        )}
         <label className="block text-sm font-medium text-ink" htmlFor="pe-polo">Polo do cliente
           <select id="pe-polo" className="input mt-1" value={v.polo} onChange={(e) => set("polo", e.target.value)} {...aria("polo")}>
             <option value="">Não informado</option>
@@ -151,7 +167,7 @@ export function ProcessEditor({ id, dados, origem, clients, membros, userId }: {
         {err("notes")}
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn-primary" disabled={pending || !mudou.length}>{pending ? "Salvando…" : "Salvar"}</button>
+        <button className="btn-primary" disabled={pending || !mudou.length}>{pending ? "Salvando…" : "Salvar dados"}</button>
         {mudou.length > 0 && !pending && <button type="button" className="btn-link text-sm" onClick={() => { setV(base); setErros({}); setMsg(null); }}>Desfazer alterações</button>}
         {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
       </div>

@@ -19,7 +19,7 @@ import { can } from "@/lib/permissions";
 import { iaProcessoLigada } from "../(shell)/processos/dados";
 import {
   normalizeConfig, bloqueioConclusao, podeConferir, isEtapaPrazo, isTaskCol, isEtapaProcesso, isLabelColor,
-  TIPO_KEYS, RECORRENCIA_KEYS, AREA_KEYS, LABEL_COLORS, MAX_LABELS_POR_TAREFA, MAX_CHECKLIST, ROTULO_MAX,
+  TIPO_KEYS, RECORRENCIA_KEYS, AREA_KEYS, LABEL_COLORS, MAX_LABELS_POR_TAREFA, MAX_CHECKLIST, ROTULO_MAX, MAX_APOIOS,
   ETAPAS_PROCESSO, ETAPA_PROCESSO_KEYS,
   type BoardConfig, type ChecklistItem, type EtapaPrazo, type TaskCol, type EtapaProcesso, type TaskInput,
 } from "../(shell)/board/board-config";
@@ -67,6 +67,16 @@ const nomeDe = (ctx: Ctx) => (ctx.profile as unknown as { full_name?: string | n
 const SEM_TAREFA = "Sua função no escritório não permite criar ou mover tarefas. Fale com um sócio.";
 const SEM_BAIXA = "Sua função no escritório não permite dar baixa em prazo. Peça a quem pode.";
 const SEM_PROCESSO = "Sua função no escritório não permite editar processos. Fale com um sócio.";
+const SEM_OUTROS = "Sua função no escritório não permite mudar tarefas de outras pessoas. Fale com um sócio.";
+const SEM_CONFERIR = "Sua função no escritório não permite conferir prazos. Peça para quem pode.";
+
+/** A tarefa é da pessoa (responsável, apoio ou quem criou)? Tarefa de outra pessoa exige "tarefa.outros" (sócio sempre pode). */
+async function podeMexerTarefa(ctx: Ctx, t: { assigned_to?: unknown; created_by?: unknown; apoio_id?: unknown; apoio_ids?: unknown }) {
+  const eu = ctx.user.id;
+  const apoios = Array.isArray(t.apoio_ids) ? t.apoio_ids.map(String) : t.apoio_id ? [String(t.apoio_id)] : [];
+  if (t.assigned_to === eu || t.created_by === eu || apoios.includes(eu)) return true;
+  return isSocio(ctx) || (await can(ctx, "tarefa.outros"));
+}
 
 /**
  * Sino + push para as pessoas indicadas (nunca para quem fez a ação). Nunca lança.
@@ -80,18 +90,20 @@ async function avisar(ctx: Ctx, userIds: (string | null | undefined)[], title: s
     const admin = createAdminClient();
     // só membros do escritório atual
     const { data: membros } = await admin.from("office_members").select("user_id").eq("office_id", ctx.office.id).in("user_id", ids);
-    let ok = (membros ?? []).map((m) => String(m.user_id));
-    if (ok.length && tarefa) {
+    const ok = (membros ?? []).map((m) => String(m.user_id));
+    if (!ok.length) return;
+    // A preferência "Tarefas" desliga só o push; o sino recebe tudo.
+    let pushIds = ok;
+    if (tarefa) {
       // sem a coluna (migração de Notificações não aplicada) o filtro é ignorado
       const { data: prefs, error } = await admin.from("profiles").select("id, notify_tasks").in("id", ok);
       if (!error) {
         const desligou = new Set((prefs ?? []).filter((p) => p.notify_tasks === false).map((p) => String(p.id)));
-        ok = ok.filter((id) => !desligou.has(id));
+        pushIds = ok.filter((id) => !desligou.has(id));
       }
     }
-    if (!ok.length) return;
     await admin.from("notifications").insert(ok.map((user_id) => ({ user_id, office_id: ctx.office.id, title, body, link })));
-    await sendPush(ok, { title, body, url: link });
+    if (pushIds.length) await sendPush(pushIds, { title, body, url: link });
   } catch (e) {
     unstable_rethrow(e);
     console.error("board.avisar", (e as Error).message);
@@ -129,11 +141,14 @@ async function validarTarefa(ctx: Ctx, i: TaskInput): Promise<{ ok: true; row: R
   if (rec && !due) return fail("Para repetir, informe o vencimento.", "recorrencia");
 
   const assigned = i.assigned_to?.trim() || null;
-  const apoio = i.apoio_id?.trim() || null;
+  // apoio: lista (até MAX_APOIOS); sem lista, vale o campo antigo de um apoio só
+  const apoiosBrutos = Array.isArray(i.apoio_ids) ? i.apoio_ids : i.apoio_id ? [i.apoio_id] : [];
+  const apoios = [...new Set(apoiosBrutos.map((a) => String(a ?? "").trim()).filter(Boolean))];
   const pediu = i.requested_by?.trim() || null;
   if (assigned && !(await isMember(ctx, assigned))) return fail("Responsável não faz parte da equipe.", "assigned_to");
-  if (apoio && !(await isMember(ctx, apoio))) return fail("Apoio não faz parte da equipe.", "apoio_id");
-  if (apoio && apoio === assigned) return fail("O apoio precisa ser outra pessoa, não o responsável.", "apoio_id");
+  if (apoios.length > MAX_APOIOS) return fail(`Apoio: até ${MAX_APOIOS} pessoas.`, "apoio_ids");
+  for (const a of apoios) if (!(await isMember(ctx, a))) return fail("Uma das pessoas de apoio não faz parte da equipe.", "apoio_ids");
+  if (assigned && apoios.includes(assigned)) return fail("O apoio precisa ser outra pessoa, não o responsável.", "apoio_ids");
   if (pediu && !(await isMember(ctx, pediu))) return fail("Quem pediu não faz parte da equipe.", "requested_by");
 
   const process = i.process_id?.trim() || null;
@@ -152,10 +167,22 @@ async function validarTarefa(ctx: Ctx, i: TaskInput): Promise<{ ok: true; row: R
     ok: true,
     row: {
       title, description: description || null, tipo, priority, due_date: due, recorrencia: rec,
-      assigned_to: assigned, apoio_id: apoio, requested_by: pediu, process_id: process, client_id: client, labels,
+      assigned_to: assigned, apoio_id: apoios[0] ?? null, apoio_ids: apoios, requested_by: pediu, process_id: process, client_id: client, labels,
     },
   };
 }
+
+/** Banco sem a migração 20261210000400_1 (coluna apoio_ids): grava só o primeiro apoio. */
+const semColunaApoios = (e: { code?: string; message?: string } | null) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204") && /apoio_ids/.test(e.message ?? "");
+function semApoios(row: Record<string, unknown>) {
+  const { apoio_ids: _fora, ...resto } = row;
+  void _fora;
+  return resto;
+}
+/** Check antigo do banco recusando um valor novo (tipo "cliente"/"documento", etapa "instrucao"/"sentenca"). */
+const checkAntigo = (e: { code?: string; message?: string } | null, coluna: RegExp) => !!e && e.code === "23514" && coluna.test(e.message ?? "");
+const MSG_ATUALIZAR_BANCO = "Essa opção fica disponível depois da atualização do banco. Escolha outra por enquanto.";
 
 function checklistDeTexto(texto: string): ChecklistItem[] {
   return texto.split(/\r?\n/).map((l) => l.replace(/^\s*[-*•]\s*/, "").trim()).filter(Boolean)
@@ -199,9 +226,12 @@ export async function createTaskV2(form: FormData): Promise<{ ok: true; id: stri
     const labels = all("labels");
     if (labels.length + novas.length > MAX_LABELS_POR_TAREFA) return fail(`Até ${MAX_LABELS_POR_TAREFA} etiquetas por tarefa.`, "labels");
 
+    // apoio: vários campos "apoio_ids" (novo) ou um "apoio_id" (formulário antigo)
+    const apoioIds = all("apoio_ids");
     const v = await validarTarefa(ctx, {
       title: s("title"), description: s("description"), tipo: s("tipo"), assigned_to: s("assigned_to") || ctx.user.id,
-      apoio_id: s("apoio_id"), requested_by: s("requested_by"), due_date: s("due_date"), priority: s("priority"),
+      apoio_ids: apoioIds.length ? apoioIds : s("apoio_id") ? [s("apoio_id")] : [],
+      requested_by: s("requested_by"), due_date: s("due_date"), priority: s("priority"),
       process_id: s("process_id"), client_id: s("client_id"), labels, recorrencia: s("recorrencia"),
     });
     if (!v.ok) return v;
@@ -210,13 +240,18 @@ export async function createTaskV2(form: FormData): Promise<{ ok: true; id: stri
     if (!criadas.ok) return criadas;
     const finalLabels = [...new Set([...(v.row.labels as string[]), ...criadas.ids])].slice(0, MAX_LABELS_POR_TAREFA);
 
-    const { data, error } = await ctx.supabase.from("tasks").insert({
-      ...v.row, labels: finalLabels, checklist, office_id: ctx.office.id, created_by: ctx.user.id, col: "a_fazer", position: Date.now(),
-    }).select("id").single();
+    const linha = { ...v.row, labels: finalLabels, checklist, office_id: ctx.office.id, created_by: ctx.user.id, col: "a_fazer", position: Date.now() };
+    let { data, error } = await ctx.supabase.from("tasks").insert(linha).select("id").single();
+    if (semColunaApoios(error)) ({ data, error } = await ctx.supabase.from("tasks").insert(semApoios(linha)).select("id").single());
+    if (checkAntigo(error, /tipo/)) return fail(MSG_ATUALIZAR_BANCO, "tipo");
     if (error || !data) return fail("Não foi possível salvar a tarefa.");
     await logActivity(ctx.office.id, ctx.user.id, "task.created", "task", String(data.id), { tipo: v.row.tipo, assigned_to: v.row.assigned_to });
     if (v.row.assigned_to && v.row.assigned_to !== ctx.user.id) {
       await avisar(ctx, [v.row.assigned_to as string], "Nova tarefa para você", `${nomeDe(ctx)}: ${String(v.row.title)}`, linkCard("t", String(data.id)), true);
+    }
+    const apoiosAvisar = (v.row.apoio_ids as string[]).filter((a) => a !== ctx.user.id);
+    if (apoiosAvisar.length) {
+      await avisar(ctx, apoiosAvisar, "Você está no apoio de uma tarefa", `${nomeDe(ctx)}: ${String(v.row.title)}`, linkCard("t", String(data.id)), true);
     }
     revalidatePath("/app/board");
     return { ok: true, id: String(data.id) };
@@ -232,14 +267,18 @@ export async function updateTaskV2(id: string, input: TaskInput): Promise<R> {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
-    const { data: cur } = await ctx.supabase.from("tasks").select("id, deadline_id, assigned_to, due_date, title").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    // "*": inclui apoio_ids quando a migração 20261210000400_1 já rodou
+    const { data: cur } = await ctx.supabase.from("tasks").select("*").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!cur) return fail("Tarefa não encontrada.");
+    if (!(await podeMexerTarefa(ctx, cur))) return fail(SEM_OUTROS);
     const v = await validarTarefa(ctx, input);
     if (!v.ok) return v;
     if (cur.deadline_id && (v.row.due_date !== cur.due_date || v.row.title !== cur.title)) {
       return fail("Esta tarefa vem de um prazo. Para mudar título ou data, ajuste o prazo.");
     }
-    const { error } = await ctx.supabase.from("tasks").update(v.row).eq("id", id).eq("office_id", ctx.office.id);
+    let { error } = await ctx.supabase.from("tasks").update(v.row).eq("id", id).eq("office_id", ctx.office.id);
+    if (semColunaApoios(error)) ({ error } = await ctx.supabase.from("tasks").update(semApoios(v.row)).eq("id", id).eq("office_id", ctx.office.id));
+    if (checkAntigo(error, /tipo/)) return fail(MSG_ATUALIZAR_BANCO, "tipo");
     if (error) return fail("Não foi possível salvar.");
     await logActivity(ctx.office.id, ctx.user.id, "task.updated", "task", id);
     if (v.row.assigned_to && v.row.assigned_to !== cur.assigned_to) {
@@ -280,9 +319,10 @@ export async function moveTaskV2(id: string, col: TaskCol): Promise<R> {
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
     const { data: cur } = await ctx.supabase.from("tasks")
-      .select("id, col, deadline_id, archived_at, recorrencia, due_date, title, description, tipo, priority, assigned_to, apoio_id, requested_by, process_id, client_id, labels, checklist")
+      .select("*") // "*": inclui apoio_ids quando a migração 20261210000400_1 já rodou
       .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!cur) return fail("Tarefa não encontrada.");
+    if (!(await podeMexerTarefa(ctx, cur))) return fail(SEM_OUTROS);
     if (cur.archived_at) return fail("Restaure a tarefa antes de mover.");
     if (cur.deadline_id) return fail("Esta tarefa é de um prazo. Mova o prazo na aba Prazos.");
     if (cur.col === col) return { ok: true };
@@ -295,7 +335,7 @@ export async function moveTaskV2(id: string, col: TaskCol): Promise<R> {
         const checklist = (Array.isArray(cur.checklist) ? (cur.checklist as ChecklistItem[]) : []).map((c) => ({ id: randomUUID(), text: c.text, done: false }));
         const { error: e2 } = await ctx.supabase.from("tasks").insert({
           office_id: ctx.office.id, title: cur.title, description: cur.description, tipo: cur.tipo, priority: cur.priority,
-          assigned_to: cur.assigned_to, apoio_id: cur.apoio_id, requested_by: cur.requested_by, process_id: cur.process_id,
+          assigned_to: cur.assigned_to, apoio_id: cur.apoio_id, ...(Array.isArray(cur.apoio_ids) ? { apoio_ids: cur.apoio_ids } : {}), requested_by: cur.requested_by, process_id: cur.process_id,
           client_id: cur.client_id, labels: cur.labels ?? [], checklist, recorrencia: cur.recorrencia, recorrencia_de: id,
           due_date: proximaData(String(cur.due_date), String(cur.recorrencia), hojeBR()), col: "a_fazer", position: Date.now(), created_by: ctx.user.id,
         });
@@ -317,7 +357,10 @@ export async function archiveTask(id: string, arquivar: boolean): Promise<R> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
-    if (!(await belongs(ctx, "tasks", id))) return fail("Tarefa não encontrada.");
+    if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
+    const { data: cur } = await ctx.supabase.from("tasks").select("*").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!cur) return fail("Tarefa não encontrada.");
+    if (!(await podeMexerTarefa(ctx, cur))) return fail(SEM_OUTROS);
     const { error } = await ctx.supabase.from("tasks")
       .update(arquivar ? { archived_at: new Date().toISOString(), archived_by: ctx.user.id } : { archived_at: null, archived_by: null })
       .eq("id", id).eq("office_id", ctx.office.id);
@@ -369,7 +412,10 @@ export async function setChecklist(id: string, items: ChecklistItem[]): Promise<
     const p = z.array(z.object({ id: z.string().min(1).max(64), text: z.string().trim().min(1).max(200), done: z.boolean() })).max(MAX_CHECKLIST).safeParse(items);
     if (!p.success) return fail(`O checklist aceita até ${MAX_CHECKLIST} passos de até 200 caracteres.`);
     if (!(await can(ctx, "tarefa.editar"))) return fail(SEM_TAREFA);
-    if (!(await belongs(ctx, "tasks", id))) return fail("Tarefa não encontrada.");
+    if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
+    const { data: cur } = await ctx.supabase.from("tasks").select("*").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!cur) return fail("Tarefa não encontrada.");
+    if (!(await podeMexerTarefa(ctx, cur))) return fail(SEM_OUTROS);
     const { error } = await ctx.supabase.from("tasks").update({ checklist: p.data }).eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível salvar o checklist.");
     revalidatePath("/app/board");
@@ -408,6 +454,7 @@ export async function moveDeadlineEtapa(id: string, etapa: EtapaPrazo): Promise<
       if (!(await can(ctx, "prazo.baixar"))) return fail(SEM_BAIXA);
       const motivo = bloqueioConclusao({
         exigir: cfg.exigirConferencia, sociosDispensam: cfg.sociosDispensam, souSocio: isSocio(ctx), equipeDeUm: await equipeDeUm(ctx),
+        protocolarDireto: isSocio(ctx) || (await can(ctx, "board.protocolar_direto")),
         conferidoPor: d.conferido_por as string | null, enviadoPor: d.enviado_conferencia_por as string | null, responsavel: d.assigned_to as string | null,
       });
       if (motivo) return fail(motivo);
@@ -420,7 +467,7 @@ export async function moveDeadlineEtapa(id: string, etapa: EtapaPrazo): Promise<
       await ctx.supabase.from("tasks").update({ col: "feito", position: Date.now() }).eq("deadline_id", id).eq("office_id", ctx.office.id).neq("col", "feito");
     } else {
       const reabrindo = d.status === "cumprido";
-      if (reabrindo && !isSocio(ctx)) return fail("Só sócios reabrem um prazo cumprido.");
+      if (reabrindo && !isSocio(ctx) && !(await can(ctx, "prazo.reabrir"))) return fail("Sua função não permite reabrir um prazo cumprido.");
       const patch: Record<string, unknown> = { etapa };
       if (reabrindo) { patch.status = "confirmado"; patch.done_at = null; }
       if (etapa === "conferir") { patch.enviado_conferencia_por = ctx.user.id; patch.conferido_por = null; patch.conferido_em = null; }
@@ -454,6 +501,7 @@ export async function conferirPrazo(id: string, aprovado: boolean, observacao = 
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const obs = String(observacao ?? "").trim().slice(0, 500);
     if (!aprovado && obs.length < 3) return fail("Diga o que precisa ser corrigido.", "observacao");
+    if (!isSocio(ctx) && !(await can(ctx, "board.conferir"))) return fail(SEM_CONFERIR);
     const { data: d } = await ctx.supabase.from("deadlines")
       .select("id, title, status, etapa, assigned_to, enviado_conferencia_por, conferido_por")
       .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
@@ -465,7 +513,7 @@ export async function conferirPrazo(id: string, aprovado: boolean, observacao = 
     const patch = aprovado ? { conferido_por: ctx.user.id, conferido_em: new Date().toISOString() } : { etapa: "fazendo" };
     const { data: upd, error } = await ctx.supabase.from("deadlines").update(patch)
       .eq("id", id).eq("office_id", ctx.office.id).eq("etapa", "conferir").select("id");
-    if (error) return fail("Não foi possível registrar a conferência.");
+    if (error) return fail(error.code === "P0001" ? error.message : "Não foi possível registrar a conferência.");
     if (!upd?.length) return fail("O prazo mudou enquanto você olhava. Atualize a página.");
     const para = [d.assigned_to as string | null, d.enviado_conferencia_por as string | null];
     if (aprovado) await avisar(ctx, para, "Prazo conferido", `${nomeDe(ctx)} conferiu: ${d.title}. Pode protocolar.`, linkCard("d", id));
@@ -488,7 +536,7 @@ export async function setDeadlineResponsavel(id: string, userId: string | null):
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: d } = await ctx.supabase.from("deadlines").select("id, title, status, assigned_to").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!d) return fail("Prazo não encontrado.");
-    if (!isSocio(ctx) && d.assigned_to !== ctx.user.id) return fail("Só sócios ou o responsável atual passam o prazo para outra pessoa.");
+    if (!isSocio(ctx) && d.assigned_to !== ctx.user.id && !(await can(ctx, "prazo.passar"))) return fail("Só sócios, o responsável atual ou quem tem a permissão passam o prazo para outra pessoa.");
     if (userId && !(await isMember(ctx, userId))) return fail("Escolha alguém da equipe.", "assigned_to");
     const { error } = await ctx.supabase.from("deadlines").update({ assigned_to: userId }).eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível salvar.");
@@ -519,6 +567,8 @@ export async function setProcessEtapa(id: string, etapa: EtapaProcesso): Promise
     if (!cur) return fail("Processo não encontrado.");
     if (cur.etapa === etapa) return { ok: true };
     const { error } = await ctx.supabase.from("processes").update({ etapa }).eq("id", id).eq("office_id", ctx.office.id);
+    // "instrucao"/"sentenca" recusadas pelo check antigo: migração 20261210000400_1 pendente
+    if (checkAntigo(error, /etapa/)) return fail(MSG_ATUALIZAR_BANCO);
     if (error) return fail("Não foi possível mover.");
     await logActivity(ctx.office.id, ctx.user.id, "process.etapa", "process", id, { from: cur.etapa, to: etapa });
     revalidatePath("/app/board");
@@ -528,6 +578,42 @@ export async function setProcessEtapa(id: string, etapa: EtapaProcesso): Promise
     unstable_rethrow(e);
     console.error("setProcessEtapa", (e as Error).message);
     return fail("Não foi possível mover.");
+  }
+}
+
+/**
+ * "Aceitar todas" em Revisar etapas: move cada processo para a etapa sugerida (até 200 por vez).
+ * Mesma permissão e mesmo registro no histórico do mover um a um. Devolve quantos mudaram e quantos falharam.
+ */
+export async function aceitarSugestoesEtapa(itens: { id: string; etapa: EtapaProcesso }[]): Promise<{ ok: true; movidos: number; falhas: number; falhaIds: string[] } | Fail> {
+  try {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+    const p = z.array(z.object({ id: z.string().uuid(), etapa: z.string() })).min(1).max(200).safeParse(itens);
+    if (!p.success) return fail("Nenhuma sugestão para aceitar.");
+    if (p.data.some((i) => !isEtapaProcesso(i.etapa))) return fail("Etapa inválida.");
+    if (!(await can(ctx, "processo.editar"))) return fail(SEM_PROCESSO);
+    const porId = new Map(p.data.map((i) => [i.id.toLowerCase(), i.etapa as EtapaProcesso]));
+    const { data: atuais } = await ctx.supabase.from("processes").select("id, etapa").eq("office_id", ctx.office.id).in("id", [...porId.keys()]);
+    const achados = new Set((atuais ?? []).map((a) => String(a.id).toLowerCase()));
+    // não encontrados no escritório também contam como falha (e continuam na lista de quem pediu)
+    const falhaIds = [...porId.keys()].filter((id) => !achados.has(id));
+    let movidos = 0;
+    let precisaBanco = false;
+    for (const cur of atuais ?? []) {
+      const id = String(cur.id), etapa = porId.get(id.toLowerCase())!;
+      if (cur.etapa === etapa) continue;
+      const { error } = await ctx.supabase.from("processes").update({ etapa }).eq("id", id).eq("office_id", ctx.office.id).eq("etapa", String(cur.etapa));
+      if (error) { falhaIds.push(id.toLowerCase()); if (checkAntigo(error, /etapa/)) precisaBanco = true; continue; }
+      movidos++;
+      await logActivity(ctx.office.id, ctx.user.id, "process.etapa", "process", id, { from: cur.etapa, to: etapa, lote: true });
+    }
+    if (!movidos && precisaBanco) return fail(MSG_ATUALIZAR_BANCO);
+    revalidatePath("/app/board");
+    return { ok: true, movidos, falhas: falhaIds.length, falhaIds };
+  } catch (e) {
+    unstable_rethrow(e);
+    console.error("aceitarSugestoesEtapa", (e as Error).message);
+    return fail("Não foi possível aceitar as sugestões.");
   }
 }
 
@@ -588,7 +674,9 @@ function citado(trecho: unknown, texto: string) {
 
 const SYSTEM_ETAPA = `Você ajuda advogados brasileiros a manter em dia a etapa de cada processo, lendo as publicações mais recentes do DJEN.
 Responda SOMENTE com JSON válido. Etapas possíveis:
-- conhecimento: antes da sentença, ou sentença ainda sem recurso;
+- conhecimento: fase inicial (petição inicial, citação, contestação, réplica), antes da produção de provas;
+- instrucao: produção de provas (especificação de provas, perícia, laudo, audiência de instrução, oitiva de testemunhas);
+- sentenca: sentença publicada e prazo de recurso em aberto, ainda sem recurso interposto;
 - recursal: recurso pendente de julgamento (apelação, agravo, recurso especial, recurso ordinário, recurso inominado);
 - cumprimento: cumprimento de sentença ou execução;
 - encerrado: arquivado, baixado ou extinto, sem nada pendente.
@@ -720,7 +808,7 @@ Devolva o JSON:
 export async function saveBoardConfig(input: BoardConfig): Promise<R> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-    if (!isSocio(ctx)) return fail("Só sócios configuram o quadro.");
+    if (!isSocio(ctx) && !(await can(ctx, "board.configurar"))) return fail("Sua função não permite configurar o quadro.");
     const n = input?.diasNoQuadro;
     if (typeof n !== "number" || !Number.isInteger(n) || n < 1 || n > 30) return fail("Dias no quadro: de 1 a 30.", "diasNoQuadro");
     const w = input?.limiteAndamento;
@@ -766,7 +854,7 @@ export async function createLabel(name: string, color: string): Promise<{ ok: tr
 export async function updateLabel(id: string, name: string, color: string): Promise<R> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-    if (!isSocio(ctx)) return fail("Só sócios editam etiquetas.");
+    if (!isSocio(ctx) && !(await can(ctx, "board.modelos"))) return fail("Sua função não permite editar etiquetas.");
     const p = nomeEtiqueta.safeParse(name);
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Nome inválido.", "name");
     if (!isLabelColor(color)) return fail("Cor inválida.", "color");
@@ -787,7 +875,7 @@ export async function updateLabel(id: string, name: string, color: string): Prom
 export async function archiveLabel(id: string, aposentar: boolean): Promise<R> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-    if (!isSocio(ctx)) return fail("Só sócios aposentam etiquetas.");
+    if (!isSocio(ctx) && !(await can(ctx, "board.modelos"))) return fail("Sua função não permite aposentar etiquetas.");
     if (!(await belongs(ctx, "task_labels", id))) return fail("Etiqueta não encontrada.");
     const { error } = await ctx.supabase.from("task_labels").update({ archived_at: aposentar ? new Date().toISOString() : null }).eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível salvar.");
@@ -803,7 +891,7 @@ export async function archiveLabel(id: string, aposentar: boolean): Promise<R> {
 export async function saveChecklistTemplate(input: { id?: string | null; name: string; steps: string[]; keywords: string[] }): Promise<{ ok: true; id: string } | Fail> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-    if (!isSocio(ctx)) return fail("Só sócios editam modelos de checklist.");
+    if (!isSocio(ctx) && !(await can(ctx, "board.modelos"))) return fail("Sua função não permite editar modelos de checklist.");
     const name = String(input?.name ?? "").trim();
     if (name.length < 2 || name.length > 60) return fail("Nome do modelo: de 2 a 60 caracteres.", "name");
     const steps = (Array.isArray(input?.steps) ? input.steps : []).map((s) => String(s).trim()).filter(Boolean);
@@ -833,7 +921,7 @@ export async function saveChecklistTemplate(input: { id?: string | null; name: s
 export async function archiveChecklistTemplate(id: string, aposentar: boolean): Promise<R> {
   try {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-    if (!isSocio(ctx)) return fail("Só sócios editam modelos de checklist.");
+    if (!isSocio(ctx) && !(await can(ctx, "board.modelos"))) return fail("Sua função não permite editar modelos de checklist.");
     if (!(await belongs(ctx, "checklist_templates", id))) return fail("Modelo não encontrado.");
     const { error } = await ctx.supabase.from("checklist_templates").update({ archived_at: aposentar ? new Date().toISOString() : null }).eq("id", id).eq("office_id", ctx.office.id);
     if (error) return fail("Não foi possível salvar.");

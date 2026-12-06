@@ -3,7 +3,7 @@ import { logActivity } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { rateLimit } from "@/lib/security";
 import { finContext } from "@/components/app/financeiro/guard";
-import { gerarRelatorio, isRelatorio, periodo, relatorioCSV } from "@/components/app/financeiro/reports";
+import { gerarRelatorio, isRelatorio, periodo, relatorioCSV, relatorioDe } from "@/components/app/financeiro/reports";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -13,10 +13,12 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const ctx = await finContext();
   if (!ctx.canFinance) return NextResponse.json({ error: "Sem acesso ao financeiro." }, { status: 403 });
+  if (!ctx.fin.exportar) return NextResponse.json({ error: "Sua função não permite exportar relatórios do financeiro." }, { status: 403 });
   if (!(await rateLimit(`fin-export:${ctx.user.id}`, 30, 3600))) return NextResponse.json({ error: "Muitas exportações. Tente mais tarde." }, { status: 429 });
   const url = new URL(req.url);
-  const r = url.searchParams.get("r");
-  if (!isRelatorio(r)) return NextResponse.json({ error: "Relatório inválido." }, { status: 400 });
+  // Chave interna (?r=) ou endereço curto (?relatorio=receipts…).
+  const r = relatorioDe(url.searchParams.get("r") ?? url.searchParams.get("relatorio"));
+  if (!r || !isRelatorio(r)) return NextResponse.json({ error: "Relatório inválido." }, { status: 400 });
   const hoje = hojeBR();
   const { de, ate } = periodo(url.searchParams.get("de") ?? undefined, url.searchParams.get("ate") ?? undefined, hoje);
   try {

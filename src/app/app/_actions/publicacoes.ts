@@ -16,6 +16,7 @@ import { setOnboardingStep } from "@/lib/onboarding";
 import { MOTOR_VERSAO, isDobroMotivo, normalizarDobro, type DobroMotivo } from "@/app/app/(shell)/publicacoes/_lib/dobro";
 import { isCategoria, type Categoria } from "@/app/app/(shell)/publicacoes/_lib/categorias";
 import { confirmDeadline } from "../actions";
+import { createTaskV2 } from "./board";
 import { can, type Perm } from "@/lib/permissions";
 import { AREA_KEYS } from "@/app/app/(shell)/processos/dados";
 
@@ -104,7 +105,13 @@ const LOG: Record<PubStatus, string> = { nova: "publication.unread", lida: "publ
  * Muda a situação da publicação. "arquivada" (lida, sem providência) e "descartada" descartam os
  * prazos ainda a confirmar e tiram os eventos provisórios da Agenda — devolvidos para o Desfazer.
  */
-export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ ok: true; anterior: PubStatus; prazosDescartados: string[] } | Fail> {
+/** Motivo do descarte: texto livre, até 500 caracteres (vazio = sem motivo). */
+function motivoDescarte(v: unknown): string | null {
+  const t = typeof v === "string" ? v.replace(/\s+/g, " ").trim().slice(0, 500) : "";
+  return t || null;
+}
+
+export async function marcarPublicacao(id: string, para: PubStatus, motivo?: string | null): Promise<{ ok: true; anterior: PubStatus; prazosDescartados: string[] } | Fail> {
   return safe("marcarPublicacao", async () => {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
@@ -113,10 +120,19 @@ export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ o
     const { data: cur } = await ctx.supabase.from("publications").select("id, status").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!cur) return fail("Publicação não encontrada.");
     const anterior = (STATUS.includes(cur.status as PubStatus) ? cur.status : "nova") as PubStatus;
+    // Devolver uma descartada à caixa é decisão (permissão fina "pub.decidir"; sócios sempre podem)
+    if (anterior === "descartada" && para !== "descartada" && !(await pode(ctx, "pub.decidir"))) {
+      return fail("Sua função não permite reabrir uma publicação descartada. Fale com um sócio.");
+    }
     const lida = para !== "nova";
-    const { error } = await ctx.supabase.from("publications")
-      .update({ status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null })
+    const base = { status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null };
+    // Motivo do descarte (coluna da migração 20261210000200_1; autor e hora vêm do gatilho). Sem a coluna, descarta sem motivo.
+    const razao = para === "descartada" ? motivoDescarte(motivo) : null;
+    let { error } = await ctx.supabase.from("publications").update(razao ? { ...base, discard_reason: razao } : base)
       .eq("id", id).eq("office_id", ctx.office.id);
+    if (error && razao && missingColumn(error)) {
+      ({ error } = await ctx.supabase.from("publications").update(base).eq("id", id).eq("office_id", ctx.office.id));
+    }
     if (error) return fail(para === "descartada" ? "Não foi possível descartar agora. Tente de novo mais tarde." : "Não foi possível marcar.");
     let prazosDescartados: string[] = [];
     if (para === "arquivada" || para === "descartada") {
@@ -126,9 +142,34 @@ export async function marcarPublicacao(id: string, para: PubStatus): Promise<{ o
       // prazo descartado não pode continuar na Agenda
       if (prazosDescartados.length) await ctx.supabase.from("events").delete().in("deadline_id", prazosDescartados).eq("office_id", ctx.office.id);
     }
-    await logActivity(ctx.office.id, ctx.user.id, LOG[para], "publication", id, { de: anterior, prazos_descartados: prazosDescartados.length });
+    await logActivity(ctx.office.id, ctx.user.id, LOG[para], "publication", id, { de: anterior, prazos_descartados: prazosDescartados.length, ...(razao ? { motivo: razao } : {}) });
     revalidatePath("/app", "layout");
     return { ok: true as const, anterior, prazosDescartados };
+  });
+}
+
+/**
+ * Lida ou não lida sem mudar a situação (marca à parte, em read_at). Em "Para ler" e "Lidas" a marca
+ * acompanha a situação (nova/lida), então usa marcarPublicacao; em "Sem providência" e "Descartadas" só muda read_at.
+ */
+export async function definirLeitura(id: string, lida: boolean): Promise<{ ok: true; anterior: boolean } | Fail> {
+  return safe("definirLeitura", async () => {
+    const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
+    if (!uuid.safeParse(id).success || typeof lida !== "boolean") return fail("Publicação não encontrada.");
+    const { data: cur } = await ctx.supabase.from("publications").select("id, status, read_at").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!cur) return fail("Publicação não encontrada.");
+    const anterior = cur.read_at != null;
+    const st = String(cur.status);
+    const upd = st === "nova" || st === "lida"
+      ? { status: lida ? "lida" : "nova", read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null }
+      : { read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null };
+    const { error } = await ctx.supabase.from("publications").update(upd).eq("id", id).eq("office_id", ctx.office.id);
+    if (error) return fail("Não foi possível marcar.");
+    await logActivity(ctx.office.id, ctx.user.id, lida ? "publication.read" : "publication.unread", "publication", id, { situacao: st });
+    revalidatePath("/app", "layout");
+    return { ok: true as const, anterior };
   });
 }
 
@@ -139,10 +180,22 @@ export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: 
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
     if (!(await pode(ctx, "pub.triar"))) return fail(SEM_PERMISSAO);
     if (!uuid.safeParse(id).success || !STATUS.includes(anterior)) return fail("Não foi possível desfazer.");
+    // Tirar de "descartada" é reabrir (pub.decidir), salvo desfazer o próprio descarte logo depois.
+    // "*": discarded_by/discarded_at vêm da migração 20261210000200_1; sem elas, só com pub.decidir.
+    const { data: cur } = await ctx.supabase.from("publications").select("*").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (!cur) return fail("Não foi possível desfazer.");
+    const atual = String(cur.status);
+    if (atual === "descartada" && anterior !== "descartada" && !(await pode(ctx, "pub.decidir"))) {
+      const c = cur as { discarded_by?: unknown; discarded_at?: unknown };
+      const em = typeof c.discarded_at === "string" ? Date.parse(c.discarded_at) : NaN;
+      const proprioRecente = c.discarded_by === ctx.user.id && Number.isFinite(em) && Date.now() - em < 10 * 60 * 1000;
+      if (!proprioRecente) return fail("Sua função não permite reabrir uma publicação descartada. Fale com um sócio.");
+    }
     const lida = anterior !== "nova";
+    // .eq("status", atual): se alguém mudou a situação nesse meio-tempo, não desfaz por cima
     const { data: upd, error } = await ctx.supabase.from("publications")
       .update({ status: anterior, ...(lida ? {} : { read_at: null, read_by: null }) })
-      .eq("id", id).eq("office_id", ctx.office.id).select("id");
+      .eq("id", id).eq("office_id", ctx.office.id).eq("status", atual).select("id");
     if (error || !upd?.length) return fail("Não foi possível desfazer.");
     const ids = (Array.isArray(prazos) ? prazos : []).filter((p) => uuid.safeParse(p).success).slice(0, 20);
     if (ids.length) {
@@ -261,6 +314,7 @@ export async function marcarConferido(id: string, value: boolean): Promise<{ ok:
   return safe("marcarConferido", async () => {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    if (!(await pode(ctx, "pub.decidir"))) return fail("Sua função não permite marcar a conferência no tribunal. Fale com um sócio.");
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
       .eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
@@ -329,7 +383,7 @@ const LOTE_MAX = 100;
  * Mesmas regras de `marcarPublicacao`: sem providência e descartada tiram da Agenda os prazos ainda a confirmar.
  * Devolve quantas mudaram. Um registro no histórico por lote, com os ids.
  */
-export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): Promise<{ ok: true; alteradas: number; prazosDescartados: number } | Fail> {
+export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus, motivo?: string | null): Promise<{ ok: true; alteradas: number; prazosDescartados: number; descartadasMantidas: number } | Fail> {
   return safe("marcarPublicacoesEmLote", async () => {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
@@ -340,11 +394,28 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): P
     }).safeParse({ ids: Array.isArray(ids) ? [...new Set(ids)] : ids, para });
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Seleção inválida.");
     const lista = p.data.ids;
+    // Tirar de "descartada" é reabrir (pub.decidir, como em marcarPublicacao): sem ela, as descartadas ficam como estão
+    const semDecidir = para !== "descartada" && !(await pode(ctx, "pub.decidir"));
+    let descartadasMantidas = 0;
+    if (semDecidir) {
+      const { data: desc } = await ctx.supabase.from("publications").select("id")
+        .eq("office_id", ctx.office.id).in("id", lista).eq("status", "descartada");
+      descartadasMantidas = (desc ?? []).length;
+      if (descartadasMantidas && descartadasMantidas === lista.length) {
+        return fail("Sua função não permite reabrir publicações descartadas. Fale com um sócio.");
+      }
+    }
     const lida = para !== "nova";
     // Só as que mudam de situação (o resto já está como pedido)
-    const { data: upd, error } = await ctx.supabase.from("publications")
-      .update({ status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null })
-      .eq("office_id", ctx.office.id).in("id", lista).neq("status", para).select("id");
+    const base = { status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null };
+    const razao = para === "descartada" ? motivoDescarte(motivo) : null;
+    const upd1 = (row: Record<string, unknown>) => {
+      const q = ctx.supabase.from("publications").update(row)
+        .eq("office_id", ctx.office.id).in("id", lista).neq("status", para);
+      return (semDecidir ? q.neq("status", "descartada") : q).select("id");
+    };
+    let { data: upd, error } = await upd1(razao ? { ...base, discard_reason: razao } : base);
+    if (error && razao && missingColumn(error)) ({ data: upd, error } = await upd1(base));
     if (error) return fail("Não foi possível alterar as publicações agora.");
     const alteradas = (upd ?? []).map((r) => String(r.id));
     let prazosDescartados = 0;
@@ -356,20 +427,50 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus): P
       if (dls.length) await ctx.supabase.from("events").delete().in("deadline_id", dls).eq("office_id", ctx.office.id);
     }
     await logActivity(ctx.office.id, ctx.user.id, `${LOG[para]}.lote`, "publication", undefined, {
-      para, pedidas: lista.length, alteradas: alteradas.length, prazos_descartados: prazosDescartados, ids: alteradas,
+      para, pedidas: lista.length, alteradas: alteradas.length, prazos_descartados: prazosDescartados, ids: alteradas, ...(descartadasMantidas ? { descartadas_mantidas: descartadasMantidas } : {}), ...(razao ? { motivo: razao } : {}),
     });
     revalidatePath("/app", "layout");
-    return { ok: true as const, alteradas: alteradas.length, prazosDescartados };
+    return { ok: true as const, alteradas: alteradas.length, prazosDescartados, descartadasMantidas };
   });
 }
 
 /* ---------- Tarefa a partir da publicação ---------- */
 
-export async function criarTarefaDaPublicacao(pubId: string, input: { title: string; due_date?: string | null; assigned_to?: string | null }): Promise<{ ok: true; id: string } | Fail> {
+export type TarefaPubInput = {
+  title: string;
+  due_date?: string | null;
+  assigned_to?: string | null;
+  /** Tipo do Board (peca, diligencia, …); vazio = sem tipo */
+  tipo?: string | null;
+  description?: string | null;
+  /** "alta" liga a prioridade alta; o resto fica normal */
+  priority?: string | null;
+  labels?: string[];
+  new_labels?: string[];
+  apoio_id?: string | null;
+  /** Apoio: até 5 pessoas (Board, coluna apoio_ids). Quando vem, vale no lugar de apoio_id. */
+  apoio_ids?: string[];
+  requested_by?: string | null;
+  checklist?: string | null;
+  recorrencia?: string | null;
+  /** Ligada a: processo e cliente (opcionais). `undefined` = o processo da publicação. */
+  process_id?: string | null;
+  client_id?: string | null;
+  /** Ligada a: a publicação (chip removível). Padrão: sim. */
+  vincular_publicacao?: boolean;
+};
+
+/**
+ * Nova tarefa a partir da publicação (ou do processo, na gaveta). Usa a mesma validação do Board (createTaskV2:
+ * tipo, detalhes, prioridade, etiquetas, apoio, quem pediu, checklist e repetição) e liga a tarefa à publicação
+ * (tasks.publication_id, migração 20261210000200_1; sem a coluna, fica só o link nos detalhes).
+ * `pubId` vazio: tarefa só do processo (gaveta do processo).
+ */
+export async function criarTarefaDaPublicacao(pubId: string | null, input: TarefaPubInput): Promise<{ ok: true; id: string } | Fail> {
   return safe("criarTarefaDaPublicacao", async () => {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
-    if (!uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
+    if (pubId && !uuid.safeParse(pubId).success) return fail("Publicação não encontrada.");
     if (!(await pode(ctx, "tarefa.editar"))) return fail(SEM_PERMISSAO);
     const title = String(input?.title ?? "").trim();
     if (title.length < 2) return fail("Diga o que precisa ser feito.", "title");
@@ -377,20 +478,84 @@ export async function criarTarefaDaPublicacao(pubId: string, input: { title: str
     const due = String(input?.due_date ?? "").trim();
     if (due && !isISODate(due)) return fail("Data inválida.", "due_date");
     const who = input?.assigned_to && (await isMember(ctx, input.assigned_to)) ? input.assigned_to : ctx.user.id;
-    const { data: pub } = await ctx.supabase.from("publications").select("id, process_id, numero_processo_mask")
-      .eq("id", pubId).eq("office_id", ctx.office.id).maybeSingle();
-    if (!pub) return fail("Publicação não encontrada.");
-    const { data: t, error } = await ctx.supabase.from("tasks").insert({
-      office_id: ctx.office.id, title, due_date: due || null, priority: "normal", col: "a_fazer",
-      description: `Criada a partir da publicação${pub.numero_processo_mask ? ` do processo ${pub.numero_processo_mask}` : ""}: /app/publicacoes/${pubId}`,
-      process_id: pub.process_id ?? null, created_by: ctx.user.id, assigned_to: who, position: Date.now(),
-    }).select("id").single();
-    if (error || !t) return fail("Não foi possível criar a tarefa.");
-    await logActivity(ctx.office.id, ctx.user.id, "task.created", "task", t.id, { from: "publication", publication_id: pubId });
+
+    let pub: { id: string; process_id: string | null; numero_processo_mask: string | null } | null = null;
+    if (pubId) {
+      const { data } = await ctx.supabase.from("publications").select("id, process_id, numero_processo_mask")
+        .eq("id", pubId).eq("office_id", ctx.office.id).maybeSingle();
+      if (!data) return fail("Publicação não encontrada.");
+      pub = { id: String(data.id), process_id: (data.process_id as string | null) ?? null, numero_processo_mask: (data.numero_processo_mask as string | null) ?? null };
+    }
+    const vincular = !!pub && input?.vincular_publicacao !== false;
+    const processId = input?.process_id === undefined ? (pub?.process_id ?? "") : String(input.process_id ?? "");
+    if (processId && !(await belongs(ctx, "processes", processId))) return fail("Processo inválido.", "process_id");
+    const clientId = String(input?.client_id ?? "");
+    if (clientId && !(await belongs(ctx, "clients", clientId))) return fail("Cliente inválido.", "client_id");
+
+    let detalhes = String(input?.description ?? "").trim();
+    if (detalhes.length > 4000) return fail("Detalhes com até 4.000 caracteres.", "description");
+    if (vincular && pub) {
+      const ref = `Publicação${pub.numero_processo_mask ? ` do processo ${pub.numero_processo_mask}` : ""}: /app/publicacoes/${pub.id}`;
+      if (detalhes.length + ref.length + 2 <= 4000) detalhes = detalhes ? `${detalhes}\n\n${ref}` : ref;
+    }
+
+    const fd = new FormData();
+    const put = (k: string, v: unknown) => { const t = typeof v === "string" ? v.trim() : ""; if (t) fd.set(k, t); };
+    put("title", title); put("due_date", due); put("assigned_to", who); put("description", detalhes);
+    put("tipo", input?.tipo ?? ""); put("priority", input?.priority === "alta" ? "alta" : "normal");
+    const apoios = (Array.isArray(input?.apoio_ids) ? input.apoio_ids : [])
+      .filter((x): x is string => typeof x === "string" && uuid.safeParse(x).success).slice(0, 10);
+    if (apoios.length) for (const a of apoios) fd.append("apoio_ids", a);
+    else put("apoio_id", input?.apoio_id ?? "");
+    put("requested_by", input?.requested_by || ctx.user.id);
+    put("checklist", input?.checklist ?? ""); put("recorrencia", input?.recorrencia ?? "");
+    put("process_id", processId); put("client_id", clientId);
+    for (const l of (Array.isArray(input?.labels) ? input.labels : []).slice(0, 10)) if (typeof l === "string" && uuid.safeParse(l).success) fd.append("labels", l);
+    for (const n of (Array.isArray(input?.new_labels) ? input.new_labels : []).slice(0, 10)) if (typeof n === "string" && n.trim()) fd.append("new_label", n.trim().slice(0, 30));
+
+    const r = await createTaskV2(fd);
+    if (!r.ok) return r;
+    if (vincular && pub) {
+      const { error } = await ctx.supabase.from("tasks").update({ publication_id: pub.id }).eq("id", r.id).eq("office_id", ctx.office.id);
+      if (error && !missingColumn(error)) console.error("publicacoes.tarefa.publication_id", error.message);
+      await logActivity(ctx.office.id, ctx.user.id, "task.from_publication", "task", r.id, { publication_id: pub.id });
+    }
     revalidatePath("/app/board");
-    return { ok: true as const, id: String(t.id) };
+    return { ok: true as const, id: r.id };
   });
 }
+
+export type OpcoesTarefa = {
+  processos: { id: string; nome: string }[];
+  clientes: { id: string; nome: string }[];
+  etiquetas: { id: string; nome: string; cor: string }[];
+  modelos: { id: string; nome: string; passos: string[] }[];
+};
+
+/** Listas do formulário de tarefa (carregadas só quando o formulário abre). Nunca lança: em erro, listas vazias. */
+export async function opcoesTarefa(): Promise<{ ok: true; opcoes: OpcoesTarefa } | Fail> {
+  return safe("opcoesTarefa", async () => {
+    const ctx = await requireOffice();
+    if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
+    const sb = ctx.supabase, office = ctx.office.id;
+    const verCliente = await pode(ctx, "cliente.ver");
+    const [pr, cl, lb, md] = await Promise.all([
+      sb.from("processes").select("id, numero_mask, numero, clients(name)").eq("office_id", office).order("created_at", { ascending: false }).limit(500),
+      verCliente ? sb.from("clients").select("id, name").eq("office_id", office).order("name").limit(1000) : Promise.resolve({ data: [] as { id: string; name: string }[] }),
+      sb.from("task_labels").select("id, name, color, archived_at").eq("office_id", office).order("name").limit(500),
+      sb.from("checklist_templates").select("id, name, steps, archived_at").eq("office_id", office).order("name").limit(200),
+    ]);
+    const processos = ((pr.data ?? []) as unknown as { id: string; numero_mask: string | null; numero: string | null; clients: { name?: string | null } | null }[])
+      .map((p) => ({ id: String(p.id), nome: `${p.numero_mask ?? p.numero ?? "Processo"}${verCliente && p.clients?.name ? ` · ${p.clients.name}` : ""}` }));
+    const clientes = ((cl.data ?? []) as { id: string; name: string }[]).map((c) => ({ id: String(c.id), nome: String(c.name) }));
+    const etiquetas = ((lb.data ?? []) as { id: string; name: string; color: string | null; archived_at: string | null }[])
+      .filter((l) => !l.archived_at).map((l) => ({ id: String(l.id), nome: String(l.name), cor: String(l.color ?? "slate") }));
+    const modelos = ((md.data ?? []) as { id: string; name: string; steps: unknown; archived_at: string | null }[])
+      .filter((m) => !m.archived_at).map((m) => ({ id: String(m.id), nome: String(m.name), passos: Array.isArray(m.steps) ? (m.steps as unknown[]).map(String) : [] }));
+    return { ok: true as const, opcoes: { processos, clientes, etiquetas, modelos } };
+  });
+}
+
 
 /* ---------- Cadastro do processo pela publicação (item 94) ---------- */
 

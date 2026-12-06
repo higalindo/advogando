@@ -15,18 +15,18 @@
   --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
 
   /* Tinta e superfícies (papel quente) */
-  --color-ink: #101828;          /* texto principal — 16.2:1 no canvas */
-  --color-ink-2: #475467;        /* texto secundário — 7.0:1 no canvas, 6.4:1 no sunken */
-  --color-muted: #586274;        /* legendas e metadados — 5.6:1 no canvas, 5.1:1 no sunken */
+  --color-ink: #141414;          /* texto principal (preto neutro) — 17:1 no canvas */
+  --color-ink-2: #4d4d4d;        /* texto secundário — 7.9:1 no canvas, 7.1:1 no sunken */
+  --color-muted: #5c5c5c;        /* legendas e metadados — 6.2:1 no canvas, 5.5:1 no sunken */
   --color-line: #e6e0d5;         /* divisórias e bordas de cartão (decorativas) */
-  --color-line-strong: #667085;  /* borda de campo/controle — 4.9:1 no sheet (WCAG 1.4.11) */
+  --color-line-strong: #737373;  /* borda de campo/controle — 4.7:1 no sheet (WCAG 1.4.11) */
   --color-canvas: #f7f4ee;       /* fundo da página: papel quente */
   --color-sheet: #fffdf9;        /* folhas, cartões, painéis */
   --color-sunken: #efe9df;       /* áreas rebaixadas, cabeçalho de tabela, hover */
 
-  /* Ação principal: navy com texto papel (17.5:1); hover um tom acima. */
-  --color-primary: #101828;
-  --color-primary-hover: #1d2939;
+  /* Ação principal: preto com texto papel (18:1); hover grafite. */
+  --color-primary: #0a0a0a;
+  --color-primary-hover: #262626;
   --color-on-primary: #fffdf9;
 
   /* Marca verde-petróleo (família #0e9f8e): destaque, voz, links, seleção, selo.
@@ -54,7 +54,7 @@
   --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #101828;          /* painel escuro (seções navy, /comecar) */
+  --color-panel: #0a0a0a;          /* painel escuro (seções pretas do site, /entrar, /comecar) */
   --color-panel-accent: #7fe3d4;   /* destaque sobre o painel escuro */
 
   /* Prazos: crítico (vence hoje/vencido), próximo (poucos dias), ok (folga). bg + texto (+ borda) */
@@ -64,7 +64,7 @@
   --color-deadline-soon: #6e552f;
   --color-deadline-soon-bg: #f3ead9;
   --color-deadline-soon-line: #e2d2b4;
-  --color-deadline-ok: #475467;
+  --color-deadline-ok: #4d4d4d;
   --color-deadline-ok-bg: #f1ede6;
   --color-deadline-ok-line: #e2dcd1;
 
@@ -116,84 +116,88 @@
   --motion-quick: 160ms;
   --motion-settle: 240ms;
   --motion-stamp: 520ms;
-  --shadow-sheet: 0 1px 2px 0 rgb(16 24 40 / 0.04);
-  --shadow-raised: 0 4px 12px 0 rgb(16 24 40 / 0.08);
-  --shadow-overlay: 0 16px 40px 0 rgb(16 24 40 / 0.18);
-  --shadow-pop: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 12px 32px -8px rgb(16 24 40 / 0.16);
-  --shadow-landing: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 10px 24px -12px rgb(16 24 40 / 0.12), 0 32px 64px -24px rgb(16 24 40 / 0.22);
+  --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-raised: 0 4px 12px 0 rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 16px 40px 0 rgb(0 0 0 / 0.18);
+  --shadow-pop: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.16);
+  --shadow-landing: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 10px 24px -12px rgb(0 0 0 / 0.12), 0 32px 64px -24px rgb(0 0 0 / 0.22);
 }
 
 html.dark {
   color-scheme: dark;
-  --color-ink: #e8edf5;
-  --color-ink-2: #c5cfdf;
-  --color-muted: #9aa7bc;        /* 7.0:1 no sheet */
-  --color-line: #24324a;
-  --color-line-strong: #6b7a94;  /* 3.9:1 no sheet */
-  --color-canvas: #0b1322;
-  --color-sheet: #111c30;
-  --color-sunken: #0e1829;
-  --color-primary: #e8edf5;      /* no escuro o botão principal fica claro com texto navy */
+  /* Preto neutro (referências: Vercel/Geist, Linear, X "Apagar luzes"): fundo quase preto, folhas grafite,
+     bordas finas cinza e o verde como único destaque. Sombras quase não aparecem no preto, então a elevação
+     usa um aro claro de 1px + sombra profunda. */
+  --color-ink: #ededed;          /* 16.9:1 no sheet */
+  --color-ink-2: #b5b5b5;        /* 9.6:1 no sheet */
+  --color-muted: #8f8f8f;        /* 6.1:1 no sheet, 5.6:1 no sunken */
+  --color-line: #262626;
+  --color-line-strong: #6b6b6b;  /* 3.6:1 no sheet (borda de controle) */
+  --color-canvas: #0a0a0a;
+  --color-sheet: #111111;
+  --color-sunken: #171717;
+  --color-primary: #ededed;      /* no escuro o botão principal fica claro com texto preto */
   --color-primary-hover: #ffffff;
-  --color-on-primary: #0b1322;
-  --color-brand: #2fb8a5;        /* 6.9:1 como texto no sheet */
+  --color-on-primary: #0a0a0a;
+  --color-brand: #2fb8a5;        /* 7.6:1 como texto no sheet */
   --color-brand-400: #2fb8a5;
   --color-brand-600: #45c7b5;
   --color-brand-700: #5fd4c3;
-  --color-brand-50: #0f2f33;
-  --color-brand-100: #17454a;
-  --color-on-brand: #062420;     /* texto escuro sobre o verde claro — 6.7:1 */
+  --color-brand-50: #0b2421;
+  --color-brand-100: #123a35;
+  --color-on-brand: #04201c;     /* texto escuro sobre o verde claro */
   --color-warn: #f2a541;
   --color-warn-700: #f5b766;
-  --color-warn-50: #33270d;
+  --color-warn-50: #2a1f0a;
   --color-on-warn: #1a1205;
   --color-danger: #ff8a7e;
   --color-danger-700: #ffaba2;
-  --color-danger-50: #3a1714;
+  --color-danger-50: #2e1311;
   --color-on-danger: #1a0a08;
   --color-success: #4fd18b;
   --color-success-700: #7ddfa8;
-  --color-success-50: #0f2e1f;
+  --color-success-50: #0c2618;
   --color-on-success: #06200f;
   --color-info: #8ea6ff;
-  --color-info-50: #172447;
+  --color-info-50: #141a2e;
+  --color-panel: #000000;
   --color-deadline-critical: #ff8a7e;
-  --color-deadline-critical-bg: #3a1714;
-  --color-deadline-critical-line: #5c2620;
+  --color-deadline-critical-bg: #2e1311;
+  --color-deadline-critical-line: #4d211c;
   --color-deadline-soon: #e6c890;
-  --color-deadline-soon-bg: #2e2617;
-  --color-deadline-soon-line: #4a3d24;
-  --color-deadline-ok: #c5cfdf;
-  --color-deadline-ok-bg: #18233a;
-  --color-deadline-ok-line: #2a3852;
-  --color-tag-rose: #3a1a22;    --color-tag-rose-line: #5e2c38;    --color-tag-rose-ink: #f7c3cf;
-  --color-tag-amber: #33270d;   --color-tag-amber-line: #574217;   --color-tag-amber-ink: #f3d79c;
-  --color-tag-lime: #222d12;    --color-tag-lime-line: #3b4d1f;    --color-tag-lime-ink: #d3e7a8;
-  --color-tag-teal: #0f2f2b;    --color-tag-teal-line: #1d5049;    --color-tag-teal-ink: #a9e3d7;
-  --color-tag-sky: #10263a;     --color-tag-sky-line: #1e4262;     --color-tag-sky-ink: #b5daf5;
-  --color-tag-indigo: #1a1f45;  --color-tag-indigo-line: #2e3672;  --color-tag-indigo-ink: #c8cdf7;
-  --color-tag-violet: #2a1a3b;  --color-tag-violet-line: #472c63;  --color-tag-violet-ink: #dcc5f3;
-  --color-tag-stone: #23211e;   --color-tag-stone-line: #3d3a35;   --color-tag-stone-ink: #ddd6ca;
-  --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.3);
-  --shadow-raised: 0 4px 12px 0 rgb(0 0 0 / 0.35);
-  --shadow-overlay: 0 16px 40px 0 rgb(0 0 0 / 0.55);
-  --shadow-pop: 0 2px 6px -1px rgb(0 0 0 / 0.35), 0 12px 32px -12px rgb(0 0 0 / 0.6);
-  --shadow-landing: 0 2px 6px -1px rgb(0 0 0 / 0.35), 0 32px 64px -24px rgb(0 0 0 / 0.6);
+  --color-deadline-soon-bg: #261f12;
+  --color-deadline-soon-line: #3f3420;
+  --color-deadline-ok: #b5b5b5;
+  --color-deadline-ok-bg: #1a1a1a;
+  --color-deadline-ok-line: #2b2b2b;
+  --color-tag-rose: #33171e;    --color-tag-rose-line: #552833;    --color-tag-rose-ink: #f7c3cf;
+  --color-tag-amber: #2d220b;   --color-tag-amber-line: #4f3c15;   --color-tag-amber-ink: #f3d79c;
+  --color-tag-lime: #1d2610;    --color-tag-lime-line: #36461c;    --color-tag-lime-ink: #d3e7a8;
+  --color-tag-teal: #0c2925;    --color-tag-teal-line: #1a4842;    --color-tag-teal-ink: #a9e3d7;
+  --color-tag-sky: #0e2131;     --color-tag-sky-line: #1c3c58;     --color-tag-sky-ink: #b5daf5;
+  --color-tag-indigo: #171a3a;  --color-tag-indigo-line: #2a3166;  --color-tag-indigo-ink: #c8cdf7;
+  --color-tag-violet: #241633;  --color-tag-violet-line: #412859;  --color-tag-violet-ink: #dcc5f3;
+  --color-tag-stone: #1f1f1f;   --color-tag-stone-line: #383838;   --color-tag-stone-ink: #dcdcdc;
+  --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.03);
+  --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.7);
+  --shadow-overlay: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 56px -12px rgb(0 0 0 / 0.85);
+  --shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.07), 0 16px 40px -12px rgb(0 0 0 / 0.8);
+  --shadow-landing: 0 0 0 1px rgb(255 255 255 / 0.07), 0 32px 64px -24px rgb(0 0 0 / 0.85);
 }
 
 /* Site público e telas de cadastro/login: sempre no tema claro, mesmo se o app estiver no escuro. */
 html.dark .force-light {
   color-scheme: light;
-  --color-ink: #101828;
-  --color-ink-2: #475467;
-  --color-muted: #586274;
+  --color-ink: #141414;
+  --color-ink-2: #4d4d4d;
+  --color-muted: #5c5c5c;
   --color-line: #e6e0d5;
-  --color-line-strong: #667085;
+  --color-line-strong: #737373;
   --color-canvas: #f7f4ee;
   --color-sheet: #fffdf9;
   --color-sunken: #efe9df;
-  --color-primary: #101828;
-  --color-primary-hover: #1d2939;
+  --color-primary: #0a0a0a;
+  --color-primary-hover: #262626;
   --color-on-primary: #fffdf9;
   --color-brand: #0a7d70;
   --color-brand-400: #0e9f8e;
@@ -216,7 +220,7 @@ html.dark .force-light {
   --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #101828;
+  --color-panel: #0a0a0a;
   --color-panel-accent: #7fe3d4;
   --color-deadline-critical: #b42318;
   --color-deadline-critical-bg: #fbeeec;
@@ -224,7 +228,7 @@ html.dark .force-light {
   --color-deadline-soon: #6e552f;
   --color-deadline-soon-bg: #f3ead9;
   --color-deadline-soon-line: #e2d2b4;
-  --color-deadline-ok: #475467;
+  --color-deadline-ok: #4d4d4d;
   --color-deadline-ok-bg: #f1ede6;
   --color-deadline-ok-line: #e2dcd1;
   --color-tag-rose: #fde8ec;    --color-tag-rose-line: #f4c4cf;    --color-tag-rose-ink: #7a2335;
@@ -235,14 +239,14 @@ html.dark .force-light {
   --color-tag-indigo: #e7e9fb;  --color-tag-indigo-line: #c3c8f2;  --color-tag-indigo-ink: #2c3383;
   --color-tag-violet: #f1e6fa;  --color-tag-violet-line: #d8bff0;  --color-tag-violet-ink: #57247d;
   --color-tag-stone: #efebe4;   --color-tag-stone-line: #d6cfc3;   --color-tag-stone-ink: #45403a;
-  --shadow-sheet: 0 1px 2px 0 rgb(16 24 40 / 0.04);
-  --shadow-raised: 0 4px 12px 0 rgb(16 24 40 / 0.08);
-  --shadow-overlay: 0 16px 40px 0 rgb(16 24 40 / 0.18);
-  --shadow-pop: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 12px 32px -8px rgb(16 24 40 / 0.16);
-  --shadow-landing: 0 1px 2px 0 rgb(16 24 40 / 0.04), 0 10px 24px -12px rgb(16 24 40 / 0.12), 0 32px 64px -24px rgb(16 24 40 / 0.22);
+  --shadow-sheet: 0 1px 2px 0 rgb(0 0 0 / 0.04);
+  --shadow-raised: 0 4px 12px 0 rgb(0 0 0 / 0.08);
+  --shadow-overlay: 0 16px 40px 0 rgb(0 0 0 / 0.18);
+  --shadow-pop: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.16);
+  --shadow-landing: 0 1px 2px 0 rgb(0 0 0 / 0.04), 0 10px 24px -12px rgb(0 0 0 / 0.12), 0 32px 64px -24px rgb(0 0 0 / 0.22);
 }
 
-/* Em @layer base para que utilitários (ex.: bg-[#0b1b33] em /entrar, tracking-tight, font-bold) continuem valendo */
+/* Em @layer base para que utilitários (ex.: bg-[#141414] em /entrar, tracking-tight, font-bold) continuem valendo */
 @layer base {
   .force-light { background-color: var(--color-canvas); color: var(--color-ink); }
 
@@ -499,21 +503,21 @@ html.dark .force-light {
  * A categoria também vai em texto para leitor de tela (sr-only), então a cor não é o único sinal.
  */
 :root {
-  --hl-ink: #101828;
+  --hl-ink: #141414;
   --hl-prazo: #fff1c2;
   --hl-ordem: #dff5ef;
   --hl-data: #e6ebff;
   --hl-valor: #fde4e1;
 }
 html.dark {
-  --hl-ink: #e8edf5;
+  --hl-ink: #ededed;
   --hl-prazo: #4a3a0e;
   --hl-ordem: #0f3b36;
   --hl-data: #222f5e;
   --hl-valor: #4d2420;
 }
 html.dark .force-light {
-  --hl-ink: #101828;
+  --hl-ink: #141414;
   --hl-prazo: #fff1c2;
   --hl-ordem: #dff5ef;
   --hl-data: #e6ebff;

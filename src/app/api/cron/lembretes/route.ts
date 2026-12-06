@@ -5,8 +5,9 @@ import { sendPush } from "@/lib/push";
 import { hojeBR, holidaysFor } from "@/lib/sync";
 import { fromISO, toISO, type Holiday } from "@/lib/prazos";
 import {
-  agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodada, avisarAgora, JANELA_AGENDA_MS,
-  avisoFeriado, feriadoAteOFatal,
+  agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodadaAgenda, avisarAgora, JANELA_AGENDA_MS,
+  avisoFeriado, feriadoAteOFatal, diaInteiroAvisa, avisoTarefa, HORA_DIA_INTEIRO, HORA_VESPERA_DIA_INTEIRO,
+  TAREFA_VENCIDA_DIAS, type TarefaAviso,
 } from "@/lib/lembretes";
 
 export const runtime = "nodejs";
@@ -46,6 +47,17 @@ export const dynamic = "force-dynamic";
  *  (migração 20261208000200_1; sem ela, os avisos de compromisso ficam desligados).
  * Aceita ?slot=manha|tarde para rodar manualmente (manhã manual: resumo de todos, como às 7h);
  * sem ele, decide pela hora de Brasília.
+ *
+ * Paridade (migração 20261210000900_1):
+ *  - ?modo=agenda (vercel.json, de 10 em 10 min fora das horas cheias): só os avisos "antes" dos compromissos,
+ *    para 10, 15 e 30 minutos de antecedência saírem na hora certa (proximaRodadaAgenda).
+ *  - As preferências desligam só o PUSH: o sino recebe o aviso mesmo assim (meta, véspera, compromissos, tarefas).
+ *    Exceções: "Não avisar" nos compromissos de dia inteiro não gera aviso nenhum.
+ *  - Dia inteiro: no dia às 8h (padrão), no dia na hora do resumo, na véspera às 18h ou véspera e dia
+ *    (profiles.prefs.lembrete_dia_inteiro_modo; event_reminders.kind 'vespera').
+ *  - Tarefas: na rodada completa da manhã, aviso das tarefas abertas que vencem hoje, amanhã ou venceram há até
+ *    5 dias, para o responsável (sem responsável, quem criou). Push conforme profiles.notify_tasks.
+ *    Idempotência em task_reminders (sem a tabela, não avisa).
  */
 const HORA_LEMBRETES = 7; // hora (Brasília) dos lembretes individuais da manhã e resumo padrão
 const HORA_TARDE = 13; // hora (Brasília) da rodada completa da tarde; as de 14h a 20h só cuidam da agenda
@@ -58,7 +70,8 @@ type EventRow = {
   id: string; office_id: string; title: string; kind: string; starts_at: string; all_day: boolean;
   assigned_to: string | null; location?: string | null; offices: OfficeAccess | null;
 };
-type EvItem = { e: EventRow; kind: "antes" | "dia_inteiro" };
+type EvItem = { e: EventRow; kind: "antes" | "dia_inteiro" | "vespera" };
+type TaskRow = { id: string; office_id: string; title: string; due_date: string | null; assigned_to: string | null; created_by: string | null; offices: OfficeAccess | null };
 
 const TIPO_EVENTO: Record<string, string> = {
   audiencia: "Audiência", reuniao: "Reunião", pericia: "Perícia", atendimento: "Atendimento", diligencia: "Diligência", outro: "Compromisso",
@@ -112,13 +125,35 @@ function prevBusinessDay(iso: string, holidays: Holiday[]) {
   return d;
 }
 
-type Rodada = { slot: Slot; hora: number; manual: boolean };
+/** soAgenda: rodada de 10 em 10 minutos (?modo=agenda), só com os avisos "antes" dos compromissos. */
+type Rodada = { slot: Slot; hora: number; manual: boolean; soAgenda?: boolean };
 
 function slotFrom(req: Request): Rodada {
   const h = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Sao_Paulo", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
-  const q = new URL(req.url).searchParams.get("slot");
+  const params = new URL(req.url).searchParams;
+  const q = params.get("slot");
   if (q === "manha" || q === "tarde") return { slot: q, hora: h, manual: true };
-  return { slot: h < 12 ? "manha" : "tarde", hora: h, manual: false };
+  return { slot: h < 12 ? "manha" : "tarde", hora: h, manual: false, soAgenda: params.get("modo") === "agenda" };
+}
+
+/** "Tarefa vence hoje: X" / "3 tarefas pedem atenção". */
+function taskMessage(items: { t: TaskRow; kind: TarefaAviso }[]) {
+  const ROT: Record<TarefaAviso, string> = { vencida: "Tarefa vencida", hoje: "Tarefa vence hoje", amanha: "Tarefa vence amanhã" };
+  const ORD: Record<TarefaAviso, number> = { vencida: 0, hoje: 1, amanha: 2 };
+  const sorted = [...items].sort((a, b) => ORD[a.kind] - ORD[b.kind] || (a.t.due_date ?? "").localeCompare(b.t.due_date ?? ""));
+  if (sorted.length === 1) {
+    const it = sorted[0];
+    return { title: `${ROT[it.kind]}: ${short(it.t.title, 60)}`, body: "Toque para abrir no Board.", link: `/app/board?tab=tarefas&card=t.${it.t.id}` };
+  }
+  const n = (k: TarefaAviso) => sorted.filter((x) => x.kind === k).length;
+  const partes = [n("vencida") && plural(n("vencida"), "vencida", "vencidas"), n("hoje") && `${n("hoje")} para hoje`, n("amanha") && `${n("amanha")} para amanhã`].filter(Boolean);
+  const lines = sorted.slice(0, 3).map((x) => short(x.t.title, 50));
+  const rest = sorted.length - 3;
+  return {
+    title: `${plural(sorted.length, "tarefa pede", "tarefas pedem")} atenção: ${partes.join(", ")}`,
+    body: lines.join("; ") + (rest > 0 ? `; e mais ${rest}.` : "."),
+    link: "/app/board?tab=tarefas",
+  };
 }
 
 /** Lê todas as páginas (o PostgREST devolve no máximo 1000 linhas por chamada). */
@@ -193,7 +228,7 @@ function alertMessage(raw: Item[], hoje: string) {
 
 /** "Hoje às 14h30", "Amanhã às 9h", "Hoje, dia inteiro", "09/12 às 8h". */
 function quandoEvento(it: EvItem, hoje: string) {
-  if (it.e.all_day) return "Hoje, dia inteiro";
+  if (it.e.all_day) return diaBRT(it.e.starts_at) === hoje ? "Hoje, dia inteiro" : "Amanhã, dia inteiro";
   const dia = diaBRT(it.e.starts_at);
   const quando = dia === hoje ? "Hoje" : dia === addDaysISO(hoje, 1) ? "Amanhã" : ddmm(dia);
   return `${quando} às ${horaBRT(it.e.starts_at)}`;
@@ -230,12 +265,13 @@ export async function GET(req: Request) {
   }
 }
 
-async function run({ slot, hora, manual }: Rodada) {
+async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
   const sb = createAdminClient();
   // Manhã: os lembretes individuais (e a reserva deles) só rodam às 7h ou numa rodada manual;
   // nas outras horas, só o resumo de quem escolheu aquela hora.
   // Tarde: só a rodada das 13h trata os prazos; as de 14h a 20h existem para os avisos de compromisso.
-  const completa = manual || hora === HORA_LEMBRETES || (slot === "tarde" && hora === HORA_TARDE);
+  // soAgenda (de 10 em 10 min): nada de prazos, resumo nem tarefas; só os avisos "antes" dos compromissos.
+  const completa = !soAgenda && (manual || hora === HORA_LEMBRETES || (slot === "tarde" && hora === HORA_TARDE));
   const hoje = hojeBR();
   const now = Date.now();
 
@@ -292,7 +328,7 @@ async function run({ slot, hora, manual }: Rodada) {
 
   // 2) Prazos confirmados em aberto na janela (vencidos até 5 dias; fatal até 15 dias à frente para achar a véspera)
   const min = addDaysISO(hoje, -5), max = addDaysISO(hoje, 15);
-  const deadlines = (await fetchAll<DeadlineRow>((from, to) => sb.from("deadlines")
+  const deadlines = soAgenda ? [] : (await fetchAll<DeadlineRow>((from, to) => sb.from("deadlines")
     .select("id, office_id, title, data_fim, meta_interna, assigned_to, confirmed_by, publication_id, processes(numero_mask, tribunal), publications(tribunal), offices!inner(status, trial_ends_at)")
     .eq("status", "confirmado").is("done_at", null)
     .or(`meta_interna.eq.${hoje},and(data_fim.gte.${min},data_fim.lte.${max})`)
@@ -338,7 +374,7 @@ async function run({ slot, hora, manual }: Rodada) {
     for (const r of (data ?? []) as { deadline_id: string; kind: string }[]) claimed.add(`${r.deadline_id}:${r.kind}`);
   }
 
-  // 4) Agrupa por pessoa e escritório
+  // 4) Agrupa por pessoa e escritório. A preferência desliga só o push (allowed); o sino recebe tudo.
   const allowed = (u: string, k: Kind) => ALWAYS_ON.includes(k) || enabled(u);
   const dueBy = new Map<string, Bucket>();
   const newBy = new Map<string, Bucket>();
@@ -350,7 +386,6 @@ async function run({ slot, hora, manual }: Rodada) {
   };
   for (const it of due) {
     for (const u of recipientsOf(it.d)) {
-      if (!allowed(u, it.kind)) continue;
       put(dueBy, u, it);
       if (claimed.has(`${it.d.id}:${it.kind}`)) put(newBy, u, it);
     }
@@ -402,7 +437,7 @@ async function run({ slot, hora, manual }: Rodada) {
 
   // 5) Resumo matinal (um por pessoa e escritório)
   let digests = 0;
-  if (slot === "manha") {
+  if (slot === "manha" && !soAgenda) {
     const nacionais = await holidays(null);
     const diaUtil = !isWeekend(hoje) && !nacionais.some((h) => String(h.day).slice(0, 10) === hoje);
 
@@ -502,26 +537,41 @@ async function run({ slot, hora, manual }: Rodada) {
     if (covered.has(key) || !b.items.length) continue;
     const m = alertMessage(b.items, hoje);
     notes.push({ user_id: b.userId, office_id: b.officeId, title: m.title, body: m.body, link: m.link, kind: "prazo" });
-    pushes.push({ userId: b.userId, title: m.title, body: m.body, url: m.link, urgent: m.urgent });
+    // Push só com algum item que a pessoa quer receber (fatal e vencido sempre; meta e véspera conforme a preferência).
+    const pushItems = b.items.filter((it) => allowed(b.userId, it.kind));
+    if (pushItems.length) {
+      const pm = pushItems.length === b.items.length ? m : alertMessage(pushItems, hoje);
+      pushes.push({ userId: b.userId, title: pm.title, body: pm.body, url: pm.link, urgent: pm.urgent });
+    }
     alerts++;
   }
 
   // 7) Avisos de compromisso (antecedência da pessoa; dia inteiro na hora do resumo dela)
   let eventAlerts = 0;
   if (events.length) {
-    const proxima = proximaRodada(now);
-    const wantedEv: { userId: string; officeId: string; it: EvItem }[] = [];
+    // Próxima rodada contando as de 10 em 10 minutos da agenda (vercel.json, ?modo=agenda).
+    const proxima = proximaRodadaAgenda(now);
+    const amanha = addDaysISO(hoje, 1);
+    // push = false: a pessoa desligou "Compromissos da Agenda"; o aviso vai só para o sino.
+    const wantedEv: { userId: string; officeId: string; it: EvItem; push: boolean }[] = [];
     for (const e of events) {
       const start = Date.parse(e.starts_at);
       for (const u of eventRecipients(e)) {
         const ag = agendaDe(u);
-        if (!ag.lembrete_agenda) continue;
+        const push = ag.lembrete_agenda;
         if (e.all_day) {
-          if (!ag.lembrete_dia_inteiro || diaBRT(e.starts_at) !== hoje || slot !== "manha") continue;
-          if (!manual && hora < horaResumo(u, e.office_id)) continue; // espera a hora do resumo (ou recupera rodada perdida)
-          wantedEv.push({ userId: u, officeId: e.office_id, it: { e, kind: "dia_inteiro" } });
+          if (soAgenda) continue;
+          const quando = diaInteiroAvisa(ag.lembrete_dia_inteiro_modo);
+          const dia = diaBRT(e.starts_at);
+          if (dia === hoje && quando.dia && slot === "manha") {
+            // no dia: às 8h, ou na hora do resumo (recupera rodada perdida até 11h)
+            const horaAviso = quando.dia === "resumo" ? horaResumo(u, e.office_id) : HORA_DIA_INTEIRO;
+            if (manual || hora >= horaAviso) wantedEv.push({ userId: u, officeId: e.office_id, it: { e, kind: "dia_inteiro" }, push });
+          } else if (dia === amanha && quando.vespera && slot === "tarde" && (manual || hora >= HORA_VESPERA_DIA_INTEIRO)) {
+            wantedEv.push({ userId: u, officeId: e.office_id, it: { e, kind: "vespera" }, push });
+          }
         } else if (avisarAgora(start, ag.lembrete_agenda_min, now, proxima)) {
-          wantedEv.push({ userId: u, officeId: e.office_id, it: { e, kind: "antes" } });
+          wantedEv.push({ userId: u, officeId: e.office_id, it: { e, kind: "antes" }, push });
         }
       }
     }
@@ -547,21 +597,78 @@ async function run({ slot, hora, manual }: Rodada) {
       }
     }
 
-    const evBy = new Map<string, { userId: string; officeId: string; items: EvItem[] }>();
+    const evBy = new Map<string, { userId: string; officeId: string; items: EvItem[]; push: boolean }>();
     for (const w of wantedEv) {
       if (!claimedEv.has(`${w.it.e.id}|${w.userId}|${w.it.kind}`)) continue;
       const k = `${w.userId}|${w.officeId}`;
-      const b = evBy.get(k) ?? { userId: w.userId, officeId: w.officeId, items: [] };
+      const b = evBy.get(k) ?? { userId: w.userId, officeId: w.officeId, items: [], push: w.push };
       b.items.push(w.it);
       evBy.set(k, b);
     }
     for (const b of evBy.values()) {
       const m = eventMessage(b.items, hoje);
       evNotes.push({ user_id: b.userId, office_id: b.officeId, title: m.title, body: m.body, link: m.link, kind: "agenda" });
-      pushes.push({ userId: b.userId, title: m.title, body: m.body, url: m.link, urgent: b.items.some((it) => it.kind === "antes"), tag: m.tag });
+      if (b.push) pushes.push({ userId: b.userId, title: m.title, body: m.body, url: m.link, urgent: b.items.some((it) => it.kind === "antes"), tag: m.tag });
       eventAlerts++;
     }
     if (slot === "tarde" && completa) { try { await sb.rpc("event_reminders_cleanup"); } catch { /* limpeza opcional */ } }
+  }
+
+  // 8) Tarefas que vencem (hoje, amanhã, vencidas há até 5 dias): rodada completa da manhã.
+  let taskAlerts = 0;
+  let tarefasErro: string | null = null;
+  const taskNotes: Note[] = [];
+  if (completa && slot === "manha") {
+    try {
+      const page = (arquivadas: boolean) => fetchAll<TaskRow>((from, to) => {
+        let q = sb.from("tasks")
+          .select("id, office_id, title, due_date, assigned_to, created_by, offices!inner(status, trial_ends_at)")
+          .neq("col", "feito").gte("due_date", addDaysISO(hoje, -TAREFA_VENCIDA_DIAS)).lte("due_date", addDaysISO(hoje, 1));
+        if (arquivadas) q = q.is("archived_at", null);
+        return q.order("id").range(from, to);
+      });
+      const tasks = (await page(true).catch(() => page(false))).filter((t) => hasAccess(t.offices, now) && team.has(t.office_id));
+      const wantedT: { userId: string; officeId: string; t: TaskRow; kind: TarefaAviso }[] = [];
+      for (const t of tasks) {
+        const kind = avisoTarefa(t.due_date, hoje);
+        if (!kind) continue;
+        const equipe = team.get(t.office_id)!;
+        const u = [t.assigned_to, t.created_by].find((x): x is string => !!x && equipe.all.has(x));
+        if (u) wantedT.push({ userId: u, officeId: t.office_id, t, kind });
+      }
+      const claimedT = new Set<string>();
+      for (const part of chunks(wantedT.map((w) => ({ task_id: w.t.id, user_id: w.userId, kind: w.kind, sent_on: hoje })), CHUNK)) {
+        const { data, error } = await sb.from("task_reminders")
+          .upsert(part, { onConflict: "task_id,user_id,kind,sent_on", ignoreDuplicates: true })
+          .select("task_id, user_id, kind");
+        if (error) throw new Error(error.message); // sem a tabela (migração 20261210000900_1 pendente): não avisa
+        for (const r of (data ?? []) as { task_id: string; user_id: string; kind: string }[]) claimedT.add(`${r.task_id}|${r.user_id}|${r.kind}`);
+      }
+      const byUser = new Map<string, { userId: string; officeId: string; items: { t: TaskRow; kind: TarefaAviso }[] }>();
+      for (const w of wantedT) {
+        if (!claimedT.has(`${w.t.id}|${w.userId}|${w.kind}`)) continue;
+        const k = `${w.userId}|${w.officeId}`;
+        const b = byUser.get(k) ?? { userId: w.userId, officeId: w.officeId, items: [] };
+        b.items.push({ t: w.t, kind: w.kind });
+        byUser.set(k, b);
+      }
+      // Push conforme "Tarefas" (profiles.notify_tasks); sem a coluna, todos recebem.
+      const semPush = new Set<string>();
+      const ids = [...new Set([...byUser.values()].map((b) => b.userId))];
+      for (const part of chunks(ids, 200)) {
+        const { data, error } = await sb.from("profiles").select("id, notify_tasks").in("id", part);
+        if (!error) for (const p of (data ?? []) as { id: string; notify_tasks?: boolean | null }[]) if (p.notify_tasks === false) semPush.add(p.id);
+      }
+      for (const b of byUser.values()) {
+        const m = taskMessage(b.items);
+        taskNotes.push({ user_id: b.userId, office_id: b.officeId, title: m.title, body: m.body, link: m.link, kind: "tarefa" });
+        if (!semPush.has(b.userId)) pushes.push({ userId: b.userId, title: m.title, body: m.body, url: m.link, urgent: b.items.some((x) => x.kind === "vencida") });
+        taskAlerts++;
+      }
+    } catch (e) {
+      tarefasErro = (e as Error).message.slice(0, 120);
+    }
+    try { await sb.rpc("task_reminders_cleanup"); } catch { /* limpeza opcional */ }
   }
 
   const gravar = async (lista: Note[]) => {
@@ -584,6 +691,7 @@ async function run({ slot, hora, manual }: Rodada) {
     throw e;
   }
   await gravar(notes);
+  await gravar(taskNotes);
   for (const group of chunks(pushes, 10)) {
     await Promise.all(group.map((p) => sendPush([p.userId], { title: p.title, body: p.body, url: p.url, ...(p.tag ? { tag: p.tag } : {}) },
       { ttl: p.urgent ? 6 * 3600 : 3 * 3600, urgency: p.urgent ? "high" : "normal" })));
@@ -592,5 +700,6 @@ async function run({ slot, hora, manual }: Rodada) {
   return {
     slot, hora, completa, hoje, deadlines: deadlines.length, due: due.length, claimed: claimed.size, digests, alerts,
     events: events.length, eventAlerts, ...(eventsErro ? { eventsErro } : {}),
+    taskAlerts, ...(tarefasErro ? { tarefasErro } : {}), ...(soAgenda ? { soAgenda } : {}),
   };
 }

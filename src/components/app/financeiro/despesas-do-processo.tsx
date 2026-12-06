@@ -46,7 +46,7 @@ export async function DespesasDoProcesso({ processId }: { processId: string }) {
         <h2 id={`fin-proc-${processId}`} className="text-heading text-ink">Financeiro do processo</h2>
         <span className="ml-auto flex flex-wrap gap-1">
           {ctx.fin.lancar && <Link href={novaDespesa} className="btn-ghost px-2 py-1 text-xs"><Plus size={12} aria-hidden className="shrink-0" />Despesa</Link>}
-          {ctx.fin.baixar && (
+          {ctx.fin.baixar && ctx.fin.contratos && (
             <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${processId}`} className="btn-ghost px-2 py-1 text-xs">
               <Plus size={12} aria-hidden className="shrink-0" />Levantamento
             </Link>

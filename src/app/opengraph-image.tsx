@@ -9,7 +9,7 @@ export const contentType = "image/png";
 export default function OG() {
   return new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#101828", color: "#f7f4ee", fontFamily: "serif" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72, background: "#0a0a0a", color: "#f7f4ee", fontFamily: "serif" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18, fontSize: 40 }}>
           <div style={{ width: 56, height: 56, borderRadius: 14, background: "#0e9f8e", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 34, color: "#fff" }}>{SITE.name.charAt(0).toUpperCase()}</div>
           {SITE.name}

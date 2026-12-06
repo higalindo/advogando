@@ -1,19 +1,29 @@
 import "server-only";
 import { fetchAllRows } from "./guard";
 import type { Sb } from "./contracts";
-import { CATEGORIA_DESPESA, METODO, QUEM_PAGOU, TIPO_LEVANTAMENTO, addMonthsISO, mesExtenso } from "./money";
+import { CATEGORIA_DESPESA, METODO, QUEM_PAGOU, TIPO_LEVANTAMENTO, addMonthsISO, mesExtenso, monthRange } from "./money";
 
 export const RELATORIOS = {
   recebimentos: { titulo: "Recebimentos", desc: "Tudo o que entrou no período, com forma de pagamento e recibo." },
-  inadimplencia: { titulo: "Inadimplência por cliente", desc: "Saldo em aberto por faixa de atraso (posição de hoje, vencimentos até a data final)." },
+  inadimplencia: { titulo: "A receber por cliente", desc: "Saldo em aberto de cada cliente por faixa de atraso (posição de hoje, vencimentos até a data final)." },
+  honorarios_processo: { titulo: "Honorários por processo", desc: "Honorários com vencimento no período: contratado, recebido e em aberto em cada processo." },
+  despesas_processo: { titulo: "Despesas", desc: "Custas e despesas lançadas no período, com pagamento e reembolso." },
+  reembolsos_pendentes: { titulo: "Reembolsos pendentes", desc: "Despesas que o escritório adiantou e o cliente ainda não reembolsou (cobranças até a data final)." },
+  levantamentos: { titulo: "Levantamentos e repasses", desc: "Alvarás, RPVs e precatórios do período e quanto já foi repassado ao cliente." },
+  dinheiro_clientes: { titulo: "Dinheiro de clientes a repassar", desc: "Valores levantados ainda não repassados (até a data final)." },
   honorarios_cliente: { titulo: "Honorários por cliente", desc: "Quanto cada cliente pagou no período." },
-  despesas_processo: { titulo: "Despesas de processos", desc: "Custas e despesas lançadas no período, com reembolso." },
-  levantamentos: { titulo: "Levantamentos e repasses", desc: "Alvarás, RPVs e precatórios do período e a situação do repasse." },
-  dinheiro_clientes: { titulo: "Dinheiro de clientes", desc: "Valores levantados ainda não repassados (até a data final)." },
   fluxo_caixa: { titulo: "Fluxo de caixa mensal", desc: "Entradas, saídas e resultado mês a mês." },
 } as const;
 export type RelatorioTipo = keyof typeof RELATORIOS;
 export const isRelatorio = (s: string | undefined | null): s is RelatorioTipo => !!s && s in RELATORIOS;
+
+/** Endereços curtos em inglês (?relatorio=receipts…) para os relatórios equivalentes. */
+export const RELATORIO_SLUG: Record<string, RelatorioTipo> = {
+  receipts: "recebimentos", "receivables-by-client": "inadimplencia", "fees-by-case": "honorarios_processo", expenses: "despesas_processo",
+  "reimbursements-pending": "reembolsos_pendentes", "client-funds": "levantamentos", "cash-flow": "fluxo_caixa", "fees-by-client": "honorarios_cliente",
+};
+/** Tipo do relatório pela chave interna ou pelo endereço curto; null se não existir. */
+export const relatorioDe = (s: string | undefined | null): RelatorioTipo | null => (isRelatorio(s) ? s : s && RELATORIO_SLUG[s] ? RELATORIO_SLUG[s] : null);
 
 export type Coluna = { key: string; label: string; money?: boolean; date?: boolean; align?: "right" };
 export type Relatorio = { tipo: RelatorioTipo; titulo: string; colunas: Coluna[]; linhas: Record<string, string | number | null>[]; totais: Record<string, number> };
@@ -21,10 +31,10 @@ export type Relatorio = { tipo: RelatorioTipo; titulo: string; colunas: Coluna[]
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
 const diff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
 
-/** Período válido: datas ISO, de ≤ até e no máximo 24 meses. */
+/** Período válido: datas ISO, de ≤ até e no máximo 24 meses. Padrão: o mês atual inteiro (dia 01 ao último dia). */
 export function periodo(de: string | undefined, ate: string | undefined, hoje: string): { de: string; ate: string; ajustado: boolean; aviso: string | null } {
   const iso = /^\d{4}-\d{2}-\d{2}$/;
-  let a = ate && iso.test(ate) ? ate : hoje;
+  let a = ate && iso.test(ate) ? ate : monthRange(hoje.slice(0, 7))[1];
   let d = de && iso.test(de) ? de : `${hoje.slice(0, 7)}-01`;
   const avisos: string[] = [];
   if (d > a) { [d, a] = [a, d]; avisos.push("datas invertidas: a data inicial era depois da final"); }
@@ -111,18 +121,73 @@ export async function gerarRelatorio(sb: Sb, officeId: string, tipo: RelatorioTi
   }
 
   if (tipo === "despesas_processo") {
-    type X = { id: string; description: string; category: string; amount_cents: number; spent_on: string; paid_by: string; reimbursable: boolean; clients: Rel; processes: Proc };
-    const rows = await fetchAllRows<X>((a, b) => sb.from("fin_expenses").select("id, description, category, amount_cents, spent_on, paid_by, reimbursable, clients(name), processes(numero_mask, numero)")
+    type X = { id: string; description: string; category: string; amount_cents: number; spent_on: string; paid_by: string; reimbursable: boolean; due_date?: string | null; paid_on?: string | null; clients: Rel; processes: Proc };
+    const BASE = "id, description, category, amount_cents, spent_on, paid_by, reimbursable, clients(name), processes(numero_mask, numero)";
+    const ler = (cols: string) => fetchAllRows<X>((a, b) => sb.from("fin_expenses").select(cols)
       .eq("office_id", officeId).gte("spent_on", de).lte("spent_on", ate).order("spent_on").order("id").range(a, b));
+    // Vencimento e pagamento só com a migração 20261210000700_1.
+    let comPagamento = true;
+    const rows = await ler(`${BASE}, due_date, paid_on`).catch(() => { comPagamento = false; return ler(BASE); });
     const linhas = rows.map((x) => ({
       data: x.spent_on, processo: nomeProc(x.processes) ?? "—", cliente: one(x.clients)?.name ?? "—", descricao: x.description,
-      categoria: CATEGORIA_DESPESA[x.category] ?? x.category, pagou: QUEM_PAGOU[x.paid_by] ?? x.paid_by, reembolso: x.reimbursable ? "Sim" : "Não", valor: x.amount_cents,
+      categoria: CATEGORIA_DESPESA[x.category] ?? x.category, pagou: QUEM_PAGOU[x.paid_by] ?? x.paid_by,
+      vence: x.due_date ?? null, paga: x.paid_by === "cliente" ? "Cliente" : x.paid_on ? x.paid_on.split("-").reverse().join("/") : "Não paga",
+      reembolso: x.reimbursable ? "Sim" : "Não", valor: x.amount_cents,
     }));
     return {
       tipo, titulo, linhas, totais: somar(linhas, ["valor"]),
       colunas: [
         { key: "data", label: "Data", date: true }, { key: "processo", label: "Processo" }, { key: "cliente", label: "Cliente" }, { key: "descricao", label: "Descrição" },
-        { key: "categoria", label: "Categoria" }, { key: "pagou", label: "Quem pagou" }, { key: "reembolso", label: "Reembolsa" }, { key: "valor", label: "Valor", money: true },
+        { key: "categoria", label: "Categoria" }, { key: "pagou", label: "Quem pagou" },
+        ...(comPagamento ? [{ key: "vence", label: "Vence", date: true }, { key: "paga", label: "Paga em" }] : []),
+        { key: "reembolso", label: "Reembolsa" }, { key: "valor", label: "Valor", money: true },
+      ],
+    };
+  }
+
+  if (tipo === "honorarios_processo") {
+    type E = { process_id: string; amount_cents: number; paid_cents: number; open_cents: number; due_date: string | null; status: string; contract_id: string | null; clients: Rel; processes: Proc };
+    const rows = await fetchAllRows<E>((a, b) => sb.from("financial_entries")
+      .select("process_id, amount_cents, paid_cents, open_cents, due_date, status, contract_id, clients(name), processes(numero_mask, numero)")
+      .eq("office_id", officeId).eq("kind", "receita").in("tipo", ["honorario", "exito"]).not("process_id", "is", null).neq("status", "cancelado")
+      .gte("due_date", de).lte("due_date", ate).order("id").range(a, b));
+    const by = new Map<string, { processo: string; cliente: string; titulos: number; contratado: number; recebido: number; aberto: number; vencido: number }>();
+    for (const e of rows) {
+      const cur = by.get(e.process_id) ?? { processo: nomeProc(e.processes) ?? "—", cliente: one(e.clients)?.name ?? "—", titulos: 0, contratado: 0, recebido: 0, aberto: 0, vencido: 0 };
+      cur.titulos++; cur.contratado += e.amount_cents; cur.recebido += e.paid_cents; cur.aberto += e.open_cents;
+      if (e.open_cents > 0 && e.due_date && e.due_date < hoje) cur.vencido += e.open_cents;
+      by.set(e.process_id, cur);
+    }
+    const linhas = [...by.values()].sort((a, b) => b.contratado - a.contratado);
+    return {
+      tipo, titulo, linhas, totais: somar(linhas, ["contratado", "recebido", "aberto", "vencido"]),
+      colunas: [
+        { key: "processo", label: "Processo" }, { key: "cliente", label: "Cliente" }, { key: "titulos", label: "Títulos", align: "right" },
+        { key: "contratado", label: "Contratado", money: true }, { key: "recebido", label: "Recebido", money: true },
+        { key: "aberto", label: "Em aberto", money: true }, { key: "vencido", label: "Vencido", money: true },
+      ],
+    };
+  }
+
+  if (tipo === "reembolsos_pendentes") {
+    type E = { description: string; open_cents: number; due_date: string | null; clients: Rel; processes: Proc; fin_expenses: { spent_on: string; category: string } | { spent_on: string; category: string }[] | null };
+    const rows = await fetchAllRows<E>((a, b) => sb.from("financial_entries")
+      .select("description, open_cents, due_date, clients(name), processes(numero_mask, numero), fin_expenses(spent_on, category)")
+      .eq("office_id", officeId).eq("kind", "receita").eq("tipo", "reembolso").gt("open_cents", 0)
+      .or(`due_date.lte.${ate},due_date.is.null`).order("due_date", { ascending: true, nullsFirst: false }).order("id").range(a, b));
+    const linhas = rows.map((e) => {
+      const x = one(e.fin_expenses);
+      return {
+        despesa_em: x?.spent_on ?? null, processo: nomeProc(e.processes) ?? "—", cliente: one(e.clients)?.name ?? "—", descricao: e.description.replace(/^Reembolso: /, ""),
+        categoria: x ? CATEGORIA_DESPESA[x.category] ?? x.category : "—", cobrar_em: e.due_date, atraso: e.due_date ? Math.max(0, diff(hoje, e.due_date)) : 0, valor: e.open_cents,
+      };
+    });
+    return {
+      tipo, titulo, linhas, totais: somar(linhas, ["valor"]),
+      colunas: [
+        { key: "despesa_em", label: "Despesa em", date: true }, { key: "processo", label: "Processo" }, { key: "cliente", label: "Cliente" },
+        { key: "descricao", label: "Descrição" }, { key: "categoria", label: "Categoria" }, { key: "cobrar_em", label: "Cobrar em", date: true },
+        { key: "atraso", label: "Dias de atraso", align: "right" }, { key: "valor", label: "A reembolsar", money: true },
       ],
     };
   }
@@ -132,21 +197,23 @@ export async function gerarRelatorio(sb: Sb, officeId: string, tipo: RelatorioTi
     const rows = await fetchAllRows<L>((a, b) => {
       let q = sb.from("fin_levantamentos").select("received_on, kind, gross_cents, fee_cents, expenses_cents, client_cents, transfer_status, transferred_on, clients(name), processes(numero_mask, numero)")
         .eq("office_id", officeId).lte("received_on", ate);
-      q = tipo === "levantamentos" ? q.gte("received_on", de) : q.eq("transfer_status", "a_repassar").gt("client_cents", 0);
+      // Levantamento desfeito (estornado) não entra na prestação de contas.
+      q = tipo === "levantamentos" ? q.gte("received_on", de).neq("transfer_status", "desfeito") : q.eq("transfer_status", "a_repassar").gt("client_cents", 0);
       return q.order("received_on").order("id").range(a, b);
     });
     if (tipo === "levantamentos") {
       const linhas = rows.map((l) => ({
         data: l.received_on, processo: nomeProc(l.processes) ?? "—", cliente: one(l.clients)?.name ?? "—", tipo: TIPO_LEVANTAMENTO[l.kind] ?? l.kind,
         levantado: l.gross_cents, honorario: l.fee_cents, despesas: l.expenses_cents, valor_cliente: l.client_cents,
-        repasse: l.client_cents <= 0 ? "—" : l.transfer_status === "repassado" ? `Repassado ${l.transferred_on?.split("-").reverse().join("/") ?? ""}` : "A repassar",
+        repasse: l.transfer_status === "desfeito" ? "Levantamento desfeito" : l.client_cents <= 0 ? "—" : l.transfer_status === "repassado" ? `Repassado ${l.transferred_on?.split("-").reverse().join("/") ?? ""}` : "A repassar",
+        repassado: l.transfer_status === "repassado" ? l.client_cents : 0,
       }));
       return {
-        tipo, titulo, linhas, totais: somar(linhas, ["levantado", "honorario", "despesas", "valor_cliente"]),
+        tipo, titulo, linhas, totais: somar(linhas, ["levantado", "honorario", "despesas", "valor_cliente", "repassado"]),
         colunas: [
           { key: "data", label: "Data", date: true }, { key: "processo", label: "Processo" }, { key: "cliente", label: "Cliente" }, { key: "tipo", label: "Tipo" },
           { key: "levantado", label: "Levantado", money: true }, { key: "honorario", label: "Honorário", money: true }, { key: "despesas", label: "Despesas", money: true },
-          { key: "valor_cliente", label: "Do cliente", money: true }, { key: "repasse", label: "Repasse" },
+          { key: "valor_cliente", label: "Do cliente", money: true }, { key: "repassado", label: "Já repassado", money: true }, { key: "repasse", label: "Repasse" },
         ],
       };
     }

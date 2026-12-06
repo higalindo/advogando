@@ -33,14 +33,22 @@ export type Perm =
   // Escritório
   | "oab.gerenciar" | "captura.buscar" | "ia.configurar" | "preferencias.editar"
   | "plano.ver" | "plano.gerenciar" | "auditoria.ver"
-  | "dados.exportar" | "dados.importar" | "dados.zerar";
+  | "dados.exportar" | "dados.importar" | "dados.zerar"
+  // Paridade (20261210000800): permissões finas por ação
+  | "processo.cliente" | "processo.responsavel_cadastro" | "processo.responsavel"
+  | "documento.enviar" | "documento.gerir_outros" | "peca.selar"
+  | "cliente.consentimento" | "cliente.juntar" | "cliente.exportar" | "cliente.anonimizar" | "anotacao.remover_outros" | "cliente.whatsapp"
+  | "pub.decidir" | "prazo.responsavel" | "prazo.reabrir" | "prazo.passar"
+  | "board.conferir" | "board.protocolar_direto" | "board.configurar" | "tarefa.outros" | "board.modelos"
+  | "fin.despesas" | "fin.contratos" | "fin.exportar" | "fin.configurar"
+  | "equipe.acompanhar" | "captura.todas" | "importacao.desfazer" | "equipe.email";
 
 export type PermTag = "irreversivel" | "dados_pessoais" | "valores" | "responsabilidade";
 
 export const PERM_TAG_LABEL: Record<PermTag, string> = {
   irreversivel: "Irreversível",
   dados_pessoais: "Dados pessoais",
-  valores: "Valores",
+  valores: "Valores do escritório",
   responsabilidade: "Responsabilidade",
 };
 
@@ -52,6 +60,7 @@ export const PERM_GROUPS: PermGroup[] = [
     key: "publicacoes", label: "Publicações", perms: [
       { key: "pub.ver", label: "Ver publicações" },
       { key: "pub.triar", label: "Marcar como lida ou sem providência" },
+      { key: "pub.decidir", label: "Decidir publicações", desc: "Conferir no tribunal, confirmar audiência, reabrir descartada e arquivar qualquer uma." },
     ],
   },
   {
@@ -60,14 +69,23 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "prazo.confirmar", label: "Confirmar prazo", desc: "Quem confirma assume a responsabilidade pela data.", tags: ["responsabilidade"] },
       { key: "prazo.ajustar", label: "Ajustar a contagem do prazo" },
       { key: "prazo.baixar", label: "Dar baixa (cumprido)", tags: ["responsabilidade"] },
-      { key: "prazo.descartar", label: "Descartar prazo já confirmado", tags: ["irreversivel"] },
+      { key: "prazo.descartar", label: "Dispensar prazo ou registrar que não foi cumprido", tags: ["irreversivel"] },
+      { key: "prazo.responsavel", label: "Ser responsável por prazo", desc: "Aparece na lista de responsáveis de prazos e processos." },
+      { key: "prazo.reabrir", label: "Reabrir prazo encerrado" },
+      { key: "prazo.passar", label: "Passar o prazo para outra pessoa responsável" },
     ],
   },
   {
     key: "processos", label: "Processos", perms: [
       { key: "processo.criar", label: "Cadastrar processo" },
       { key: "processo.editar", label: "Editar processo" },
-      { key: "processo.excluir", label: "Excluir processo", tags: ["irreversivel"] },
+      { key: "processo.excluir", label: "Excluir processo", desc: "Só sem honorários, recebimentos, prazo confirmado ou documentos.", tags: ["irreversivel"] },
+      { key: "processo.cliente", label: "Ligar ou trocar o cliente do processo" },
+      { key: "processo.responsavel_cadastro", label: "Escolher outra pessoa como responsável ao cadastrar" },
+      { key: "processo.responsavel", label: "Trocar o responsável de um processo" },
+      { key: "documento.enviar", label: "Enviar documentos", desc: "Anexar arquivos a processos e clientes." },
+      { key: "documento.gerir_outros", label: "Renomear ou remover documento enviado por outra pessoa", tags: ["irreversivel"] },
+      { key: "peca.selar", label: "Selar peça escrita com a IA", desc: "Quem sela revisou a peça e assume a responsabilidade por ela.", tags: ["responsabilidade"] },
     ],
   },
   {
@@ -75,6 +93,12 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "cliente.ver", label: "Ver clientes", tags: ["dados_pessoais"] },
       { key: "cliente.editar", label: "Cadastrar e editar clientes", tags: ["dados_pessoais"] },
       { key: "cliente.excluir", label: "Excluir cliente", tags: ["irreversivel", "dados_pessoais"] },
+      { key: "cliente.consentimento", label: "Registrar autorização de contato do cliente, com prova", tags: ["dados_pessoais"] },
+      { key: "cliente.juntar", label: "Juntar clientes duplicados e dispensar sugestões", tags: ["irreversivel"] },
+      { key: "cliente.exportar", label: "Exportar os dados de um cliente (pedido do titular, LGPD)", tags: ["dados_pessoais"] },
+      { key: "cliente.anonimizar", label: "Anonimizar um cliente", tags: ["irreversivel", "dados_pessoais"] },
+      { key: "anotacao.remover_outros", label: "Remover anotação escrita por outra pessoa" },
+      { key: "cliente.whatsapp", label: "Avisar o cliente pelo WhatsApp", desc: "O app prepara a mensagem e você envia pelo WhatsApp. Inclui as respostas salvas." },
     ],
   },
   {
@@ -82,14 +106,23 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "agenda.editar", label: "Criar e editar compromissos" },
       { key: "tarefa.editar", label: "Criar e mover tarefas" },
       { key: "tarefa.excluir", label: "Excluir tarefas", tags: ["irreversivel"] },
+      { key: "board.conferir", label: "Marcar \"Conferido\" no cartão", desc: "Revisar a peça no Board antes do protocolo." },
+      { key: "board.protocolar_direto", label: "Protocolar sem conferência de outra pessoa", tags: ["responsabilidade"] },
+      { key: "board.configurar", label: "Configurar o Board", desc: "Colunas, dias no quadro e a regra de conferência antes do protocolo." },
+      { key: "tarefa.outros", label: "Mudar tarefas de outras pessoas" },
+      { key: "board.modelos", label: "Mudar modelos de checklist e etiquetas" },
     ],
   },
   {
     key: "financeiro", label: "Financeiro", perms: [
       { key: "fin.ver", label: "Ver o financeiro", tags: ["valores"] },
       { key: "fin.lancar", label: "Lançar receitas e despesas", tags: ["valores"] },
-      { key: "fin.baixar", label: "Registrar pagamento", tags: ["valores"] },
+      { key: "fin.baixar", label: "Registrar recebimentos, mensagens e contatos de cobrança", tags: ["valores"] },
       { key: "fin.excluir", label: "Excluir lançamento", tags: ["valores", "irreversivel"] },
+      { key: "fin.despesas", label: "Lançar e ver despesas e custas dos processos" },
+      { key: "fin.contratos", label: "Cuidar de contratos de honorários, levantamentos e repasses", tags: ["valores"] },
+      { key: "fin.exportar", label: "Exportar relatórios do financeiro", tags: ["valores", "dados_pessoais"] },
+      { key: "fin.configurar", label: "Configurar o financeiro", desc: "Chave Pix, recibo e lembretes de cobrança.", tags: ["valores"] },
     ],
   },
   {
@@ -106,8 +139,12 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "plano.gerenciar", label: "Assinar ou trocar de plano", tags: ["valores"] },
       { key: "auditoria.ver", label: "Ver a trilha de auditoria", tags: ["dados_pessoais"] },
       { key: "dados.exportar", label: "Exportar os dados", tags: ["dados_pessoais"] },
-      { key: "dados.importar", label: "Importar planilhas" },
+      { key: "dados.importar", label: "Importar planilhas e o backup do Astrea", desc: "Prévia, importação e histórico." },
       { key: "dados.zerar", label: "Começar do zero (apagar por área)", desc: "Só o titular.", tags: ["irreversivel"] },
+      { key: "equipe.acompanhar", label: "Acompanhar a equipe", desc: "Carga de trabalho por pessoa, a agenda de todos no Hoje e o trabalho de quem saiu." },
+      { key: "captura.todas", label: "Ver a captura de todas as OABs", desc: "Situação da busca de cada OAB e alertas de falha." },
+      { key: "importacao.desfazer", label: "Desfazer importação", tags: ["irreversivel"] },
+      { key: "equipe.email", label: "Ver o e-mail das pessoas da equipe", tags: ["dados_pessoais"] },
     ],
   },
 ];
@@ -129,38 +166,49 @@ const TODAS_MENOS = (...fora: Perm[]) => ALL_PERMS.filter((p) => !fora.includes(
 export const FUNCOES_PADRAO: FuncaoPreset[] = [
   {
     key: "socio", name: "Sócia", base: "admin",
-    description: "Tudo do escritório: equipe, OABs, plano, prazos e financeiro.",
+    description: "Comanda o escritório e tem todos os acessos.",
     perms: TODAS_MENOS("dados.zerar"),
   },
   {
     key: "advogado", name: "Advogada", base: "member",
-    description: "Trabalha nos processos e confirma prazos. Não mexe em equipe, plano nem OABs.",
+    description: "Confirma prazos, decide as publicações, confere e protocola as peças.",
     perms: [
-      "pub.ver", "pub.triar", "prazo.lancar", "prazo.confirmar", "prazo.ajustar", "prazo.baixar",
-      "processo.criar", "processo.editar", "cliente.ver", "cliente.editar",
-      "agenda.editar", "tarefa.editar", "tarefa.excluir", "fin.ver", "equipe.ver", "captura.buscar", "plano.ver",
+      "pub.ver", "pub.triar", "pub.decidir",
+      "prazo.lancar", "prazo.confirmar", "prazo.ajustar", "prazo.baixar", "prazo.descartar", "prazo.responsavel", "prazo.reabrir",
+      "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro",
+      "cliente.ver", "cliente.editar", "cliente.consentimento", "cliente.whatsapp",
+      "documento.enviar", "peca.selar",
+      "agenda.editar", "tarefa.editar", "tarefa.excluir", "tarefa.outros",
+      "board.conferir", "board.protocolar_direto", "board.modelos",
+      "fin.despesas", "equipe.ver", "captura.buscar", "dados.importar",
     ],
   },
   {
     key: "estagiario", name: "Estagiária", base: "member",
-    description: "Lê publicações e lança prazos \"a confirmar\". Uma advogada ou sócia confirma.",
+    description: "Faz a triagem das publicações, lança prazos para alguém confirmar e registra os cumpridos.",
     perms: [
-      "pub.ver", "pub.triar", "prazo.lancar", "processo.criar", "processo.editar", "cliente.ver",
-      "agenda.editar", "tarefa.editar", "equipe.ver", "captura.buscar",
+      "pub.ver", "pub.triar", "prazo.lancar", "prazo.baixar",
+      "processo.criar", "processo.editar", "cliente.ver", "cliente.editar", "documento.enviar",
+      "agenda.editar", "tarefa.editar", "fin.despesas", "equipe.ver", "captura.buscar",
     ],
   },
   {
     key: "secretaria", name: "Secretaria", base: "member",
-    description: "Agenda, cadastros de clientes e processos, lançamentos do financeiro.",
+    description: "Cadastra processos e clientes, cuida da agenda e envia documentos. Não decide prazos.",
     perms: [
-      "pub.ver", "processo.criar", "processo.editar", "cliente.ver", "cliente.editar",
-      "agenda.editar", "tarefa.editar", "fin.ver", "fin.lancar", "equipe.ver", "captura.buscar",
+      "pub.ver", "prazo.lancar", "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro",
+      "cliente.ver", "cliente.editar", "documento.enviar",
+      "agenda.editar", "tarefa.editar", "fin.despesas", "equipe.ver", "captura.buscar",
     ],
   },
   {
     key: "financeiro", name: "Financeiro", base: "member",
-    description: "Cuida de honorários, despesas e pagamentos. Vê clientes, não mexe em prazos.",
-    perms: ["pub.ver", "cliente.ver", "cliente.editar", "fin.ver", "fin.lancar", "fin.baixar", "fin.excluir", "equipe.ver", "captura.buscar", "plano.ver"],
+    description: "Cuida de honorários, recebimentos e repasses. Não mexe em prazos.",
+    perms: [
+      "pub.ver", "cliente.ver", "cliente.editar", "documento.enviar",
+      "fin.ver", "fin.lancar", "fin.baixar", "fin.despesas", "fin.contratos", "fin.exportar", "fin.configurar",
+      "equipe.ver", "captura.buscar",
+    ],
   },
 ];
 

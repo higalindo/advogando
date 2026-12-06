@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { extractCNJs, maskCNJ, tribunalFromCNJ } from "@/lib/cnj";
 import { previewLote, cadastrarLote, buscarPublicacoesProcesso, type LinhaLote } from "../../_actions/processos";
 import { AREAS, nomeNorm } from "./dados";
@@ -39,6 +39,9 @@ export function LoteProcessos({ clients, membros, userId }: {
   const parar = useRef(false);
 
   const marcados = (itens ?? []).filter((i) => i.marcado && !i.existeId);
+  // Contagem ao vivo enquanto a pessoa cola ou digita (antes de conferir no servidor)
+  const aoVivo = useMemo(() => (texto.trim() ? extractCNJs(texto) : { validos: [] as string[], invalidos: 0 }), [texto]);
+  const achados = Math.min(aoVivo.validos.length, MAX);
   const ocupado = conferindo || cadastrando || (!!prog && !prog.fim);
   /*
    * "Sair sem salvar" (NewPanel/isFormDirty): campos controlados não diferem do defaultValue,
@@ -130,10 +133,22 @@ export function LoteProcessos({ clients, membros, userId }: {
       <label className="text-sm font-medium text-ink" htmlFor="lote-texto">Cole a lista de processos
         <textarea id="lote-texto" className="input mono mt-1" rows={6} value={texto} onChange={(e) => setTexto(e.target.value)}
           placeholder={"Pode colar de planilha, e-mail ou PDF. Ex.:\n0001234-56.2024.8.26.0100\n5004321-11.2023.4.03.6100"} aria-describedby="lote-ajuda" />
-        <span id="lote-ajuda" className="hint block">Pegamos só números CNJ válidos (com dígito verificador certo). Até {MAX} por vez.</span>
+        <span id="lote-ajuda" className="hint block">Pode colar de planilha, e-mail ou relatório: achamos os números e ignoramos o resto. Até {MAX} por vez.</span>
+        <span role="status" aria-live="polite" className="mt-1.5 block text-small font-normal">
+          {!aoVivo.validos.length && !aoVivo.invalidos
+            ? <span className="text-muted">Nenhum número encontrado ainda.</span>
+            : <span className="text-ink-2"><strong className="font-mono font-semibold tabular-nums text-ink">{aoVivo.validos.length}</strong> encontrado{aoVivo.validos.length === 1 ? "" : "s"}{aoVivo.validos.length > MAX ? ` (só os ${MAX} primeiros entram)` : ""}.</span>}
+          {aoVivo.invalidos > 0 && (
+            <span className="mt-0.5 block text-warn-700">
+              {aoVivo.invalidos} trecho{aoVivo.invalidos === 1 ? " parecia" : "s pareciam"} número de processo mas o dígito verificador não confere; {aoVivo.invalidos === 1 ? "ficou" : "ficaram"} de fora.
+            </span>
+          )}
+        </span>
       </label>
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn-ghost" onClick={conferir} disabled={!texto.trim() || ocupado}>{conferindo ? "Conferindo…" : "Conferir números"}</button>
+        <button type="button" className="btn-primary" onClick={conferir} disabled={!achados || ocupado}>
+          {conferindo ? "Conferindo…" : achados ? `Conferir ${achados} processo${achados === 1 ? "" : "s"}` : "Conferir processos"}
+        </button>
         {itens && <span className="text-sm text-muted" role="status">
           {itens.length} válido{itens.length === 1 ? "" : "s"}
           {` · ${itens.filter((i) => i.existeId).length} já cadastrado${itens.filter((i) => i.existeId).length === 1 ? "" : "s"}`}

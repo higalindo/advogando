@@ -2,8 +2,23 @@ import Link from "next/link";
 import { Check, Circle, Hourglass, BookOpen } from "lucide-react";
 import { HELP_ARTICLES, HELP_CATEGORIES } from "@/lib/help-articles";
 import { passosJuridicos, motivoAguardando } from "../../hoje/passos";
-import { PassosVisiveis, PassosAcoes } from "../passos-client";
+import { PassosVisiveis, PassosAcoes, InstalarBotao, Explicacoes } from "../passos-client";
 import type { EscCtx } from "./types";
+
+/** Como o Advogando trabalha, em perguntas curtas (texto nosso). */
+const EXPLICACOES: { q: string; a: string }[] = [
+  { q: "De onde vêm as publicações?", a: "Do DJEN, o diário eletrônico nacional. Conferimos pelas OABs do escritório nos dias úteis de hora em hora e nos fins de semana uma vez." },
+  { q: "Como o prazo é contado?", a: "Pelo tipo de ato e pelo rito, em dias úteis ou corridos, pulando feriados nacionais, estaduais e do tribunal. Cada dia contado aparece na tela, com o fundamento." },
+  { q: "Por que o prazo precisa ser confirmado?", a: "A contagem é uma sugestão. Ele só passa a valer depois que alguém do escritório confere a data e confirma; até lá, fica marcado como sugerido." },
+  { q: "O que é o Board?", a: "O quadro do trabalho do dia: prazos e tarefas em colunas, do que chegou até o protocolo. As colunas podem ser ajustadas em Preferências." },
+  { q: "Quem vê o quê no escritório?", a: "Cada pessoa tem uma função (Sócia, Advogada, Estagiária, Secretaria, Financeiro ou uma criada por vocês) e a função define os acessos. Dá para ajustar a pessoa sem mudar a função." },
+  { q: "Como chegam os avisos?", a: "No sino do app, por e-mail e, com o app instalado no celular, como notificação. Cada pessoa escolhe os seus em Avisos." },
+  { q: "E os andamentos dos processos?", a: "Lemos a consulta pública dos tribunais quando ela existe. Alguns tribunais não têm consulta que dê para ler; aí o andamento chega só pelas publicações." },
+  { q: "O que a IA faz?", a: "Resume publicações, sugere o tipo de prazo e ajuda a ler documentos. Ela nunca confirma prazo sozinha e pode ser desligada para o escritório." },
+  { q: "Dá para trazer dados de outro sistema?", a: "Sim: planilhas de clientes e processos, o backup do Astrea ou uma lista de números de processo. Você confere a prévia antes de gravar e pode desfazer por 7 dias." },
+  { q: "Os dados ficam protegidos?", a: "Cada escritório só enxerga os próprios dados, com acesso por função e registro de quem fez o quê na trilha de auditoria." },
+  { q: "E se eu quiser levar tudo embora?", a: "Os dados são do escritório. Em Exportar você baixa planilhas, um arquivo completo e, para sócios, os documentos guardados." },
+];
 
 const TELAS_COM_DICA = ["hoje", "publicacoes", "agenda", "board", "processos", "clientes", "financeiro", "escritorio", "notificacoes"];
 
@@ -16,15 +31,19 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
   const ob = (office.onboarding ?? {}) as { steps?: Record<string, boolean>; passos_ocultos?: unknown };
   const steps = ob.steps ?? {};
   const contar = async (p: PromiseLike<{ count: number | null; error: unknown }>) => { const r = await p; return r.error ? 0 : r.count ?? 0; };
-  const [oabs, push, procs, confirmados, ligados] = await Promise.all([
+  const [oabs, push, procs, confirmados, ligados, membros, convites, sugeridos] = await Promise.all([
     contar(supabase.from("oabs").select("id", { count: "exact", head: true }).eq("office_id", office.id)),
     contar(supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", user.id)),
     contar(supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", office.id)),
     contar(supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).in("status", ["confirmado", "cumprido"])),
     contar(supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", office.id).not("client_id", "is", null)),
+    contar(supabase.from("office_members").select("user_id", { count: "exact", head: true }).eq("office_id", office.id)),
+    contar(supabase.from("office_invites").select("id", { count: "exact", head: true }).eq("office_id", office.id).is("accepted_at", null)),
+    contar(supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido")),
   ]);
   const passos = passosJuridicos({
     steps, temOab: oabs > 0, temCelular: push > 0, temProcesso: procs > 0, temPrazoConfirmado: confirmados > 0, temClienteLigado: ligados > 0,
+    temEquipe: membros > 1 || convites > 0, temSugerido: sugeridos > 0,
   });
   const feitos = passos.filter((p) => p.estado === "feito").length;
 
@@ -61,11 +80,23 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
                   </p>
                   <p className="text-small text-muted">{p.estado === "aguardando" ? motivoAguardando(p.key) : p.detalhe}</p>
                 </div>
-                {p.estado === "a_fazer" && <Link href={p.href} className="btn-ghost shrink-0 px-3 py-1 text-small">Fazer agora</Link>}
+                {p.estado === "a_fazer" && (
+                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                    {p.acao === "instalar" ? <InstalarBotao label={p.cta} />
+                      : <Link href={p.key === "equipe" ? "/app/escritorio?convidar=1" : p.href} className="btn-ghost px-3 py-1 text-small">{p.cta}</Link>}
+                    {p.extra && <Link href={p.extra.href} className="btn-link px-1 py-1 text-small">{p.extra.label}</Link>}
+                  </div>
+                )}
               </li>
             ))}
           </ol>
           <div className="mt-3 border-t border-line pt-3"><PassosVisiveis ocultos={ocultos} /></div>
+        </section>
+
+        <section aria-labelledby="h-explica" className="card p-5">
+          <h2 id="h-explica" className="text-heading text-ink">Como o Advogando trabalha</h2>
+          <p className="mt-0.5 text-small text-muted">Respostas curtas para as dúvidas mais comuns.</p>
+          <div className="mt-3"><Explicacoes itens={EXPLICACOES} /></div>
         </section>
 
         <section aria-labelledby="h-ajuda-rapida" className="card p-5">

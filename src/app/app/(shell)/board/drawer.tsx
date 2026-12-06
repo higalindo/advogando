@@ -1,4 +1,5 @@
 "use client";
+import { confirmarDescarte } from "@/components/app/descartar";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
@@ -15,8 +16,8 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
   const panel = useRef<HTMLDivElement>(null);
 
   const close = useCallback(() => {
-    if (panel.current?.querySelector('[data-dirty="true"]') && !window.confirm("Descartar o que foi alterado e fechar?")) return;
-    router.replace(closeHref, { scroll: false });
+    if (!panel.current?.querySelector('[data-dirty="true"]')) { router.replace(closeHref, { scroll: false }); return; }
+    void confirmarDescarte({ titulo: "Descartar o que foi alterado e fechar?" }).then((sim) => { if (sim) router.replace(closeHref, { scroll: false }); });
   }, [router, closeHref]);
 
   useEffect(() => {
@@ -25,7 +26,8 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
     const alvo = el?.querySelector<HTMLElement>("[data-autofocus]") ?? el;
     alvo?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); close(); return; }
+      // Esc já tratado por uma lista, calendário ou popover aberto dentro da gaveta (preventDefault): fecha só ele
+      if (e.key === "Escape") { if (e.defaultPrevented) return; e.preventDefault(); close(); return; }
       if (e.key !== "Tab" || !el) return;
       const itens = Array.from(el.querySelectorAll<HTMLElement>(FOCAVEIS)).filter((x) => x.offsetParent !== null);
       if (!itens.length) return;

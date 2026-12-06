@@ -6,11 +6,13 @@ import { DocumentoSelo } from "@/components/illustrations";
 import { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader } from "@/components/app/bits";
+import { AtalhosBotao } from "@/components/app/atalhos-botao";
 import { carregarLista, lerFiltros, qsDe } from "./_lib/lista";
 import { PubList } from "./_components/pub-list";
 import { PubDetalhe } from "./_components/pub-detail";
 import { PubHotkeys } from "./_components/pub-hotkeys";
 import { SemAcesso } from "./_components/sem-acesso";
+import { ProcessoGaveta, processoDoAbrir } from "./_components/processo-gaveta";
 import { can } from "@/lib/permissions";
 import { tribunaisDoEscritorio, tribunaisSemPublicar, avisoSemPublicar, type TribunalSemPublicar } from "@/lib/djen-monitor";
 
@@ -50,6 +52,8 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
   const qs = qsDe({ ...filtros, p: lista.pagina });
   const ids = lista.itens.map((i) => i.id);
   const primeiro = ids[0] ?? null;
+  // ?abrir=processo-<id>: gaveta do processo sobre a caixa ("Ver processo" no detalhe)
+  const abrirProc = processoDoAbrir(sp.abrir);
 
   return (
     <>
@@ -57,6 +61,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
         <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={16} aria-hidden />Possíveis publicações por nome
           {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 font-mono tabular-nums text-warn">{possiveis}<span className="sr-only"> a revisar</span></span>}
         </Link>
+        <AtalhosBotao />
       </PageHeader>
       {semPublicar.length > 0 && (
         <p role="note" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
@@ -84,6 +89,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
         )}
       </div>
       <PubHotkeys ids={ids} atual={celular ? null : primeiro} detalhe={false} qs={qs} letras={atalhos} />
+      {abrirProc && <ProcessoGaveta ctx={ctx} id={abrirProc} closeHref={`/app/publicacoes${qs ? `?${qs}` : ""}`} />}
     </>
   );
 }

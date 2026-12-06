@@ -5,10 +5,10 @@ import { brl, mesCurto } from "./money";
 const ITENS: [string, string, string][] = [
   ["mes", "Visão do mês", "/app/financeiro?tab=mes"],
   ["receber", "A receber", "/app/financeiro?tab=receber"],
-  ["pagar", "A pagar", "/app/financeiro?tab=pagar"],
-  ["despesas", "Despesas de processos", "/app/financeiro?tab=despesas"],
-  ["levantamentos", "Levantamentos", "/app/financeiro?tab=levantamentos"],
   ["contratos", "Contratos", "/app/financeiro/contratos"],
+  ["despesas", "Despesas", "/app/financeiro?tab=despesas"],
+  ["levantamentos", "Levantamentos", "/app/financeiro?tab=levantamentos"],
+  ["pagar", "A pagar", "/app/financeiro?tab=pagar"],
   ["relatorios", "Relatórios", "/app/financeiro/relatorios"],
   ["configuracoes", "Configurações", "/app/financeiro/configuracoes"],
 ];

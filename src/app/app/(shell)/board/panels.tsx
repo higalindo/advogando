@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Copy, Mail, MessageCircle, Phone, Sparkles } from "lucide-react";
 import {
-  moveDeadlineEtapa, conferirPrazo, setDeadlineResponsavel, setProcessEtapa, setProcessArea, ignorarSugestaoEtapa, sugerirEtapasComIA,
+  moveDeadlineEtapa, conferirPrazo, setDeadlineResponsavel, setProcessEtapa, setProcessArea, ignorarSugestaoEtapa, sugerirEtapasComIA, aceitarSugestoesEtapa,
 } from "../../_actions/board";
 import { AREAS, type EtapaPrazo, type EtapaProcesso } from "./board-config";
 import type { Opcao } from "./new-task-form";
@@ -136,6 +136,8 @@ export type ContatoCliente = {
   email: string | null;
   /** clients.preferred_channel: ligacao | whatsapp | email | nenhum. */
   preferido: string | null;
+  /** Canais que o cliente bloqueou (LGPD) ou todos, com "não contatar": não viram atalho de envio. */
+  bloqueados?: string[];
   assunto: string;
 };
 
@@ -158,7 +160,9 @@ function AvisarCliente({ mensagem, contato }: { mensagem: string; contato: Conta
       <h3 id="dp-msg" className="eyebrow mb-2">Avisar o cliente{contato?.nome ? `: ${contato.nome}` : ""}</h3>
       <label htmlFor="dp-msg-texto" className="sr-only">Mensagem para o cliente (dá para editar antes de enviar)</label>
       <textarea id="dp-msg-texto" className="input text-sm" rows={4} maxLength={1500} value={texto} onChange={(e) => setTexto(e.target.value)} />
-      {contato?.preferido === "nenhum" && <p className="hint">O cadastro diz que o cliente prefere não receber contato ativo. Confira antes de enviar.</p>}
+      {contato?.preferido === "nenhum"
+        ? <p className="hint">O cliente pediu para não ser contatado. Os atalhos de envio ficam desligados.</p>
+        : !!contato?.bloqueados?.length && <p className="hint">O cliente bloqueou contato por {contato.bloqueados.join(", ")} (Privacidade). Esses canais não aparecem aqui.</p>}
       {contato?.preferido && PREF[contato.preferido] && canais.some((c) => c.key === contato.preferido) && (
         <p className="hint">Canal preferido do cliente: {PREF[contato.preferido]}.</p>
       )}
@@ -178,7 +182,7 @@ function AvisarCliente({ mensagem, contato }: { mensagem: string; contato: Conta
           <Copy size={14} aria-hidden /> {copiado ? "Copiada" : "Copiar mensagem"}
         </button>
       </div>
-      {contato && !canais.length && <p className="hint">Sem telefone nem e-mail no cadastro do cliente. Copie a mensagem e envie pelo canal de costume.</p>}
+      {contato && !canais.length && contato.preferido !== "nenhum" && !contato.bloqueados?.length && <p className="hint">Sem telefone nem e-mail no cadastro do cliente. Copie a mensagem e envie pelo canal de costume.</p>}
       <span className="sr-only" aria-live="polite">{copiado ? "Mensagem copiada" : ""}</span>
     </section>
   );
@@ -241,12 +245,25 @@ export function ProcessPanel(p: {
 export type SugestaoItem = {
   id: string; numero: string; atual: string; etapa: EtapaProcesso; label: string; motivo: string; href: string;
   trecho?: string | null; ia?: boolean;
+  /** Partes do processo ("Fulano x Beltrano e outros"), quando cadastradas. */
+  titulo?: string | null;
+  tribunal?: string | null;
+  /** Publicação que embasa: data AAAA-MM-DD e resumo curto. */
+  fonte?: { data: string | null; resumo: string | null } | null;
+  /** Ficha completa do processo. */
+  fichaHref?: string;
 };
 
-/** `iaLigada`: mostra "Ler publicações com IA" (respeita as preferências de IA do escritório). */
-export function StageSuggestions({ itens, iaLigada }: { itens: SugestaoItem[]; iaLigada: boolean }) {
+/**
+ * `iaLigada`: mostra "Ler publicações com IA" (respeita as preferências de IA do escritório).
+ * `lerAoAbrir`: veio de "Sugerir etapas": a leitura com IA começa sozinha ao abrir.
+ */
+export function StageSuggestions({ itens, iaLigada, lerAoAbrir = false }: { itens: SugestaoItem[]; iaLigada: boolean; lerAoAbrir?: boolean }) {
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [resolvidos, setResolvidos] = useState<Set<string>>(new Set());
+  const todas = useAcao();
+  const jaLeu = useRef(false);
   const lerComIA = () => {
     setMsg(null);
     start(async () => {
@@ -260,40 +277,84 @@ export function StageSuggestions({ itens, iaLigada }: { itens: SugestaoItem[]; i
       });
     });
   };
+  useEffect(() => {
+    if (lerAoAbrir && iaLigada && !jaLeu.current) { jaLeu.current = true; lerComIA(); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lerAoAbrir, iaLigada]);
+
+  const pendentes = itens.filter((s) => !resolvidos.has(s.id));
+  const resolver = (id: string) => setResolvidos((cur) => new Set(cur).add(id));
+  const aceitarTodas = () => {
+    if (!pendentes.length) return;
+    if (!window.confirm(`Mover ${pendentes.length === 1 ? "o processo" : `os ${pendentes.length} processos`} para a etapa sugerida?`)) return;
+    const lote = pendentes.map((s) => ({ id: s.id, etapa: s.etapa }));
+    todas.run(async () => {
+      const r = await aceitarSugestoesEtapa(lote);
+      if (!r.ok) return r;
+      // os que falharam continuam na lista para tentar de novo
+      const falhou = new Set(r.falhaIds);
+      setResolvidos((cur) => { const n = new Set(cur); lote.forEach((x) => { if (!falhou.has(x.id.toLowerCase())) n.add(x.id); }); return n; });
+      return r.falhas ? { ok: false as const, error: `${r.movidos} movidos; ${r.falhas} não puderam ser movidos. Tente de novo esses.` } : { ok: true as const };
+    }, "Etapas atualizadas.");
+  };
+
   return (
-    <div>
+    <div className="flex min-h-full flex-col">
+      <p className="mb-4 text-sm text-ink-2">A IA e as regras leem as movimentações e publicações e sugerem a etapa de cada processo. Confira: nada muda sem a sua decisão.</p>
       {iaLigada && (
         <div className="mb-4 rounded-xl border border-line p-3">
-          <p className="text-sm text-ink-2">A IA lê as publicações recentes dos processos com novidade (até 6 por vez) e sugere a etapa, citando o trecho. Nada muda sem o seu clique.</p>
+          <p className="text-sm text-ink-2">A leitura com IA cobre até 6 processos com novidade por vez e cita o trecho da publicação.</p>
           <button type="button" className="btn-ghost mt-2" disabled={pending} onClick={lerComIA} aria-busy={pending || undefined}>
             <Sparkles size={14} aria-hidden /> {pending ? "Lendo publicações…" : "Ler publicações com IA"}
           </button>
           <Feedback msg={msg} />
         </div>
       )}
-      {!itens.length ? (
-        <p className="text-sm text-muted">Nenhuma sugestão agora. Elas aparecem quando uma publicação indica recurso, cumprimento de sentença ou arquivamento.</p>
+      {!pendentes.length ? (
+        <p className="text-sm text-muted">{itens.length ? "Tudo revisado por aqui." : "Nenhuma sugestão agora. Elas aparecem quando uma publicação indica provas, sentença, recurso, cumprimento ou arquivamento."}</p>
       ) : (
-        <>
-          <p className="mb-3 text-sm text-ink-2">Sugestões feitas a partir da classe e das publicações recentes. Confira cada uma; nada muda sem o seu clique.</p>
-          <ul className="space-y-2">{itens.map((s) => <SugestaoLinha key={s.id} s={s} />)}</ul>
-        </>
+        <ul className="flex-1 space-y-2">{pendentes.map((s) => <SugestaoLinha key={s.id} s={s} onFeito={() => resolver(s.id)} />)}</ul>
       )}
+      {pendentes.length > 1 && (
+        <div className="sticky bottom-0 -mx-6 -mb-5 mt-4 border-t border-line bg-sheet px-6 py-3">
+          <button type="button" className="btn-primary w-full" disabled={todas.pending} onClick={aceitarTodas}>
+            {todas.pending ? "Movendo…" : `Aceitar todas (${pendentes.length})`}
+          </button>
+          <Feedback msg={todas.msg} />
+        </div>
+      )}
+      {pendentes.length <= 1 && <Feedback msg={todas.msg} />}
     </div>
   );
 }
 
-function SugestaoLinha({ s }: { s: SugestaoItem }) {
+function SugestaoLinha({ s, onFeito }: { s: SugestaoItem; onFeito: () => void }) {
   const acao = useAcao();
+  const rodar = (fn: () => Promise<R>, ok: string) => acao.run(async () => { const r = await fn(); if (r.ok) onFeito(); return r; }, ok);
+  const dataFonte = s.fonte?.data ? s.fonte.data.slice(0, 10).split("-").reverse().join("/") : null;
   return (
     <li className="card p-3 text-sm">
-      <Link href={s.href} scroll={false} className="text-data font-semibold text-ink hover:underline">{s.numero}</Link>
-      <p className="text-small text-muted">{s.atual} → <strong className="text-ink">{s.label}</strong></p>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <Link href={s.fichaHref ?? s.href} className="line-clamp-2 font-semibold leading-snug text-ink hover:underline">{s.titulo || s.numero}</Link>
+          {s.titulo && <p className="truncate text-data text-muted">{s.numero}</p>}
+        </div>
+        {s.tribunal && <span className="badge shrink-0 border-line bg-sunken font-mono tracking-normal text-ink-2">{s.tribunal}</span>}
+      </div>
+      <p className="mt-1.5 text-small text-muted">{s.atual} → <strong className="text-ink">{s.label}</strong></p>
       <p className="mt-1 text-small text-ink-2">{s.ia ? "Leitura com IA: " : ""}{s.motivo}</p>
+      {(dataFonte || s.fonte?.resumo) && (
+        <p className="mt-1 text-small text-muted">
+          <span className="font-medium text-ink-2">{dataFonte ? `Publicação de ${dataFonte}` : "Publicação"}</span>
+          {s.fonte?.resumo && s.fonte.resumo !== s.trecho ? `: ${s.fonte.resumo}` : ""}
+        </p>
+      )}
       {s.trecho && <blockquote className="mt-1 border-l-2 border-line pl-3 font-serif text-sm italic text-ink-2">“{s.trecho}”</blockquote>}
-      <div className="mt-2 flex gap-2">
-        <button type="button" className="btn-primary px-3 py-1.5 text-small" disabled={acao.pending} onClick={() => acao.run(() => setProcessEtapa(s.id, s.etapa), "Movido.")}>Mover</button>
-        <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={acao.pending} onClick={() => acao.run(() => ignorarSugestaoEtapa(s.id, s.etapa), "Dispensada.")}>Agora não</button>
+      <div className="mt-2 flex justify-end gap-2">
+        <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={acao.pending} title="A sugestão some até surgir outra diferente"
+          onClick={() => rodar(() => ignorarSugestaoEtapa(s.id, s.etapa), "Ignorada.")}>Ignorar</button>
+        <button type="button" className="btn-primary px-3 py-1.5 text-small" disabled={acao.pending}
+          onClick={() => rodar(() => setProcessEtapa(s.id, s.etapa), "Movido.")}>Aceitar</button>
       </div>
       <Feedback msg={acao.msg} />
     </li>

@@ -29,8 +29,8 @@ export function PhoneAlerts() {
     <figure className="mx-auto w-full max-w-[20rem]">
       <div ref={ref} className="relative">
         <div aria-hidden className="pointer-events-none absolute -inset-16 -z-10 rounded-full bg-[radial-gradient(circle,rgb(14_159_142/0.32),transparent_62%)] blur-3xl" />
-        <div className="rounded-[2.75rem] border border-white/15 bg-[#0a101c] p-2.5 shadow-[0_2px_0_0_rgb(255_255_255/0.06)_inset,0_48px_96px_-32px_rgb(0_0_0/0.75)] ring-1 ring-black/40">
-          <div className="relative overflow-hidden rounded-[2.2rem] bg-[radial-gradient(120%_70%_at_50%_0%,#16423d_0%,#0f1a2b_55%,#101828_100%)] px-4 pb-6 pt-4" style={{ aspectRatio: "9 / 18.5" }}>
+        <div className="rounded-[2.75rem] border border-white/15 bg-[#050505] p-2.5 shadow-[0_2px_0_0_rgb(255_255_255/0.06)_inset,0_48px_96px_-32px_rgb(0_0_0/0.75)] ring-1 ring-black/40">
+          <div className="relative overflow-hidden rounded-[2.2rem] bg-[radial-gradient(120%_70%_at_50%_0%,#123a35_0%,#0d0d0d_55%,#000000_100%)] px-4 pb-6 pt-4" style={{ aspectRatio: "9 / 18.5" }}>
             <div aria-hidden className="mx-auto h-6 w-24 rounded-full bg-black/80" />
             <p className="mt-6 text-center text-[0.8125rem] font-medium text-white/75">segunda-feira, 30 de novembro</p>
             <p className="text-center font-display text-[3.75rem] leading-none font-semibold tracking-tight text-white tabular-nums">08:04</p>

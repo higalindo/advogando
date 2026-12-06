@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { Bell, CreditCard, Building2, LogOut, Monitor, Sun, Moon, Rows3, Rows4, ArrowLeftRight, Check, SlidersHorizontal, Gift } from "lucide-react";
+import { Bell, CreditCard, Building2, LogOut, Monitor, Sun, Moon, Rows3, Rows4, ArrowLeftRight, Check, SlidersHorizontal, Gift, KeyRound } from "lucide-react";
 import { useDismiss } from "@/lib/use-hotkeys";
 import { useFitDetails } from "@/components/app/fit-panel";
 import { setDensity, switchOffice } from "@/app/app/_actions/shell";
@@ -159,6 +159,7 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
           <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} strokeWidth={1.5} aria-hidden />Avisos e aparelhos</Link>
           {role !== "member" && <Link href="/app/escritorio?parte=plano" onClick={close} className={item}><CreditCard size={15} strokeWidth={1.5} aria-hidden />Plano e cobrança</Link>}
           <Link href="/app/escritorio?parte=preferencias" onClick={close} className={item}><SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden />Minhas preferências</Link>
+          <Link href="/app/conta/senha" onClick={close} className={item}><KeyRound size={15} strokeWidth={1.5} aria-hidden />Senha e acesso</Link>
           <Link href="/app/escritorio?parte=indique" onClick={close} className={item}><Gift size={15} strokeWidth={1.5} aria-hidden />Indique um colega</Link>
           <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} strokeWidth={1.5} aria-hidden />Escritório</Link>
           <form action="/auth/sair" method="post">

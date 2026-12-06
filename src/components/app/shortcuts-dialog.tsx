@@ -7,21 +7,23 @@ import { useHotkeys, SHORTCUTS_EVENT, NEW_MENU_EVENT, type Hotkey } from "@/lib/
 /** G + letra → página. Uma lista só, usada pelo teclado e pelo modal. */
 export const GO_TO: [string, string, string][] = [
   ["h", "/app/hoje", "Hoje"],
-  ["p", "/app/publicacoes", "Publicações"],
+  ["i", "/app/publicacoes", "Publicações"],
   ["a", "/app/agenda", "Agenda"],
   ["b", "/app/board", "Board"],
-  ["r", "/app/processos", "Processos"],
+  ["p", "/app/processos", "Processos"],
   ["c", "/app/clientes", "Clientes"],
   ["f", "/app/financeiro", "Financeiro"],
   ["e", "/app/escritorio", "Escritório"],
   ["n", "/app/notificacoes", "Avisos"],
   ["s", "/app/ajuda/suporte", "Suporte"],
 ];
+/** Letras antigas que seguem valendo (não aparecem no modal): G R = Processos. */
+const GO_TO_ALIASES: [string, string][] = [["r", "/app/processos"]];
 
 const GERAIS: [string[], string][] = [
   [["Ctrl", "K"], "Buscar ou criar (processo, cliente, texto, comando)"],
-  [["Shift", "Enter"], "Na busca: abrir a publicação na visão rápida"],
-  [["N"], "Abrir o menu + Novo"],
+  [["Shift", "Enter"], "Na busca: abrir processo ou publicação na visão rápida"],
+  [["N"], "Criar (abre o menu + Novo)"],
   [["?"], "Mostrar esta lista"],
   [["Esc"], "Fechar janela ou menu"],
 ];
@@ -35,14 +37,15 @@ const GERAIS: [string[], string][] = [
  *  - Chamado do suporte: ajuda/suporte/form.tsx (ReplyForm)
  */
 const PUBLICACOES: [string[], string][] = [
-  [["J"], "Próxima publicação"],
-  [["K"], "Publicação anterior"],
+  [["J"], "Próxima publicação (ou seta para baixo)"],
+  [["K"], "Publicação anterior (ou seta para cima)"],
   [["Enter"], "Abrir a publicação"],
   [["Esc"], "Voltar à lista"],
-  [["A"], "Marcar como lida e seguir"],
+  [["C"], "Ir para Confirmar prazo (vencido: Já foi cumprido)"],
+  [["A"], "Lida, sem providência (pede confirmação)"],
+  [["L"], "Marcar como lida e seguir"],
   [["U"], "Marcar como não lida"],
-  [["C"], "Ir para Confirmar prazo"],
-  [["/"], "Buscar"],
+  [["/"], "Buscar na caixa"],
 ];
 
 const VISAO_RAPIDA: [string[], string][] = [
@@ -56,6 +59,8 @@ const VISAO_RAPIDA: [string[], string][] = [
 
 /** Publicações com "Atalhos de uma letra" desligado. */
 const PUBLICACOES_SEM_LETRAS: [string[], string][] = [
+  [["↓"], "Próxima publicação"],
+  [["↑"], "Publicação anterior"],
   [["Enter"], "Abrir a publicação"],
   [["Esc"], "Voltar à lista"],
 ];
@@ -88,7 +93,7 @@ function nestaTela(path: string): { nome: string; nota?: string; lista: [string[
   if (path.startsWith("/app/agenda")) return { nome: "Agenda", nota: "Com a visão rápida aberta (clique num item da agenda).", lista: VISAO_RAPIDA };
   if (path.startsWith("/app/board")) return { nome: "Board", lista: BOARD };
   if (path.startsWith("/app/processos")) return { nome: "Processos", lista: PROCESSOS };
-  if (/^\/app\/ajuda\/suporte\/[^/]+/.test(path)) return { nome: "Chamado", lista: SUPORTE };
+  if (/^\/app\/ajuda\/suporte(\/|$)/.test(path)) return { nome: "Conversa com o suporte", lista: SUPORTE };
   return null;
 }
 
@@ -137,7 +142,8 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
     ? [
         { keys: "?", handler: () => setOpen((o) => !o) },
         { keys: "n", handler: () => { setOpen(false); window.dispatchEvent(new Event(NEW_MENU_EVENT)); } },
-        ...goTo.map(([k, href]) => ({ keys: `g ${k}`, handler: () => { setOpen(false); router.push(href); } })),
+        ...[...goTo.map(([k, href]) => [k, href] as const), ...GO_TO_ALIASES.filter(([, href]) => !hidden.includes(href))]
+          .map(([k, href]) => ({ keys: `g ${k}`, handler: () => { setOpen(false); router.push(href); } })),
       ]
     : [];
   const bindings: Hotkey[] = [
@@ -158,7 +164,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
         </div>
         <p className="hint">
           {enabled
-            ? "Funcionam em qualquer tela, fora dos campos de texto."
+            ? "Funcionam em qualquer tela, fora dos campos de texto. Os atalhos de uma letra podem ser desligados em Escritório › Preferências."
             : "As teclas de uma letra estão desligadas. Ligue em Escritório › Preferências. O Ctrl K continua valendo."}
         </p>
         <div className="mt-4 grid gap-6 sm:grid-cols-2">

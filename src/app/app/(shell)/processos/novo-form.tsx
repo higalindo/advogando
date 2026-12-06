@@ -11,6 +11,7 @@ import {
 import { ClienteCombobox } from "./cliente-combobox";
 import { AREAS, FASES, POLOS, POLO_CURTO, maskValorInput, nomeNorm, nomeExibicao, valorInput, type Polo, type Origem } from "./dados";
 import { OrigemTag, SugestoesIA } from "./ia-sugestoes";
+import { useConfirmacao } from "./modal";
 
 const SELO: Record<CalendarioContagem["tipo"], string> = {
   tribunal: "border-brand-100 bg-brand-50",
@@ -85,6 +86,11 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
   const [sugestoes, setSugestoes] = useState<SugestaoIA[] | null>(null);
   const [iaErro, setIaErro] = useState<string | null>(null);
   const [editado, setEditado] = useState(false);
+  // "Preencher à mão": parte autora e parte ré direto (entram na lista de partes ao cadastrar)
+  const [aMao, setAMao] = useState(false);
+  const [autora, setAutora] = useState("");
+  const [re, setRe] = useState("");
+  const { perguntar, dialogo } = useConfirmacao();
 
   const digits = cnjDigits(numero);
   const completo = digits.length === 20;
@@ -130,13 +136,13 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
     return m;
   }, [clients]);
 
-  const sujo = !!(numero || tribunal || classe || orgao || area || fase !== "conhecimento" || valor || partes.length || modo !== "depois");
+  const sujo = !!(numero || tribunal || classe || orgao || area || fase !== "conhecimento" || valor || partes.length || modo !== "depois" || autora.trim() || re.trim());
   /*
    * "Sair sem salvar" (NewPanel/isFormDirty): os campos são controlados e o React espelha value em defaultValue,
    * então a comparação campo a campo não vê diferença. O formulário marca data-dirty="1" quando a pessoa
    * mexe em algo (editado) ou quando há dados vindos do DJEN/IA. Número e cliente vindos da URL não contam.
    */
-  const alterado = editado || !!(tribunal || classe || orgao || area || valor || partes.length) || fase !== "conhecimento";
+  const alterado = editado || !!(tribunal || classe || orgao || area || valor || partes.length || autora.trim() || re.trim()) || fase !== "conhecimento";
   const numeroErro = errors.numero ?? (completo && !valido ? "Dígito verificador não confere. Confira o número." : undefined);
   const errId = (f: Field) => `np-${f}-erro`;
   const errMsg = (f: Field) => errors[f] ? <span id={errId(f)} role="alert" className="mt-1 block text-small text-danger">{errors[f]}</span> : null;
@@ -146,7 +152,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
     setNumero(""); setTribunal(""); setClasse(""); setOrgao(""); setArea(""); setFase("conhecimento"); setValor("");
     setOrigem({}); setPartes([]); setNovaParte({ nome: "", polo: "ativo" }); setModo("depois"); setClientId(""); setParteIdx(""); setPolo(""); setBuscar(true);
     setErrors({}); setConsulta(null); setConsultaErro(null); setSugestoes(null); setIaErro(null); setExiste(null);
-    setEditado(false);
+    setEditado(false); setAMao(false); setAutora(""); setRe("");
     setFormKey((k) => k + 1);
   }
 
@@ -257,7 +263,13 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
         if (!valido) { setErrors({ numero: completo ? "Dígito verificador não confere. Confira o número." : "Informe os 20 dígitos do número CNJ." }); return; }
         if (existe) { setErrors({ numero: "Esse processo já está cadastrado." }); return; }
         const fd = new FormData(e.currentTarget);
-        fd.set("partes_json", JSON.stringify(partes));
+        // Parte autora / parte ré digitadas direto entram na lista (sem repetir quem já está nela)
+        const todas = [...partes];
+        for (const [nome, pl] of [[autora, "ativo"], [re, "passivo"]] as [string, Polo][]) {
+          const t = nome.replace(/\s+/g, " ").trim();
+          if (t.length >= 2 && !todas.some((x) => x.polo === pl && nomeNorm(x.nome) === nomeNorm(t))) todas.push({ nome: t, polo: pl, origem: "manual" });
+        }
+        fd.set("partes_json", JSON.stringify(todas));
         fd.set("origem_json", JSON.stringify(origem));
         fd.set("client_mode", modo);
         fd.set("buscar", buscar ? "1" : "0");
@@ -330,6 +342,24 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
           vazio="A IA não achou nada com citação no texto para completar." />
       )}
 
+      {/* ---------- Preencher à mão ---------- */}
+      {!aMao ? (
+        <button type="button" className="btn-link justify-self-start text-sm" onClick={() => setAMao(true)}>Preencher à mão (parte autora e parte ré)</button>
+      ) : (
+        <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
+          <legend className="flex items-center gap-2 px-1 text-overline text-ink-2">Preenchido à mão <span className="badge rounded-md border-line bg-sheet font-normal normal-case tracking-normal text-muted">à mão</span></legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="text-sm font-medium text-ink" htmlFor="np-autora">Parte autora
+              <input id="np-autora" className="input mt-1" maxLength={200} value={autora} onChange={(e) => setAutora(e.target.value)} autoComplete="off" />
+            </label>
+            <label className="text-sm font-medium text-ink" htmlFor="np-re">Parte ré
+              <input id="np-re" className="input mt-1" maxLength={200} value={re} onChange={(e) => setRe(e.target.value)} autoComplete="off" />
+            </label>
+          </div>
+          <p className="hint">Outras partes (terceiros, litisconsortes) entram na lista de partes abaixo.</p>
+        </fieldset>
+      )}
+
       {/* ---------- Dados ---------- */}
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="text-sm font-medium text-ink" htmlFor="np-tribunal">
@@ -362,6 +392,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
         <label className="text-sm font-medium text-ink" htmlFor="np-resp">Responsável
           <select id="np-resp" name="responsible_id" className="input mt-1" defaultValue={userId} {...aria("responsible_id")}>
             {membros.length ? membros.map((m) => <option key={m.id} value={m.id}>{m.id === userId ? `${m.nome} (você)` : m.nome}</option>) : <option value={userId}>Você</option>}
+            <option value="nenhum">Sem responsável</option>
           </select>
           {errMsg("responsible_id")}
         </label>
@@ -436,8 +467,17 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       {/* ---------- Cliente ---------- */}
       <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
         <legend className="px-1 text-overline text-ink-2">Quem é o seu cliente?</legend>
+        <div className="mb-3 inline-flex flex-wrap gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="radiogroup" aria-label="Lado do seu cliente">
+          {([["ativo", "A parte autora"], ["passivo", "A parte ré"]] as const).map(([k, l]) => (
+            <label key={k} className={`cursor-pointer rounded-full px-3.5 py-1.5 ${polo === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
+              <input type="radio" className="sr-only" name="np-lado" value={k} checked={polo === k} onChange={() => setPolo(k)} />{l}
+            </label>
+          ))}
+          {polo && <button type="button" className="btn-link px-2 text-small" onClick={() => setPolo("")}>Não sei</button>}
+        </div>
+        <p className="mb-1 text-small font-medium text-ink-2">Cliente do processo</p>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm" role="radiogroup" aria-label="Cliente do processo">
-          {([["depois", "Escolher depois"], ["existente", "Cliente já cadastrado"], ["parte", "Uma das partes"], ["novo", "Novo cliente"]] as [ModoCliente, string][]).filter(([k]) => verClientes || k !== "existente").map(([k, l]) => (
+          {([["existente", "Cliente cadastrado"], ["novo", "Novo cliente"], ["parte", "Uma das partes"], ["depois", "Escolher depois"]] as [ModoCliente, string][]).filter(([k]) => verClientes || k !== "existente").map(([k, l]) => (
             <label key={k} className="flex items-center gap-1.5">
               <input type="radio" name="np-modo" value={k} checked={modo === k} onChange={() => setModo(k)} disabled={k === "parte" && !partes.length} />
               {l}{k === "parte" && !partes.length && <span className="text-small font-normal text-muted"> (inclua as partes)</span>}
@@ -481,15 +521,9 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
               </label>
             </>
           )}
-          {modo !== "depois" && (
-            <label className="text-sm font-medium text-ink" htmlFor="np-polo">Polo do cliente
-              <select id="np-polo" name="polo" className="input mt-1" value={polo} onChange={(e) => setPolo(e.target.value)} {...aria("polo")}>
-                <option value="">Não informado</option>
-                {POLOS.filter(([k]) => k !== "outro").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-              {errMsg("polo")}
-            </label>
-          )}
+          {modo === "depois" && <p className="hint sm:col-span-2">O processo fica sem cliente por enquanto; você liga o cliente depois, na ficha.</p>}
+          <input type="hidden" name="polo" value={modo === "depois" ? "" : polo} />
+          {errMsg("polo")}
         </div>
       </fieldset>
 
@@ -503,7 +537,9 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn-primary" disabled={pending || !!existe}>{pending ? "Cadastrando…" : "Cadastrar processo"}</button>
         {sujo && !pending && (
-          <button type="button" className="btn-link text-sm" onClick={() => { if (window.confirm("Descartar o que foi preenchido?")) { limpar(); setMsg(null); } }}>Descartar</button>
+          <button type="button" className="btn-link text-sm" onClick={async () => {
+            if (await perguntar({ titulo: "Descartar o que você preencheu?", texto: "Os dados digitados neste cadastro se perdem.", confirmar: "Descartar", cancelar: "Continuar editando", perigo: true })) { limpar(); setMsg(null); }
+          }}>Descartar</button>
         )}
         {msg && (
           <span role="status" className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>
@@ -511,6 +547,7 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
           </span>
         )}
       </div>
+      {dialogo}
     </form>
   );
 }

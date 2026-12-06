@@ -8,7 +8,7 @@ import { SITE } from "@/lib/site";
 import { ActionButton } from "@/components/app/action";
 import {
   Empty, SectionHeader, DataCurta, Urgencia, VenceEm, SituacaoPrazo, dm, dmy,
-  addDiasISO, diaBR, diasAte, feriadosDoTribunal, escoposDe, isDiaUtil, partesResumo,
+  addDiasISO, diaBR, diasAte, feriadosDoTribunal, escoposDe, isDiaUtil, partesResumo, NotaRecesso,
 } from "@/components/app/bits";
 import { QuickView, abrirHref } from "@/components/app/quick-view";
 import { confirmDeadline, createProcessAndConfirmDeadline, markDeadlineDone } from "../../actions";
@@ -16,6 +16,9 @@ import { ocultarOnboardingAction } from "../../_actions/agenda";
 import { setStepsHidden } from "../../_actions/shell";
 import { IconeTipo, tipo } from "../agenda/tipos";
 import { passosJuridicos, motivoAguardando } from "./passos";
+import { saudacaoBR, dataExtensoBR, cruzaRecesso } from "./tempo";
+import { VerComoInstalar, VerTodosPassos } from "./passos-botoes";
+import { ocultarLeveComVoce } from "../../_actions/hoje-prefs";
 import { CopiarLink } from "./copiar-link";
 import { QrCode } from "./qr";
 import { VisitaButton, HojeAoVivo } from "./hoje-client";
@@ -25,7 +28,7 @@ import { DocumentoSelo, CaixaEntrada, Calendario, Escudo, Lupa } from "@/compone
 
 export const metadata: Metadata = { title: "Hoje" };
 
-type PubJoin = { tribunal: string | null; numero_processo_mask: string | null; data_disponibilizacao: string | null; destinatarios?: unknown; ai_json?: { partes?: unknown } | null; oab_id?: string | null } | null;
+type PubJoin = { tribunal: string | null; numero_processo_mask: string | null; data_disponibilizacao: string | null; destinatarios?: unknown; ai_json?: { partes?: unknown } | null; oab_id?: string | null; ai_title?: string | null } | null;
 type ProcJoin = { numero_mask: string | null; tribunal: string | null } | null;
 type Oab = { id?: string; uf: string; number: string; last_synced_at: string | null; verified: boolean; active: boolean; created_at?: string | null; last_sync_error?: string | null; last_sync_ok_at?: string | null };
 type PubNova = { id: string; ai_title: string | null; ai_summary: string | null; ai_urgencia: string | null; ai_status: string | null; tribunal: string | null; numero_processo_mask: string | null; data_disponibilizacao: string };
@@ -62,7 +65,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
 
   const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisHojeAmanha, minhasTarefas, membrosRes, extras] = await Promise.all([
     supabase.from("deadlines")
-      .select("id, title, data_fim, meta_interna, prazo_dias, contagem, em_dobro, conferido_tribunal, publication_id, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask, data_disponibilizacao, destinatarios, ai_json, oab_id)")
+      .select("id, title, data_inicio, data_fim, meta_interna, prazo_dias, contagem, em_dobro, conferido_tribunal, publication_id, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask, data_disponibilizacao, destinatarios, ai_json, oab_id, ai_title)")
       .eq("office_id", office.id).eq("status", "sugerido").order("data_fim", { ascending: true, nullsFirst: false }).limit(8),
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido"),
     // Atenção agora: confirmados sem baixa que venceram, vencem hoje ou estão com a meta interna vencida
@@ -117,6 +120,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).in("status", ["confirmado", "cumprido"]),
       supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", office.id).not("client_id", "is", null),
+      // "Chame sua equipe": mais alguém no escritório (ou convite pendente, abaixo)
+      supabase.from("office_members").select("user_id", { count: "exact", head: true }).eq("office_id", office.id),
+      supabase.from("office_invites").select("id", { count: "exact", head: true }).eq("office_id", office.id).is("accepted_at", null),
     ]),
   ]);
 
@@ -186,7 +192,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   // Primeiros passos e onboarding progressivo
   const ob = (office.onboarding ?? {}) as { steps?: Record<string, boolean>; passos_ocultos?: unknown; boas_vindas_ocultas?: unknown };
   const steps = ob.steps ?? {};
-  const [procCount, confirmadosCount, pushCount, clienteCount] = extras;
+  const [procCount, confirmadosCount, pushCount, clienteCount, membrosCount, convitesCount] = extras;
   const primeiroSugerido = sugeridos.data?.[0];
   const passos = passosJuridicos({
     steps,
@@ -195,12 +201,14 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     temProcesso: (procCount.count ?? 0) > 0,
     temPrazoConfirmado: (confirmadosCount.count ?? 0) > 0,
     temClienteLigado: !clienteCount.error && (clienteCount.count ?? 0) > 0,
+    temEquipe: (!membrosCount.error && (membrosCount.count ?? 0) > 1) || (!convitesCount.error && (convitesCount.count ?? 0) > 0),
+    temSugerido: totalSugeridos > 0,
     prazoParaVer: primeiroSugerido ? abrirHref("/app/hoje", `prazo:${primeiroSugerido.id}`) : null,
   });
   const feitos = passos.filter((p) => p.estado === "feito").length;
   const ocultou = (k: unknown) => Array.isArray(k) && k.includes(user.id);
   // Ocultar vale para a pessoa e é o mesmo da lateral (profiles.prefs.passos_ocultos); a marca antiga no escritório também vale.
-  const prefs = (profile as { prefs?: { passos_ocultos?: boolean } } | null)?.prefs;
+  const prefs = (profile as { prefs?: { passos_ocultos?: boolean; leve_oculto?: boolean } } | null)?.prefs;
   const passosOcultos = prefs?.passos_ocultos === true || ocultou(ob.passos_ocultos);
   const mostrarPassos = feitos < passos.length && !passosOcultos;
   const mostrarBoasVindas = reverBoasVindas || (!ocultou(ob.boas_vindas_ocultas) && (confirmadosCount.count ?? 0) === 0 && feitos <= 2);
@@ -222,15 +230,16 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const qv = (ref: string) => abrirHref(base, ref);
 
   const firstName = (profile?.full_name ?? "").split(" ")[0];
-  // Overline do cabeçalho: "DOMINGO, 6 DE DEZEMBRO" (o eyebrow põe em maiúsculas)
-  const dataExtenso = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Sao_Paulo" }).format(new Date());
+  // Overline do cabeçalho: "DOMINGO, 6 DE DEZEMBRO" (o eyebrow põe em maiúsculas). Data e saudação sempre no fuso de Brasília.
+  const agoraHoje = new Date();
+  const dataExtenso = dataExtensoBR(agoraHoje);
 
   return (
     <>
       {/* ---------- Cabeçalho (item 59): overline com a data, saudação em serifa, uma linha de status ---------- */}
       <header className="mb-8">
         <p className="eyebrow"><time dateTime={hoje}>{dataExtenso}</time></p>
-        <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{saudacao()}{firstName ? `, ${firstName}` : ""}.</h1>
+        <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{saudacaoBR(agoraHoje)}{firstName ? `, ${firstName}` : ""}.</h1>
         <p className="mt-2 max-w-[65ch] text-body text-ink-2">
           {prazosSemana
             ? <><strong className="font-semibold tabular-nums text-ink">{prazosSemana}</strong> {prazosSemana === 1 ? "prazo vence" : "prazos vencem"} nesta semana. </>
@@ -276,11 +285,24 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           <DocumentoSelo size={176} className="mx-auto hidden text-ink-2 sm:block" />
         </section>
       ) : !bemvindo && proximoPasso && mostrarPassos ? (
-        <div className="card mb-8 flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5 text-small">
-          <span className="eyebrow text-brand-700">Próximo passo</span>
+        <section aria-label="Primeiros passos" className="card mb-8 flex flex-wrap items-center gap-x-5 gap-y-3 px-5 py-3.5 text-small">
+          <div className="w-36 shrink-0">
+            <p className="flex items-baseline justify-between gap-2">
+              <span className="eyebrow text-brand-700">Primeiros passos</span>
+            </p>
+            <p className="mt-1 text-data text-muted"><span className="tabular-nums text-ink">{feitos}</span> de <span className="tabular-nums">{passos.length}</span></p>
+            <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-valuemin={0} aria-valuemax={passos.length} aria-valuenow={feitos} aria-label={`${feitos} de ${passos.length} passos feitos`}>
+              <div className="h-1 rounded-full bg-brand" style={{ width: `${(feitos / passos.length) * 100}%` }} />
+            </div>
+          </div>
           <span className="min-w-0 flex-1"><strong className="font-semibold text-ink">{proximoPasso.label}.</strong> <span className="text-ink-2">{proximoPasso.detalhe}</span></span>
-          <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(base) ? false : undefined} className="btn-ghost">Fazer agora <ArrowRight size={14} strokeWidth={1.75} aria-hidden /></Link>
-        </div>
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+            {proximoPasso.acao === "instalar"
+              ? <VerComoInstalar />
+              : <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(base) ? false : undefined} className="btn-ghost">{proximoPasso.cta} <ArrowRight size={14} strokeWidth={1.75} aria-hidden /></Link>}
+            <VerTodosPassos />
+          </span>
+        </section>
       ) : null}
 
       {(comFalha.length > 0 || atrasadas.length > 0) && (
@@ -336,7 +358,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             </section>
           )}
 
-          <section aria-labelledby="h-confirmar">
+          <section aria-labelledby="h-confirmar" data-tour="hoje-sugeridos">
             {/* Board: a coluna "A confirmar" traz também os prazos lançados à mão (Publicações só mostra os do DJEN) */}
             <SectionHeader id="h-confirmar" title="Confirmar os prazos sugeridos" count={totalSugeridos}
               voice={totalSugeridos ? "Confira a contagem e confirme. Confirmado, o prazo vai para a Agenda com lembretes." : undefined}
@@ -353,6 +375,11 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   const criada = pub?.oab_id ? oabCriada.get(pub.oab_id) : undefined;
                   const anterior = !!(criada && pub?.data_disponibilizacao && pub.data_disponibilizacao < criada);
                   const abrirEste = qv(`prazo:${d.id}`);
+                  // Resumo da IA só com pub.ver (vem da publicação) e quando diz algo além do nome do prazo.
+                  const tituloIa = verPubs && pub?.ai_title?.trim() && pub.ai_title.trim() !== d.title ? pub.ai_title.trim() : null;
+                  // A contagem atravessou o recesso forense (20/12 a 20/01)? Início da contagem ou, sem ele, a disponibilização.
+                  const inicioContagem = (d as { data_inicio?: string | null }).data_inicio ?? pub?.data_disponibilizacao ?? null;
+                  const recesso = cruzaRecesso(inicioContagem, d.data_fim);
                   return (
                     <li key={d.id} className="card overflow-hidden p-0">
                       <div className="px-5 pb-4 pt-4">
@@ -362,7 +389,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                           {pub?.data_disponibilizacao ? <span>· disponibilizada em <DataCurta iso={pub.data_disponibilizacao} /></span> : <span>· lançado à mão</span>}
                           <span className="badge ml-auto border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">A confirmar</span>
                         </div>
-                        <Link href={abrirEste} scroll={false} className="mt-2.5 block text-[1.0625rem] font-semibold leading-6 text-ink underline-offset-2 hover:underline">{d.title}</Link>
+                        {/* Título: o resumo do ato feito pela IA (quando há); o nome do prazo fica logo abaixo. */}
+                        <Link href={abrirEste} scroll={false} className="mt-2.5 block text-[1.0625rem] font-semibold leading-6 text-ink underline-offset-2 hover:underline">{tituloIa ?? d.title}</Link>
+                        {tituloIa && <p className="mt-0.5 text-small text-ink-2"><span className="text-muted">Prazo:</span> {d.title}</p>}
                         {partes && <p className="mt-1 truncate text-small text-ink-2">{partes}</p>}
                         <p className="mt-1 text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}</p>
                         {(!d.process_id || anterior || d.em_dobro || d.conferido_tribunal || verPubs) && (
@@ -381,6 +410,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         <div>
                           <p className="eyebrow">Prazo sugerido</p>
                           <p className="mt-0.5 text-ink"><span className="font-mono text-[0.9375rem] font-semibold tabular-nums slashed-zero">{dmy(d.data_fim)}</span>{d.prazo_dias ? <span className="font-normal text-ink-2"> · {d.prazo_dias} dias {d.contagem === "corridos" ? "corridos" : "úteis"}</span> : null}</p>
+                          {recesso && <p className="mt-0.5"><NotaRecesso inicio={inicioContagem} fim={d.data_fim} /></p>}
                         </div>
                         {d.meta_interna && d.meta_interna !== d.data_fim && (
                           <div title={`Meta interna: ${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes do fatal, para revisar com folga.`}>
@@ -600,28 +630,52 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 <div className="h-1.5 rounded-full bg-brand" style={{ width: `${(feitos / passos.length) * 100}%` }} />
               </div>
               <ul className="mt-3 space-y-3 text-small">
-                {passos.map((s) => (
-                  <li key={s.key}>
-                    <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className={`flex items-start gap-2 ${s.estado === "feito" ? "text-muted" : "hover:underline"}`}>
-                      {s.estado === "feito" ? <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0 text-brand" /> : s.estado === "aguardando" ? <Clock size={16} aria-hidden className="mt-0.5 shrink-0 text-muted" /> : <Circle size={16} aria-hidden className="mt-0.5 shrink-0" />}
-                      <span className="min-w-0">
-                        <span className={s.estado === "feito" ? "line-through" : "text-ui text-ink"}>{s.label}</span>
-                        <span className="sr-only"> ({s.estado === "feito" ? "feito" : s.estado === "aguardando" ? "aguardando" : "a fazer"})</span>
-                        {s.estado !== "feito" && <span className="mt-0.5 block text-caption text-muted">{s.estado === "aguardando" ? motivoAguardando(s.key) : s.detalhe}</span>}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
+                {passos.map((s) => {
+                  const icone = s.estado === "feito" ? <CheckCircle2 size={16} aria-hidden className="mt-0.5 shrink-0 text-brand" /> : s.estado === "aguardando" ? <Clock size={16} aria-hidden className="mt-0.5 shrink-0 text-muted" /> : <Circle size={16} aria-hidden className="mt-0.5 shrink-0" />;
+                  const texto = (
+                    <span className="min-w-0">
+                      <span className={s.estado === "feito" ? "line-through" : "text-ui text-ink"}>{s.label}</span>
+                      <span className="sr-only"> ({s.estado === "feito" ? "feito" : s.estado === "aguardando" ? "aguardando" : "a fazer"})</span>
+                      {s.estado !== "feito" && <span className="mt-0.5 block text-caption text-muted">{s.estado === "aguardando" ? motivoAguardando(s.key) : s.detalhe}</span>}
+                    </span>
+                  );
+                  // Passo a fazer: o botão próprio do passo ("Cadastrar a OAB", "Ver como instalar"…) e, se houver, o link extra.
+                  if (s.estado === "a_fazer") return (
+                    <li key={s.key} className="flex items-start gap-2">
+                      {icone}
+                      <div className="min-w-0">
+                        {texto}
+                        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                          {s.acao === "instalar"
+                            ? <VerComoInstalar className="btn-ghost px-3 py-1 text-small" />
+                            : <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className="btn-ghost px-3 py-1 text-small">{s.cta}</Link>}
+                          {s.extra && <Link href={s.extra.href} className="btn-link text-small">{s.extra.label}</Link>}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                  return (
+                    <li key={s.key}>
+                      <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className={`flex items-start gap-2 ${s.estado === "feito" ? "text-muted" : "hover:underline"}`}>
+                        {icone}{texto}
+                      </Link>
+                    </li>
+                  );
+                })}
               </ul>
               <ActionButton action={setStepsHidden.bind(null, true)} className="btn-link mt-3 text-small font-medium text-muted"
-                title="Some daqui e da barra lateral. Para ver de novo: menu ?, Primeiros passos.">Ocultar</ActionButton>
+                title="Some daqui e da barra lateral. Para ver de novo: menu ?, Primeiros passos.">Ocultar primeiros passos</ActionButton>
             </section>
           )}
 
           {/* ---------- Leve com você (item 63) ---------- */}
-          {celularPendente && !mostrarBoasVindas && !passosOcultos && (
+          {celularPendente && !mostrarBoasVindas && !passosOcultos && prefs?.leve_oculto !== true && (
             <section className="card p-5" aria-labelledby="h-celular">
-              <h2 id="h-celular" className="flex items-center gap-2 text-title-3 text-ink"><Smartphone size={17} strokeWidth={1.5} aria-hidden className="text-brand" />Leve com você</h2>
+              <div className="flex items-start justify-between gap-2">
+                <h2 id="h-celular" className="flex items-center gap-2 text-title-3 text-ink"><Smartphone size={17} strokeWidth={1.5} aria-hidden className="text-brand" />Leve com você</h2>
+                <ActionButton action={ocultarLeveComVoce} className="btn-link text-small font-medium text-muted" title="Some daqui. Dá para instalar depois pelo menu ?, Instalar no celular.">Agora não</ActionButton>
+              </div>
+              <div className="mt-2"><VerComoInstalar className="btn-ghost px-3 py-1.5 text-small" /></div>
               <p className="mt-2 text-small text-ink-2">Aponte a câmera do celular para o código ou envie o endereço para você. No celular, escolha &quot;Adicionar à tela de início&quot; e ative os avisos para receber o lembrete do prazo na véspera.</p>
               <div className="mt-3 hidden justify-center sm:flex">
                 <QrCode text={`${SITE.url}/app/hoje`} label={`Código QR com o endereço ${SITE.url}/app/hoje`} className="size-36 rounded-lg border border-line" />
@@ -640,9 +694,4 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       <HojeAoVivo officeId={office.id} />
     </>
   );
-}
-
-function saudacao() {
-  const h = Number(new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date()));
-  return h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
 }

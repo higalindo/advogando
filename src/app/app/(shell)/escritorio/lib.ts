@@ -83,6 +83,7 @@ export function haQuanto(ts: string | null | undefined, now = new Date()): strin
 
 export const AUDIT_ACTIONS: Record<string, string> = {
   "office.created": "Criou o escritório",
+  "export.requested": "Pediu o arquivo de exportação",
   "office.updated": "Alterou dados do escritório",
   "office.profile": "Corrigiu nome e cidade do escritório",
   "office.meta_dias": "Alterou a meta interna de prazos",
@@ -259,12 +260,12 @@ export function auditHref(l: { entity?: string | null; entity_id?: string | null
     case "process": return isUuid ? `/app/processos/${id}` : null;
     case "publication": return isUuid ? `/app/publicacoes/${id}` : null;
     case "client": return isUuid ? `/app/clientes/${id}` : null;
-    case "oab": return "/app/escritorio?parte=captura";
-    case "invite": case "user": case "member": return "/app/escritorio?parte=equipe";
+    case "oab": return "/app/escritorio?aba=captura";
+    case "invite": case "user": case "member": return "/app/escritorio";
     case "role": return "/app/escritorio?parte=funcoes";
-    case "import": return "/app/escritorio?parte=importacao";
-    case "subscription": return "/app/escritorio?parte=plano";
-    case "referral": return "/app/escritorio?parte=indique";
+    case "import": return "/app/escritorio?aba=importacao";
+    case "subscription": return "/app/escritorio?aba=plano";
+    case "referral": return "/app/escritorio?aba=indique";
     case "event": return "/app/agenda";
     case "task": return "/app/board?tab=tarefas";
     default: return null;
@@ -273,25 +274,45 @@ export function auditHref(l: { entity?: string | null; entity_id?: string | null
 
 /* ---------------- Começar do zero (item 133) ---------------- */
 
-export type Area = "publicacoes" | "prazos" | "agenda" | "tarefas" | "processos" | "clientes" | "financeiro";
-export const AREAS: Area[] = ["publicacoes", "prazos", "agenda", "tarefas", "processos", "clientes", "financeiro"];
+export type Area = "publicacoes" | "prazos" | "agenda" | "tarefas" | "processos" | "clientes" | "financeiro" | "documentos" | "importacoes";
+/** Ordem da tela. */
+export const AREAS: Area[] = ["tarefas", "publicacoes", "prazos", "agenda", "processos", "clientes", "financeiro", "documentos", "importacoes"];
 export const AREA_LABEL: Record<Area, string> = {
-  publicacoes: "Publicações", prazos: "Prazos", agenda: "Agenda", tarefas: "Tarefas do Board",
-  processos: "Processos", clientes: "Clientes", financeiro: "Financeiro",
+  publicacoes: "Publicações", prazos: "Prazos e Board", agenda: "Agenda", tarefas: "Tarefas",
+  processos: "Processos", clientes: "Clientes", financeiro: "Financeiro", documentos: "Documentos", importacoes: "Histórico de importações",
 };
 export const AREA_TABLE: Record<Area, string> = {
   publicacoes: "publications", prazos: "deadlines", agenda: "events", tarefas: "tasks",
   processos: "processes", clientes: "clients", financeiro: "financial_entries",
+  documentos: "process_documents", importacoes: "import_batches",
 };
 export const AREA_NOTA: Partial<Record<Area, string>> = {
-  publicacoes: "Também apaga os prazos ligados a elas.",
-  prazos: "Também tira da Agenda os eventos dos prazos.",
-  processos: "Publicações, prazos e lançamentos ficam sem processo.",
-  clientes: "Processos e lançamentos ficam sem cliente.",
+  tarefas: "Tarefas do Board, com checklists e etiquetas aplicadas.",
+  publicacoes: "A caixa de publicações e os resumos da IA. Os prazos ficam e só perdem o vínculo com a publicação; para apagá-los, marque também Prazos.",
+  prazos: "Prazos e os cartões deles no Board. Também tira da Agenda os eventos dos prazos.",
+  agenda: "Compromissos e audiências.",
+  processos: "Processos, partes, andamentos, resumo da IA e anotações. Publicações, prazos e lançamentos ficam sem processo.",
+  clientes: "Clientes, autorizações de contato e avisos de duplicado. Processos e lançamentos ficam sem cliente.",
   financeiro: "Lançamentos, pagamentos, contratos, despesas e levantamentos.",
+  documentos: "Arquivos enviados nas fichas de processos e de clientes.",
+  importacoes: "A lista da parte Importação. O que foi importado continua no app.",
 };
 
 /** Tabelas contadas em cada área (a primeira é a principal; as demais podem não existir ainda). */
 export const AREA_TABLES_EXTRA: Partial<Record<Area, string[]>> = {
   financeiro: ["fin_contracts", "fin_expenses", "fin_levantamentos"],
+  documentos: ["client_documents"],
 };
+
+/** Buckets do Storage com os arquivos de cada tabela de documentos (caminho `${officeId}/...`). */
+export const DOC_STORAGE: { table: string; bucket: string }[] = [
+  { table: "process_documents", bucket: "processos-documentos" },
+  { table: "client_documents", bucket: "clientes-documentos" },
+];
+
+/* ---------------- Exportar: pedidos ---------------- */
+
+/** Pedidos de arquivo completo por escritório e por dia (Brasília). */
+export const EXPORT_PEDIDOS_DIA = 3;
+/** Por quantos dias o link do pedido continua valendo. */
+export const EXPORT_VALIDADE_DIAS = 7;

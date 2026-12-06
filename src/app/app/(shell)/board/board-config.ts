@@ -31,11 +31,14 @@ export const isTaskCol = (v: unknown): v is TaskCol => typeof v === "string" && 
 
 /* ---------- Processos: etapa processual ---------- */
 
-export type EtapaProcesso = "conhecimento" | "recursal" | "cumprimento" | "encerrado";
+export type EtapaProcesso = "conhecimento" | "instrucao" | "sentenca" | "recursal" | "cumprimento" | "encerrado";
+/** Ordem do fluxo (as regras só sugerem avançar; "encerrado" vale de qualquer etapa). Precisa bater com processes_etapa_check. */
 export const ETAPAS_PROCESSO: { key: EtapaProcesso; label: string; opcional: boolean }[] = [
   { key: "conhecimento", label: "Conhecimento", opcional: false },
-  { key: "recursal", label: "Fase recursal", opcional: true },
-  { key: "cumprimento", label: "Cumprimento ou execução", opcional: true },
+  { key: "instrucao", label: "Instrução", opcional: true },
+  { key: "sentenca", label: "Sentença", opcional: true },
+  { key: "recursal", label: "Recurso", opcional: true },
+  { key: "cumprimento", label: "Cumprimento de sentença", opcional: true },
   { key: "encerrado", label: "Encerrado", opcional: false },
 ];
 export const ETAPA_PROCESSO_KEYS = ETAPAS_PROCESSO.map((e) => e.key);
@@ -48,9 +51,12 @@ export { AREAS, AREA_KEYS, areaLabel } from "../processos/areas.ts";
 /* ---------- Tarefas: tipo, recorrência, etiquetas, checklist ---------- */
 
 export const TIPOS_TAREFA: [string, string][] = [
-  ["peca", "Peça ou petição"], ["audiencia", "Audiência"], ["diligencia", "Diligência"], ["reuniao", "Reunião"],
-  ["ligacao", "Ligação ou mensagem"], ["administrativo", "Administrativo"], ["outro", "Outro"],
+  ["peca", "Peça ou petição"], ["diligencia", "Diligência"], ["cliente", "Cliente"], ["documento", "Documento"],
+  ["administrativo", "Administrativo"], ["audiencia", "Audiência"], ["reuniao", "Reunião"],
+  ["ligacao", "Ligação ou mensagem"], ["outro", "Outro"],
 ];
+/** Tipo já escolhido ao abrir "Nova tarefa" (dá para trocar por "Sem tipo"). */
+export const TIPO_PADRAO = "outro";
 export const TIPO_KEYS = TIPOS_TAREFA.map(([k]) => k);
 export const tipoLabel = (k?: string | null) => TIPOS_TAREFA.find(([t]) => t === k)?.[1] ?? null;
 
@@ -81,6 +87,8 @@ export const LABEL_DOT: Record<LabelColor, string> = {
 export const isLabelColor = (v: unknown): v is LabelColor => typeof v === "string" && (LABEL_COLORS as readonly string[]).includes(v);
 
 export const MAX_LABELS_POR_TAREFA = 5;
+/** Pessoas de apoio por tarefa (tasks_apoio_ids_max_check). */
+export const MAX_APOIOS = 5;
 export const MAX_CHECKLIST = 30;
 
 export type ChecklistItem = { id: string; text: string; done: boolean };
@@ -95,7 +103,12 @@ export function parseChecklist(v: unknown): ChecklistItem[] {
 
 /** Campos editáveis de uma tarefa (createTaskV2 lê do FormData; updateTaskV2 recebe este objeto). */
 export type TaskInput = {
-  title: string; description?: string; tipo?: string; assigned_to?: string; apoio_id?: string; requested_by?: string;
+  title: string; description?: string; tipo?: string; assigned_to?: string;
+  /** Legado (um apoio só). Quando `apoio_ids` vem, ele manda. */
+  apoio_id?: string;
+  /** Apoio: até MAX_APOIOS pessoas da equipe, diferentes do responsável. */
+  apoio_ids?: string[];
+  requested_by?: string;
   due_date?: string; priority?: string; process_id?: string; client_id?: string; labels?: string[]; recorrencia?: string;
 };
 
@@ -202,17 +215,19 @@ export function colunasProcesso(cfg: BoardConfig) {
 export type ConferenciaInput = {
   exigir: boolean; sociosDispensam: boolean; souSocio: boolean; equipeDeUm: boolean;
   conferidoPor: string | null; enviadoPor: string | null; responsavel: string | null;
+  /** Permissão "board.protocolar_direto": vale a mesma exceção dos sócios (com "Sócios dispensam" ligado). */
+  protocolarDireto?: boolean;
 };
 /** Pode concluir? Devolve null se pode ou a frase que explica o motivo. */
 export function bloqueioConclusao(i: ConferenciaInput): string | null {
   if (!i.exigir) return i.souSocio ? null : "Só sócios marcam prazo como cumprido.";
-  if (i.souSocio && i.sociosDispensam) return null;
+  if ((i.souSocio || i.protocolarDireto) && i.sociosDispensam) return null;
   if (i.equipeDeUm) return null;
   if (!i.conferidoPor) return "Falta a conferência. Mova para a coluna de conferência e peça para outra pessoa conferir.";
   if (i.conferidoPor === i.enviadoPor || i.conferidoPor === i.responsavel) return "A conferência precisa ser feita por outra pessoa, não por quem fez o trabalho.";
   return null;
 }
-/** Quem pode conferir: qualquer membro diferente de quem enviou e do responsável (ou o único membro). */
+/** Quem pode conferir (além da permissão "board.conferir"): qualquer membro diferente de quem enviou e do responsável (ou o único membro). */
 export function podeConferir(userId: string, enviadoPor: string | null, responsavel: string | null, equipeDeUm: boolean) {
   if (equipeDeUm) return true;
   return userId !== enviadoPor && userId !== responsavel;
@@ -222,7 +237,11 @@ export function podeConferir(userId: string, enviadoPor: string | null, responsa
 
 export type PubResumo = { tipo_documento?: string | null; classe?: string | null; ai_ato?: string | null; ai_title?: string | null; ai_summary?: string | null; data?: string | null };
 /** `ia`: lida com IA (processes.etapa_sugerida), com o trecho literal da publicação; sem `ia`: regra local. */
-export type SugestaoEtapa = { etapa: EtapaProcesso; motivo: string; trecho?: string | null; ia?: boolean };
+export type SugestaoEtapa = {
+  etapa: EtapaProcesso; motivo: string; trecho?: string | null; ia?: boolean;
+  /** Publicação que embasa a sugestão: data (AAAA-MM-DD) e um resumo curto. */
+  fonte?: { data: string | null; resumo: string | null } | null;
+};
 
 /**
  * Sugestão a mostrar: a da IA (gravada no processo) tem prioridade sobre a das regras.
@@ -234,10 +253,13 @@ export function sugestaoFinal(
   regra: SugestaoEtapa | null,
 ): SugestaoEtapa | null {
   if (isEtapaProcesso(ia.etapa) && ia.etapa !== atual && ia.etapa !== ignorada) {
+    const bruto = typeof ia.motivo === "string" && ia.motivo.trim() ? ia.motivo.trim() : "A leitura das publicações indica outra etapa.";
+    // a leitura com IA grava "motivo (publicação de dd/mm/aaaa)": a data vira a fonte
+    const m = /\s*\(publica[çc][ãa]o de (\d{2})\/(\d{2})\/(\d{4})\)\.?\s*$/i.exec(bruto);
+    const trecho = typeof ia.trecho === "string" && ia.trecho.trim() ? ia.trecho : null;
     return {
-      etapa: ia.etapa, ia: true,
-      motivo: typeof ia.motivo === "string" && ia.motivo.trim() ? ia.motivo : "A leitura das publicações indica outra etapa.",
-      trecho: typeof ia.trecho === "string" && ia.trecho.trim() ? ia.trecho : null,
+      etapa: ia.etapa, ia: true, motivo: (m ? bruto.slice(0, m.index).trim() : "") || bruto, trecho,
+      fonte: m || trecho ? { data: m ? `${m[3]}-${m[2]}-${m[1]}` : null, resumo: trecho } : null,
     };
   }
   return regra && regra.etapa !== atual && regra.etapa !== ignorada ? regra : null;
@@ -247,9 +269,17 @@ const RE_CUMPRIMENTO = /cumprimento de senten|execu[cç][aã]o (de t[ií]tulo|fi
 const RE_RECURSAL = /apela[cç][aã]o|agravo|recurso (especial|extraordin|ordin|inominado)|embargos de diverg|recurso de revista|\bac[oó]rd[aã]o\b/;
 const RE_ENCERRADO = /arquivem-se|arquive-se|baixa definitiva|arquivamento definitivo|remessa ao arquivo|extin[cç][aã]o da execu[cç][aã]o/;
 
+const RE_SENTENCA = /\bsenten[cç]a\b|julgo (parcialmente )?(im)?procedente|julgo extint|resolvo o m[eé]rito/;
+const RE_INSTRUCAO = /audi[eê]ncia de instru[cç][aã]o|instru[cç][aã]o e julgamento|per[ií]cia|laudo pericial|especifica[cç][aã]o de provas|especifiquem as provas|produ[cç][aã]o de prova|oitiva de testemunha/;
+
+/** Posição da etapa no fluxo (as regras só sugerem avançar). */
+export const ordemEtapa = (e: EtapaProcesso) => ETAPA_PROCESSO_KEYS.indexOf(e);
+const antesDe = (atual: EtapaProcesso, alvo: EtapaProcesso) => ordemEtapa(atual) < ordemEtapa(alvo);
+
 /**
  * Sugere a etapa a partir da classe do processo e das publicações mais recentes (a primeira é a mais nova).
  * Só sugere; quem decide é o advogado. Devolve null se não houver sinal claro ou se já está na etapa.
+ * As regras só sugerem avançar no fluxo ("encerrado" vale de qualquer etapa) e citam a publicação usada (`fonte`).
  */
 export function sugerirEtapa(atual: EtapaProcesso, classe: string | null | undefined, pubs: PubResumo[]): SugestaoEtapa | null {
   const recentes = pubs.slice(0, 3);
@@ -257,14 +287,18 @@ export function sugerirEtapa(atual: EtapaProcesso, classe: string | null | undef
     // as expressões aceitam a grafia com e sem acento; basta baixar a caixa
     const txt = [p.tipo_documento, p.ai_ato, p.ai_title, p.ai_summary].filter(Boolean).join(" ").toLowerCase();
     const quando = p.data ? ` (publicação de ${p.data.slice(0, 10).split("-").reverse().join("/")})` : "";
-    if (RE_ENCERRADO.test(txt) && atual !== "encerrado") return { etapa: "encerrado", motivo: `Uma publicação recente fala em arquivamento ou baixa${quando}.` };
+    const resumo = String(p.ai_summary || p.ai_title || p.ai_ato || p.tipo_documento || "").replace(/\s+/g, " ").trim().slice(0, 240) || null;
+    const fonte = { data: p.data ? p.data.slice(0, 10) : null, resumo };
+    if (RE_ENCERRADO.test(txt) && atual !== "encerrado") return { etapa: "encerrado", motivo: `Uma publicação recente fala em arquivamento ou baixa${quando}.`, fonte };
     const cls = (p.classe ?? "").toLowerCase();
-    if (RE_CUMPRIMENTO.test(cls) && atual !== "cumprimento" && atual !== "encerrado") return { etapa: "cumprimento", motivo: `Classe na publicação: ${p.classe}${quando}.` };
-    if (RE_RECURSAL.test(`${cls} ${txt}`) && atual === "conhecimento") return { etapa: "recursal", motivo: `Há recurso ou acórdão na publicação${quando}.` };
+    if (RE_CUMPRIMENTO.test(cls) && antesDe(atual, "cumprimento")) return { etapa: "cumprimento", motivo: `Classe na publicação: ${p.classe}${quando}.`, fonte };
+    if (RE_RECURSAL.test(`${cls} ${txt}`) && antesDe(atual, "recursal")) return { etapa: "recursal", motivo: `Há recurso ou acórdão na publicação${quando}.`, fonte };
+    if (RE_SENTENCA.test(txt.replace(/cumprimento de senten[cç]a/g, "")) && antesDe(atual, "sentenca")) return { etapa: "sentenca", motivo: `A publicação traz sentença${quando}.`, fonte };
+    if (RE_INSTRUCAO.test(txt) && antesDe(atual, "instrucao")) return { etapa: "instrucao", motivo: `A publicação trata de provas ou de audiência de instrução${quando}.`, fonte };
   }
   const c = (classe ?? "").toLowerCase();
-  if (RE_CUMPRIMENTO.test(c) && atual === "conhecimento") return { etapa: "cumprimento", motivo: `Classe do processo: ${classe}.` };
-  if (RE_RECURSAL.test(c) && atual === "conhecimento") return { etapa: "recursal", motivo: `Classe do processo: ${classe}.` };
+  if (RE_CUMPRIMENTO.test(c) && antesDe(atual, "recursal")) return { etapa: "cumprimento", motivo: `Classe do processo: ${classe}.` };
+  if (RE_RECURSAL.test(c) && antesDe(atual, "recursal")) return { etapa: "recursal", motivo: `Classe do processo: ${classe}.` };
   return null;
 }
 

@@ -3,9 +3,11 @@ import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
-import { validarDocumento, onlyDigits, formatDoc, normalizeDoc, isValidCPF } from "@/lib/doc";
+import { validarDocumento, onlyDigits, formatDoc, normalizeDoc, isValidCPF, normalizeBusca, maskPhone } from "@/lib/doc";
 import { can } from "@/lib/permissions";
 import { ESTADOS_CIVIS, UFS, type Qualificacao } from "@/app/app/(shell)/clientes/qualificacao";
+import { TELEFONE_ERRO, telefoneValido, caminhoDocumentoValido, DOC_BUCKET, lerBloqueios, type CanalLgpd } from "@/app/app/(shell)/clientes/regras";
+import { createAdminClient } from "@/lib/supabase/server";
 
 /*
  * Clientes (versão nova): canal preferido (item 75) e CPF/CNPJ sem duplicidade no escritório (item 76).
@@ -99,7 +101,7 @@ function parseClientForm(form: FormData): { ok: true; data: ClientData; qualif: 
   }
   // Telefone vai para o banco só com dígitos (mesma regra de actions.ts; a tela aplica a máscara).
   const phone = onlyDigits(p.data.phone) || null;
-  if (phone && (phone.length < 8 || phone.length > 13)) return fail("Telefone inválido. Use DDD + número.", "phone");
+  if (phone && !telefoneValido(phone)) return fail(TELEFONE_ERRO, "phone");
   const canal = p.data.preferred_channel || null;
   if (canal === "whatsapp" && !phone) return fail("Para WhatsApp, informe o celular.", "phone");
   if (canal === "ligacao" && !phone) return fail("Para ligação, informe o telefone.", "phone");
@@ -224,4 +226,212 @@ export async function updateClientV2(id: string, form: FormData): Promise<{ ok: 
   revalidatePath("/app/publicacoes/possiveis");
   const aviso = !qualifSalva ? AVISO_QUALIF : avisoVigiar;
   return aviso ? { ok: true, aviso } : { ok: true };
+}
+
+/* =====================================================================
+ * Ficha do cliente em abas (paridade): anotações internas, privacidade (LGPD),
+ * documentos, juntar cadastros e excluir com limpeza dos arquivos.
+ * Migração: supabase/migrations/20261210000600_1_paridade_clientes.sql
+ * ===================================================================== */
+
+type DbErr = { code?: string; message?: string; hint?: string } | null;
+const tabelaFaltando = (e: DbErr) => !!e && (e.code === "42P01" || e.code === "PGRST205" || /relation .* does not exist|could not find the table/i.test(e.message ?? ""));
+const funcaoFaltando = (e: DbErr) => !!e && (e.code === "PGRST202" || e.code === "42883" || /could not find the function/i.test(e.message ?? ""));
+const AVISO_BANCO = "Este recurso fica disponível depois da atualização do banco.";
+const isSocio = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
+const pode = async (ctx: Ctx, perm: Parameters<typeof can>[1]) => isSocio(ctx) || (await can(ctx, perm));
+
+async function clienteDoEscritorio(ctx: Ctx, id: string) {
+  if (!uuid.safeParse(id).success) return null;
+  const { data } = await ctx.supabase.from("clients").select("id, name").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  return (data as { id: string; name: string } | null) ?? null;
+}
+function revalidarFicha(id: string) {
+  revalidatePath(`/app/clientes/${id}`);
+  revalidatePath("/app/clientes");
+}
+
+/** Nova anotação interna (só a equipe vê; fica fora da exportação do titular). */
+export async function addClientNoteV2(clientId: string, body: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um sócio.");
+  const texto = String(body ?? "").replace(/\r\n/g, "\n").trim();
+  if (!texto) return fail("Escreva a anotação.", "body");
+  if (texto.length > 4000) return fail("Anotação muito longa (máx. 4.000 caracteres).", "body");
+  if (!(await clienteDoEscritorio(ctx, clientId))) return fail("Cliente não encontrado.");
+  const profile = (ctx.profile ?? null) as { full_name?: string | null } | null;
+  const autor = (profile?.full_name || ctx.user.email || "").slice(0, 200) || null;
+  const { data, error } = await ctx.supabase.from("client_notes")
+    .insert({ office_id: ctx.office.id, client_id: clientId, body: texto, author_name: autor, created_by: ctx.user.id }).select("id").single();
+  if (error) return fail(tabelaFaltando(error) ? AVISO_BANCO : "Não foi possível salvar a anotação.");
+  await logActivity(ctx.office.id, ctx.user.id, "client.note_added", "client", clientId, { note: (data as { id: string }).id });
+  revalidarFicha(clientId);
+  return { ok: true };
+}
+
+/** Apaga uma anotação (quem escreveu, ou quem tem "Remover anotação de outra pessoa"; a RLS confere de novo). */
+export async function deleteClientNoteV2(noteId: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.editar")) && !(await pode(ctx, "anotacao.remover_outros"))) return fail("Sua função não edita clientes. Peça a um sócio.");
+  if (!uuid.safeParse(noteId).success) return fail("Anotação não encontrada.");
+  const { data, error } = await ctx.supabase.from("client_notes").delete().eq("id", noteId).eq("office_id", ctx.office.id).select("id, client_id");
+  if (error) return fail(tabelaFaltando(error) ? AVISO_BANCO : "Não foi possível apagar a anotação.");
+  const row = (data ?? [])[0] as { id: string; client_id: string } | undefined;
+  if (!row) return fail("Só quem escreveu a anotação (ou quem pode remover anotações de outras pessoas) consegue apagá-la.");
+  await logActivity(ctx.office.id, ctx.user.id, "client.note_deleted", "client", row.client_id, { note: row.id });
+  revalidarFicha(row.client_id);
+  return { ok: true };
+}
+
+const CANAIS_BLOQUEAVEIS: CanalLgpd[] = ["whatsapp", "email", "ligacao"];
+
+/**
+ * Bloqueia (ou libera) um canal a pedido do titular, com data, motivo e quem registrou.
+ * Bloquear o canal preferido limpa a preferência.
+ */
+export async function setChannelBlockV2(clientId: string, canal: string, bloquear: boolean, motivo = ""): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.consentimento"))) return fail("Sua função não registra autorização de contato. Peça a um sócio.");
+  if (!CANAIS_BLOQUEAVEIS.includes(canal as CanalLgpd)) return fail("Canal inválido.");
+  if (!uuid.safeParse(clientId).success) return fail("Cliente não encontrado.");
+  const { data: atual, error: e1 } = await ctx.supabase.from("clients").select("id, preferred_channel, canais_bloqueados")
+    .eq("id", clientId).eq("office_id", ctx.office.id).maybeSingle();
+  if (e1) return fail(colunaFaltando(e1) ? AVISO_BANCO : "Não foi possível ler o cliente.");
+  if (!atual) return fail("Cliente não encontrado.");
+  const a = atual as { preferred_channel: string | null; canais_bloqueados: unknown };
+  const mapa = lerBloqueios(a.canais_bloqueados);
+  const c = canal as CanalLgpd;
+  if (bloquear) mapa[c] = { em: new Date().toISOString(), motivo: String(motivo ?? "").replace(/\s+/g, " ").trim().slice(0, 300) || null, por: ctx.user.id };
+  else delete mapa[c];
+  const patch: Record<string, unknown> = { canais_bloqueados: mapa };
+  if (bloquear && a.preferred_channel === c) patch.preferred_channel = null;
+  const { error } = await ctx.supabase.from("clients").update(patch).eq("id", clientId).eq("office_id", ctx.office.id);
+  if (error) return fail(colunaFaltando(error) ? AVISO_BANCO : "Não foi possível gravar.");
+  await logActivity(ctx.office.id, ctx.user.id, bloquear ? "client.channel_blocked" : "client.channel_unblocked", "client", clientId, { canal: c });
+  revalidarFicha(clientId);
+  return { ok: true };
+}
+
+/** Apaga arquivos de documentos do Storage (só caminhos legítimos do escritório). Nunca derruba a ação. */
+async function apagarArquivos(officeId: string, paths: unknown[]) {
+  const ok = paths.filter((p): p is string => caminhoDocumentoValido(officeId, p));
+  if (!ok.length) return;
+  try { await createAdminClient().storage.from(DOC_BUCKET).remove(ok); } catch { /* arquivo órfão não impede a ação */ }
+}
+
+/**
+ * Anonimiza o titular (LGPD): apaga nome, documento, contato, qualificação, anotações e documentos.
+ * Recusado enquanto houver processo ligado ao cliente. Irreversível: exige "Anonimizar um cliente".
+ */
+export async function anonymizeClientV2(clientId: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.anonimizar"))) return fail("Sua função não permite anonimizar clientes. Peça a um sócio.");
+  if (!(await clienteDoEscritorio(ctx, clientId))) return fail("Cliente não encontrado.");
+  const { data, error } = await ctx.supabase.rpc("anonymize_client", { p_office: ctx.office.id, p_client: clientId });
+  if (error) {
+    if (funcaoFaltando(error)) return fail(AVISO_BANCO);
+    if (error.hint === "processo" || /processo ligado/i.test(error.message ?? "")) return fail("Este cliente tem processo ligado. Os dados servem à defesa e não podem ser anonimizados enquanto o processo estiver ligado.");
+    if (error.code === "42501") return fail("Sua função não permite anonimizar clientes. Peça a um sócio.");
+    return fail("Não foi possível anonimizar agora.");
+  }
+  const paths = ((data as { paths?: unknown[] } | null)?.paths ?? []) as unknown[];
+  await apagarArquivos(ctx.office.id, paths);
+  await logActivity(ctx.office.id, ctx.user.id, "client.anonymized", "client", clientId, { documentos: paths.length });
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+export type ClienteParaJuntar = { id: string; name: string; sub: string | null };
+
+/** Busca o outro cadastro para juntar (mesmo escritório, sem o próprio). Sem "Ver clientes": lista vazia. */
+export async function searchClientsForMergeV2(q: string, exceptId: string): Promise<ClienteParaJuntar[]> {
+  const ctx = await requireOffice();
+  if (!(await can(ctx, "cliente.ver"))) return [];
+  const term = String(q ?? "").trim().slice(0, 60);
+  const digits = onlyDigits(term);
+  const letters = term.replace(/[\d\s().\-/+]/g, "");
+  const needle = digits.length >= 3 && !letters.length ? digits : normalizeBusca(term).replace(/[%_,()\\]/g, " ").replace(/\s+/g, " ").trim();
+  const base = () => {
+    let b = ctx.supabase.from("clients").select("id, name, document, phone, email").eq("office_id", ctx.office.id);
+    if (uuid.safeParse(exceptId).success) b = b.neq("id", exceptId);
+    return b;
+  };
+  let r = needle.length >= 2 ? await base().ilike("search_text", `%${needle}%`).order("name").limit(12) : await base().order("name").limit(12);
+  if (r.error && needle.length >= 2) r = await base().ilike("name", `%${term.replace(/[%_,()\\]/g, " ")}%`).order("name").limit(12);
+  return ((r.data ?? []) as { id: string; name: string; document: string | null; phone: string | null; email: string | null }[]).map((c) => ({
+    id: c.id, name: c.name,
+    sub: [c.document ? formatDoc(c.document) : "", c.phone ? maskPhone(c.phone) : "", c.email ?? ""].filter(Boolean).join(" · ") || null,
+  }));
+}
+
+/**
+ * Junta dois cadastros: `absorbId` é absorvido por `keepId` (processos, lançamentos, agenda, tarefas, anotações e
+ * documentos passam para `keepId`; campos vazios são completados) e sai da lista. Exige "Juntar clientes duplicados".
+ */
+export async function mergeClientsV2(keepId: string, absorbId: string): Promise<{ ok: true; nome: string } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.juntar"))) return fail("Sua função não junta cadastros de clientes. Peça a um sócio.");
+  if (keepId === absorbId) return fail("Escolha outro cadastro.");
+  const [k, a] = await Promise.all([clienteDoEscritorio(ctx, keepId), clienteDoEscritorio(ctx, absorbId)]);
+  if (!k || !a) return fail("Cliente não encontrado.");
+  const { data, error } = await ctx.supabase.rpc("merge_clients", { p_office: ctx.office.id, p_keep: keepId, p_absorb: absorbId });
+  if (error) {
+    if (funcaoFaltando(error)) return fail(AVISO_BANCO);
+    if (error.code === "42501") return fail("Sua função não junta cadastros de clientes. Peça a um sócio.");
+    return fail("Não foi possível juntar os cadastros agora.");
+  }
+  const d = (data ?? {}) as { movidos?: number; descartados?: number };
+  await logActivity(ctx.office.id, ctx.user.id, "client.merged", "client", keepId, { absorvido: absorbId, nome_absorvido: a.name, movidos: d.movidos ?? 0, descartados: d.descartados ?? 0 });
+  revalidatePath("/app", "layout");
+  return { ok: true, nome: a.name };
+}
+
+/** Apaga um documento do cliente (o próprio com "Enviar documentos"; de outra pessoa com "Remover documento de outra pessoa"). */
+export async function deleteClientDocumentV2(docId: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  const [enviar, gerirOutros] = await Promise.all([pode(ctx, "documento.enviar"), pode(ctx, "documento.gerir_outros")]);
+  if (!enviar && !gerirOutros) return fail("Sua função não mexe em documentos. Peça a um sócio.");
+  if (!uuid.safeParse(docId).success) return fail("Documento não encontrado.");
+  // Lê pela sessão (RLS: membro com "Ver clientes"), confere a regra aqui e apaga pelo servidor, como o envio.
+  // (A função padrão no banco, perm_preset, pode não ter "documento.enviar" ainda; a regra do app vale.)
+  const { data: achado, error: e1 } = await ctx.supabase.from("client_documents").select("id, client_id, path, name, created_by")
+    .eq("id", docId).eq("office_id", ctx.office.id).maybeSingle();
+  if (e1) return fail(tabelaFaltando(e1) ? AVISO_BANCO : "Não foi possível apagar o documento.");
+  const row = achado as { id: string; client_id: string; path: string; name: string; created_by: string | null } | null;
+  if (!row) return fail("Documento não encontrado.");
+  if (!gerirOutros && !(enviar && row.created_by === ctx.user.id)) return fail("Só quem enviou o documento (ou quem pode remover documentos de outras pessoas) consegue apagá-lo.");
+  const { error } = await createAdminClient().from("client_documents").delete().eq("id", row.id).eq("office_id", ctx.office.id);
+  if (error) return fail("Não foi possível apagar o documento.");
+  await apagarArquivos(ctx.office.id, [row.path]);
+  await logActivity(ctx.office.id, ctx.user.id, "client.document_deleted", "client", row.client_id, { documento: row.id, nome: row.name });
+  revalidarFicha(row.client_id);
+  return { ok: true };
+}
+
+/**
+ * Exclui o cliente (mesma regra de deleteClientAction em actions.ts) e apaga do Storage os documentos dele.
+ * Com processos ou lançamentos ligados, pede confirmação (precisaConfirmar) e depois os deixa sem cliente.
+ */
+export async function deleteClientV2(id: string, desvincular = false): Promise<{ ok: true } | (Fail & { precisaConfirmar?: boolean })> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "cliente.excluir"))) return fail("Sua função não exclui clientes.");
+  if (!(await clienteDoEscritorio(ctx, id))) return fail("Cliente não encontrado.");
+  const [procs, fins] = await Promise.all([
+    ctx.supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", ctx.office.id).eq("client_id", id),
+    ctx.supabase.from("financial_entries").select("id", { count: "exact", head: true }).eq("office_id", ctx.office.id).eq("client_id", id),
+  ]);
+  if (procs.error || fins.error) return fail("Não foi possível conferir os vínculos do cliente.");
+  const processos = procs.count ?? 0, lancamentos = fins.count ?? 0;
+  if ((processos || lancamentos) && !desvincular) {
+    const partes = [processos ? `${processos} processo${processos > 1 ? "s" : ""}` : "", lancamentos ? `${lancamentos} lançamento${lancamentos > 1 ? "s" : ""}` : ""].filter(Boolean).join(" e ");
+    return { ok: false, error: `Este cliente tem ${partes}. Confirme para excluir e deixar esses itens sem cliente.`, precisaConfirmar: true };
+  }
+  const docs = await ctx.supabase.from("client_documents").select("path").eq("office_id", ctx.office.id).eq("client_id", id).limit(5000);
+  const paths = docs.error ? [] : ((docs.data ?? []) as { path: string }[]).map((d) => d.path);
+  const { error } = await ctx.supabase.from("clients").delete().eq("id", id).eq("office_id", ctx.office.id);
+  if (error) return fail("Não foi possível excluir.");
+  await apagarArquivos(ctx.office.id, paths);
+  await logActivity(ctx.office.id, ctx.user.id, "client.deleted", "client", id, { processos, lancamentos, documentos: paths.length });
+  revalidatePath("/app", "layout");
+  return { ok: true };
 }

@@ -47,7 +47,7 @@ export function DndBoard({ tipo, children }: { tipo: Tipo; children: ReactNode }
       setArrasto(null);
       marcarCorpo(false);
       if (!a || a.from === to) return;
-      const motivo = a.bloqueios[to] ?? (a.semVoltar ? "Só sócios reabrem um prazo cumprido." : null);
+      const motivo = a.bloqueios[to] ?? (a.semVoltar ? "Sua função não permite reabrir um prazo cumprido." : null);
       if (motivo) { setErro(motivo); return; }
       setErro(null);
       start(async () => {
@@ -135,7 +135,7 @@ export function DropZone({ colKey, desligada = false, children }: { colKey: stri
       {/* coluna proibida: o navegador não deixa soltar, então o porquê aparece já durante o arraste */}
       {sobre && bloqueada && (
         <p className="mb-2 rounded-[14px] border border-danger/30 bg-danger-50 p-3 text-small" role="status">
-          {a!.bloqueios[colKey] ?? "Só sócios reabrem um prazo cumprido."}
+          {a!.bloqueios[colKey] ?? "Sua função não permite reabrir um prazo cumprido."}
         </p>
       )}
       {chegando && (

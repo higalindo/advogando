@@ -2,7 +2,7 @@ import "server-only";
 import { requireOffice } from "@/lib/auth";
 import { permsFor } from "@/lib/permissions";
 
-export type FinPerms = { lancar: boolean; baixar: boolean; excluir: boolean };
+export type FinPerms = { lancar: boolean; baixar: boolean; excluir: boolean; contratos: boolean; exportar: boolean; configurar: boolean };
 export type FinCtx = Awaited<ReturnType<typeof requireOffice>> & { canFinance: boolean; isSocio: boolean; fin: FinPerms };
 
 /**
@@ -29,7 +29,7 @@ export async function podeVerFinanceiro(ctx: Awaited<ReturnType<typeof requireOf
 export async function finContext(): Promise<FinCtx> {
   const ctx = await requireOffice();
   const isSocio = ctx.role === "owner" || ctx.role === "admin";
-  if (isSocio) return { ...ctx, canFinance: true, isSocio, fin: { lancar: true, baixar: true, excluir: true } };
+  if (isSocio) return { ...ctx, canFinance: true, isSocio, fin: { lancar: true, baixar: true, excluir: true, contratos: true, exportar: true, configurar: true } };
   const [{ data, error }, perms] = await Promise.all([
     ctx.supabase.from("office_members").select("can_finance").eq("office_id", ctx.office.id).eq("user_id", ctx.user.id).maybeSingle(),
     permsFor(ctx),
@@ -38,7 +38,11 @@ export async function finContext(): Promise<FinCtx> {
   const canFinance = flag && perms.has("fin.ver");
   return {
     ...ctx, canFinance, isSocio,
-    fin: { lancar: canFinance && perms.has("fin.lancar"), baixar: canFinance && perms.has("fin.baixar"), excluir: canFinance && perms.has("fin.excluir") },
+    fin: {
+      lancar: canFinance && perms.has("fin.lancar"), baixar: canFinance && perms.has("fin.baixar"), excluir: canFinance && perms.has("fin.excluir"),
+      // Permissões finas (Escritório › Funções): contratos/levantamentos, exportar relatórios, configurar o financeiro.
+      contratos: canFinance && perms.has("fin.contratos"), exportar: canFinance && perms.has("fin.exportar"), configurar: canFinance && perms.has("fin.configurar"),
+    },
   };
 }
 

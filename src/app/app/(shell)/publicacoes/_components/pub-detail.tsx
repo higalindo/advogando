@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy } from "lucide-react";
+import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR, holidaysFor } from "@/lib/sync";
@@ -8,7 +8,7 @@ import { fmtBR, diasUteisAte, feriadosSet, ehJuizado } from "@/lib/prazos";
 import { normalizarNome, normalizarNomes, plural } from "@/lib/text";
 import { ComoContamos, lerExplicacao } from "@/components/prazo-explicacao";
 import { ActionButton } from "@/components/app/action";
-import { Urgencia, SituacaoPrazo, situacaoPrazo, dmy } from "@/components/app/bits";
+import { Urgencia, SituacaoPrazo, situacaoPrazo, dmy, diaBR } from "@/components/app/bits";
 import { NovoProcessoDialog } from "@/components/app/novo-processo-dialog";
 import { createProcessFromPublication, confirmDeadline, markDeadlineDone, createProcessAndConfirmDeadline, discardDeadline } from "@/app/app/actions";
 import type { PubStatus } from "@/app/app/_actions/publicacoes";
@@ -21,6 +21,12 @@ import { dobroResumo, normalizarDobro } from "../_lib/dobro";
 import { TextoIntegral, VerNoTexto } from "./texto-integral";
 import { StatusButton } from "./status-button";
 import { PubMenu } from "./pub-menu";
+import type { AvisoCliente } from "./avisar-dialog";
+import { FundamentosLegais } from "./fundamentos";
+import { AbrirAncora } from "./ancora";
+import { comAbrir } from "./processo-gaveta";
+import { passouRecesso } from "../_lib/paridade";
+import { canalLiberado } from "@/app/app/(shell)/clientes/regras";
 
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
@@ -48,14 +54,14 @@ function quandoBR(ts?: string | null, comHora = false) {
 /** "2026-03-10 14:00" → "10/03/2026" (para achar no texto). */
 const isoParaBR = (s: string) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
 
-/** Link do WhatsApp com mensagem neutra (o advogado revisa e envia pelo próprio WhatsApp). */
-function linkWhatsApp(phone: string | null | undefined, cliente: string, numero: string | null, titulo: string) {
+/** Telefone para o WhatsApp (55 + DDD + número) e mensagem neutra (o advogado revisa e envia pelo próprio WhatsApp). */
+function dadosWhatsApp(phone: string | null | undefined, cliente: string, numero: string | null, titulo: string) {
   let d = String(phone ?? "").replace(/\D/g, "");
   if (d.length === 10 || d.length === 11) d = `55${d}`;
   if (!/^55\d{10,11}$/.test(d)) return null;
   const nome = normalizarNome(cliente).split(" ")[0] || "";
-  const msg = `Olá${nome ? `, ${nome}` : ""}. Houve uma nova publicação no seu processo${numero ? ` ${numero}` : ""}: ${titulo}. Já estamos cuidando e te mantemos informado.`;
-  return `https://wa.me/${d}?text=${encodeURIComponent(msg)}`;
+  const mensagem = `Olá${nome ? `, ${nome}` : ""}. Houve uma nova publicação no seu processo${numero ? ` ${numero}` : ""}: ${titulo}. Já estamos cuidando e te mantemos informado.`;
+  return { telefone: d, mensagem };
 }
 
 /**
@@ -66,13 +72,14 @@ function linkWhatsApp(phone: string | null | undefined, cliente: string, numero:
 export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: { ctx: Ctx; id: string; qs: string; proximoId: string | null; embutido?: boolean }) {
   const { supabase, office, user } = ctx;
   // Botões seguem a permissão da pessoa (sócio sempre pode; a ação confere de novo no servidor)
-  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar] = await Promise.all([
+  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir] = await Promise.all([
     can({ supabase, office, user }, "pub.ver"),
     can({ supabase, office, user }, "cliente.ver"),
     can({ supabase, office, user }, "prazo.confirmar"),
     can({ supabase, office, user }, "prazo.baixar"),
     can({ supabase, office, user }, "prazo.descartar"),
     can({ supabase, office, user }, "pub.triar"),
+    can({ supabase, office, user }, "pub.decidir"),
   ]);
   const socio = podeConfirmar;
   const ehSocio = ctx.role === "owner" || ctx.role === "admin";
@@ -90,9 +97,11 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   // processes.area vem da migração 20261206000003; sem ela, refaz sem a coluna.
   // oabs com dica da FK: publication_oabs (20261206000008) cria um 2º caminho publications→oabs e o embed sem dica falha (PGRST201).
   const buscar = (cols: string) => supabase.from("publications").select(cols as "*").eq("id", id).eq("office_id", office.id).maybeSingle();
-  const OAB = "oabs!publications_oab_id_fkey(uf, number, holder_name)";
-  let res = await buscar(`*, processes(id, numero_mask, area, clients(name, phone)), ${OAB}`);
-  if (res.error) res = await buscar(`*, processes(id, numero_mask, clients(name, phone)), ${OAB}`);
+  const OAB = "oabs!publications_oab_id_fkey(uf, number, holder_name, created_at)";
+  // clients.canais_bloqueados (LGPD) vem da migração 20261210000600_1; sem ela, refaz só com preferred_channel.
+  let res = await buscar(`*, processes(id, numero_mask, area, client_id, clients(id, name, phone, preferred_channel, canais_bloqueados)), ${OAB}`);
+  if (res.error) res = await buscar(`*, processes(id, numero_mask, area, client_id, clients(id, name, phone, preferred_channel)), ${OAB}`);
+  if (res.error) res = await buscar(`*, processes(id, numero_mask, client_id, clients(id, name, phone)), ${OAB}`);
   if (res.error) console.error("publicacoes.detalhe", res.error.message);
   const p = res.data;
   if (!p) {
@@ -121,10 +130,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     .map((m) => ({ id: String(m.user_id), nome: m.profiles?.full_name?.trim() || m.profiles?.email || "Membro da equipe" }));
   const nomeDe = (uid?: string | null) => (uid ? membros.find((m) => m.id === uid)?.nome ?? null : null);
 
-  const procRaw = p.processes as { id: string; numero_mask: string; area?: string | null; clients: { name: string; phone: string | null } | null } | null;
+  const procRaw = p.processes as { id: string; numero_mask: string; area?: string | null; client_id?: string | null; clients: { id: string; name: string; phone: string | null; preferred_channel?: string | null; canais_bloqueados?: unknown } | null } | null;
   // Sem cliente.ver: nome e telefone do cliente não aparecem (nem no atalho do WhatsApp).
   const proc = procRaw && !verCliente ? { ...procRaw, clients: null } : procRaw;
-  const oab = p.oabs as { uf: string; number: string; holder_name: string | null } | null;
+  const oab = p.oabs as { uf: string; number: string; holder_name: string | null; created_at?: string | null } | null;
   const ai = (p.ai_json && typeof p.ai_json === "object" ? p.ai_json : {}) as AiJson;
   const advs = (Array.isArray(p.advogados) ? p.advogados : []) as { nome?: string; numero_oab?: string; uf_oab?: string }[];
   const dest = (Array.isArray(p.destinatarios) ? p.destinatarios : []) as { nome?: string; polo?: string }[];
@@ -179,7 +188,32 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const prazoIncerto = ai.prazo_confianca === "baixa";
   const prazoAlertas = (Array.isArray(ai.prazo_alertas) ? ai.prazo_alertas : []).filter((x): x is string => typeof x === "string" && !!x.trim());
   const aiQuando = quandoBR(ai._meta?.gerado_em, true);
-  const zap = proc?.clients ? linkWhatsApp(proc.clients.phone, proc.clients.name, p.numero_processo_mask, titulo) : null;
+  // Cliente bloqueou o WhatsApp (LGPD) ou pediu para não ser contatado: nada de link para o wa.me.
+  const zapLiberado = proc?.clients ? canalLiberado("whatsapp", proc.clients) : false;
+  const zap = proc?.clients && zapLiberado ? dadosWhatsApp(proc.clients.phone, proc.clients.name, p.numero_processo_mask, titulo) : null;
+  // "Avisar o cliente": o que falta (cliente ligado, acesso ou telefone) ou a mensagem pronta
+  const aviso: AvisoCliente = !procRaw?.client_id && !procRaw?.clients ? { tipo: "sem_cliente", processoId: procRaw?.id ?? null }
+    : !verCliente ? { tipo: "sem_acesso" }
+    : !proc?.clients ? { tipo: "sem_cliente", processoId: procRaw?.id ?? null }
+    : !zapLiberado ? { tipo: "canal_bloqueado", cliente: normalizarNome(proc.clients.name).split(" ")[0] || "o cliente", clienteId: proc.clients.id }
+    : zap ? { tipo: "ok", cliente: normalizarNome(proc.clients.name).split(" ")[0] || "o cliente", telefone: zap.telefone, mensagem: zap.mensagem }
+    : { tipo: "sem_telefone", cliente: normalizarNome(proc.clients.name).split(" ")[0] || "o cliente", clienteId: proc.clients.id };
+  const dataDisp = String(p.data_disponibilizacao ?? "").slice(0, 10);
+  const anteriorMonitoramento = !!(oab?.created_at && dataDisp && dataDisp < diaBR(oab.created_at));
+  const pelasRegras = p.ai_status !== "done";
+  const lida = p.read_at != null;
+  const aqui = embutido ? "/app/publicacoes" : `/app/publicacoes/${id}`;
+  const gavetaHref = proc ? comAbrir(aqui, qs, `processo-${proc.id}`) : null;
+  // Descarte: quem, quando e por quê (colunas da migração 20261210000200_1; sem elas, só o selo)
+  const descartadaPor = status === "descartada" ? nomeDe(typeof p.discarded_by === "string" ? p.discarded_by : null) : null;
+  const descartadaEm = status === "descartada" ? quandoBR(typeof p.discarded_at === "string" ? p.discarded_at : null) : null;
+  const motivoDescarte = status === "descartada" && typeof p.discard_reason === "string" && p.discard_reason.trim() ? p.discard_reason.trim() : null;
+  const primeiroAberto = dls.find((d) => d.status === "sugerido" || d.status === "confirmado") ?? null;
+  const confirmarArquivar = {
+    titulo: "Lida, sem providência?",
+    texto: `A publicação vai para Arquivadas.${dls.some((d) => d.status === "sugerido") ? " Os prazos ainda a confirmar dela saem da Agenda." : ""} Dá para desfazer logo depois.`,
+    botao: "Arquivar",
+  };
 
   // "Copiar citação": referência da comunicação para petições e controles
   const hash = typeof p.hash === "string" && /^[A-Za-z0-9_-]{6,80}$/.test(p.hash) ? p.hash : null;
@@ -194,7 +228,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   ].filter(Boolean).join(". ") + ".";
 
   return (
-    <article className="@container space-y-6" aria-labelledby="pub-titulo">
+    <article className="@container space-y-6" aria-labelledby="pub-titulo" data-pub-detalhe data-categoria={typeof p.categoria === "string" ? p.categoria : ""} data-status={status}>
       <Link href={`/app/publicacoes${suf}`} className={`btn-link inline-flex items-center gap-1 ${embutido ? "hidden" : "xl:hidden"}`}><ArrowLeft size={14} aria-hidden />Publicações</Link>
 
       {cancelada && (
@@ -208,11 +242,31 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
         </div>
       )}
 
+      {status === "descartada" && (
+        <div role="status" className="card flex gap-3 border-line bg-sunken p-4 text-small">
+          <Info size={18} className="mt-0.5 shrink-0 text-ink-2" aria-hidden />
+          <div className="min-w-0 flex-1">
+            <p className="text-ui text-ink">Publicação descartada</p>
+            <p className="mt-1 text-ink-2">
+              {descartadaPor || descartadaEm ? <>Descartada{descartadaPor ? <> por <strong className="font-semibold text-ink">{descartadaPor}</strong></> : null}{descartadaEm ? <> em <span className="tabular-nums">{descartadaEm}</span></> : null}.</> : "Saiu da caixa e não aparece nas listas abertas."}
+            </p>
+            <p className="mt-1 text-ink-2">{motivoDescarte ? <>Motivo: {motivoDescarte}</> : "Nenhum motivo informado."}</p>
+          </div>
+          {/* Reabrir descartada é "pub.decidir" (o servidor confere de novo) */}
+          {podeTriar && podeDecidir && (
+            <div className="shrink-0 self-center">
+              <StatusButton id={id} para="nova" className="btn-ghost"><Undo2 size={15} aria-hidden />Devolver à caixa</StatusButton>
+            </div>
+          )}
+        </div>
+      )}
+
       <header className="space-y-3 border-b border-line pb-5">
         <div className="flex flex-wrap items-center gap-2 text-small">
           <CategoriaSelect id={id} valor={typeof p.categoria === "string" ? p.categoria : null} />
           <Urgencia v={p.ai_urgencia} />
-          {SITUACAO_PUB[status] && <span className="badge border-line bg-sunken text-muted">{SITUACAO_PUB[status]}</span>}
+          {SITUACAO_PUB[status] && <span className="badge border-line bg-sunken text-muted">{status === "descartada" ? "× " : ""}{SITUACAO_PUB[status]}</span>}
+          {anteriorMonitoramento && <span className="badge border-line text-muted" title="Disponibilizada antes de a OAB entrar no monitoramento"><Clock size={11} aria-hidden />Anterior ao monitoramento</span>}
           {cancelada && <span className="badge border-danger/30 bg-danger-50 text-danger">Cancelada</span>}
           {edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
           <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>
@@ -227,25 +281,44 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                   <Sparkles size={11} aria-hidden />{conferidas ? "Lido pela IA, conferido no texto" : "Lido pela IA"}
                 </span>
               )}
+              {pelasRegras && (
+                <span className="badge ml-2 border-line align-middle text-muted" title="Categoria e prazo vieram das regras do tipo de comunicação, sem leitura da IA">
+                  <Scale size={11} aria-hidden />Pelas regras
+                </span>
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {podeTriar && !cancelada && status === "nova" && <StatusButton id={id} para="lida" className="btn-ghost" proximoHref={proximoHref} title="Atalho: A">Marcar como lida</StatusButton>}
             {podeTriar && !cancelada && (status === "nova" || status === "lida") && (
-              <StatusButton id={id} para="arquivada" className="btn-primary" proximoHref={proximoHref}>Lida, sem providência</StatusButton>
+              <StatusButton id={id} para="arquivada" className="btn-primary" proximoHref={proximoHref} domId="pub-arquivar" title="Atalho: A"
+                confirmar={confirmarArquivar}>✓ Lida, sem providência</StatusButton>
             )}
-            {podeTriar && (status === "arquivada" || status === "descartada") && <StatusButton id={id} para="nova" className="btn-ghost">Restaurar</StatusButton>}
+            {podeTriar && status === "arquivada" && <StatusButton id={id} para="nova" className="btn-ghost"><Undo2 size={15} aria-hidden />Devolver à caixa</StatusButton>}
             {/* Sem "pub.triar" o menu some inteiro (as ações dele mudam a situação da publicação) */}
             {podeTriar && (
-              <PubMenu id={id} status={status} tituloSugerido={p.ai_providencia ?? titulo} membros={membros} eu={user.id}
-                whatsapp={zap && proc?.clients ? { href: zap, cliente: normalizarNome(proc.clients.name).split(" ")[0] || "o cliente" } : null}
+              <PubMenu id={id} status={status} lida={lida} tituloSugerido={p.ai_providencia ?? titulo} pubRotulo={p.ai_ato ?? p.tipo_comunicacao ?? titulo}
+                membros={membros} eu={user.id} aviso={aviso} processo={proc ? { id: proc.id, nome: proc.numero_mask } : null}
                 proximoHref={proximoHref} />
             )}
           </div>
         </div>
         <dl className="grid gap-x-6 gap-y-1.5 text-small @2xl:grid-cols-2">
-          {partes.length > 0 && <div><dt className="sr-only">Partes</dt><dd className="text-ink-2">{partes.slice(0, 4).join(" · ")}{partes.length > 4 ? ` e mais ${partes.length - 4}` : ""}</dd></div>}
-          {p.numero_processo_mask && <div><dt className="sr-only">Número do processo</dt><dd><CopiarNumero numero={p.numero_processo_mask} />{p.classe ? <span className="text-muted"> · {p.classe}</span> : null}</dd></div>}
+          {partes.length > 0 && (
+            <div>
+              <dt className="sr-only">Partes</dt>
+              <dd className="text-ink-2">{partes.slice(0, 4).join(" · ")}{partes.length > 4 ? ` e mais ${partes.length - 4}` : ""}</dd>
+              {!proc && p.numero_processo && (
+                <dd className="mt-1 flex gap-1.5 text-caption text-muted"><Info size={12} aria-hidden className="mt-0.5 shrink-0" />Partes lidas da própria publicação, porque o processo não está cadastrado. Confira os nomes antes de cadastrar.</dd>
+              )}
+            </div>
+          )}
+          {p.numero_processo_mask && (
+            <div><dt className="sr-only">Número do processo</dt><dd className="flex flex-wrap items-center gap-x-1.5">
+              <CopiarNumero numero={p.numero_processo_mask} />{p.classe ? <span className="text-muted">· {p.classe}</span> : null}
+              {gavetaHref && <Link href={gavetaHref} scroll={false} className="btn-link text-small">Ver processo</Link>}
+            </dd></div>
+          )}
           {p.orgao && <div className="@2xl:col-span-2"><dt className="sr-only">Órgão</dt><dd className="text-muted">{p.orgao}</dd></div>}
         </dl>
       </header>
@@ -257,7 +330,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             <h2 id="h-proc" className="eyebrow">Processo</h2>
             {proc ? (
               <p className="mt-2 text-small">
-                <Link href={`/app/processos/${proc.id}`} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
+                <Link href={gavetaHref ?? `/app/processos/${proc.id}`} scroll={false} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
+                <Link href={`/app/processos/${proc.id}`} className="btn-link ml-2 text-caption">Abrir completo</Link>
                 {proc.clients?.name ? <span className="mt-1 block text-muted">Cliente: {normalizarNome(proc.clients.name)}</span>
                   : procRaw?.clients ? <span className="block text-muted">Cliente informado (sem acesso a clientes).</span>
                   : <span className="block text-muted">Sem cliente vinculado.</span>}
@@ -316,6 +390,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                       <p className="eyebrow">Data fatal</p>
                       <p className="mt-1 text-title-2 tabular-nums slashed-zero text-ink">{fmtBR(String(d.data_fim).slice(0, 10))}</p>
                       {d.status !== "cumprido" && <p className="mt-1 text-ui"><SituacaoPrazo fim={d.data_fim} hoje={hoje} feriados={feriados} meta={d.meta_interna} /></p>}
+                      {d.status !== "cumprido" && passouRecesso(d.data_inicio ?? ex.publicacao ?? p.data_publicacao ?? dataDisp, d.data_fim) && (
+                        <p className="mt-1 text-small text-ink-2">Vence em {dmy(d.data_fim)}, depois do recesso forense.</p>
+                      )}
+                      {!manual && <p className="mt-1"><AbrirAncora alvo={`como-contei-${d.id}`}>Ver como contei</AbrirAncora></p>}
                       {d.meta_interna && <p className="mt-2 border-t border-ink/10 pt-2 text-small text-ink-2">Meta interna: <span className="text-data text-ink">{dmy(d.meta_interna)}</span> ({metaTxt(String(d.meta_interna).slice(0, 10), String(d.data_fim).slice(0, 10))})</p>}
                     </div>
                   )
@@ -341,11 +419,14 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                 )}
 
                 {!cancelado && (
-                  <details className="mt-3 rounded-lg border border-line p-3">
+                  <details id={`como-contei-${d.id}`} className="mt-3 scroll-mt-24 rounded-lg border border-line p-3">
                     <summary className="cursor-pointer text-ui text-ink">Como contamos</summary>
-                    <div className="mt-3">
+                    <div className="mt-3 space-y-3">
                       <ComoContamos ex={ex} idBase={`cc-${d.id}`} prazoDias={d.prazo_dias ?? null} contagem={d.contagem === "corridos" ? "corridos" : "uteis"}
                         emDobro={!!d.em_dobro} dobroMotivo={motivo} tribunal={p.tribunal} metaInterna={d.meta_interna} dataFim={d.data_fim} />
+                      <FundamentosLegais ex={ex} idBase={`fl-${d.id}`} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} prazoDias={d.prazo_dias ?? null}
+                        emDobro={!!d.em_dobro} motivo={motivo} disponibilizacao={dataDisp || null} />
+                      <AbrirAncora alvo={`h-dl-${d.id}`} className="btn-link text-caption">Ir para o prazo</AbrirAncora>
                     </div>
                   </details>
                 )}
@@ -370,7 +451,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                       <>
                         {socio ? (
                           <div className="space-y-2">
-                            <div id={ehPrimeiro && !semProc ? "pub-confirmar" : undefined} className="[&>span]:flex [&>span]:w-full">
+                            <div id={ehPrimeiro && !semProc ? "pub-confirmar" : undefined} data-vencido={d.data_fim && String(d.data_fim).slice(0, 10) < hoje ? "1" : undefined} className="[&>span]:flex [&>span]:w-full">
                               <ActionButton action={confirmDeadline.bind(null, d.id, undefined)} className="btn-brand w-full"
                                 disabled={semProc} describedBy={semProc ? legendaId : `${legendaId}-nota`}>Confirmar prazo</ActionButton>
                             </div>
@@ -398,6 +479,13 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                             <p className="mt-1 text-small text-ink">Sua função não confirma prazos. Quem tem a permissão &quot;Confirmar prazo&quot; (sócios sempre têm) confirma. Você pode conferir no tribunal e ajustar a contagem abaixo.</p>
                           </div>
                         )}
+                        {podeBaixar && (
+                          <div id={primeiroAberto?.id === d.id ? "pub-cumprido" : undefined} className="[&>span]:flex [&>span]:w-full">
+                            <ActionButton action={markDeadlineDone.bind(null, d.id)} className="btn-ghost w-full" disabled={semProc}
+                              describedBy={semProc ? legendaId : undefined}
+                              confirm="Marcar este prazo como já cumprido? Ele sai dos prazos a confirmar e não vai para a Agenda.">Já foi cumprido</ActionButton>
+                          </div>
+                        )}
                         {ex.steps?.length ? (
                           <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
                         ) : null}
@@ -412,8 +500,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     {d.status === "confirmado" && (podeBaixar || podeDescartar ? (
                       <div className="space-y-2 [&>span]:flex [&>span]:w-full">
                         {podeBaixar && (
-                          <ActionButton action={markDeadlineDone.bind(null, d.id)} className="btn-primary w-full"
-                            disabled={semProc} describedBy={semProc ? legendaId : undefined}>Já foi cumprido</ActionButton>
+                          <div id={primeiroAberto?.id === d.id ? "pub-cumprido" : undefined} className="[&>span]:flex [&>span]:w-full">
+                            <ActionButton action={markDeadlineDone.bind(null, d.id)} className="btn-primary w-full"
+                              disabled={semProc} describedBy={semProc ? legendaId : undefined}>Já foi cumprido</ActionButton>
+                          </div>
                         )}
                         {podeBaixar && semProc && <p id={legendaId} className="text-caption text-muted">Cadastre o processo antes de dar baixa.</p>}
                         {ex.steps?.length ? (

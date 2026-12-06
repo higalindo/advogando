@@ -17,9 +17,9 @@ import { validarDocumento, onlyDigits, formatDoc } from "@/lib/doc";
 import { setOnboardingStep } from "@/lib/onboarding";
 import { can, type Perm } from "@/lib/permissions";
 import {
-  AREA_KEYS, FASE_KEYS, POLO_KEYS, AREAS, FASES, POLO_CURTO,
-  parseValorBR, formatValorBR, poloDoDjen, nomeNorm, nomeExibicao, iaProcessoLigada,
-  type Polo, type Origem,
+  AREA_KEYS, FASE_KEYS, POLO_KEYS, PAPEL_KEYS, AREAS, FASES, POLO_CURTO,
+  parseValorBR, formatValorBR, poloDoDjen, poloDoPapel, nomeNorm, nomeExibicao, iaProcessoLigada, faseLabel,
+  type Polo, type Origem, type Fase,
 } from "@/app/app/(shell)/processos/dados";
 
 type Fail = { ok: false; error: string; field?: string };
@@ -88,6 +88,15 @@ const CAMPOS_ORIGEM = ["tribunal", "classe", "orgao", "area", "fase", "valor_cau
 const AREA_PENDENTE = "Essa área fica disponível depois da atualização do banco. Escolha outra por enquanto.";
 const areaPendente = (e: { code?: string; message?: string } | null | undefined) =>
   !!e && e.code === "23514" && /area/i.test(e.message ?? "");
+
+/** Fase nova ("instrucao"/"sentenca") recusada pelo check antigo: migração 20261210000400_1 ainda não aplicada. */
+const FASE_PENDENTE = "Essa fase fica disponível depois da atualização do banco. Escolha outra por enquanto.";
+const fasePendente = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && e.code === "23514" && /etapa/i.test(e.message ?? "");
+/** Coluna nova ausente (migração 20261210000500_1 ainda não aplicada). */
+const colunaAusente = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || e.code === "42P01" || e.code === "PGRST205" || /column|does not exist|schema cache/i.test(e.message ?? ""));
+const MIGRACAO_PENDENTE = "Essa função fica disponível depois da atualização do banco.";
 
 function revalidarProcesso(id?: string) {
   revalidatePath("/app/processos");
@@ -311,8 +320,10 @@ export async function cadastrarProcesso(form: FormData): Promise<{ ok: true; id:
   if (tribunal && !TRIBUNAL_RE.test(tribunal)) return fail("Tribunal: use a sigla, sem espaços (ex.: TJSP, TRT2, TRF3).", "tribunal");
   const valor = parseValorBR(f.valor_causa);
   if (Number.isNaN(valor)) return fail("Valor da causa inválido. Use o formato 1.234,56.", "valor_causa");
-  const responsavel = f.responsible_id ? f.responsible_id : ctx.user.id;
-  if (responsavel !== ctx.user.id && !(await isMember(ctx, responsavel))) return fail("Responsável inválido.", "responsible_id");
+  // "nenhum" = Sem responsável; vazio = quem está cadastrando
+  const responsavel = f.responsible_id === "nenhum" ? null : f.responsible_id ? f.responsible_id : ctx.user.id;
+  if (responsavel && responsavel !== ctx.user.id && !(await isMember(ctx, responsavel))) return fail("Responsável inválido.", "responsible_id");
+  if (responsavel && responsavel !== ctx.user.id && !(await pode(ctx, "processo.responsavel_cadastro"))) return NEGADO("escolher outra pessoa como responsável");
 
   // Partes vindas do DJEN, da IA ou digitadas
   const partes: { nome: string; polo: Polo; origem: Origem }[] = [];
@@ -422,6 +433,7 @@ export async function cadastrarProcesso(form: FormData): Promise<{ ok: true; id:
   if (error || !proc) {
     if (clienteCriado && clientId) await ctx.supabase.from("clients").delete().eq("id", clientId).eq("office_id", ctx.office.id);
     if (areaPendente(error)) return fail(AREA_PENDENTE, "area");
+    if (fasePendente(error)) return fail(FASE_PENDENTE, "fase");
     return error?.code === "23505" ? fail("Esse processo já está cadastrado.", "numero") : fail("Não foi possível salvar o processo.");
   }
   const id = String(proc.id);
@@ -474,9 +486,12 @@ export type DadosProcesso = {
   /** "1.234,56" ou vazio */
   valor_causa?: string | null;
   responsible_id?: string | null;
+  /** Nome curto (título do processo); vazio volta para "Autor x Réu" */
+  nome_curto?: string | null;
 };
 
 const updSchema = z.object({
+  nome_curto: z.string().max(120, "Nome curto muito longo (máx. 120).").nullable().optional(),
   status: z.enum(["ativo", "suspenso", "arquivado"]).optional(),
   client_id: z.string().uuid().nullable().optional(),
   polo: z.enum(POLO_KEYS).nullable().optional(),
@@ -508,12 +523,21 @@ export async function updateProcess(id: string, input: DadosProcesso): Promise<R
   if (d.status !== undefined) patch.status = d.status;
   if (d.notes !== undefined) patch.notes = d.notes.trim() || null;
   if (d.polo !== undefined) patch.polo = d.polo;
+  // Trocar cliente ou responsável exige a permissão fina (o formulário reenvia o valor atual: só conta se mudar)
+  type Vinculo = { client_id: string | null; responsible_id: string | null };
+  let vinculo = null as Vinculo | null;
+  if (d.client_id !== undefined || d.responsible_id !== undefined) {
+    const { data: v } = await ctx.supabase.from("processes").select("client_id, responsible_id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    vinculo = (v as Vinculo | null) ?? null;
+  }
   if (d.client_id !== undefined) {
     if (d.client_id && !(await belongs(ctx, "clients", d.client_id))) return fail("Cliente inválido.", "client_id");
+    if ((d.client_id ?? null) !== (vinculo?.client_id ?? null) && !(await pode(ctx, "processo.cliente"))) return NEGADO("ligar ou trocar o cliente do processo");
     patch.client_id = d.client_id;
   }
   if (d.responsible_id !== undefined) {
     if (d.responsible_id && !(await isMember(ctx, d.responsible_id))) return fail("Responsável inválido.", "responsible_id");
+    if ((d.responsible_id ?? null) !== (vinculo?.responsible_id ?? null) && !(await pode(ctx, "processo.responsavel"))) return NEGADO("trocar o responsável do processo");
     patch.responsible_id = d.responsible_id;
   }
   if (d.tribunal !== undefined) {
@@ -522,6 +546,7 @@ export async function updateProcess(id: string, input: DadosProcesso): Promise<R
     patch.tribunal = t;
   }
   if (d.classe !== undefined) patch.classe = textoOuNull(d.classe);
+  if (d.nome_curto !== undefined) patch.nome_curto = textoOuNull(d.nome_curto);
   if (d.orgao !== undefined) patch.orgao = textoOuNull(d.orgao);
   if (d.area !== undefined) patch.area = d.area;
   // fase = processes.etapa (not null): vazio não apaga, só troca por outra fase
@@ -543,7 +568,12 @@ export async function updateProcess(id: string, input: DadosProcesso): Promise<R
   patch.campos_origem = origem;
 
   const { error } = await ctx.supabase.from("processes").update(patch).eq("id", id).eq("office_id", ctx.office.id);
-  if (error) return areaPendente(error) ? fail(AREA_PENDENTE, "area") : fail("Não foi possível salvar.");
+  if (error) {
+    if (areaPendente(error)) return fail(AREA_PENDENTE, "area");
+    if (fasePendente(error)) return fail(FASE_PENDENTE, "fase");
+    if ("nome_curto" in patch && colunaAusente(error)) return fail(MIGRACAO_PENDENTE, "nome_curto");
+    return fail("Não foi possível salvar.");
+  }
   const campos = Object.keys(patch).filter((k) => k !== "campos_origem");
   await logActivity(ctx.office.id, ctx.user.id, "process.updated", "process", id, {
     campos, ...(patch.status ? { status: patch.status } : {}),
@@ -601,6 +631,8 @@ export async function removeParteAction(partyId: string): Promise<R> {
 export async function definirClienteDaParte(partyId: string, clientId?: string | null): Promise<{ ok: true; clientId: string; criado: boolean } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  // Troca o cliente do processo: mesma regra de updateProcess.
+  if (!(await pode(ctx, "processo.cliente"))) return NEGADO("ligar ou trocar o cliente do processo");
   if (!clientId && !(await pode(ctx, "cliente.editar"))) return NEGADO("cadastrar clientes");
   if (!uuid.safeParse(partyId).success) return fail("Parte não encontrada.");
   const { data: pt } = await ctx.supabase.from("process_parties").select("id, process_id, nome, polo, documento")
@@ -710,6 +742,7 @@ export async function cadastrarLote(input: {
   }
   const resp = p.data.responsibleId || ctx.user.id;
   if (resp !== ctx.user.id && !(await isMember(ctx, resp))) return fail("Responsável inválido.", "responsible_id");
+  if (resp !== ctx.user.id && !(await pode(ctx, "processo.responsavel_cadastro"))) return NEGADO("escolher outra pessoa como responsável");
   const porLinha = p.data.porLinha ?? {};
   if (Object.keys(porLinha).length > LOTE_MAX) return fail(`Até ${LOTE_MAX} números por vez.`);
   // Todos os clientes citados (do lote e das linhas) precisam ser do escritório
@@ -832,7 +865,7 @@ Responda SOMENTE com JSON válido. Regras:
 - Não invente. Cada sugestão precisa de "trecho": cópia LITERAL de uma frase curta da publicação indicada em "fonte" (ex.: "P1").
 - Sem trecho literal que comprove, use null na sugestão.
 - "area": uma destas chaves: ${AREAS.map(([k]) => k).join(", ")}.
-- "fase": uma destas chaves: ${FASES.map(([k]) => k).join(", ")} (cumprimento = cumprimento de sentença ou execução; recursal = recurso pendente de julgamento; encerrado = arquivado ou baixado).
+- "fase": uma destas chaves: ${FASES.map(([k]) => k).join(", ")} (instrucao = produção de provas, perícia ou audiência de instrução; sentenca = sentença proferida, aguardando trânsito ou recurso; recursal = recurso pendente de julgamento; cumprimento = cumprimento de sentença ou execução; encerrado = arquivado ou baixado).
 - "valor_causa": número em reais (ex.: 15000.50), só se o texto disser "valor da causa".
 - "orgao": vara ou órgão julgador, como escrito no texto.
 - "partes": pessoas e empresas que são PARTES (não advogados), com "polo": "ativo", "passivo" ou "terceiro".`;
@@ -1024,6 +1057,7 @@ export async function aplicarSugestoesIA(processId: string, escolhidas: { campo:
     if (error) return fail(aplicadas ? "Os dados foram gravados, mas as partes não. Tente de novo." : "Não foi possível gravar as partes.");
     aplicadas += (data ?? []).length;
   }
+  await tirarDoCacheDeSugestoes(ctx, processId, p.data.map((s) => `${s.campo}:${s.valor}`));
   await logActivity(ctx.office.id, ctx.user.id, "process.ai_applied", "process", processId, { campos: Object.keys(origemNova), partes: partes.length });
   revalidarProcesso(processId);
   return { ok: true, aplicadas };
@@ -1059,4 +1093,531 @@ export async function leituraDoTribunal(numero: string, tribunalDigitado?: strin
   const erro = (data.last_error_at as string | null) ?? null;
   if (erro && (!ok || erro > ok)) return { ok: true, tribunal, situacao: "com_erro", ultimaLeitura: ok };
   return { ok: true, tribunal, situacao: ok ? "lendo" : "aguardando", ultimaLeitura: ok };
+}
+
+/* =====================================================================
+ * Paridade: ações em lote, fase, exclusão, partes com papel, anotações,
+ * resumo e sugestões da IA, documentos do processo
+ * ===================================================================== */
+
+const LOTE_SELECAO_MAX = 50;
+const idsSchema = z.array(z.string().uuid()).min(1, "Marque pelo menos um processo.").max(LOTE_SELECAO_MAX, `Até ${LOTE_SELECAO_MAX} processos por vez.`);
+
+/** Processos do escritório entre os ids pedidos (id, responsável e fase atuais). */
+async function processosDoEscritorio(ctx: Ctx, ids: string[]) {
+  const { data } = await ctx.supabase.from("processes").select("id, responsible_id, etapa, campos_origem").eq("office_id", ctx.office.id).in("id", ids);
+  return (data ?? []) as { id: string; responsible_id: string | null; etapa: string; campos_origem: Record<string, string> | null }[];
+}
+
+/**
+ * Lote: troca o responsável dos processos marcados. Com `levarTrabalho`, prazos abertos, compromissos futuros
+ * e tarefas abertas de cada processo que estavam com o responsável anterior (ou sem ninguém) vão junto.
+ * As publicações seguem o responsável do processo.
+ */
+export async function trocarResponsavelLote(input: { ids: string[]; responsavelId: string | null; levarTrabalho: boolean }): Promise<
+  { ok: true; processos: number; prazos: number; compromissos: number; tarefas: number; falhas: number } | Fail
+> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(await pode(ctx, "processo.responsavel"))) return NEGADO("trocar o responsável de processos");
+  const p = z.object({ ids: idsSchema, responsavelId: z.string().uuid().nullable(), levarTrabalho: z.boolean() }).safeParse(input);
+  if (!p.success) { const m = p.error.issues[0]?.message ?? ""; return fail(m && !/^(Invalid|Expected|Required)/.test(m) ? m : "Escolha o novo responsável."); }
+  const novo = p.data.responsavelId;
+  if (novo && !(await isMember(ctx, novo))) return fail("Responsável inválido.", "responsible_id");
+  const procs = await processosDoEscritorio(ctx, [...new Set(p.data.ids)]);
+  if (!procs.length) return fail("Processos não encontrados. Atualize a página.");
+  const ids = procs.map((x) => x.id);
+  const { error } = await ctx.supabase.from("processes").update({ responsible_id: novo }).eq("office_id", ctx.office.id).in("id", ids);
+  if (error) return fail("Não foi possível trocar o responsável.");
+
+  let prazos = 0, compromissos = 0, tarefas = 0, falhas = 0;
+  if (p.data.levarTrabalho && novo) {
+    const agora = new Date().toISOString();
+    // Agrupa pelo responsável anterior: só sai da pessoa que estava (ou do que estava sem ninguém)
+    const porAnterior = new Map<string, string[]>();
+    for (const x of procs) {
+      if (x.responsible_id === novo) continue;
+      const k = x.responsible_id ?? "";
+      porAnterior.set(k, [...(porAnterior.get(k) ?? []), x.id]);
+    }
+    for (const [anterior, grupo] of porAnterior) {
+      const filtro = anterior ? `assigned_to.is.null,assigned_to.eq.${anterior}` : "assigned_to.is.null";
+      const d = await ctx.supabase.from("deadlines").update({ assigned_to: novo }).eq("office_id", ctx.office.id).in("process_id", grupo)
+        .in("status", ["sugerido", "confirmado"]).is("done_at", null).or(filtro).select("id");
+      if (d.error) falhas++; else prazos += (d.data ?? []).length;
+      const e = await ctx.supabase.from("events").update({ assigned_to: novo }).eq("office_id", ctx.office.id).in("process_id", grupo)
+        .gte("starts_at", agora).or(filtro).select("id");
+      if (e.error) falhas++; else compromissos += (e.data ?? []).length;
+      const t = await ctx.supabase.from("tasks").update({ assigned_to: novo }).eq("office_id", ctx.office.id).in("process_id", grupo)
+        .neq("col", "feito").is("archived_at", null).or(filtro).select("id");
+      if (t.error) falhas++; else tarefas += (t.data ?? []).length;
+    }
+  }
+  for (const id of ids) {
+    await logActivity(ctx.office.id, ctx.user.id, "process.updated", "process", id, { campos: ["responsible_id"], lote: true, levar: p.data.levarTrabalho });
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true, processos: ids.length, prazos, compromissos, tarefas, falhas };
+}
+
+/** Lote: todos os processos marcados passam para a fase escolhida. */
+export async function mudarFaseLote(input: { ids: string[]; fase: string }): Promise<{ ok: true; processos: number } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  const p = z.object({ ids: idsSchema, fase: z.enum(FASE_KEYS, { errorMap: () => ({ message: "Escolha a nova fase." }) }) }).safeParse(input);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Confira os dados.");
+  const procs = await processosDoEscritorio(ctx, [...new Set(p.data.ids)]);
+  if (!procs.length) return fail("Processos não encontrados. Atualize a página.");
+  for (const x of procs.filter((y) => y.etapa !== p.data.fase)) {
+    const origem = { ...(x.campos_origem ?? {}), fase: "manual" };
+    const { error } = await ctx.supabase.from("processes").update({ etapa: p.data.fase, campos_origem: origem }).eq("id", x.id).eq("office_id", ctx.office.id);
+    if (error) return fasePendente(error) ? fail(FASE_PENDENTE) : fail("Não foi possível mudar a fase de todos. Atualize e confira.");
+    await logActivity(ctx.office.id, ctx.user.id, "process.etapa", "process", x.id, { from: x.etapa, to: p.data.fase, lote: true });
+  }
+  revalidatePath("/app", "layout");
+  return { ok: true, processos: procs.length };
+}
+
+/** Ficha: muda a fase (trilha / "Mudar a fase"). */
+export async function mudarFaseProcesso(id: string, fase: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(FASE_KEYS as readonly string[]).includes(fase)) return fail("Fase inválida.");
+  if (!uuid.safeParse(id).success) return fail("Processo não encontrado.");
+  const { data: cur } = await ctx.supabase.from("processes").select("etapa, campos_origem").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  if (!cur) return fail("Processo não encontrado.");
+  if (cur.etapa === fase) return { ok: true };
+  const origem = { ...((cur.campos_origem as Record<string, string> | null) ?? {}), fase: "manual" };
+  const { error } = await ctx.supabase.from("processes").update({ etapa: fase, campos_origem: origem }).eq("id", id).eq("office_id", ctx.office.id);
+  if (error) return fasePendente(error) ? fail(FASE_PENDENTE) : fail("Não foi possível mudar a fase.");
+  await logActivity(ctx.office.id, ctx.user.id, "process.etapa", "process", id, { from: cur.etapa, to: fase });
+  revalidarProcesso(id);
+  revalidatePath("/app/board");
+  return { ok: true };
+}
+
+/** Sugestão de fase da IA (processes.etapa_sugerida): aplicar ou manter a atual. */
+export async function decidirFaseSugerida(id: string, aplicar: boolean): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!uuid.safeParse(id).success) return fail("Processo não encontrado.");
+  const { data: cur } = await ctx.supabase.from("processes").select("etapa, etapa_sugerida").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  if (!cur) return fail("Processo não encontrado.");
+  const sug = cur.etapa_sugerida as string | null;
+  if (!sug || !(FASE_KEYS as readonly string[]).includes(sug)) return fail("Não há sugestão de fase agora.");
+  if (aplicar) {
+    const r = await mudarFaseProcesso(id, sug);
+    // Sugestão aplicada sai do banco (senão volta a aparecer quando a fase mudar de novo)
+    if (r.ok) await ctx.supabase.from("processes").update({ etapa_sugerida: null }).eq("id", id).eq("office_id", ctx.office.id);
+    return r;
+  }
+  // "Manter o meu": some até a IA sugerir outra fase
+  const { error } = await ctx.supabase.from("processes").update({ etapa_ignorada: sug, etapa_sugerida: null }).eq("id", id).eq("office_id", ctx.office.id);
+  if (error) return fail("Não foi possível guardar a escolha.");
+  await logActivity(ctx.office.id, ctx.user.id, "process.etapa_mantida", "process", id, { sugerida: sug, atual: cur.etapa });
+  revalidarProcesso(id);
+  revalidatePath("/app/board");
+  return { ok: true };
+}
+
+/**
+ * Exclui o processo (permissão "processo.excluir"). Partes, anotações e documentos saem junto;
+ * publicações, prazos, agenda, tarefas e lançamentos ficam, sem o vínculo.
+ */
+export async function excluirProcesso(id: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.excluir"))) return NEGADO("excluir processos");
+  if (!uuid.safeParse(id).success) return fail("Processo não encontrado.");
+  const { data: proc } = await ctx.supabase.from("processes").select("id, numero, numero_mask").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  if (!proc) return fail("Processo não encontrado.");
+  // Caminhos dos arquivos antes da linha (a exclusão em cascata apagaria só os registros)
+  const { data: docs, error: docsErr } = await ctx.supabase.from("process_documents").select("path").eq("office_id", ctx.office.id).eq("process_id", id).limit(1000);
+  const paths = docsErr ? [] : ((docs ?? []) as { path: string }[]).map((d) => d.path);
+  const { error, count } = await ctx.supabase.from("processes").delete({ count: "exact" }).eq("id", id).eq("office_id", ctx.office.id);
+  if (error || !count) return fail("Não foi possível excluir o processo.");
+  if (paths.length) await createAdminClient().storage.from(BUCKET_DOCS).remove(paths).catch(() => null);
+  await logActivity(ctx.office.id, ctx.user.id, "process.deleted", "process", id, { numero: proc.numero_mask ?? proc.numero });
+  revalidatePath("/app", "layout");
+  return { ok: true };
+}
+
+/* ---------- Partes com papel processual (edição em lote) ---------- */
+
+export type ParteEdicao = { id?: string | null; nome: string; papel: string; cliente: boolean };
+
+type DbErr = { code?: string; message?: string } | null;
+
+/**
+ * "Salvar partes": grava nome, papel (o polo sai do papel) e "É nosso cliente" de todas as partes de uma vez;
+ * inclui as novas e remove as que saíram da lista. Parte marcada como cliente fica ligada ao cliente do processo
+ * (sem cliente no processo, cadastra o cliente com o nome da parte e liga ao processo).
+ */
+export async function salvarPartes(processId: string, lista: ParteEdicao[]): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  const p = z.array(z.object({
+    id: z.string().uuid().nullable().optional(),
+    nome: z.string().trim().min(2, "Informe o nome de cada parte (mínimo 2 letras).").max(200, "Nome muito longo."),
+    papel: z.enum(PAPEL_KEYS, { errorMap: () => ({ message: "Escolha o papel de cada parte." }) }),
+    cliente: z.boolean(),
+  })).max(60, "Até 60 partes.").safeParse(lista);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Confira as partes.", "partes");
+  if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
+  const { data: proc } = await ctx.supabase.from("processes").select("id, client_id, polo").eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
+  if (!proc) return fail("Processo não encontrado.");
+  const { data: atuaisRaw } = await ctx.supabase.from("process_parties").select("id, nome, polo, client_id").eq("office_id", ctx.office.id).eq("process_id", processId).limit(200);
+  const atuais = (atuaisRaw ?? []) as { id: string; nome: string; polo: string; client_id: string | null }[];
+  const vistos = new Set<string>();
+  for (const x of p.data) {
+    const k = `${poloDoPapel(x.papel)}:${nomeNorm(x.nome)}`;
+    if (vistos.has(k)) return fail(`"${x.nome}" aparece duas vezes do mesmo lado.`, "partes");
+    vistos.add(k);
+    if (x.id && !atuais.some((a) => a.id === x.id)) return fail("Uma das partes não é deste processo. Atualize a página.", "partes");
+  }
+
+  // Cliente do processo: o atual ou, se alguém foi marcado e não há cliente, um novo com o nome da parte
+  let clientId = (proc.client_id as string | null) ?? null;
+  let poloCliente: string | null = (proc.polo as string | null) ?? null;
+  const marcadas = p.data.filter((x) => x.cliente);
+  if (marcadas.length && !clientId) {
+    // Ligar o cliente ao processo pede "processo.cliente", como em updateProcess.
+    if (!(await pode(ctx, "processo.cliente"))) return fail("Sua função não permite ligar o cliente ao processo. Desmarque \"É nosso cliente\" ou peça a quem pode.", "partes");
+    if (!(await pode(ctx, "cliente.editar"))) return fail("Sua função não permite cadastrar clientes. Ligue um cliente ao processo em \"Editar dados\".", "partes");
+    const ins = await ctx.supabase.from("clients").insert({ office_id: ctx.office.id, name: nomeExibicao(marcadas[0].nome).slice(0, 160), created_by: ctx.user.id }).select("id").single();
+    if (ins.error || !ins.data) return fail("Não foi possível cadastrar o cliente.", "partes");
+    clientId = String(ins.data.id);
+    await logActivity(ctx.office.id, ctx.user.id, "client.created", "client", clientId, { from: "process_party" });
+  }
+  if (marcadas.length) { const pol = poloDoPapel(marcadas[0].papel); if (pol !== "outro") poloCliente = pol; }
+
+  /** Grava com o papel; sem a coluna (migração pendente), grava sem ele. */
+  const comPapel = async (row: Record<string, unknown>, papel: string, run: (r: Record<string, unknown>) => PromiseLike<{ error: DbErr }>) => {
+    const r = await run({ ...row, papel });
+    if (r.error && colunaAusente(r.error)) return run(row);
+    return r;
+  };
+  // Remove as que saíram
+  const ficam = new Set(p.data.map((x) => x.id).filter((x): x is string => !!x));
+  const sair = atuais.filter((a) => !ficam.has(a.id)).map((a) => a.id);
+  if (sair.length) {
+    const { error } = await ctx.supabase.from("process_parties").delete().eq("office_id", ctx.office.id).in("id", sair);
+    if (error) return fail("Não foi possível remover as partes que saíram.", "partes");
+  }
+  // Atualiza as que ficam
+  for (const x of p.data) {
+    if (!x.id) continue;
+    const a = atuais.find((y) => y.id === x.id)!;
+    const cid = x.cliente ? clientId : a.client_id === clientId ? null : a.client_id;
+    const row = { nome: x.nome.replace(/\s+/g, " "), polo: poloDoPapel(x.papel), client_id: cid };
+    const r = await comPapel(row, x.papel, (rw) => ctx.supabase.from("process_parties").update(rw).eq("id", x.id!).eq("office_id", ctx.office.id));
+    if (r.error) return fail(r.error.code === "23505" ? `"${x.nome}" já está desse lado do processo.` : "Não foi possível salvar as partes.", "partes");
+  }
+  // Inclui as novas
+  for (const x of p.data) {
+    if (x.id) continue;
+    const row = {
+      office_id: ctx.office.id, process_id: processId, nome: x.nome.replace(/\s+/g, " "), polo: poloDoPapel(x.papel),
+      origem: "manual", created_by: ctx.user.id, client_id: x.cliente ? clientId : null,
+    };
+    const r = await comPapel(row, x.papel, (rw) => ctx.supabase.from("process_parties").insert(rw));
+    if (r.error) return fail(r.error.code === "23505" ? `"${x.nome}" já está desse lado do processo.` : "Não foi possível incluir as partes.", "partes");
+  }
+  if (clientId !== proc.client_id || poloCliente !== proc.polo) {
+    await ctx.supabase.from("processes").update({ client_id: clientId, polo: poloCliente }).eq("id", processId).eq("office_id", ctx.office.id);
+  }
+  await logActivity(ctx.office.id, ctx.user.id, "process.parties_saved", "process", processId, { partes: p.data.length, removidas: sair.length });
+  revalidarProcesso(processId);
+  return { ok: true };
+}
+
+/* ---------- Anotações da equipe ---------- */
+
+export async function anotarProcesso(processId: string, texto: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("anotar em processos");
+  const body = String(texto ?? "").trim();
+  if (!body) return fail("Escreva a anotação.", "texto");
+  if (body.length > 4000) return fail("Anotação muito longa (máx. 4.000).", "texto");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  const { error } = await ctx.supabase.from("process_notes").insert({ office_id: ctx.office.id, process_id: processId, body, created_by: ctx.user.id });
+  if (error) return colunaAusente(error) ? fail(MIGRACAO_PENDENTE) : fail("Não foi possível salvar a anotação.");
+  revalidarProcesso(processId);
+  return { ok: true };
+}
+
+export async function apagarAnotacao(noteId: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!uuid.safeParse(noteId).success) return fail("Anotação não encontrada.");
+  const { data: n } = await ctx.supabase.from("process_notes").select("id, process_id, created_by").eq("id", noteId).eq("office_id", ctx.office.id).maybeSingle();
+  if (!n) return fail("Anotação não encontrada.");
+  const socio = ctx.role === "owner" || ctx.role === "admin";
+  if (n.created_by !== ctx.user.id && !socio) return fail("Só quem escreveu (ou um sócio) apaga a anotação.");
+  const { error, count } = await ctx.supabase.from("process_notes").delete({ count: "exact" }).eq("id", noteId).eq("office_id", ctx.office.id);
+  if (error || !count) return fail("Não foi possível apagar a anotação.");
+  revalidarProcesso(String(n.process_id));
+  return { ok: true };
+}
+
+/* ---------- Resumo do processo pela IA ---------- */
+
+export type ItemResumo = { texto: string; pub: string | null; data: string | null };
+export type ResumoIA = {
+  titulo: string; linha: string; bullets: ItemResumo[]; mudou: ItemResumo[]; atencao: ItemResumo[];
+  proximo: ItemResumo | null; base: number; ate: string | null;
+};
+
+const SYSTEM_RESUMO = `Você resume processos judiciais brasileiros para o advogado do caso, a partir das publicações do DJEN.
+Responda SOMENTE com JSON válido. Seja factual e curto, em português claro. Não invente: cada item cita a publicação de onde saiu ("fonte": "P1", "P2"...).
+Não dê conselho jurídico definitivo; "proximo" é uma sugestão de providência.`;
+
+/**
+ * Gera (ou refaz) o resumo do processo com a IA: título de uma linha, pontos principais, o que mudou,
+ * pontos de atenção e próximo passo, cada item com a publicação de origem. Grava em processes.resumo_ia.
+ * Limite: 30 leituras por hora por escritório (o mesmo do "Completar com IA").
+ */
+export async function gerarResumoIA(processId: string): Promise<{ ok: true; resumo: ResumoIA } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (iaDesligada(ctx)) return fail("A IA está desligada nas preferências do escritório.");
+  if (!(await pode(ctx, "pub.ver"))) return NEGADO("ver publicações");
+  // O resumo é gravado no processo: sem "processo.editar" a gravação seria recusada depois de gastar a IA.
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("atualizar o resumo do processo");
+  if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
+  const { data: proc, error: pe } = await ctx.supabase.from("processes").select("id, classe, orgao, tribunal, etapa, ia_desligada")
+    .eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
+  if (pe && colunaAusente(pe)) return fail(MIGRACAO_PENDENTE);
+  if (!proc) return fail("Processo não encontrado.");
+  if (proc.ia_desligada) return fail("A IA está desligada neste processo.");
+  const { data: pubsRaw } = await ctx.supabase.from("publications").select("id, data_disponibilizacao, texto, ativo")
+    .eq("office_id", ctx.office.id).eq("process_id", processId).order("data_disponibilizacao", { ascending: false }).limit(12);
+  const pubs = ((pubsRaw ?? []) as { id: string; data_disponibilizacao: string; texto: string | null; ativo?: boolean | null }[])
+    .filter((x) => x.ativo !== false && x.texto).slice(0, 8);
+  if (!pubs.length) return fail("Ainda não há publicações deste processo para resumir.");
+  if (!(await permitido(`ia-processo:${ctx.office.id}`, 30, 3600))) return fail("Limite de 30 leituras com IA por hora atingido. Tente mais tarde.");
+
+  let orc = 14_000;
+  const fontes = pubs.map((x, i) => ({ ref: `P${i + 1}`, id: x.id, data: String(x.data_disponibilizacao).slice(0, 10), texto: String(x.texto) }));
+  const blocos: string[] = [];
+  for (const f of fontes) {
+    if (orc <= 500) break;
+    const t = f.texto.slice(0, Math.min(3_000, orc));
+    orc -= t.length;
+    blocos.push(`[${f.ref}] Disponibilizada em ${f.data}\n"""\n${t}\n"""`);
+  }
+  const user = `Processo: ${proc.classe ?? "classe não informada"} · ${proc.orgao ?? proc.tribunal ?? ""} · fase atual: ${faseLabel(proc.etapa as string) ?? "-"}.
+Publicações (mais recente primeiro):
+
+${blocos.join("\n\n")}
+
+Devolva o JSON:
+{"titulo": string (até 90 caracteres, a situação atual),
+ "linha": string (até 140 caracteres, para a lista de processos),
+ "bullets": [{"texto": string, "fonte": "P1"}] (2 a 4 itens: em poucas palavras),
+ "mudou": [{"texto": string, "fonte": "P1"}] (o que mudou na publicação mais recente),
+ "atencao": [{"texto": string, "fonte": "P1"}] (prazos, riscos, pedidos do juízo),
+ "proximo": {"texto": string, "fonte": "P1"} | null}`;
+  type It = { texto?: unknown; fonte?: unknown } | null | undefined;
+  type Resp = { titulo?: unknown; linha?: unknown; bullets?: It[]; mudou?: It[]; atencao?: It[]; proximo?: It };
+  let parsed: Resp | null = null;
+  try {
+    const { content } = await aiChat({
+      feature: "resumo_processo", officeId: ctx.office.id, userId: ctx.user.id, json: true, maxTokens: 1_200, temperature: 0.2,
+      messages: [{ role: "system", content: SYSTEM_RESUMO }, { role: "user", content: user }],
+    });
+    parsed = parseJsonLoose<Resp>(content);
+  } catch (e) {
+    console.error("gerarResumoIA", (e as Error).message);
+    return fail("A IA não respondeu agora. Tente de novo em instantes.");
+  }
+  if (!parsed) return fail("A IA devolveu uma resposta que não conseguimos ler. Tente de novo.");
+  const txt = (v: unknown, max: number) => (typeof v === "string" ? textoOuNull(v)?.slice(0, max) ?? null : null);
+  const item = (it: It): ItemResumo | null => {
+    const t = txt(it?.texto, 400);
+    if (!t) return null;
+    const f = fontes.find((x) => x.ref === String(it?.fonte ?? "").trim().toUpperCase()) ?? null;
+    return { texto: t, pub: f?.id ?? null, data: f?.data ?? null };
+  };
+  const lista = (v: unknown, max: number) => (Array.isArray(v) ? v.map((x) => item(x as It)).filter((x): x is ItemResumo => !!x).slice(0, max) : []);
+  const resumo: ResumoIA = {
+    titulo: txt(parsed.titulo, 120) ?? "Resumo do processo",
+    linha: txt(parsed.linha, 160) ?? txt(parsed.titulo, 160) ?? "",
+    bullets: lista(parsed.bullets, 5), mudou: lista(parsed.mudou, 5), atencao: lista(parsed.atencao, 6),
+    proximo: item(parsed.proximo), base: fontes.length, ate: fontes[0]?.data ?? null,
+  };
+  const { error } = await ctx.supabase.from("processes").update({ resumo_ia: resumo, resumo_ia_em: new Date().toISOString(), resumo_conferido_em: null, resumo_conferido_por: null })
+    .eq("id", processId).eq("office_id", ctx.office.id);
+  if (error) return colunaAusente(error) ? fail(MIGRACAO_PENDENTE) : fail("Não foi possível guardar o resumo.");
+  await logActivity(ctx.office.id, ctx.user.id, "process.ai_summary", "process", processId, { base: fontes.length });
+  revalidarProcesso(processId);
+  return { ok: true, resumo };
+}
+
+/** "Marcar como conferido" (ou desmarcar) o resumo da IA. */
+export async function marcarResumoConferido(processId: string, conferido: boolean): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  const { error } = await ctx.supabase.from("processes").update(conferido
+    ? { resumo_conferido_em: new Date().toISOString(), resumo_conferido_por: ctx.user.id }
+    : { resumo_conferido_em: null, resumo_conferido_por: null }).eq("id", processId).eq("office_id", ctx.office.id);
+  if (error) return colunaAusente(error) ? fail(MIGRACAO_PENDENTE) : fail("Não foi possível marcar.");
+  revalidarProcesso(processId);
+  return { ok: true };
+}
+
+/** "Desligar a IA neste processo" (resumo e sugestões) ou religar. */
+export async function alternarIAProcesso(processId: string, desligar: boolean): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  const { error } = await ctx.supabase.from("processes").update({ ia_desligada: desligar }).eq("id", processId).eq("office_id", ctx.office.id);
+  if (error) return colunaAusente(error) ? fail(MIGRACAO_PENDENTE) : fail("Não foi possível salvar.");
+  await logActivity(ctx.office.id, ctx.user.id, desligar ? "process.ai_off" : "process.ai_on", "process", processId);
+  revalidarProcesso(processId);
+  return { ok: true };
+}
+
+/* ---------- Sugestões de campos sempre visíveis (cache) ---------- */
+
+const chaveSugestao = (s: { campo: string; valor: string }) => `${s.campo}:${s.valor}`;
+
+async function tirarDoCacheDeSugestoes(ctx: Ctx, processId: string, chaves: string[]) {
+  const { data, error } = await ctx.supabase.from("processes").select("ia_sugestoes").eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
+  if (error || !data || !Array.isArray(data.ia_sugestoes)) return;
+  const resto = (data.ia_sugestoes as SugestaoIA[]).filter((s) => !chaves.includes(chaveSugestao(s)));
+  await ctx.supabase.from("processes").update({ ia_sugestoes: resto }).eq("id", processId).eq("office_id", ctx.office.id);
+}
+
+/**
+ * Card "Sugestões" da ficha: devolve as sugestões guardadas; relê com a IA quando ainda não leu
+ * ou quando chegou publicação depois da última leitura (ou com `forcar`).
+ */
+export async function sugestoesDoProcesso(processId: string, forcar = false): Promise<{ ok: true; sugestoes: SugestaoIA[]; lidoEm: string | null } | Fail> {
+  const ctx = await requireOffice();
+  const vazio = { ok: true as const, sugestoes: [] as SugestaoIA[], lidoEm: null };
+  if (iaDesligada(ctx)) return vazio;
+  if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
+  const { data: proc, error } = await ctx.supabase.from("processes").select("id, ia_sugestoes, ia_sugestoes_em, ia_desligada")
+    .eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
+  if (error) return colunaAusente(error) ? vazio : fail("Não foi possível carregar as sugestões.");
+  if (!proc || proc.ia_desligada) return vazio;
+  const guardadas = Array.isArray(proc.ia_sugestoes) ? (proc.ia_sugestoes as SugestaoIA[]) : null;
+  const em = (proc.ia_sugestoes_em as string | null) ?? null;
+  const { data: ult } = await ctx.supabase.from("publications").select("created_at").eq("office_id", ctx.office.id).eq("process_id", processId)
+    .order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const novaPub = !!ult && (!em || String(ult.created_at) > em);
+  if (guardadas && !novaPub && !forcar) return { ok: true, sugestoes: guardadas, lidoEm: em };
+  if (!ult) return { ok: true, sugestoes: guardadas ?? [], lidoEm: em };
+  // Só quem pode gravar dispara uma leitura nova (custa IA); os demais veem o que já foi lido.
+  if (!officeHasAccess(ctx.office) || !(await pode(ctx, "processo.editar"))) return { ok: true, sugestoes: guardadas ?? [], lidoEm: em };
+  const r = await completarComIA({ processId });
+  if (!r.ok) return guardadas ? { ok: true, sugestoes: guardadas, lidoEm: em } : r;
+  const agora = new Date().toISOString();
+  await ctx.supabase.from("processes").update({ ia_sugestoes: r.sugestoes, ia_sugestoes_em: agora }).eq("id", processId).eq("office_id", ctx.office.id);
+  return { ok: true, sugestoes: r.sugestoes, lidoEm: agora };
+}
+
+/** "Manter o meu": a sugestão sai do card (até uma nova leitura trazer outra). */
+export async function descartarSugestaoIA(processId: string, s: { campo: string; valor: string }): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  await tirarDoCacheDeSugestoes(ctx, processId, [chaveSugestao(s)]);
+  return { ok: true };
+}
+
+/* ---------- Documentos do processo ---------- */
+
+const BUCKET_DOCS = "processos-documentos";
+const DOC_MAX = 30 * 1024 * 1024;
+const COTA_ESCRITORIO = 5 * 1024 * 1024 * 1024;
+const TIPOS_DOC: Record<string, string> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", heic: "image/heic", webp: "image/webp",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  txt: "text/plain", csv: "text/csv",
+};
+const nomeArquivo = (s: unknown) => String(s ?? "").replace(/[^\p{L}\p{N}._ ()-]/gu, "").replace(/\s+/g, " ").trim().slice(0, 180);
+
+/**
+ * Bytes usados pelo escritório. office_storage_bytes (migração de clientes) já soma documentos de clientes
+ * e de processos; sem ela, conta só os de processos (não somar os dois: contaria os de processos duas vezes).
+ */
+async function bytesUsados(ctx: Ctx) {
+  const total = await ctx.supabase.rpc("office_storage_bytes", { p_office: ctx.office.id });
+  if (!total.error) return Number(total.data) || 0;
+  const proc = await ctx.supabase.rpc("process_storage_bytes", { p_office: ctx.office.id });
+  return Number(proc.data) || 0;
+}
+
+/** Passo 1 do envio: confere tipo, tamanho e cota e devolve a URL assinada para o navegador enviar direto ao Storage. */
+export async function prepararEnvioDocumento(processId: string, arq: { nome: string; tamanho: number }): Promise<{ ok: true; path: string; token: string; contentType: string } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("enviar documentos");
+  if (!(await pode(ctx, "documento.enviar"))) return NEGADO("enviar documentos");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  const tamanho = Number(arq?.tamanho);
+  if (!Number.isFinite(tamanho) || tamanho <= 0) return fail("Escolha um arquivo.");
+  if (tamanho > DOC_MAX) return fail("Arquivo maior que 30 MB.");
+  const ext = String(arq?.nome ?? "").split(".").pop()?.toLowerCase() ?? "";
+  const mime = TIPOS_DOC[ext];
+  if (!mime) return fail("Envie PDF, imagem (JPG, PNG, HEIC), Word, Excel ou texto.");
+  if ((await bytesUsados(ctx)) + tamanho > COTA_ESCRITORIO) return fail("O escritório chegou aos 5 GB de documentos. Apague arquivos antigos para enviar novos.");
+  if (!(await permitido(`proc-doc:${ctx.user.id}`, 120, 3600))) return fail("Muitos envios nesta hora. Tente mais tarde.");
+  const path = `${ctx.office.id}/${processId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext === "jpeg" ? "jpg" : ext}`;
+  const { data, error } = await createAdminClient().storage.from(BUCKET_DOCS).createSignedUploadUrl(path);
+  if (error || !data?.token) return fail("Não foi possível preparar o envio.");
+  return { ok: true, path, token: data.token, contentType: mime };
+}
+
+/** Passo 2: confere que o arquivo chegou (tamanho real) e registra o documento no processo. */
+export async function confirmarDocumento(processId: string, arq: { path: string; nome: string }): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("enviar documentos");
+  if (!(await pode(ctx, "documento.enviar"))) return NEGADO("enviar documentos");
+  if (!(await belongs(ctx, "processes", processId))) return fail("Processo não encontrado.");
+  const path = String(arq?.path ?? "");
+  const prefixo = `${ctx.office.id}/${processId}/`;
+  const arquivo = path.startsWith(prefixo) ? path.slice(prefixo.length) : "";
+  if (!/^\d{13}-[a-z0-9]{1,8}\.[a-z]{3,4}$/.test(arquivo)) return fail("Arquivo inválido.");
+  const admin = createAdminClient();
+  const { data: lista, error } = await admin.storage.from(BUCKET_DOCS).list(`${ctx.office.id}/${processId}`, { search: arquivo, limit: 5 });
+  const obj = (lista ?? []).find((o) => o.name === arquivo);
+  if (error || !obj) return fail("O arquivo não chegou. Tente de novo.");
+  const meta = (obj.metadata ?? {}) as { size?: number; mimetype?: string };
+  const size = Number(meta.size) || 0;
+  if (size <= 0 || size > DOC_MAX) {
+    await admin.storage.from(BUCKET_DOCS).remove([path]).catch(() => null);
+    return fail("Arquivo vazio ou maior que 30 MB.");
+  }
+  const ext = arquivo.split(".").pop() ?? "";
+  const nome = nomeArquivo(arq?.nome) || `documento.${ext}`;
+  const { error: insErr } = await admin.from("process_documents").insert({
+    office_id: ctx.office.id, process_id: processId, path, name: nome, mime: TIPOS_DOC[ext] ?? (meta.mimetype ?? "application/octet-stream"),
+    size_bytes: size, created_by: ctx.user.id,
+  });
+  if (insErr) {
+    await admin.storage.from(BUCKET_DOCS).remove([path]).catch(() => null);
+    return colunaAusente(insErr) ? fail(MIGRACAO_PENDENTE) : fail("Não foi possível registrar o documento.");
+  }
+  await logActivity(ctx.office.id, ctx.user.id, "process.document_added", "process", processId, { size });
+  revalidarProcesso(processId);
+  return { ok: true };
+}
+
+/** Apaga um documento do processo (o próprio com "Enviar documentos"; de outra pessoa com "Remover documento de outra pessoa"). */
+export async function apagarDocumento(docId: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  const [enviar, gerirOutros] = await Promise.all([pode(ctx, "documento.enviar"), pode(ctx, "documento.gerir_outros")]);
+  if (!enviar && !gerirOutros) return NEGADO("apagar documentos");
+  if (!uuid.safeParse(docId).success) return fail("Documento não encontrado.");
+  const { data: d } = await ctx.supabase.from("process_documents").select("id, process_id, path, created_by").eq("id", docId).eq("office_id", ctx.office.id).maybeSingle();
+  if (!d) return fail("Documento não encontrado.");
+  // Confere a autoria antes de apagar a linha e o arquivo (o arquivo sai pelo servidor, sem RLS).
+  if (!gerirOutros && !(enviar && d.created_by === ctx.user.id)) return fail("Só quem enviou o documento (ou quem pode remover documentos de outras pessoas) consegue apagá-lo.");
+  const { error, count } = await createAdminClient().from("process_documents").delete({ count: "exact" }).eq("id", docId).eq("office_id", ctx.office.id);
+  if (error || !count) return fail("Não foi possível apagar o documento.");
+  await createAdminClient().storage.from(BUCKET_DOCS).remove([String(d.path)]).catch(() => null);
+  await logActivity(ctx.office.id, ctx.user.id, "process.document_removed", "process", String(d.process_id));
+  revalidarProcesso(String(d.process_id));
+  return { ok: true };
 }

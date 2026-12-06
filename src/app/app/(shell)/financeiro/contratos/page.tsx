@@ -4,10 +4,10 @@ import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
 import { DocumentoSelo } from "@/components/illustrations";
 import { segTrilho, SegLink } from "../../processos/visual";
-import { ActionButton, NewPanel } from "@/components/app/action";
+import { ActionButton } from "@/components/app/action";
 import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
-import { ContractForm } from "@/components/app/financeiro/process-forms";
+import { ContratoModal } from "../_ui/modais";
 import { TIPO_CONTRATO, brl } from "@/components/app/financeiro/money";
 import { deleteContractAction, setContractStatusAction } from "@/app/app/_actions/financeiro";
 
@@ -19,6 +19,7 @@ const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ?
 type C = {
   id: string; kind: string; description: string; total_cents: number | null; installments: number | null; monthly_cents: number | null;
   first_due: string | null; due_day: number | null; end_date: string | null; success_pct: number | string | null; status: string; created_at: string;
+  success_base?: string | null;
   clients: { id: string; name: string } | { id: string; name: string }[] | null;
   processes: { id: string; numero_mask: string | null; numero: string } | { id: string; numero_mask: string | null; numero: string }[] | null;
 };
@@ -37,12 +38,17 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
   const hoje = hojeBR();
   const status = sp.status === "encerrado" || sp.status === "cancelado" || sp.status === "todos" ? sp.status : "ativo";
 
-  let qb = supabase.from("fin_contracts")
-    .select("id, kind, description, total_cents, installments, monthly_cents, first_due, due_day, end_date, success_pct, status, created_at, clients(id, name), processes(id, numero_mask, numero)")
-    .eq("office_id", office.id);
-  if (status !== "todos") qb = qb.eq("status", status);
-  const { data, error } = await qb.order("created_at", { ascending: false }).limit(300);
-  const contratos = (data ?? []) as C[];
+  const COLS = "id, kind, description, total_cents, installments, monthly_cents, first_due, due_day, end_date, success_pct, status, created_at, clients(id, name), processes(id, numero_mask, numero)";
+  // success_base ("Sobre o quê" do êxito) vem da migração 20261210000700_1; sem ela, a lista sai sem o campo.
+  const consulta = (comBase: boolean) => {
+    let qb = supabase.from("fin_contracts").select(comBase ? `${COLS}, success_base` : COLS).eq("office_id", office.id);
+    if (status !== "todos") qb = qb.eq("status", status);
+    return qb.order("created_at", { ascending: false }).limit(300);
+  };
+  let res = await consulta(true);
+  if (res.error) res = await consulta(false);
+  const { data, error } = res;
+  const contratos = (data ?? []) as unknown as C[];
 
   // Situação das parcelas por contrato (pago / em aberto / vencido)
   const ids = contratos.map((c) => c.id);
@@ -68,7 +74,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
   }
 
   const valorTexto = (c: C) =>
-    c.kind === "exito" ? `${String(c.success_pct ?? "").replace(".", ",")}% do proveito`
+    c.kind === "exito" ? `${String(c.success_pct ?? "").replace(".", ",")}% ${c.success_base ? `sobre ${c.success_base}` : "do que entrar"}`
       : c.kind === "mensal" ? `${brl(c.monthly_cents ?? 0)}/mês${c.end_date ? ` até ${dmy(c.end_date)}` : ""}`
         : c.kind === "parcelado" ? `${brl(c.total_cents ?? 0)} em ${c.installments}x`
           : brl(c.total_cents ?? 0);
@@ -79,14 +85,16 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
         sub={<>As parcelas entram sozinhas em A receber. <span className="font-voice">Combine uma vez, cobre todo mês.</span></>} />
       <FinNav current="contratos" />
       <div className="space-y-4">
-        {ctx.fin.lancar && <NewPanel label="Novo contrato" open={!!sp.novo}>
-          <ContractForm hoje={hoje} />
-        </NewPanel>}
-        <nav className={segTrilho} aria-label="Filtrar contratos">
-          {([["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"], ["todos", "Todos"]] as [string, string][]).map(([k, l]) => (
-            <SegLink key={k} href={`/app/financeiro/contratos?status=${k}`} atual={status === k}>{l}</SegLink>
-          ))}
-        </nav>
+        <div className="flex flex-wrap items-center gap-3">
+          <nav className={segTrilho} aria-label="Situação do contrato">
+            {([["todos", "Todos"], ["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"]] as [string, string][]).map(([k, l]) => (
+              <SegLink key={k} href={`/app/financeiro/contratos?status=${k}`} atual={status === k}>{l}</SegLink>
+            ))}
+          </nav>
+          {ctx.fin.lancar && ctx.fin.contratos && (contratos.length > 0 || status !== "ativo" || !!sp.novo) && (
+            <span className="ml-auto"><ContratoModal triggerClass="btn-primary" defaultOpen={!!sp.novo} hoje={hoje} /></span>
+          )}
+        </div>
         {error ? <Empty ilustracao={<DocumentoSelo size={112} />} title="A lista não carregou.">Não foi possível carregar os contratos.</Empty> : contratos.length ? (
           <ul className="space-y-3">
             {contratos.map((c) => {
@@ -122,7 +130,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                     <span className="ml-auto flex flex-wrap gap-1">
                       {c.kind !== "exito" && <Link href={`/app/financeiro?tab=receber&situacao=todos&contrato=${c.id}`} className="btn-ghost px-2 py-1 text-small">Ver parcelas</Link>}
                       {c.kind === "exito" && pr && <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${pr.id}`} className="btn-ghost px-2 py-1 text-small">Registrar levantamento</Link>}
-                      {ctx.fin.lancar && c.status === "ativo" && (
+                      {ctx.fin.lancar && ctx.fin.contratos && c.status === "ativo" && (
                         <>
                           {c.kind === "mensal" && (
                             <ActionButton action={setContractStatusAction.bind(null, c.id, "encerrado")} className="btn-ghost px-2 py-1 text-small"
@@ -132,10 +140,10 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                             confirm="Cancelar o contrato? As parcelas sem pagamento são canceladas (dá para reativar depois).">Cancelar</ActionButton>
                         </>
                       )}
-                      {ctx.fin.lancar && c.status !== "ativo" && (
+                      {ctx.fin.lancar && ctx.fin.contratos && c.status !== "ativo" && (
                         <ActionButton action={setContractStatusAction.bind(null, c.id, "ativo")} className="btn-ghost px-2 py-1 text-small">Reativar</ActionButton>
                       )}
-                      {ctx.fin.excluir && (!p || p.pago === 0) && (
+                      {ctx.fin.excluir && ctx.fin.contratos && (!p || p.pago === 0) && (
                         <ActionButton action={deleteContractAction.bind(null, c.id)} className="btn-ghost px-2 py-1 text-small text-danger"
                           confirm="Excluir o contrato e todas as parcelas? Não dá para desfazer.">Excluir</ActionButton>
                       )}
@@ -146,9 +154,9 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             })}
           </ul>
         ) : (
-          <Empty ilustracao={<DocumentoSelo size={124} />} title={status === "ativo" ? "Nenhum contrato ativo." : "Nenhum contrato aqui."}
-            action={ctx.fin.lancar ? <Link href="/app/financeiro/contratos?novo=1" className="btn-primary">Criar contrato de honorários</Link> : undefined}>
-            Com um contrato, as mensalidades ou parcelas entram sozinhas em A receber.
+          <Empty ilustracao={<DocumentoSelo size={124} />} title={status === "ativo" ? "Nenhum contrato de honorários ativo." : "Nenhum contrato aqui."}
+            action={ctx.fin.lancar && ctx.fin.contratos && status === "ativo" && !sp.novo ? <ContratoModal triggerClass="btn-primary" hoje={hoje} /> : undefined}>
+            Com um contrato, as mensalidades ou parcelas entram sozinhas em A receber, cada uma com o seu vencimento.
           </Empty>
         )}
       </div>

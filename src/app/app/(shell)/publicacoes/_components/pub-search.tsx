@@ -58,7 +58,7 @@ export function PubSearch({ inicial, params }: { inicial: string; params: Record
       <label htmlFor="pub-busca" className="sr-only">Buscar publicações</label>
       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
       <input id="pub-busca" ref={inputRef} type="search" name="q" autoComplete="off" value={v} maxLength={80}
-        className="input pl-9 pr-9" placeholder="Buscar por número, título ou palavra  ( / )"
+        className="input pl-9 pr-9" placeholder="Buscar por número, parte, título ou palavra  ( / )"
         aria-describedby={semTermo ? "pub-busca-dica pub-busca-aviso" : "pub-busca-dica"}
         onChange={(e) => {
           const nv = e.target.value;

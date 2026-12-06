@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { CalendarDays, Gavel, Hourglass, MapPin, MessagesSquare, Microscope, Users, type LucideIcon } from "lucide-react";
 import { fromISO, toISO, diasUteisAte } from "@/lib/prazos";
 import { escoposFeriados } from "@/lib/cnj";
+import { cruzaRecesso } from "@/app/app/(shell)/hoje/tempo";
 
 /**
  * Cabeçalho de tela: overline opcional (ex.: a data), título em Fraunces 30/36 e UMA linha de status abaixo.
@@ -211,6 +212,17 @@ const TOM: Record<Situacao["tom"], string> = { danger: "text-danger font-semibol
 export function SituacaoPrazo({ fim, hoje, feriados, meta, className = "" }: { fim?: string | null; hoje: string; feriados: Set<string>; meta?: string | null; className?: string }) {
   const s = situacaoPrazo(fim, hoje, feriados, meta);
   return <span className={`tabular-nums slashed-zero ${TOM[s.tom]} ${className}`}>{s.texto}</span>;
+}
+
+export { cruzaRecesso };
+
+/**
+ * Nota "Vence em dd/mm/aaaa, depois do recesso" quando a contagem atravessou o recesso forense (20/12 a 20/01).
+ * `inicio`: início da contagem (ou a disponibilização). Sem cruzar o recesso, não mostra nada.
+ */
+export function NotaRecesso({ inicio, fim, className = "" }: { inicio?: string | null; fim?: string | null; className?: string }) {
+  if (!fim || !cruzaRecesso(inicio, fim)) return null;
+  return <span className={`text-caption text-ink-2 ${className}`} title="A contagem fica suspensa de 20/12 a 20/01 (CPC, art. 220).">Vence em {dmy(fim)}, depois do recesso</span>;
 }
 
 /** "Autor x Réu" a partir dos destinatários do DJEN (polo A/P); se não houver, usa as partes lidas pela IA. */

@@ -7,6 +7,7 @@ import { PubList } from "../_components/pub-list";
 import { PubDetalhe } from "../_components/pub-detail";
 import { PubHotkeys } from "../_components/pub-hotkeys";
 import { SemAcesso } from "../_components/sem-acesso";
+import { ProcessoGaveta, processoDoAbrir } from "../_components/processo-gaveta";
 import { can } from "@/lib/permissions";
 
 export const metadata: Metadata = { title: "Publicação" };
@@ -48,6 +49,8 @@ export default async function PublicacaoDetalhe({ params, searchParams }: {
         </div>
       </div>
       <PubHotkeys ids={ids} atual={id} detalhe qs={qs} letras={atalhos} />
+      {/* ?abrir=processo-<id>: gaveta do processo ("Ver processo") */}
+      {processoDoAbrir(sp.abrir) && <ProcessoGaveta ctx={ctx} id={processoDoAbrir(sp.abrir)!} closeHref={`/app/publicacoes/${id}${qs ? `?${qs}` : ""}`} />}
     </>
   );
 }

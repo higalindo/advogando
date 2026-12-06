@@ -21,7 +21,8 @@ import {
   can, forgetPerms, funcaoPadrao, funcoesDoEscritorio, isPerm, ADMIN_ONLY_PERMS, OWNER_ONLY_PERMS, defaultFunctionKey, resolvePerms,
   type Perm, type CustomRoleRow, type FuncaoEfetiva,
 } from "@/lib/permissions";
-import { AREAS, type Area } from "@/app/app/(shell)/escritorio/lib";
+import { AREAS, DOC_STORAGE, EXPORT_PEDIDOS_DIA, EXPORT_VALIDADE_DIAS, type Area } from "@/app/app/(shell)/escritorio/lib";
+import { consultaPublica, type ConsultaPublica } from "@/app/app/(shell)/escritorio/consulta-publica";
 
 type Fail = { ok: false; error: string; field?: string };
 type R = { ok: true } | Fail;
@@ -200,11 +201,18 @@ export async function setMemberPermissions(userId: string, overrides: Record<str
 
 const oabSchema = z.object({
   uf: z.union([z.enum(UFS), z.literal("")]),
-  number: z.string().trim().max(10).regex(/^[0-9A-Za-z]*$/, "Use só números e letras."),
+  // aceita como está na carteira ("123.456", "012345", "12345-A"): pontos, traços e zeros à esquerda não importam
+  number: z.string().trim().max(14).regex(/^[0-9A-Za-z.\-\/ ]*$/, "Use só números e letras."),
 });
+/** "012.345-a" → "12345A" (mesmo formato do DJEN e das OABs monitoradas). */
+const normOab = (s: string) => s.toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/^0+(?=\d)/, "");
 
-/** Editar a OAB da pessoa (vazio apaga). Liga à pessoa a OAB monitorada de mesmo número, se houver e estiver livre. */
-export async function setMemberOab(userId: string, input: { uf: string; number: string }): Promise<R> {
+/**
+ * Editar a OAB da pessoa (vazio apaga). Liga à pessoa a OAB monitorada de mesmo número, se houver e estiver livre.
+ * Se a OAB ainda não é monitorada, passa a ser (dentro do limite do plano): as publicações dela chegam na caixa.
+ * Ligar e incluir na captura exige oab.gerenciar; sem ela, só salva a OAB da pessoa e devolve um aviso.
+ */
+export async function setMemberOab(userId: string, input: { uf: string; number: string }): Promise<{ ok: true; aviso?: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   const self = userId === ctx.user.id;
   if (!self && !(await can(ctx, "equipe.gerenciar"))) return NEGADO("editar a OAB de outra pessoa");
@@ -212,19 +220,45 @@ export async function setMemberOab(userId: string, input: { uf: string; number: 
   if (!m) return fail("Pessoa não encontrada na equipe.");
   const p = oabSchema.safeParse({ uf: String(input?.uf ?? "").toUpperCase(), number: String(input?.number ?? "") });
   if (!p.success) return fail(p.error.issues[0]?.message ?? "OAB inválida.", "number");
-  const uf = p.data.uf || null, number = p.data.number.toUpperCase().replace(/^0+(?=\d)/, "") || null;
+  const uf = p.data.uf || null, number = normOab(p.data.number).slice(0, 10) || null;
   if (!!uf !== !!number) return fail("Informe UF e número, ou deixe os dois em branco.", uf ? "number" : "uf");
   const admin = createAdminClient();
   const { error } = await admin.from("office_members").update({ oab_uf: uf, oab_number: number }).eq("office_id", ctx.office.id).eq("user_id", userId);
   if (error) return fail("Não foi possível salvar a OAB.");
+  let aviso: string | undefined;
   if (uf && number) {
     const { data: monit } = await admin.from("oabs").select("id, number, owner_id").eq("office_id", ctx.office.id).eq("uf", uf);
-    const alvo = (monit ?? []).find((o) => String(o.number).replace(/^0+(?=\d)/, "").toUpperCase() === number && !o.owner_id);
-    if (alvo) await admin.from("oabs").update({ owner_id: userId }).eq("id", alvo.id).eq("office_id", ctx.office.id);
+    const mesma = (monit ?? []).find((o) => normOab(String(o.number)) === number);
+    // Ligar a OAB monitorada à pessoa ou incluir uma nova na captura exige oab.gerenciar (como em Captura).
+    const podeOab = await can(ctx, "oab.gerenciar");
+    if (!podeOab) {
+      if (!mesma || !mesma.owner_id) aviso = "OAB salva. Peça a quem gerencia OABs para incluí-la em Captura.";
+    } else if (mesma && !mesma.owner_id) await admin.from("oabs").update({ owner_id: userId }).eq("id", mesma.id).eq("office_id", ctx.office.id);
+    else if (!mesma) {
+      // Ainda não monitorada: confere a inscrição e inclui na captura (o gatilho do banco barra acima do limite do plano).
+      const check = await validarOab(uf, number);
+      if (!check.ok) {
+        aviso = `OAB salva, mas não deu para incluir na busca do DJEN: ${check.message}`;
+      } else {
+        const digitos = check.numero ?? onlyDigits(number).replace(/^0+/, "");
+        const sufixo = /([A-Z])$/.exec(number)?.[1] ?? "";
+        const base = { office_id: ctx.office.id, uf, number: `${digitos}${sufixo}`, holder_name: check.holderName, verified: check.verified, verified_source: check.source };
+        let ins = await admin.from("oabs").insert({ ...base, owner_id: userId });
+        if (ins.error && /owner_id/.test(ins.error.message)) ins = await admin.from("oabs").insert(base);
+        if (ins.error) {
+          aviso = ins.error.message.includes("Limite")
+            ? "OAB salva. O plano chegou ao limite de OABs monitoradas: troque de plano ou pause outra OAB para buscar as publicações desta."
+            : "OAB salva, mas não deu para incluir na busca do DJEN agora. Inclua em Captura.";
+        } else {
+          await setOnboardingStep(ctx.office.id, "oab");
+          await logActivity(ctx.office.id, ctx.user.id, "oab.added", "oab", `${uf}${base.number}`, { owner_id: userId, origem: "oab_da_pessoa" });
+        }
+      }
+    }
   }
   await logActivity(ctx.office.id, ctx.user.id, "member.oab", "member", userId, { nome: nomeDe(m), oab: uf && number ? `${uf} ${number}` : null });
-  revalidateEscritorio();
-  return { ok: true };
+  revalidatePath("/app", "layout");
+  return aviso ? { ok: true, aviso } : { ok: true };
 }
 
 /**
@@ -276,11 +310,13 @@ const slug = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 /**
  * Salva uma função. Sem `key`: cria nova (a partir do modelo `fromKey`). Com chave de função padrão: grava o ajuste.
  */
-export async function saveFunction(input: { key?: string | null; fromKey?: string | null; name: string; description?: string; perms: string[] }): Promise<{ ok: true; key: string } | Fail> {
+export async function saveFunction(input: { key?: string | null; fromKey?: string | null; name: string; description?: string; perms: string[]; novo?: boolean }): Promise<{ ok: true; key: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "funcoes.editar"))) return NEGADO("editar funções");
+  // função nova: até 40 letras; funções existentes podem manter nomes de até 60 (limite do banco)
+  const maxNome = input?.key ? 60 : 40;
   const p = z.object({
-    name: z.string().trim().min(2, "Dê um nome à função (mínimo 2 letras).").max(60, "Nome muito longo (máx. 60)."),
+    name: z.string().trim().min(2, "Dê um nome à função (mínimo 2 letras).").max(maxNome, `Nome muito longo (máx. ${maxNome}).`),
     description: z.string().trim().max(240, "Descrição muito longa (máx. 240).").optional(),
     perms: z.array(z.string()).max(80),
   }).safeParse({ name: input?.name ?? "", description: input?.description ?? "", perms: input?.perms ?? [] });
@@ -347,10 +383,10 @@ export async function deleteFunction(key: string, moveTo?: string | null): Promi
 
 const inviteSchema = z.object({
   email: z.string().trim().toLowerCase().email("E-mail inválido.").max(200),
-  full_name: z.string().trim().max(120, "Nome muito longo.").optional(),
+  full_name: z.string().trim().min(2, "Informe o nome da pessoa.").max(120, "Nome muito longo."),
   function_key: z.string().trim().min(2).max(60),
   oab_uf: z.union([z.enum(UFS), z.literal("")]).optional(),
-  oab_number: z.string().trim().max(10).regex(/^[0-9A-Za-z]*$/, "OAB: use só números e letras.").optional(),
+  oab_number: z.string().trim().max(14).regex(/^[0-9A-Za-z.\-\/ ]*$/, "OAB: use só números e letras.").optional(),
 });
 
 async function avisarSeTemConta(email: string, officeId: string, officeName: string, link: string) {
@@ -383,7 +419,7 @@ export async function inviteMember(form: FormData): Promise<{ ok: true; link: st
   const f = (await funcoes(ctx)).find((x) => x.key === p.data.function_key);
   if (!f) return fail("Escolha a função.", "function_key");
   if (f.base === "admin" && !isAdminRole(ctx)) return fail("Só sócios convidam outro sócio.", "function_key");
-  const uf = p.data.oab_uf || null, num = p.data.oab_number?.toUpperCase() || null;
+  const uf = p.data.oab_uf || null, num = normOab(p.data.oab_number ?? "").slice(0, 10) || null;
   if (!!uf !== !!num) return fail("Informe UF e número da OAB, ou deixe os dois em branco.", uf ? "oab_number" : "oab_uf");
 
   const admin = createAdminClient();
@@ -617,7 +653,7 @@ export async function updateProfilePrefs(input: { densidade?: "conforto" | "comp
 
 export async function undoImport(batchId: string): Promise<{ ok: true; apagados: number } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await can(ctx, "dados.importar"))) return NEGADO("desfazer importações");
+  if (!(await can(ctx, "importacao.desfazer"))) return NEGADO("desfazer importações");
   if (!uuid.safeParse(batchId).success) return fail("Importação não encontrada.");
   const admin = createAdminClient();
   const { data: b } = await admin.from("import_batches").select("id, kind, file_name, created_at, undone_at").eq("id", batchId).eq("office_id", ctx.office.id).maybeSingle();
@@ -652,9 +688,66 @@ export async function resetOfficeAreas(input: { areas: string[]; confirmacao: st
   if (!areas.length) return fail("Escolha ao menos uma área.", "areas");
   const esperado = ctx.office.name.trim().toLowerCase();
   if (String(input?.confirmacao ?? "").trim().toLowerCase() !== esperado) return fail("Digite o nome do escritório exatamente como aparece para confirmar.", "confirmacao");
+  // Arquivos no Storage: anota os caminhos antes (as linhas somem com a RPC) e remove depois que ela der certo.
+  // Documentos de processo também saem quando os processos saem (a linha cai em cascata); idem para clientes.
+  const admin = createAdminClient();
+  const tabelasDocs = DOC_STORAGE.filter((d) => areas.includes("documentos")
+    || (d.table === "process_documents" && areas.includes("processos")) || (d.table === "client_documents" && areas.includes("clientes")));
+  const arquivos: { bucket: string; paths: string[] }[] = [];
+  for (const d of tabelasDocs) {
+    const { data: rows, error: e } = await admin.from(d.table).select("path").eq("office_id", ctx.office.id).limit(20_000);
+    if (!e && rows?.length) arquivos.push({ bucket: d.bucket, paths: (rows as { path: string }[]).map((r) => r.path).filter((p) => p.startsWith(`${ctx.office.id}/`)) });
+  }
   const { data, error } = await ctx.supabase.rpc("reset_office_areas", { p_office: ctx.office.id, p_areas: areas, p_refetch: !!input?.buscarDeNovo });
   if (error) return fail(error.code === "42501" ? "Só o titular pode apagar dados do escritório." : "Não foi possível apagar. Nada foi alterado.");
+  for (const a of arquivos) {
+    for (let i = 0; i < a.paths.length; i += 500) {
+      const { error: e } = await admin.storage.from(a.bucket).remove(a.paths.slice(i, i + 500));
+      if (e) { console.error("resetOfficeAreas storage", a.bucket, e.message); break; }
+    }
+  }
   const apagados = (data ?? {}) as Record<string, number>;
   revalidatePath("/app", "layout");
   return { ok: true, apagados };
+}
+
+/* ======================================================================
+ * Exportar: pedido com validade e cota por dia
+ * ==================================================================== */
+
+
+/**
+ * "Gerar arquivo": registra o pedido (na trilha, ação export.requested) e libera o link de download até a validade.
+ * O pacote é montado na hora do download pela rota /api/export, com as permissões de quem baixa.
+ */
+export async function pedirExportacao(input: { documentos: boolean }): Promise<{ ok: true; ate: string; restam: number } | Fail> {
+  const ctx = await requireOffice();
+  if (ctx.preview) return fail(PREVIEW_BLOCKED_MSG);
+  if (!(await can(ctx, "dados.exportar"))) return NEGADO("exportar os dados");
+  const admin = createAdminClient();
+  const inicioDia = new Date(`${new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date())}T00:00:00-03:00`).toISOString();
+  const { count, error } = await admin.from("activity_log").select("id", { count: "exact", head: true })
+    .eq("office_id", ctx.office.id).eq("action", "export.requested").gte("created_at", inicioDia);
+  if (error) return fail("Não foi possível registrar o pedido agora.");
+  const feitos = count ?? 0;
+  if (feitos >= EXPORT_PEDIDOS_DIA) return fail(`Hoje já foram feitos ${EXPORT_PEDIDOS_DIA} pedidos. Amanhã dá para pedir de novo; o último arquivo continua valendo até a data dele.`);
+  const socio = ctx.role === "owner" || ctx.role === "admin";
+  const ate = new Date(Date.now() + EXPORT_VALIDADE_DIAS * 86_400_000).toISOString();
+  await logActivity(ctx.office.id, ctx.user.id, "export.requested", "office", ctx.office.id, { documentos: socio && !!input?.documentos, ate });
+  revalidateEscritorio();
+  return { ok: true, ate, restam: Math.max(0, EXPORT_PEDIDOS_DIA - feitos - 1) };
+}
+
+/* ======================================================================
+ * Captura: consulta pública dos tribunais (carrega depois da página)
+ * ==================================================================== */
+
+export async function carregarConsultaPublica(): Promise<{ ok: true; dados: ConsultaPublica } | Fail> {
+  const ctx = await requireOffice();
+  try {
+    return { ok: true, dados: await consultaPublica(ctx) };
+  } catch (e) {
+    console.error("carregarConsultaPublica", (e as Error).message);
+    return fail("Não foi possível ler a situação dos tribunais agora.");
+  }
 }

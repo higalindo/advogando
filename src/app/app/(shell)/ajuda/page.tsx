@@ -8,34 +8,49 @@ import { KbSearch, OpenFromHash } from "./kb-search";
 import { getNovidades } from "./novidades";
 import { STATUS_LABEL, STATUS_CLS } from "./suporte/status";
 import { SUPORTE_PRAZO_RESPOSTA, suporteWhatsapp } from "@/lib/suporte";
-import { QrCode } from "../hoje/qr";
 import { InstalarCelular } from "./instalar-dialog";
 import { Assistente } from "./assistente";
+import { AjudaAbas } from "./abas";
+import { SupportInbox, type InboxParams } from "./suporte/inbox";
 import { ChevronDown, MessageCircle } from "lucide-react";
 
 export const metadata: Metadata = { title: "Ajuda" };
 
 const KBD = "mono rounded-sm border border-line-strong/40 border-b-2 bg-sheet px-1.5 py-px text-caption text-ink shadow-sheet";
 
-type TicketRow = { id: string; subject: string; status: string; last_message_at: string };
+type TicketRow = { id: string; subject: string; status: string; last_message_at: string; user_unread?: boolean };
 
-export default async function Ajuda() {
+/**
+ * /app/ajuda: central de ajuda (artigos, assistente, novidades) com a aba das conversas com o suporte.
+ * Com ?nova=1, ?conversa=<id> ou ?de=escritorio|minhas, mostra direto a caixa de conversas (mesmos endereços da Ajuda do concorrente).
+ */
+export default async function Ajuda({ searchParams }: { searchParams: Promise<InboxParams> }) {
+  const sp = await searchParams;
+  if (sp.nova || sp.novo || sp.conversa || sp.de === "escritorio" || sp.de === "minhas" || sp.ver === "escritorio") {
+    return <SupportInbox sp={sp} />;
+  }
   const { supabase, office, user } = await requireOffice();
-  const t = await supabase.from("support_tickets").select("id, subject, status, last_message_at")
+  const tq = (c: string) => supabase.from("support_tickets").select(c)
     .eq("office_id", office.id).eq("user_id", user.id).order("last_message_at", { ascending: false }).limit(3);
+  const t1 = await tq("id, subject, status, last_message_at, user_unread");
+  const t = t1.error ? await tq("id, subject, status, last_message_at") : t1;
   const suporteOk = !t.error;
-  const tickets = (t.data ?? []) as TicketRow[];
+  const tickets = (t.data ?? []) as unknown as TicketRow[];
+  // Contagem da aba "Conversas": todas as respostas não vistas (não só as 3 conversas listadas aqui).
+  const nv = t1.error ? null : await supabase.from("support_tickets").select("id", { count: "exact", head: true })
+    .eq("office_id", office.id).eq("user_id", user.id).eq("user_unread", true);
+  const naoVistas = nv && !nv.error ? nv.count ?? 0 : tickets.filter((x) => x.user_unread).length;
   const novidades = getNovidades(4);
   const now = Date.now();
   const wa = suporteWhatsapp();
-  const appUrl = `${SITE.url}/app/hoje`;
 
   return (
     <>
       <OpenFromHash />
       <PageHeader overline="Central de ajuda" title={<>Ajuda, <span className="font-voice font-normal">sem juridiquês</span>.</>} sub="Como o Advogando funciona, com a lei citada quando importa.">
-        <Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>
+        <Link href="/app/ajuda/suporte?nova=1" className="btn-primary">Nova conversa</Link>
       </PageHeader>
+      <AjudaAbas atual="central" naoVistas={naoVistas} />
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="space-y-6">
           <KbSearch />
@@ -61,7 +76,7 @@ export default async function Ajuda() {
                       <p className="mt-3 text-small">
                         <a href={`#${a.id}`} className="btn-link text-small">Link deste artigo</a>
                         <span className="text-muted"> · </span>
-                        <Link href={`/app/ajuda/suporte?novo=1&assunto=${encodeURIComponent(`Dúvida: ${a.title}`)}`} className="btn-link text-small">Ainda com dúvida?</Link>
+                        <Link href={`/app/ajuda/suporte?nova=1&assunto=${encodeURIComponent(`Dúvida: ${a.title}`)}`} className="btn-link text-small">Ainda com dúvida?</Link>
                       </p>
                     </details>
                   ))}
@@ -94,12 +109,12 @@ export default async function Ajuda() {
           <section id="suporte" className="card scroll-mt-24 p-5" aria-labelledby="suporte-titulo">
             <h2 id="suporte-titulo" className="text-heading text-ink">Falar com o suporte</h2>
             <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Gente de verdade responde.</p>
-            <p className="mt-2 text-sm text-ink-2">Abra um chamado e acompanhe a resposta aqui. {SUPORTE_PRAZO_RESPOSTA}</p>
+            <p className="mt-2 text-sm text-ink-2">Escreva para a gente e acompanhe a resposta na aba Conversas. {SUPORTE_PRAZO_RESPOSTA}</p>
             {suporteOk && tickets.length > 0 && (
               <ul className="mt-3 divide-y divide-line rounded-lg border border-line">
                 {tickets.map((tk) => (
                   <li key={tk.id}>
-                    <Link href={`/app/ajuda/suporte/${tk.id}`} className="flex min-h-11 items-center gap-2 px-3 py-2 transition-quick hover:bg-sunken/60">
+                    <Link href={`/app/ajuda/suporte?conversa=${tk.id}`} className="flex min-h-11 items-center gap-2 px-3 py-2 transition-quick hover:bg-sunken/60">
                       <span className="min-w-0 flex-1 truncate text-sm text-ink">{tk.subject}</span>
                       <span aria-hidden className="font-mono text-[0.75rem] tabular-nums text-muted">{relTime(tk.last_message_at, now)}</span>
                       <span className={`badge ${STATUS_CLS[tk.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[tk.status] ?? tk.status}</span>
@@ -112,8 +127,8 @@ export default async function Ajuda() {
             <div className="mt-3 flex flex-wrap gap-2">
               {suporteOk ? (
                 <>
-                  <Link href="/app/ajuda/suporte?novo=1" className="btn-primary">Abrir chamado</Link>
-                  <Link href="/app/ajuda/suporte" className="btn-ghost">Meus chamados</Link>
+                  <Link href="/app/ajuda/suporte?nova=1" className="btn-primary">Nova conversa</Link>
+                  <Link href="/app/ajuda/suporte" className="btn-ghost">Minhas conversas</Link>
                 </>
               ) : (
                 <a href={`mailto:${SITE.email}`} className="btn-primary max-w-full break-all">{SITE.email}</a>
@@ -133,8 +148,7 @@ export default async function Ajuda() {
             <h2 id="celular-titulo" className="text-heading text-ink">Instalar no celular</h2>
             <p className="mt-1 text-sm text-ink-2">Funciona como app, com ícone e avisos de prazo. Leia o código com a câmera e siga os passos.</p>
             <div className="flex flex-wrap items-center gap-2">
-              <InstalarCelular url={appUrl}
-                qr={<QrCode text={appUrl} label={`Código QR com o endereço ${appUrl}`} className="size-40 rounded-lg border border-line" />} />
+              <InstalarCelular />
               <Link href="/app/notificacoes?aba=preferencias" className="btn-ghost mt-3">Ativar avisos</Link>
             </div>
           </section>
@@ -144,12 +158,12 @@ export default async function Ajuda() {
             <ul className="mt-3 space-y-2.5 text-ink-2">
               <li><kbd className={KBD}>Ctrl K</kbd> busca processos, clientes e textos, cria itens e abre artigos.</li>
               <li><kbd className={KBD}>N</kbd> abre o menu + Novo.</li>
-              <li><kbd className={KBD}>G</kbd> e depois uma letra leva a uma tela: <kbd className={KBD}>H</kbd> Hoje, <kbd className={KBD}>P</kbd> Publicações, <kbd className={KBD}>A</kbd> Agenda, <kbd className={KBD}>B</kbd> Board, <kbd className={KBD}>R</kbd> Processos, <kbd className={KBD}>C</kbd> Clientes, <kbd className={KBD}>F</kbd> Financeiro, <kbd className={KBD}>E</kbd> Escritório, <kbd className={KBD}>N</kbd> Avisos, <kbd className={KBD}>S</kbd> Suporte.</li>
+              <li><kbd className={KBD}>G</kbd> e depois uma letra leva a uma tela: <kbd className={KBD}>H</kbd> Hoje, <kbd className={KBD}>I</kbd> Publicações, <kbd className={KBD}>A</kbd> Agenda, <kbd className={KBD}>B</kbd> Board, <kbd className={KBD}>P</kbd> Processos, <kbd className={KBD}>C</kbd> Clientes, <kbd className={KBD}>F</kbd> Financeiro, <kbd className={KBD}>E</kbd> Escritório, <kbd className={KBD}>N</kbd> Avisos, <kbd className={KBD}>S</kbd> Suporte. <kbd className={KBD}>R</kbd> também abre Processos.</li>
               <li>Na busca, <kbd className={KBD}>Shift Enter</kbd> abre a publicação na visão rápida.</li>
               <li>Na visão rápida: <kbd className={KBD}>C</kbd> confirma o prazo, <kbd className={KBD}>L</kbd> marca a publicação como lida sem providência, <kbd className={KBD}>T</kbd> cria tarefa.</li>
               <li><kbd className={KBD}>?</kbd> mostra a lista em qualquer tela, com os atalhos da tela em que você está.</li>
             </ul>
-            <p className="hint">Não funcionam enquanto você digita num campo.</p>
+            <p className="hint">Não funcionam enquanto você digita num campo. Os de uma letra podem ser desligados em Escritório › Preferências.</p>
           </section>
 
           <footer className="space-y-1 px-1 text-caption text-muted">

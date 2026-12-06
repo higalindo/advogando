@@ -59,7 +59,7 @@ export function Etiqueta({ cor = "stone", children, className = "" }: { cor?: Co
 /** Cor fixa por área do direito (mesma área, mesma cor em todas as telas). */
 const COR_AREA: Record<string, CorEtiqueta> = {
   civel: "sky", trabalhista: "amber", previdenciario: "teal", familia: "rose", criminal: "violet",
-  tributario: "indigo", consumidor: "lime", empresarial: "indigo", administrativo: "stone", imobiliario: "lime",
+  tributario: "indigo", consumidor: "lime", empresarial: "indigo", administrativo: "stone", imobiliario: "lime", bancario: "amber",
 };
 export const corDaArea = (area?: string | null): CorEtiqueta => (area ? COR_AREA[area] ?? "stone" : "stone");
 

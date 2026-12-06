@@ -3,20 +3,23 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition } fr
 import { createPortal } from "react-dom";
 import { MoreHorizontal, Check, MailOpen, ListPlus, Trash2, RotateCcw } from "lucide-react";
 import type { PubStatus } from "@/app/app/_actions/publicacoes";
-import { marcarComDesfazer } from "./status-button";
-import { TarefaDialog } from "./pub-menu";
+import { marcarComDesfazer, leituraComDesfazer } from "./status-button";
+import { TarefaDialog } from "./tarefa-dialog";
+import { DescartarDialog } from "./descartar-dialog";
 
 type Membro = { id: string; nome: string };
 
 /**
- * Menu "…" do cartão da lista: lida, não lida, criar tarefa e descartar (ou restaurar), sem abrir a publicação.
+ * Menu "…" do cartão da lista (Mais ações da publicação): lida / não lida (marca à parte da situação), criar tarefa
+ * e descartar com motivo (ou devolver à caixa), sem abrir a publicação.
  * Só é montado para quem tem "pub.triar". O painel vai para o body (a lista tem overflow escondido).
  */
-export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
-  id: string; titulo: string; status: PubStatus; ativo: boolean; membros: Membro[]; eu: string;
+export function CartaoMenu({ id, titulo, status, ativo, naoLida, processo, membros, eu }: {
+  id: string; titulo: string; status: PubStatus; ativo: boolean; naoLida: boolean; processo: { id: string; nome: string } | null; membros: Membro[]; eu: string;
 }) {
   const [aberto, setAberto] = useState(false);
   const [tarefa, setTarefa] = useState(false);
+  const [descartar, setDescartar] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [pending, start] = useTransition();
   const botao = useRef<HTMLButtonElement>(null);
@@ -68,13 +71,13 @@ export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
   };
 
   const item = "flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
-  const nova = status === "nova";
   const fora = status === "descartada" || status === "arquivada";
+  const ler = (lida: boolean) => { setAberto(false); start(async () => { await leituraComDesfazer(id, lida); }); };
 
   return (
     <>
       <button ref={botao} type="button" disabled={pending} aria-haspopup="menu" aria-expanded={aberto} aria-controls={aberto ? menuId : undefined}
-        aria-label={`Mais ações: ${titulo}`} title="Mais ações"
+        aria-label={`Mais ações da publicação: ${titulo}`} title="Mais ações da publicação"
         className={`rounded-lg border border-line bg-sheet p-1.5 text-muted shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100 ${aberto ? "opacity-100" : "opacity-0"}`}
         onClick={() => setAberto((a) => !a)}>
         <MoreHorizontal size={14} aria-hidden />
@@ -90,21 +93,22 @@ export function CartaoMenu({ id, titulo, status, ativo, membros, eu }: {
             const i = els.indexOf(document.activeElement as HTMLElement);
             els[(i + (e.key === "ArrowDown" ? 1 : els.length - 1)) % els.length]?.focus();
           }}>
-          {nova && ativo && <button type="button" role="menuitem" className={item} onClick={() => mudar("lida")}><Check size={15} aria-hidden />Marcar como lida</button>}
-          {!nova && !fora && <button type="button" role="menuitem" className={item} onClick={() => mudar("nova")}><MailOpen size={15} aria-hidden />Marcar como não lida</button>}
+          {naoLida && ativo && <button type="button" role="menuitem" className={item} onClick={() => (status === "nova" ? mudar("lida") : ler(true))}><Check size={15} aria-hidden />Marcar como lida</button>}
+          {!naoLida && <button type="button" role="menuitem" className={item} onClick={() => ler(false)}><MailOpen size={15} aria-hidden />Marcar como não lida</button>}
           <button type="button" role="menuitem" className={item} onClick={() => { setAberto(false); setTarefa(true); }}><ListPlus size={15} aria-hidden />Criar tarefa</button>
           <div className="my-1 border-t border-line" />
           {fora ? (
-            <button type="button" role="menuitem" className={item} onClick={() => mudar("nova")}><RotateCcw size={15} aria-hidden />Restaurar para “Para ler”</button>
+            <button type="button" role="menuitem" className={item} onClick={() => mudar("nova")}><RotateCcw size={15} aria-hidden />Devolver à caixa</button>
           ) : (
-            <button type="button" role="menuitem" className={`${item} text-danger`} onClick={() => mudar("descartada")}><Trash2 size={15} aria-hidden />Descartar</button>
+            <button type="button" role="menuitem" className={`${item} text-danger`} onClick={() => { setAberto(false); setDescartar(true); }}><Trash2 size={15} aria-hidden />Descartar</button>
           )}
         </div>,
         document.body,
       )}
-      {tarefa && createPortal(
-        <TarefaDialog pubId={id} tituloSugerido={titulo} membros={membros} eu={eu} onClose={() => { setTarefa(false); botao.current?.focus(); }} />,
-        document.body,
+      {tarefa && <TarefaDialog pubId={id} pubRotulo={titulo} tituloSugerido={titulo} membros={membros} eu={eu} processo={processo} onClose={() => setTarefa(false)} />}
+      {descartar && (
+        <DescartarDialog titulo={titulo} onClose={() => setDescartar(false)}
+          onConfirmar={(motivo) => marcarComDesfazer(id, "descartada", motivo)} />
       )}
     </>
   );

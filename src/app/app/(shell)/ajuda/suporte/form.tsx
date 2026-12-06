@@ -1,10 +1,11 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, useTransition } from "react";
 import { Paperclip, Send, X } from "lucide-react";
 import { addTicketAttachments, createTicket, replyTicket, setTicketResolved } from "@/app/app/_actions/shell";
 import { SUPORTE_PRAZO_RESPOSTA } from "@/lib/suporte";
-import { ANEXO_ACCEPT, ANEXO_MAX_ARQUIVOS, ANEXO_MAX_BYTES, ANEXO_MIMES, CATEGORIAS, tamanho, type Anexo } from "./status";
+import { ANEXO_ACCEPT, ANEXO_MAX_ARQUIVOS, ANEXO_MAX_BYTES, ANEXO_MIMES, CATEGORIAS, categoriaInicial, tamanho, type Anexo } from "./status";
 
 type Field = "subject" | "category" | "body";
 
@@ -35,7 +36,7 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
     <div>
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor={id} className={`btn-ghost cursor-pointer px-3 py-1.5 text-small focus-within:ring-4 focus-within:ring-brand/15 ${disabled || files.length >= ANEXO_MAX_ARQUIVOS ? "pointer-events-none opacity-50" : ""}`}>
-          <Paperclip size={14} aria-hidden />Anexar print ou PDF
+          <Paperclip size={14} aria-hidden />Anexar arquivo
         <input id={id} ref={inputRef} type="file" multiple accept={ANEXO_ACCEPT} className="sr-only" aria-describedby={`${id}-h`}
           disabled={disabled || files.length >= ANEXO_MAX_ARQUIVOS}
           onChange={(e) => {
@@ -73,15 +74,21 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
   );
 }
 
-/** Novo chamado. O contexto (tela e item de origem) vai junto, sem o usuário precisar copiar. */
-export function TicketForm({ defaults }: { defaults: { subject?: string; body?: string; category?: string; ref?: string; page?: string } }) {
+/**
+ * Nova conversa com o suporte. O contexto (tela e item de origem) vai junto, sem o usuário precisar copiar.
+ * `cancelHref`: para onde o "Cancelar" volta (a caixa de conversas). `base`: endereço da caixa, para abrir a conversa criada.
+ */
+export function TicketForm({ defaults, cancelHref, base = "/app/ajuda/suporte" }: {
+  defaults: { subject?: string; body?: string; category?: string; ref?: string; page?: string };
+  cancelHref?: string; base?: string;
+}) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [msg, setMsg] = useState<string | null>(null);
   const [len, setLen] = useState(defaults.body?.length ?? 0);
   const [files, setFiles] = useState<File[]>([]);
-  const cat = CATEGORIAS.some(([k]) => k === defaults.category) ? defaults.category : "duvida";
+  const cat = categoriaInicial(defaults.category);
   const err = (f: Field) => errors[f] ? <span id={`tk-${f}-erro`} role="alert" className="mt-1 block text-small text-danger">{errors[f]}</span> : null;
   const aria = (f: Field) => (errors[f] ? { "aria-invalid": true as const, "aria-describedby": `tk-${f}-erro` } : {});
   return (
@@ -107,13 +114,14 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
           const at = up.ok ? await addTicketAttachments(r.id, up.anexos) : up;
           if (!at.ok) aviso = "&anexo=falhou";
         }
-        router.push(`/app/ajuda/suporte/${r.id}?novo=1${aviso}`);
+        router.push(`${base}${base.includes("?") ? "&" : "?"}conversa=${r.id}&criado=1${aviso}`);
       });
     }}>
       {defaults.ref && <input type="hidden" name="ref" value={defaults.ref} />}
       {defaults.page && <input type="hidden" name="page" value={defaults.page} />}
       <label className="text-sm font-medium text-ink" htmlFor="tk-subject">Assunto
-        <input id="tk-subject" name="subject" className="input mt-1" maxLength={140} required defaultValue={defaults.subject ?? ""} {...aria("subject")} />
+        <input id="tk-subject" name="subject" className="input mt-1" maxLength={140} required defaultValue={defaults.subject ?? ""} aria-describedby={errors.subject ? "tk-subject-erro" : "tk-subject-hint"} aria-invalid={errors.subject ? true : undefined} />
+        <span id="tk-subject-hint" className="hint block font-normal">Em poucas palavras.</span>
         {err("subject")}
       </label>
       <label className="text-sm font-medium text-ink" htmlFor="tk-category">Sobre o quê
@@ -133,10 +141,11 @@ export function TicketForm({ defaults }: { defaults: { subject?: string; body?: 
       {defaults.ref && <p className="hint">Vamos anexar o item de onde você veio, para o suporte não precisar perguntar.</p>}
       <p className="rounded-lg border border-line bg-sunken/70 p-3 text-small text-ink-2">
         Envie só o necessário. Evite CPF, dados de saúde ou detalhes sigilosos de clientes; se precisarmos, pedimos.
-        O chamado fica visível para você, para os sócios do escritório e para a equipe do Advogando (LGPD).
+        A conversa fica visível para você, para os sócios do escritório e para a equipe do Advogando (LGPD).
       </p>
-      <div className="flex items-center gap-3">
-        <button className="btn-primary" disabled={pending}><Send size={15} aria-hidden />{pending ? (files.length ? "Enviando arquivos…" : "Enviando…") : "Enviar chamado"}</button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={pending}><Send size={15} aria-hidden />{pending ? (files.length ? "Enviando arquivos…" : "Enviando…") : "Enviar mensagem"}</button>
+        {cancelHref && <Link href={cancelHref} className="btn-ghost">Cancelar</Link>}
         <span className="hint mt-0">{SUPORTE_PRAZO_RESPOSTA}</span>
         {msg && <span role="alert" className="text-sm text-danger">{msg}</span>}
       </div>
@@ -172,7 +181,7 @@ export function ReplyForm({ id, resolvido }: { id: string; resolvido: boolean })
         } else setMsg({ ok: false, text: r.error });
       });
     }}>
-      <label htmlFor="tk-reply" className="label">{resolvido ? "Responder e reabrir o chamado" : "Responder"}</label>
+      <label htmlFor="tk-reply" className="label">{resolvido ? "Responder e reabrir a conversa" : "Responder"}</label>
       <textarea id="tk-reply" ref={ref} rows={4} maxLength={5000} className="input" placeholder="Escreva aqui"
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) e.currentTarget.form?.requestSubmit(); }} />
       <div className="mt-3"><FilePicker files={files} setFiles={setFiles} disabled={pending} /></div>
@@ -197,7 +206,7 @@ export function ResolveButton({ id, resolvido }: { id: string; resolvido: boolea
           const r = await setTicketResolved(id, !resolvido);
           if (r.ok) router.refresh(); else setErr(r.error);
         })}>
-        {pending ? "…" : resolvido ? "Reabrir chamado" : "Marcar como resolvido"}
+        {pending ? "…" : resolvido ? "Reabrir conversa" : "Marcar como resolvido"}
       </button>
       {err && <span role="alert" className="mt-1 text-small text-danger">{err}</span>}
     </span>

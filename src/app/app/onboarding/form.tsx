@@ -1,10 +1,13 @@
 "use client";
 import { useState } from "react";
+import { CidadeUf } from "@/components/cidade-uf";
+import { SenhaForm } from "@/components/app/senha-form";
 import { useRouter } from "next/navigation";
 import { UFS } from "@/lib/plans";
 import { track } from "@/components/tracking";
 
-export function OnboardingForm({ defaults, needName = false }: { defaults: { officeName: string; oabUf: string; oabNumber: string }; needName?: boolean }) {
+export function OnboardingForm({ defaults, needName = false, email = "", temSenha = false }: { defaults: { officeName: string; oabUf: string; oabNumber: string }; needName?: boolean; email?: string; temSenha?: boolean }) {
+  const [destino, setDestino] = useState<string | null>(null);
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [officeName, setOfficeName] = useState(defaults.officeName);
@@ -50,12 +53,29 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
       ok = true;
       track("CompleteRegistration", { trial: j.trialEligible });
       // Com teste: os 7 dias só começam quando o cartão é cadastrado em Escritório › Plano.
-      router.replace(j.trialEligible === false ? "/app/escritorio?parte=plano&semteste=1" : "/app/escritorio?parte=plano#trocar-plano");
+      const proximo = j.trialEligible === false ? "/app/escritorio?parte=plano&semteste=1" : "/app/escritorio?parte=plano#trocar-plano";
+      // Antes do Plano: oferece criar uma senha (opcional). Quem já tem senha segue direto.
+      if (temSenha || !email) router.replace(proximo); else { setDestino(proximo); setBusy(false); }
     } catch {
       setErr("Sem conexão. Confira sua internet e tente de novo.");
     } finally {
       if (!ok) setBusy(false); // em caso de sucesso, mantém o botão travado até a próxima tela abrir
     }
+  }
+
+  if (destino) {
+    return (
+      <div className="space-y-5">
+        <div>
+          <p className="eyebrow mb-2">Escritório criado</p>
+          <h2 className="text-title-2 text-ink">Crie uma senha para entrar mais rápido</h2>
+          <p className="mt-1 font-voice text-[1.0625rem] leading-6">Opcional. Sem senha, você continua entrando pelo código enviado ao e-mail ou pelo Google.</p>
+        </div>
+        <SenhaForm email={email} temSenha={false} textoBotao="Criar senha e continuar" onPronto={() => setTimeout(() => router.replace(destino), 900)} />
+        <button type="button" className="btn-link" onClick={() => router.replace(destino)}>Pular por enquanto</button>
+        <p className="text-small text-muted">Dá para criar ou trocar depois no menu da sua conta, em Senha e acesso.</p>
+      </div>
+    );
   }
 
   return (
@@ -73,8 +93,7 @@ export function OnboardingForm({ defaults, needName = false }: { defaults: { off
             <p id="office-h" className="hint">Se atua sozinho, pode usar o seu nome.</p>
           </div>
           <div>
-            <label className="label" htmlFor="city">Cidade</label>
-            <input id="city" className="input" required minLength={2} maxLength={80} value={city} onChange={(e) => setCity(e.target.value)} placeholder="Ex.: Curitiba/PR" />
+            <CidadeUf id="city" label="Cidade do escritório" required onChange={(v) => setCity(v.confirmado ? `${v.cidade}/${v.uf}` : v.cidade)} />
           </div>
           {askName && (
             <div>

@@ -1,14 +1,17 @@
 "use client";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { UserPlus, X } from "lucide-react";
-import { addParteAction, removeParteAction, definirClienteDaParte } from "../../../_actions/processos";
-import { POLOS, POLO_CURTO, nomeExibicao, type Polo } from "../dados";
+import { Pencil, Plus, UserPlus, X } from "lucide-react";
+import { addParteAction, removeParteAction, definirClienteDaParte, salvarPartes } from "../../../_actions/processos";
+import { POLOS, POLO_CURTO, PAPEIS, nomeExibicao, papelLabel, papelDoPolo, type Polo } from "../dados";
+import { useConfirmacao } from "../modal";
 import { OrigemTag } from "../ia-sugestoes";
 import { MaskedInput } from "@/components/app/masked-input";
 
 export type ParteFicha = {
   id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string;
+  /** Papel no processo (autor, réu, exequente...). Sem a coluna: null, e o papel sai do polo. */
+  papel?: string | null;
   /** Cliente já cadastrado com o mesmo nome (sugestão) */
   igual: { id: string; name: string } | null;
 };
@@ -17,10 +20,14 @@ const ORDEM: Polo[] = ["ativo", "passivo", "terceiro", "outro"];
 const TITULO: Record<Polo, string> = { ativo: "Polo ativo", passivo: "Polo passivo", terceiro: "Terceiros", outro: "Outros" };
 
 /** Partes do processo por polo, com origem, "É meu cliente" (item 51) e inclusão/remoção (item 46). */
-export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
-  processId: string; partes: ParteFicha[]; temCliente: boolean; clienteId: string | null;
+export function PartesDoProcesso({ processId, partes, temCliente, clienteId, podeEditar = true, podeLigarCliente = true }: {
+  processId: string; partes: ParteFicha[]; temCliente: boolean; clienteId: string | null; podeEditar?: boolean;
+  /** "processo.cliente": sem ela, não liga cliente ao processo pela parte. */
+  podeLigarCliente?: boolean;
 }) {
   const router = useRouter();
+  const { perguntar, dialogo } = useConfirmacao();
+  const [editando, setEditando] = useState(false);
   const [pending, start] = useTransition();
   const [erro, setErro] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
@@ -41,14 +48,18 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
     });
   };
 
-  const sugeridas = !temCliente ? partes.filter((p) => p.polo === "ativo" || p.polo === "passivo") : [];
+  const sugeridas = podeEditar && podeLigarCliente && !temCliente ? partes.filter((p) => p.polo === "ativo" || p.polo === "passivo") : [];
 
   return (
     <section aria-labelledby="partes-titulo" className="space-y-3">
       <div>
         <h2 id="partes-titulo" className="text-overline text-ink-2">Partes{partes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {partes.length}</span> : null}</h2>
         <p className="mt-1 font-voice text-[1.0625rem] leading-6">Quem está de cada lado, e qual delas é o seu cliente.</p>
+        {podeEditar && !editando && (
+          <button type="button" className="btn-ghost mt-2 inline-flex items-center gap-1.5 text-sm" onClick={() => setEditando(true)}><Pencil size={14} aria-hidden />Editar partes</button>
+        )}
       </div>
+      {editando && <EditorPartes processId={processId} partes={partes} clienteId={clienteId} podeLigarCliente={podeLigarCliente} onFechar={() => setEditando(false)} />}
 
       {sugeridas.length > 0 && (
         <div className="rounded-[14px] border border-deadline-soon-line bg-deadline-soon-bg px-4 py-3.5 text-ui font-normal text-ink">
@@ -84,16 +95,16 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
               <ul className="mt-2 space-y-1 text-ui font-normal text-ink">
                 {partes.filter((p) => p.polo === k).map((p) => (
                   <li key={p.id} className="flex min-h-9 flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
+                    <span className="min-w-0 flex-1">{nomeExibicao(p.nome)} <span className="text-small text-muted">· {papelLabel(p.papel) ?? papelLabel(papelDoPolo(p.polo))}</span></span>
                     {p.client_id && p.client_id === clienteId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">Seu cliente</span>}
                     <OrigemTag o={p.origem} />
                     {temCliente && !p.client_id && p.igual && p.igual.id !== clienteId && (
                       <span className="text-small text-muted">mesmo nome do cliente {p.igual.name}</span>
                     )}
-                    <button type="button" className="btn-link text-small" disabled={pending} aria-label={`Remover ${nomeExibicao(p.nome)}`}
-                      onClick={() => { if (window.confirm(`Remover ${nomeExibicao(p.nome)} das partes?`)) run(() => removeParteAction(p.id), "Parte removida."); }}>
+                    {podeEditar && <button type="button" className="btn-link text-small" disabled={pending} aria-label={`Remover ${nomeExibicao(p.nome)}`}
+                      onClick={async () => { if (await perguntar({ titulo: `Remover ${nomeExibicao(p.nome)} das partes?`, confirmar: "Remover", perigo: true })) run(() => removeParteAction(p.id), "Parte removida."); }}>
                       <X size={14} aria-hidden />
-                    </button>
+                    </button>}
                   </li>
                 ))}
               </ul>
@@ -101,10 +112,10 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
           ))}
         </div>
       ) : (
-        <p className="rounded-[14px] border border-dashed border-line px-5 py-5 text-small text-muted">Nenhuma parte registrada. Use &quot;Consultar o DJEN&quot; ou inclua abaixo.</p>
+        <p className="rounded-[14px] border border-dashed border-line px-5 py-5 text-small text-muted">Nenhuma parte registrada.{podeEditar ? <> Use &quot;Consultar o DJEN&quot; ou inclua abaixo.</> : null}</p>
       )}
 
-      <details className="card px-5 py-3.5">
+      {podeEditar && <details className="card px-5 py-3.5">
         <summary className="cursor-pointer text-ui text-ink">Incluir parte</summary>
         <form key={formKey} className="mt-3 grid gap-3 sm:grid-cols-[1fr_auto_auto_auto] sm:items-end" noValidate
           onSubmit={(e) => {
@@ -134,9 +145,63 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId }: {
           </label>
           <button className="btn-primary" disabled={pending || nome.trim().length < 2}>{pending ? "Incluindo…" : "Incluir"}</button>
         </form>
-      </details>
+      </details>}
       <p role="status" className="text-sm text-brand empty:hidden">{pending ? "Atualizando…" : ok ?? ""}</p>
       {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
+      {dialogo}
     </section>
+  );
+}
+
+type Linha = { chave: string; id: string | null; nome: string; papel: string; cliente: boolean };
+
+/** "Editar partes": todas as partes numa tabela (Nome, Papel, É nosso cliente), salvas de uma vez. */
+function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar }: { processId: string; partes: ParteFicha[]; clienteId: string | null; podeLigarCliente: boolean; onFechar: () => void }) {
+  // Sem cliente no processo, marcar "É nosso cliente" liga um cliente novo: pede "processo.cliente".
+  const travarCliente = !clienteId && !podeLigarCliente;
+  const router = useRouter();
+  const inicial = (): Linha[] => partes.map((p) => ({ chave: p.id, id: p.id, nome: nomeExibicao(p.nome), papel: p.papel ?? papelDoPolo(p.polo), cliente: !!p.client_id && p.client_id === clienteId }));
+  const [linhas, setLinhas] = useState<Linha[]>(inicial);
+  const [erro, setErro] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const mudar = (chave: string, patch: Partial<Linha>) => setLinhas((ls) => ls.map((l) => (l.chave === chave ? { ...l, ...patch } : l)));
+  return (
+    <form className="card space-y-3 p-5" data-dirty="1" onSubmit={(e) => {
+      e.preventDefault(); setErro(null);
+      start(async () => {
+        const r = await salvarPartes(processId, linhas.map((l) => ({ id: l.id, nome: l.nome.trim(), papel: l.papel, cliente: l.cliente })));
+        if (!r.ok) { setErro(r.error); return; }
+        onFechar(); router.refresh();
+      });
+    }}>
+      <div className="overflow-x-auto">
+        <table className="w-full text-ui">
+          <thead><tr className="text-left text-caption text-muted"><th className="pb-2 font-medium">Nome</th><th className="pb-2 font-medium">Papel</th><th className="pb-2 font-medium">É nosso cliente</th><th className="pb-2"><span className="sr-only">Remover</span></th></tr></thead>
+          <tbody>
+            {linhas.map((l, i) => (
+              <tr key={l.chave}>
+                <td className="py-1 pr-2"><input className="input" aria-label={`Nome da parte ${i + 1}`} value={l.nome} maxLength={200} onChange={(e) => mudar(l.chave, { nome: e.target.value })} /></td>
+                <td className="py-1 pr-2">
+                  <select className="input" aria-label={`Papel da parte ${i + 1}`} value={l.papel} onChange={(e) => mudar(l.chave, { papel: e.target.value })}>
+                    {PAPEIS.map(([k, lab]) => <option key={k} value={k}>{lab}</option>)}
+                  </select>
+                </td>
+                <td className="py-1 pr-2 text-center"><input type="checkbox" className="size-4 accent-[var(--color-brand)]" aria-label={`${l.nome || "Parte"} é nosso cliente`} checked={l.cliente} disabled={travarCliente && !l.cliente} title={travarCliente ? "Sua função não permite ligar o cliente ao processo." : undefined} onChange={(e) => mudar(l.chave, { cliente: e.target.checked })} /></td>
+                <td className="py-1"><button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label={`Remover ${l.nome || "parte"}`} onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}><X size={14} aria-hidden /></button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <button type="button" className="btn-link inline-flex items-center gap-1 text-sm"
+        onClick={() => setLinhas((ls) => [...ls, { chave: `n${Date.now()}`, id: null, nome: "", papel: "autor", cliente: false }])}>
+        <Plus size={14} aria-hidden />Adicionar parte
+      </button>
+      {erro && <p role="alert" className="text-sm text-danger">{erro}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" className="btn-ghost" onClick={onFechar}>Cancelar</button>
+        <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : "Salvar partes"}</button>
+      </div>
+    </form>
   );
 }

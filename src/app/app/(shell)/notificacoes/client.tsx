@@ -7,10 +7,14 @@ import {
   saveNotificationPrefs, savePushDevice, removePushDevice, sendTestPush, markNotificationRead, type NotificationPrefs,
 } from "@/app/app/_actions/shell";
 import { saveLembretesPrefs } from "@/app/app/_actions/lembretes";
-import { ANTECEDENCIAS, rotuloAntecedencia } from "@/lib/lembretes";
+import { ANTECEDENCIAS, DIA_INTEIRO_MODOS, ROTULO_DIA_INTEIRO, rotuloAntecedencia, type Antecedencia, type DiaInteiroModo } from "@/lib/lembretes";
+import { saveAvisosExtras } from "./actions";
 
-/** Preferências guardadas em profiles.prefs (compromissos e hora do resumo do escritório). */
-export type ExtraPrefs = { lembrete_agenda: boolean; lembrete_agenda_min: number; lembrete_dia_inteiro: boolean; segue_escritorio: boolean };
+/** Preferências guardadas em profiles.prefs (compromissos, hora do resumo do escritório, dia inteiro e suporte). */
+export type ExtraPrefs = {
+  lembrete_agenda: boolean; lembrete_agenda_min: Antecedencia; lembrete_dia_inteiro: boolean; segue_escritorio: boolean;
+  lembrete_dia_inteiro_modo: DiaInteiroModo; notify_support: boolean;
+};
 
 /* ---------- Link do aviso: marca como lido ao abrir ---------- */
 
@@ -45,11 +49,17 @@ function Switch({ id, label, hint, checked, onChange, disabled }: {
 
 const HORAS = [5, 6, 7, 8, 9, 10, 11];
 
-const EXTRA_PADRAO: ExtraPrefs = { lembrete_agenda: true, lembrete_agenda_min: 60, lembrete_dia_inteiro: true, segue_escritorio: false };
+const EXTRA_PADRAO: ExtraPrefs = {
+  lembrete_agenda: true, lembrete_agenda_min: 30, lembrete_dia_inteiro: true, segue_escritorio: false,
+  lembrete_dia_inteiro_modo: "dia_8h", notify_support: true,
+};
+
+/** "10 minutos", "1 hora", "1 dia" (rótulo do select de antecedência). */
+const rotuloSelect = (m: number) => (m >= 1440 ? "1 dia" : m >= 60 ? `${m / 60} ${m === 60 ? "hora" : "horas"}` : `${m} minutos`);
 
 export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extraDisponivel = false, horaEscritorio = null }: {
   initial: NotificationPrefs; completo: boolean;
-  /** Compromissos e hora do escritório (profiles.prefs). */
+  /** Compromissos, hora do escritório, dia inteiro e suporte (profiles.prefs). */
   extraInicial?: ExtraPrefs;
   /** profiles.prefs existe nesta conta (migração aplicada). */
   extraDisponivel?: boolean;
@@ -64,6 +74,7 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
   const [pending, start] = useTransition();
   const dirtyBase = useMemo(() => (Object.keys(v) as (keyof NotificationPrefs)[]).some((k) => v[k] !== saved[k]), [v, saved]);
   const dirtyX = useMemo(() => (Object.keys(x) as (keyof ExtraPrefs)[]).some((k) => x[k] !== savedX[k]), [x, savedX]);
+  const dirtyNovos = x.notify_support !== savedX.notify_support || x.lembrete_dia_inteiro_modo !== savedX.lembrete_dia_inteiro_modo;
   const dirty = dirtyBase || dirtyX;
   const set = <K extends keyof NotificationPrefs>(k: K, val: NotificationPrefs[K]) => { setV((s) => ({ ...s, [k]: val })); setMsg(null); };
   const setE = <K extends keyof ExtraPrefs>(k: K, val: ExtraPrefs[K]) => { setX((s) => ({ ...s, [k]: val })); setMsg(null); };
@@ -72,14 +83,15 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
   const hh = (h: number) => `${String(h).padStart(2, "0")}h`;
 
   const muda: string[] = [];
-  if (v.reminders_enabled !== saved.reminders_enabled) muda.push(v.reminders_enabled ? "volta a receber meta interna e véspera" : "deixa de receber meta interna e véspera");
+  if (v.notify_publications !== saved.notify_publications) muda.push(v.notify_publications ? "avisa publicação nova" : "para de avisar publicação nova no aparelho");
   if (v.digest_enabled !== saved.digest_enabled) muda.push(v.digest_enabled ? "volta a receber o resumo da manhã" : "deixa de receber o resumo da manhã");
   if (v.digest_enabled && (v.digest_hour !== saved.digest_hour || x.segue_escritorio !== savedX.segue_escritorio)) muda.push(`resumo passa para ${horaEfetiva}h${segue ? " (horário do escritório)" : ""}`);
-  if (v.notify_publications !== saved.notify_publications) muda.push(v.notify_publications ? "avisa publicação nova" : "para de avisar publicação nova");
-  if (v.notify_tasks !== saved.notify_tasks) muda.push(v.notify_tasks ? "avisa tarefas" : "para de avisar tarefas");
-  if (x.lembrete_agenda !== savedX.lembrete_agenda) muda.push(x.lembrete_agenda ? "avisa compromissos da agenda" : "para de avisar compromissos da agenda");
-  if (x.lembrete_agenda && x.lembrete_agenda_min !== savedX.lembrete_agenda_min) muda.push(`compromissos avisados ${rotuloAntecedencia(x.lembrete_agenda_min)}`);
-  if (x.lembrete_agenda && x.lembrete_dia_inteiro !== savedX.lembrete_dia_inteiro) muda.push(x.lembrete_dia_inteiro ? "avisa de manhã os compromissos de dia inteiro" : "não avisa compromissos de dia inteiro");
+  if (v.reminders_enabled !== saved.reminders_enabled) muda.push(v.reminders_enabled ? "volta a receber meta interna e véspera no aparelho" : "meta interna e véspera só no sino");
+  if (v.notify_tasks !== saved.notify_tasks) muda.push(v.notify_tasks ? "avisa tarefas no aparelho" : "tarefas só no sino");
+  if (x.notify_support !== savedX.notify_support) muda.push(x.notify_support ? "avisa no aparelho quando o suporte responder" : "respostas do suporte só no sino");
+  if (x.lembrete_agenda !== savedX.lembrete_agenda) muda.push(x.lembrete_agenda ? "avisa compromissos no aparelho" : "compromissos só no sino");
+  if (x.lembrete_agenda_min !== savedX.lembrete_agenda_min) muda.push(`compromissos avisados ${rotuloAntecedencia(x.lembrete_agenda_min)}`);
+  if (x.lembrete_dia_inteiro_modo !== savedX.lembrete_dia_inteiro_modo) muda.push(`dia inteiro: ${ROTULO_DIA_INTEIRO[x.lembrete_dia_inteiro_modo].toLowerCase()}`);
 
   return (
     <form className="card p-5" onSubmit={(e) => {
@@ -94,22 +106,30 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
         setSaved(base);
         // Hora escolhida à mão com o escritório tendo hora própria: grava também a escolha (segue ou não o escritório).
         if ((dirtyX || (horaEscritorio !== null && horaMudou)) && extraDisponivel) {
-          const r2 = await saveLembretesPrefs({ ...x, segue_escritorio: horaEscritorio !== null ? x.segue_escritorio : null });
+          const r2 = await saveLembretesPrefs({
+            lembrete_agenda: x.lembrete_agenda, lembrete_agenda_min: x.lembrete_agenda_min,
+            lembrete_dia_inteiro: x.lembrete_dia_inteiro_modo !== "nao",
+            segue_escritorio: horaEscritorio !== null ? x.segue_escritorio : null,
+          });
           if (!r2.ok) { setMsg({ ok: false, text: r2.error }); return; }
+          if (dirtyNovos) {
+            const r3 = await saveAvisosExtras({ notify_support: x.notify_support, lembrete_dia_inteiro_modo: x.lembrete_dia_inteiro_modo });
+            if (!r3.ok) { setMsg({ ok: false, text: r3.error }); return; }
+          }
           setSavedX(x);
         }
         setMsg({ ok: true, text: r.parcial ? "Salvo em parte: só a opção de lembretes está disponível por enquanto." : "Preferências salvas." });
       });
     }}>
-      <h2 className="text-heading text-ink">O que você quer receber</h2>
+      <h2 className="text-heading text-ink">O que avisar</h2>
       <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Só o que importa, na hora certa.</p>
-      <p className="hint">Vale para o sino e para os aparelhos com avisos ativados.</p>
+      <p className="hint">Escolha o que chega no celular e no computador. O sino do app continua mostrando tudo.</p>
       <div className="mt-2 divide-y divide-line">
-        <Switch id="pref-lembretes" label="Lembretes de prazo" checked={v.reminders_enabled} onChange={(x) => set("reminders_enabled", x)}
-          hint="Na meta interna e na véspera do vencimento. O aviso do dia fatal e o de vencido sem baixa sempre chegam." />
+        <Switch id="pref-pubs" label="Publicações novas" checked={v.notify_publications} onChange={(b) => set("notify_publications", b)} disabled={!completo}
+          hint="Um aviso por publicação que chega para as OABs do escritório, com o processo e um resumo." />
         <div>
-          <Switch id="pref-resumo" label="Resumo da manhã" checked={v.digest_enabled} onChange={(x) => set("digest_enabled", x)} disabled={!completo}
-            hint="Uma mensagem por escritório com o que vence, o que falta confirmar e as publicações novas." />
+          <Switch id="pref-resumo" label="Resumo da manhã" checked={v.digest_enabled} onChange={(b) => set("digest_enabled", b)} disabled={!completo}
+            hint="Uma mensagem por escritório com o que vence, as publicações sem leitura e os prazos sugeridos a confirmar." />
           {v.digest_enabled && (
             <div className="flex items-center gap-3 pb-3">
               <label htmlFor="pref-hora" className="text-sm font-medium text-ink">Horário</label>
@@ -126,38 +146,37 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
             </div>
           )}
         </div>
-        <div>
-          <Switch id="pref-agenda" label="Lembretes de compromissos" checked={x.lembrete_agenda} onChange={(b) => setE("lembrete_agenda", b)} disabled={!extraDisponivel}
-            hint="Audiências, reuniões, perícias, atendimentos e diligências da agenda. Avisa quem é o responsável; sem responsável, a equipe toda." />
-          {x.lembrete_agenda && (
-            <div className="space-y-3 pb-3">
-              <div className="flex flex-wrap items-center gap-3">
-                <label htmlFor="pref-antecedencia" className="text-sm font-medium text-ink">Avisar</label>
-                <select id="pref-antecedencia" className="input w-auto" value={x.lembrete_agenda_min} disabled={!extraDisponivel}
-                  aria-describedby="pref-antecedencia-hint"
-                  onChange={(e) => setE("lembrete_agenda_min", Number(e.target.value))}>
-                  {ANTECEDENCIAS.map((m) => <option key={m} value={m}>{rotuloAntecedencia(m)}</option>)}
-                </select>
-              </div>
-              <p id="pref-antecedencia-hint" className="hint mt-0">Os avisos saem de hora em hora, das 5h às 11h e das 13h às 20h. Compromissos da noite são avisados às 20h.</p>
-              <label className="flex items-start gap-2 text-sm">
-                <input type="checkbox" className="mt-0.5" checked={x.lembrete_dia_inteiro} disabled={!extraDisponivel}
-                  onChange={(e) => setE("lembrete_dia_inteiro", e.target.checked)} />
-                <span>Avisar no dia dos compromissos de dia inteiro <span className="hint mt-0 block">Chega de manhã, no horário do resumo.</span></span>
-              </label>
-            </div>
-          )}
-        </div>
-        <Switch id="pref-pubs" label="Publicação nova" checked={v.notify_publications} onChange={(x) => set("notify_publications", x)} disabled={!completo}
-          hint="Avisa quando chega intimação das OABs do escritório." />
-        <Switch id="pref-tarefas" label="Tarefas" checked={v.notify_tasks} onChange={(x) => set("notify_tasks", x)} disabled={!completo}
-          hint="Avisa quando alguém atribui uma tarefa a você." />
-        <div className="flex items-start justify-between gap-4 py-3">
+        <Switch id="pref-lembretes" label="Prazos" checked={v.reminders_enabled} onChange={(b) => set("reminders_enabled", b)}
+          hint="De manhã, na meta interna e na véspera do vencimento. O aviso do dia fatal e o de vencido sem baixa sempre chegam." />
+        <Switch id="pref-tarefas" label="Tarefas" checked={v.notify_tasks} onChange={(b) => set("notify_tasks", b)} disabled={!completo}
+          hint="De manhã, as suas tarefas que vencem hoje ou amanhã e as já vencidas. E quando alguém atribui uma tarefa a você." />
+        <Switch id="pref-suporte" label="Respostas do suporte" checked={x.notify_support} onChange={(b) => setE("notify_support", b)} disabled={!extraDisponivel}
+          hint="Quando a equipe do Advogando responde uma conversa sua. O aviso não mostra o texto da resposta." />
+      </div>
+
+      <h2 className="mt-6 text-heading text-ink">Agenda</h2>
+      <div className="mt-1 divide-y divide-line">
+        <Switch id="pref-agenda" label="Compromissos da Agenda" checked={x.lembrete_agenda} onChange={(b) => setE("lembrete_agenda", b)} disabled={!extraDisponivel}
+          hint="Antes de cada audiência, reunião, perícia, atendimento ou diligência, com hora e local. Avisa o responsável; sem responsável, a equipe toda. Desligado, o aviso fica só no sino." />
+        <div className="grid gap-3 py-3 sm:grid-cols-2">
           <div>
-            <p className="text-sm font-semibold text-ink">Respostas do suporte</p>
-            <p className="hint">Sempre ligado, para você não perder a resposta de um chamado.</p>
+            <label htmlFor="pref-antecedencia" className="text-sm font-semibold text-ink">Avisar com antecedência de</label>
+            <select id="pref-antecedencia" className="input mt-1" value={x.lembrete_agenda_min} disabled={!extraDisponivel}
+              aria-describedby="pref-antecedencia-hint"
+              onChange={(e) => setE("lembrete_agenda_min", Number(e.target.value) as ExtraPrefs["lembrete_agenda_min"])}>
+              {ANTECEDENCIAS.map((m) => <option key={m} value={m}>{rotuloSelect(m)}</option>)}
+            </select>
+            <p id="pref-antecedencia-hint" className="hint">Para compromissos com horário. Os avisos saem de 10 em 10 minutos, das 5h às 20h50; os da noite chegam até as 20h50.</p>
           </div>
-          <span className="badge border-line bg-sunken text-muted">Sempre</span>
+          <div>
+            <label htmlFor="pref-dia-inteiro" className="text-sm font-semibold text-ink">Compromisso de dia inteiro</label>
+            <select id="pref-dia-inteiro" className="input mt-1" value={x.lembrete_dia_inteiro_modo} disabled={!extraDisponivel}
+              aria-describedby="pref-dia-inteiro-hint"
+              onChange={(e) => setE("lembrete_dia_inteiro_modo", e.target.value as DiaInteiroModo)}>
+              {DIA_INTEIRO_MODOS.map((m) => <option key={m} value={m}>{ROTULO_DIA_INTEIRO[m]}</option>)}
+            </select>
+            <p id="pref-dia-inteiro-hint" className="hint">Em horário fixo, de Brasília.</p>
+          </div>
         </div>
       </div>
       {!completo && <p className="mt-2 text-small text-warn">Algumas opções ainda não estão disponíveis nesta conta. Por enquanto, só os lembretes de prazo podem ser alterados.</p>}

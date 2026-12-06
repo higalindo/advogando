@@ -62,14 +62,24 @@ export const STATUS_TITULO: Record<string, { label: string; cls: string }> = {
 };
 
 export const CATEGORIA_DESPESA: Record<string, string> = {
-  custas: "Custas",
+  custas: "Custas e taxas",
+  copias: "Cópias e certidões",
+  diligencia: "Diligência e deslocamento",
   pericia: "Perícia",
-  diligencia: "Diligência",
-  copias: "Cópias",
-  deslocamento: "Deslocamento",
+  correspondente: "Correspondente",
   correios: "Correios",
-  cartorio: "Cartório",
   outro: "Outra",
+  // Chaves antigas: continuam válidas nos registros que já existem, mas não aparecem para lançar.
+  deslocamento: "Deslocamento",
+  cartorio: "Cartório",
+};
+
+/** Categorias oferecidas ao lançar e filtrar (as antigas entram no filtro da categoria equivalente). */
+export const CATEGORIAS_DESPESA_ATUAIS = ["custas", "copias", "diligencia", "pericia", "correspondente", "correios", "outro"] as const;
+/** Filtro por categoria: inclui as chaves antigas equivalentes (deslocamento → diligência, cartório → cópias e certidões). */
+export const CATEGORIA_FILTRO: Record<string, string[]> = {
+  diligencia: ["diligencia", "deslocamento"],
+  copias: ["copias", "cartorio"],
 };
 
 export const QUEM_PAGOU: Record<string, string> = {
@@ -83,7 +93,7 @@ export const TIPO_LEVANTAMENTO: Record<string, string> = {
   rpv: "RPV",
   precatorio: "Precatório",
   acordo: "Acordo",
-  outro: "Outro",
+  outro: "Outro depósito judicial",
 };
 
 export const TIPO_CONTRATO: Record<string, string> = {
@@ -209,11 +219,20 @@ export function valorExtenso(cents: number): string {
   return r && c ? `${r} e ${c}` : r || c || "zero reais";
 }
 
-/** Mensagem de cobrança: troca {cliente}, {valor}, {vencimento}, {descricao}, {pix}, {escritorio}. */
+/**
+ * Mensagem de cobrança: troca {cliente}, {valor}, {vencimento}, {descricao}, {parcela}, {pix}, {escritorio} e {assinatura}.
+ * {parcela} vira " (parcela 2 de 10)" quando o título é parcela de contrato (vazio nos demais);
+ * {assinatura} é a linha de fecho configurada (sem ela, o nome do escritório).
+ */
 export const MENSAGEM_PADRAO =
-  "Olá, {cliente}! Passando para lembrar do pagamento de {valor} referente a {descricao}, com vencimento em {vencimento}.\n\nPix copia e cola:\n{pix}\n\nQualquer dúvida, estou à disposição.\n{escritorio}";
+  "Olá, {cliente}! Passando para lembrar do pagamento de {valor} referente a {descricao}{parcela}, com vencimento em {vencimento}.\n\nPix copia e cola:\n{pix}\n\nQualquer dúvida, estou à disposição.\n{assinatura}";
+
+/** " (parcela 2 de 10)" para parcelas de contrato; "" quando não há número de parcela. */
+export const textoParcela = (n: number | null | undefined, total: number | null | undefined) =>
+  n && total && total > 1 ? ` (parcela ${n} de ${total})` : n && !total ? ` (parcela ${n})` : "";
 
 export function montarMensagem(tpl: string | null | undefined, vars: Record<string, string>) {
+  vars = { parcela: "", ...vars, assinatura: vars.assinatura?.trim() || vars.escritorio || "" };
   let t = tpl?.trim() || MENSAGEM_PADRAO;
   // Sem Pix configurado: some a linha "{pix}" e o rótulo logo acima dela (ex.: "Pix copia e cola:"), em vez de um rótulo vazio
   if (!vars.pix) t = t.replace(/(^|\n)[^\n{}]*:[ \t]*\n[ \t]*\{pix\}[ \t]*(?=\n|$)/g, "$1").replace(/(^|\n)[ \t]*\{pix\}[ \t]*(?=\n|$)/g, "$1");

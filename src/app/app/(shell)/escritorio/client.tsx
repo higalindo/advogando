@@ -2,9 +2,11 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { PLANS, brl, planTotalCents, EXTRA_OAB_CENTS, UFS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm, type PlanCode } from "@/lib/plans";
 import { track } from "@/components/tracking";
+import { CidadeUf } from "@/components/cidade-uf";
+import { separarCidadeUf } from "@/lib/municipios";
 import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/doc";
 import { savePushSubscription, updateMetaDias } from "../../actions";
 import { updateOfficeProfile, setOabOwner, updateAiSettings, updateProfilePrefs, buscarPublicacoesAgora, updateOfficeSettingsBlock } from "../../_actions/escritorio";
@@ -397,8 +399,7 @@ export function Checkout({ publicKey, currentPlan, trial = null }: {
             {campoErr.cep && <span id="ck-cep-erro" className="mt-1 block text-small text-danger">{campoErr.cep}</span>}
           </label>
           <label className="text-sm font-medium text-ink sm:col-span-2">Endereço (rua, número)<input name="line_1" required className="input mt-1" /></label>
-          <label className="text-sm font-medium text-ink">Cidade<input name="city" required className="input mt-1" /></label>
-          <label className="text-sm font-medium text-ink">UF<select name="state" required className="input mt-1">{UFS.map((u) => <option key={u}>{u}</option>)}</select></label>
+          <CidadeUf required nameCidade="city" nameUf="state" label="Cidade da cobrança" className="sm:col-span-2" />
         </div>
         {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
         {comTeste && datasTeste && (
@@ -421,25 +422,36 @@ const SEG = "inline-flex max-w-full flex-wrap gap-1 rounded-full border border-l
 const segItem = (on: boolean) =>
   `inline-flex min-h-9 items-center justify-center rounded-full px-3.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
 
-/* ---------------- Abas (?parte=) com rolagem no celular ---------------- */
+/* ---------------- Abas (?aba=) roláveis, com setas ---------------- */
 
-export function EscritorioTabs({ tabs, current }: { tabs: [string, string][]; current: string }) {
+/** Barra "Áreas do escritório": rola na horizontal; as setas aparecem quando há abas escondidas de um lado. */
+export function EscritorioTabs({ tabs, current }: { tabs: [string, string, string][]; current: string }) {
   const ref = useRef<HTMLElement>(null);
+  const [lados, setLados] = useState({ esq: false, dir: false });
   useEffect(() => {
-    const el = ref.current?.querySelector<HTMLElement>('[aria-current="page"]');
-    el?.scrollIntoView({ block: "nearest", inline: "center" });
+    const nav = ref.current;
+    if (!nav) return;
+    const medir = () => setLados({ esq: nav.scrollLeft > 4, dir: nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4 });
+    nav.querySelector<HTMLElement>('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
+    medir();
+    nav.addEventListener("scroll", medir, { passive: true });
+    window.addEventListener("resize", medir);
+    return () => { nav.removeEventListener("scroll", medir); window.removeEventListener("resize", medir); };
   }, [current]);
+  const rolar = (dir: 1 | -1) => ref.current?.scrollBy({ left: dir * Math.max(160, (ref.current?.clientWidth ?? 300) * 0.6), behavior: "smooth" });
+  const seta = "absolute inset-y-1 z-10 grid w-8 place-items-center rounded-full bg-sheet text-ink-2 shadow-sheet ring-1 ring-line transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-brand";
   return (
     <div className="relative mb-6">
-      <nav ref={ref} aria-label="Partes do escritório" className="relative flex snap-x gap-1 overflow-x-auto rounded-full border border-line bg-sunken/70 p-1 [scrollbar-width:none]">
-        {tabs.map(([key, label]) => (
-          <Link key={key} href={`/app/escritorio?parte=${key}`} scroll={false} aria-current={current === key ? "page" : undefined}
+      <nav ref={ref} aria-label="Áreas do escritório" className="relative flex snap-x gap-1 overflow-x-auto scroll-smooth rounded-full border border-line bg-sunken/70 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {tabs.map(([key, label, href]) => (
+          <Link key={key} href={href} scroll={false} aria-current={current === key ? "page" : undefined}
             className={`snap-start whitespace-nowrap rounded-full px-3.5 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${current === key ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
             {label}
           </Link>
         ))}
       </nav>
-      <span aria-hidden className="pointer-events-none absolute inset-y-px right-px w-8 rounded-r-full bg-linear-to-l from-sunken sm:hidden" />
+      {lados.esq && <button type="button" className={`${seta} left-1`} onClick={() => rolar(-1)} aria-label="Ver áreas anteriores" tabIndex={-1}><ChevronLeft size={16} aria-hidden /></button>}
+      {lados.dir && <button type="button" className={`${seta} right-1`} onClick={() => rolar(1)} aria-label="Ver mais áreas" tabIndex={-1}><ChevronRight size={16} aria-hidden /></button>}
     </div>
   );
 }
@@ -454,7 +466,8 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
   const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
   const [pending, start] = useTransition();
   const changed = n.trim() !== name || c.trim() !== city;
-  const open = () => { setN(name); setC(city); setErr(null); dlg.current?.showModal(); };
+  const [aberturas, setAberturas] = useState(0);
+  const open = () => { setN(name); setC(city); setErr(null); setAberturas((x) => x + 1); dlg.current?.showModal(); };
   return (
     <>
       <button type="button" className="btn-ghost" onClick={open}><Pencil size={15} aria-hidden /> Corrigir nome e cidade</button>
@@ -468,24 +481,23 @@ export function OfficeHeaderEdit({ name, city }: { name: string; city: string })
           });
         }}>
           <div>
-            <h2 id="dlg-office-t" className="text-title-3 text-ink">Nome e cidade do escritório</h2>
-            <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Aparece no topo, nos convites e nos relatórios.</p>
+            <h2 id="dlg-office-t" className="text-title-3 text-ink">Corrigir nome e cidade</h2>
+            <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">O nome aparece no topo desta página, nos convites e nos relatórios.</p>
           </div>
           <div>
-            <label className="label" htmlFor="of-nome">Nome</label>
+            <label className="label" htmlFor="of-nome">Nome do escritório</label>
             <input id="of-nome" className="input" value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={120}
               aria-invalid={err?.field === "name"} aria-describedby={err?.field === "name" ? "of-err" : undefined} autoFocus />
           </div>
           <div>
-            <label className="label" htmlFor="of-cidade">Cidade</label>
-            <input id="of-cidade" className="input" value={c} onChange={(e) => setC(e.target.value)} maxLength={80} placeholder="Ex.: Curitiba/PR"
-              aria-invalid={err?.field === "city"} aria-describedby="of-cidade-hint" />
-            <p id="of-cidade-hint" className="hint">Deixe em branco para não mostrar cidade.</p>
+            <CidadeUf key={aberturas} id="of-cidade" defaultCidade={separarCidadeUf(city).cidade} defaultUf={separarCidadeUf(city).uf}
+              hint="Deixe em branco para não mostrar cidade."
+              onChange={(v) => setC(v.confirmado ? `${v.cidade}/${v.uf}` : v.cidade)} />
           </div>
           {err && <p id="of-err" role="alert" className="text-sm text-danger">{err.text}</p>}
           <div className="-mx-6 -mb-6 flex justify-end gap-2 rounded-b-[14px] border-t border-line bg-sunken/50 px-6 py-4">
             <button type="button" className="btn-ghost" onClick={() => dlg.current?.close()}>Cancelar</button>
-            <button className="btn-primary" disabled={pending || !changed || n.trim().length < 2}>{pending ? "Salvando…" : "Salvar"}</button>
+            <button className="btn-primary" disabled={pending || !changed || n.trim().length < 2}>{pending ? "Salvando…" : "Salvar dados do escritório"}</button>
           </div>
         </form>
       </dialog>

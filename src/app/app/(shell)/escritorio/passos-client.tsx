@@ -1,7 +1,10 @@
 "use client";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Compass, Keyboard, Lightbulb, PartyPopper } from "lucide-react";
+import { Compass, Keyboard, Lightbulb, PartyPopper, RotateCcw, Smartphone } from "lucide-react";
+import { InstalarPainel } from "@/components/app/instalar-painel";
+import { Drawer } from "./acessos-ui";
+import { abrirModal } from "./equipe-client";
 import { startTour, openShortcuts, resetTips } from "@/lib/use-hotkeys";
 import { setStepsHidden } from "../../_actions/shell";
 import { setDicasAction, reverBoasVindasAction } from "../../_actions/primeiros-passos";
@@ -97,10 +100,15 @@ export function PassosAcoes({ dicasLigadas }: { dicasLigadas: boolean }) {
           <p className="text-small text-muted">Uma dica curta na primeira visita a cada tela.</p>
           <Aviso msg={msgDicas} />
         </div>
-        <label className="flex items-center gap-2 text-small">
-          <input type="checkbox" role="switch" className="size-4" checked={dicas} disabled={pDicas} onChange={(e) => trocarDicas(e.target.checked)} />
-          {dicas ? "Ligadas" : "Desligadas"}
-        </label>
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="flex items-center gap-2 text-small">
+            <input type="checkbox" role="switch" className="size-4" checked={dicas} disabled={pDicas} onChange={(e) => trocarDicas(e.target.checked)} />
+            {dicas ? "Ligadas" : "Desligadas"}
+          </label>
+          <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pDicas} onClick={() => trocarDicas(true)}>
+            <RotateCcw size={14} aria-hidden /> Mostrar as dicas de novo
+          </button>
+        </div>
       </li>
       <li className={linha}>
         <PartyPopper size={18} strokeWidth={1.5} className="mt-0.5 shrink-0 text-brand-700" aria-hidden />
@@ -115,3 +123,42 @@ export function PassosAcoes({ dicasLigadas }: { dicasLigadas: boolean }) {
   );
 }
 
+
+/** Botão "Ver como instalar" do passo do celular: abre a gaveta com o QR e o passo a passo. */
+export function InstalarBotao({ label }: { label: string }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  return (
+    <>
+      <button type="button" className="btn-ghost shrink-0 px-3 py-1 text-small" onClick={() => abrirModal(ref.current)}>
+        <Smartphone size={14} aria-hidden /> {label}
+      </button>
+      <Drawer dref={ref} title="Receber os avisos no celular" eyebrow="Primeiros passos">
+        <InstalarPainel onDone={() => ref.current?.close()} />
+      </Drawer>
+    </>
+  );
+}
+
+/** Perguntas curtas sobre como o app trabalha (abre uma de cada vez). */
+export function Explicacoes({ itens }: { itens: { q: string; a: string }[] }) {
+  const [aberto, setAberto] = useState<number | null>(null);
+  return (
+    <ul className="divide-y divide-line rounded-lg border border-line text-sm">
+      {itens.map((it, i) => {
+        const id = `pp-exp-${i}`;
+        const on = aberto === i;
+        return (
+          <li key={it.q}>
+            <h3>
+              <button type="button" className="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-2.5 text-left font-semibold text-ink hover:bg-sunken/60"
+                aria-expanded={on} aria-controls={id} onClick={() => setAberto(on ? null : i)}>
+                {it.q}<span aria-hidden className={`text-muted transition-quick ${on ? "rotate-45" : ""}`}>+</span>
+              </button>
+            </h3>
+            <div id={id} hidden={!on} className="px-4 pb-3 text-ink-2">{it.a}</div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

@@ -1,18 +1,19 @@
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Download, Upload } from "lucide-react";
+import { Download, Upload, Plus, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
 import { can } from "@/lib/permissions";
 import { PageHeader, Empty, dm, dmy, diasAte } from "@/components/app/bits";
 import { Lupa, Pasta, Escudo, CaixaEntrada } from "@/components/illustrations";
 import { SeloPrazo, Etiqueta, corDaArea, segTrilho, SegLink, SegContagem } from "./visual";
-import { NewPanel } from "@/components/app/action";
 import { NovoProcessoForm } from "./novo-form";
+import { ModalUrl } from "./modal";
+import { SelecaoProcessos, CheckboxLinha, CheckboxTodos, BarraLote } from "./tabela-selecao";
 import { LoteProcessos } from "./lote";
 import { AREAS, FASES, areaLabel, faseLabel, iaProcessoLigada } from "./dados";
 import { membrosDoEscritorio } from "./membros";
-import { ABAS, ORDENS, lerFiltros, aplicarFiltros, type Aba, type FiltrosSP } from "./filtros";
+import { ABAS, ORDENS, lerFiltros, aplicarFiltros, clientesDaBusca, type Aba, type FiltrosSP } from "./filtros";
 
 export const metadata: Metadata = { title: "Processos" };
 // O cadastro manual busca 30 dias de publicações no DJEN dentro da server action
@@ -21,7 +22,7 @@ export const maxDuration = 120;
 
 const POR_PAGINA = 50;
 
-type SP = FiltrosSP & { novo?: string; lote?: string; pag?: string; numero?: string; exportar?: string; cliente?: string; formato?: string };
+type SP = FiltrosSP & { novo?: string; lote?: string; varios?: string; pag?: string; numero?: string; exportar?: string; cliente?: string; formato?: string };
 
 /** Aviso quando a planilha não sai (a rota /app/processos/exportar volta para cá com ?exportar=). */
 const ERRO_EXPORTAR: Record<string, string> = {
@@ -34,6 +35,7 @@ type Linha = {
   area: string | null; etapa: string | null; status: string; client_name: string | null; responsible_id: string | null;
   prox_fim: string | null; prox_meta: string | null; prox_status: string | null; sugeridos: number; novas: number;
   ultima_mov: string | null; parado_desde: string | null; precisa: boolean; novidade: boolean;
+  titulo?: string | null; resumo_linha?: string | null; resumo_em?: string | null;
 };
 type Contagens = { precisam: number; novidade: number; ativos: number; encerrados: number; total: number };
 
@@ -53,7 +55,9 @@ export default async function Processos({ searchParams }: { searchParams: Promis
   const verClientes = ctx.role === "owner" || ctx.role === "admin" || (await can(ctx, "cliente.ver"));
   // A ordem pelo nome do cliente também revelaria os nomes.
   if (!verClientes && f.ordem === "cliente") f.ordem = "prazo";
-  const [countsRes, { data: clients }, escoposRaw, membros, podeExportar, podeImportar, podeCriar] = await Promise.all([
+  // Sem "pub.ver" o resumo da IA (feito das publicações) não vem para a tela.
+  const verPubs = ctx.role === "owner" || ctx.role === "admin" || (await can(ctx, "pub.ver"));
+  const [countsRes, { data: clients }, escoposRaw, membros, podeExportar, podeImportar, podeCriar, podeEditar, podeTrocarResp] = await Promise.all([
     supabase.rpc("process_counts", { p_office: office.id }),
     verClientes
       ? supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").limit(1000)
@@ -63,6 +67,8 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     can(ctx, "dados.exportar"),
     can(ctx, "dados.importar"),
     can(ctx, "processo.criar"),
+    can(ctx, "processo.editar"),
+    can(ctx, "processo.responsavel"),
   ]);
   // ?cliente=: abre o cadastro com o cliente já escolhido (vem da ficha do cliente). Só vale cliente do escritório.
   const clienteInicial = sp.cliente && ((clients ?? []) as { id: string }[]).some((c) => c.id === sp.cliente) ? String(sp.cliente) : "";
@@ -71,8 +77,8 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     precisam: Number(c0?.precisam ?? 0), novidade: Number(c0?.novidade ?? 0), ativos: Number(c0?.ativos ?? 0),
     encerrados: Number(c0?.encerrados ?? 0), total: Number(c0?.total ?? 0),
   };
-  // Sem aba na URL: busca procura em todos; senão abre no que pede atenção (se houver).
-  const aba: Aba = f.abaPedida ?? (f.busca ? "todos" : cont.precisam > 0 ? "precisam" : "ativos");
+  // Sem aba na URL: busca procura em todos; senão abre em "Todos os ativos".
+  const aba: Aba = f.abaPedida ?? (f.busca ? "todos" : "ativos");
 
   /**
    * Escopos (tribunais) com feriados/suspensões futuros cadastrados, para o selo do formulário.
@@ -90,15 +96,22 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     return [...new Set(rows.map((h) => h.scope))];
   }
 
-  const base = supabase.from("process_overview")
-    .select("id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, parado_desde, precisa, novidade", { count: "exact" })
-    .eq("office_id", office.id);
+  const COLS_BASE = "id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, parado_desde, precisa, novidade";
   const from = (pagina - 1) * POR_PAGINA;
-  const res = await aplicarFiltros(base, f, aba).range(from, from + POR_PAGINA - 1);
+  // Visão antiga (migração 20261210000500_1 pendente, sem título/resumo/encerrado): repete com as colunas de antes.
+  let legado = false;
+  // CPF/CNPJ do cliente: casa pelos clientes que a pessoa pode ver (não fica em search_text).
+  const cli = { verClientes, clienteIds: await clientesDaBusca(supabase, office.id, f, verClientes) };
+  const consulta = () => aplicarFiltros(supabase.from("process_overview")
+    .select(legado ? COLS_BASE : `${COLS_BASE}, titulo${verPubs ? ", resumo_linha, resumo_em" : ""}`, { count: "exact" })
+    .eq("office_id", office.id), f, aba, legado, cli).range(from, from + POR_PAGINA - 1);
+  let res = await consulta();
+  const ehAlemDoFim = (e: { code?: string; message?: string } | null) => !!e && (e.code === "PGRST103" || /range not satisfiable|requested range/i.test(e.message ?? ""));
+  if (res.error && !ehAlemDoFim(res.error)) { legado = true; res = await consulta(); }
   // Página além do fim (PGRST103 / 416): não é erro; busca só o total para oferecer voltar.
-  const alemDoFim = !!res.error && (res.error.code === "PGRST103" || /range not satisfiable|requested range/i.test(res.error.message ?? ""));
+  const alemDoFim = ehAlemDoFim(res.error);
   const contagem = alemDoFim
-    ? await aplicarFiltros(supabase.from("process_overview").select("id", { count: "exact" }).eq("office_id", office.id), f, aba).range(0, 0)
+    ? await aplicarFiltros(supabase.from("process_overview").select("id", { count: "exact" }).eq("office_id", office.id), f, aba, legado, cli).range(0, 0)
     : null;
   const error = alemDoFim ? contagem?.error ?? null : res.error;
   const linhas = (alemDoFim ? [] : res.data ?? []) as Linha[];
@@ -126,7 +139,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     const atuais: Partial<Record<keyof SP, string>> = {
       q: f.busca || undefined, trib: f.trib || undefined, area: f.area || undefined, fase: f.fase || undefined,
       resp: f.respEu ? "eu" : f.resp || undefined, sem: f.semCliente ? "cliente" : undefined,
-      ordem: f.ordem !== "prazo" ? f.ordem : undefined, aba: f.abaPedida ?? undefined,
+      ordem: f.ordem !== "prazo" ? f.ordem : undefined, dir: f.desc ? "desc" : undefined, aba: f.abaPedida ?? undefined,
     };
     const merged = { ...atuais, ...over };
     for (const [k, v] of Object.entries(merged)) if (v) u.set(k, v);
@@ -134,6 +147,25 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     return `${caminho}${s ? `?${s}` : ""}`;
   };
   const limpar = params({ q: null, trib: null, area: null, fase: null, resp: null, sem: null, pag: null });
+
+  /** Cabeçalho ordenável: clicar ordena pela coluna; de novo, inverte. */
+  const cabecalho = (ordem: "processo" | "prazo", rotulo: string) => {
+    const atual = f.ordem === ordem;
+    const href = params({ ordem: ordem === "prazo" ? null : ordem, dir: atual && !f.desc ? "desc" : null, pag: null });
+    const Seta = atual && f.desc ? ArrowDown : ArrowUp;
+    return (
+      <Link href={href} scroll={false} className="inline-flex items-center gap-1 hover:text-ink" title={`Ordenar por ${rotulo.toLowerCase()}`}>
+        {rotulo}<Seta size={12} aria-hidden className={atual ? "text-brand-700" : "opacity-30"} />
+      </Link>
+    );
+  };
+  const ordemAria = (ordem: "processo" | "prazo") => (f.ordem === ordem ? (f.desc ? "descending" : "ascending") : undefined);
+  /** "hoje", "ontem" ou "dd/mm" (para o resumo da IA na coluna Acompanhamento). */
+  const quando = (ts: string) => {
+    const dia = new Date(ts).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
+    const d = -diasAte(dia, hoje);
+    return d <= 0 ? "hoje" : d === 1 ? "ontem" : dm(dia);
+  };
 
   /** Estado vazio de cada situação: desenho de traço, título curto em serifa, uma frase e a ação. */
   const vazio = () => {
@@ -154,26 +186,27 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     if (!cont.total) return (
       <Empty ilustracao={<Pasta size={132} />} title="Nenhum processo ainda."
         action={(podeCriar || podeImportar) ? <>
-          {podeCriar && <Link href="/app/processos?novo=1" className="btn-primary">Cadastrar processo</Link>}
-          {podeCriar && <Link href="/app/processos?lote=1" className="btn-ghost">Cadastrar vários</Link>}
+          {podeCriar && <Link href="/app/processos?novo=1" className="btn-primary">Novo processo</Link>}
+          {podeCriar && <Link href="/app/processos?varios=1" className="btn-ghost">Cadastrar vários</Link>}
           {podeImportar && <Link href="/app/escritorio?parte=importacao" className="btn-ghost">Importar planilha</Link>}
         </> : undefined}>
         Os processos das publicações entram sozinhos. Para os demais, cadastre um a um, cole uma lista ou importe uma planilha.
       </Empty>
     );
     if (aba === "precisam") return (
-      <Empty ilustracao={<Escudo size={120} />} title="Nada pedindo você agora." action={<Link href={params({ aba: "ativos" })} className="btn-ghost">Ver os ativos</Link>}>
+      <Empty ilustracao={<Escudo size={120} />} title="Nada pedindo você agora." action={<Link href={params({ aba: "ativos" })} className="btn-ghost">Todos os ativos</Link>}>
         Nenhum prazo a confirmar, vencido ou vencendo em 7 dias.
       </Empty>
     );
     if (aba === "novidade") return (
-      <Empty ilustracao={<CaixaEntrada size={120} />} title="Tudo lido." action={<Link href="/app/publicacoes" className="btn-ghost">Abrir publicações</Link>}>
-        Nenhum processo com publicação nova sem leitura.
+      <Empty ilustracao={<CaixaEntrada size={120} />} title="Sem novidade desde a sua última visita."
+        action={<><Link href={params({ aba: "ativos" })} className="btn-ghost">Todos os ativos</Link><Link href="/app/publicacoes" className="btn-link self-center">Abrir publicações</Link></>}>
+        Entram aqui os processos com publicação nova, andamento do tribunal ou anotação de alguém da equipe.
       </Empty>
     );
     if (aba === "encerrados") return (
-      <Empty ilustracao={<Pasta size={120} />} title="Nenhum processo arquivado.">
-        Para arquivar, abra o processo e mude a situação.
+      <Empty ilustracao={<Pasta size={120} />} title="Nenhum processo encerrado." action={<Link href={params({ aba: "ativos" })} className="btn-ghost">Todos os ativos</Link>}>
+        Quando um processo for arquivado ou passar para a fase Encerrado, ele sai dos ativos e fica guardado aqui.
       </Empty>
     );
     return (
@@ -206,22 +239,31 @@ export default async function Processos({ searchParams }: { searchParams: Promis
               <Upload size={14} aria-hidden />Importar
             </Link>
           )}
+          {podeCriar && (
+            <>
+              <Link href={params({ varios: "1" })} scroll={false} className="btn-ghost inline-flex items-center gap-1.5"><Plus size={14} aria-hidden />Cadastrar vários</Link>
+              <Link href={params({ novo: "1" })} scroll={false} className="btn-primary inline-flex items-center gap-1.5"><Plus size={14} aria-hidden />Novo processo</Link>
+            </>
+          )}
         </div>
       </PageHeader>
       {sp.exportar && Object.prototype.hasOwnProperty.call(ERRO_EXPORTAR, sp.exportar) && (
         <p role="alert" className="mb-4 rounded-[14px] border border-danger/30 bg-danger-50 px-4 py-3 text-small text-danger-700">{ERRO_EXPORTAR[sp.exportar]}</p>
       )}
       {podeCriar && (
-        <div className="mb-4 grid gap-3">
-          <NewPanel label="Cadastrar processo" open={!!sp.novo || !!numeroInicial || !!clienteInicial}>
+        <>
+          {/* ?novo=1 (também ?numero= e ?cliente=, vindos da busca geral e da ficha do cliente) e ?varios=1 (ou ?lote=1) abrem os modais */}
+          <ModalUrl params={["novo", "numero", "cliente"]} titulo="Novo processo" largo
+            sub={<>Digite o número: trazemos do DJEN o que estiver publicado e você confere. <span className="font-voice">Ou preencha à mão.</span></>}>
             {/* key: um novo ?numero= na URL (busca geral) recomeça o formulário com esse número */}
             <NovoProcessoForm key={`${numeroInicial || "novo"}:${clienteInicial}`} clienteInicial={clienteInicial} clients={(clients ?? []) as { id: string; name: string }[]} escoposComFeriados={escoposRaw} membros={membros} userId={user.id}
               iaLigada={iaProcessoLigada(office)} numeroInicial={numeroInicial} verClientes={verClientes} />
-          </NewPanel>
-          <NewPanel label="Cadastrar vários (colar lista)" open={!!sp.lote}>
+          </ModalUrl>
+          <ModalUrl params={["varios", "lote"]} titulo="Cadastrar vários processos" largo
+            sub="Cole os números como vierem: conferimos cada um e cadastramos todos de uma vez.">
             <LoteProcessos clients={(clients ?? []) as { id: string; name: string }[]} membros={membros} userId={user.id} />
-          </NewPanel>
-        </div>
+          </ModalUrl>
+        </>
       )}
 
       <nav className={`mb-4 ${segTrilho}`} aria-label="Visões de processos">
@@ -239,8 +281,9 @@ export default async function Processos({ searchParams }: { searchParams: Promis
       <form className="card mb-3 flex flex-wrap items-end gap-x-3 gap-y-2.5 p-3.5" action="/app/processos" role="search" aria-label="Filtrar processos">
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
+        {f.desc && <input type="hidden" name="dir" value="desc" />}
         <label className="text-small font-medium text-ink-2">Buscar
-          <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-72" placeholder="Número, parte, cliente, classe ou vara" />
+          <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-72" placeholder="Número, parte, cliente, CPF ou classe" />
         </label>
         <label className="text-small font-medium text-ink-2">Tribunal
           <input name="trib" defaultValue={f.trib} className="input mt-1 w-24 uppercase" placeholder="TJSP" maxLength={20} />
@@ -272,7 +315,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         <span className="text-overline text-muted">Ordenar por</span>
         <span className={segTrilho}>
           {ORDENS.filter(([k]) => verClientes || k !== "cliente").map(([k, label]) => (
-            <SegLink key={k} href={params({ ordem: k === "prazo" ? null : k, pag: null })} atual={f.ordem === k}>{label}</SegLink>
+            <SegLink key={k} href={params({ ordem: k === "prazo" ? null : k, dir: null, pag: null })} atual={f.ordem === k}>{label}</SegLink>
           ))}
         </span>
       </nav>
@@ -280,69 +323,87 @@ export default async function Processos({ searchParams }: { searchParams: Promis
       {error ? (
         <Empty ilustracao={<Pasta size={120} />} title="A lista não carregou.">Não foi possível carregar a lista de processos agora. Atualize a página em instantes.</Empty>
       ) : linhas.length ? (
-        <div className="card overflow-x-auto">
-          <table className="data-table">
-            <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="pl-4">Processo</th><th scope="col">Cliente</th><th scope="col">Próximo prazo</th>
-                <th scope="col">Última movimentação</th><th scope="col" className="text-right">Novas</th><th scope="col">Responsável</th><th scope="col" className="pr-4">Situação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map((p) => {
-                const um = ultimaMov(p);
-                const parado = um ? -diasAte(um.dia, hoje) : null;
-                const info = [p.tribunal, p.classe, areaLabel(p.area)].filter(Boolean).join(" · ");
-                return (
-                  <tr key={p.id} className="h-11">
-                    <td className="pl-4">
-                      <Link href={`/app/processos/${p.id}`} className="text-data font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.numero_mask ?? p.numero}</Link>
-                      {info && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
-                        {p.tribunal && <span className="font-mono">{p.tribunal}</span>}
-                        {p.classe && <span>{p.classe}</span>}
-                        {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
-                      </span>}
-                    </td>
-                    <td className="text-ink">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
-                    <td className="whitespace-nowrap">
-                      {p.prox_fim ? (
-                        <>
-                          <SeloPrazo iso={p.prox_fim} hoje={hoje} />
-                          <span className="mt-1 block text-caption text-muted">
-                            {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
-                            {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
+        <SelecaoProcessos chave={`${aba}|${pagina}|${f.busca}|${f.trib}|${f.area}|${f.fase}|${f.resp}|${f.semCliente}|${f.ordem}|${f.desc}`}>
+          <BarraLote membros={membros} userId={user.id} podeEditar={podeEditar} podeTrocarResponsavel={podeTrocarResp} />
+          <p className="mb-2 text-small text-muted" aria-live="polite"><span className="font-mono tabular-nums text-ink-2">{total}</span> processo{total === 1 ? "" : "s"}</p>
+          <div className="card overflow-x-auto">
+            <table className="data-table">
+              <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="w-10 pl-4"><CheckboxTodos ids={linhas.map((p) => p.id)} /></th>
+                  <th scope="col" aria-sort={ordemAria("processo")}>{cabecalho("processo", "Processo")}</th>
+                  <th scope="col">Tribunal</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Acompanhamento</th>
+                  <th scope="col" aria-sort={ordemAria("prazo")}>{cabecalho("prazo", "Próximo prazo")}</th>
+                  <th scope="col" className="text-right">Novas</th><th scope="col">Responsável</th><th scope="col" className="pr-4">Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((p) => {
+                  const um = ultimaMov(p);
+                  const parado = um ? -diasAte(um.dia, hoje) : null;
+                  const numero = p.numero_mask ?? p.numero;
+                  const sub = [areaLabel(p.area), p.etapa ? faseLabel(p.etapa)?.toLowerCase() : null].filter(Boolean).join(", ");
+                  return (
+                    <tr key={p.id} className="h-11">
+                      <td className="pl-4"><CheckboxLinha id={p.id} rotulo={p.titulo ?? numero} /></td>
+                      <td className="min-w-56">
+                        <Link href={`/app/processos/${p.id}`} className="text-ui font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.titulo ?? numero}</Link>
+                        {p.titulo && <span className="mt-0.5 block font-mono text-caption text-ink-2">{numero}</span>}
+                        {sub && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
+                          {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
+                          {p.etapa && <span>{faseLabel(p.etapa)}</span>}
+                          {p.classe && <span className="hidden xl:inline">· {p.classe}</span>}
+                        </span>}
+                      </td>
+                      <td className="max-w-52">
+                        {p.tribunal ? <span className="font-mono text-data text-ink">{p.tribunal}</span> : <span className="text-muted">—</span>}
+                        {p.orgao && <span className="mt-0.5 block truncate text-caption text-muted" title={p.orgao}>{p.orgao}</span>}
+                      </td>
+                      <td className="text-ink">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
+                      <td className="min-w-56 max-w-80">
+                        {verPubs && p.resumo_linha ? (
+                          <span className="block text-small text-ink-2">
+                            <span className="inline-flex items-center gap-1 text-caption text-brand-700"><Sparkles size={11} aria-hidden />Resumo da IA{p.resumo_em ? ` · ${quando(p.resumo_em)}` : ""}:</span>{" "}
+                            <span className="line-clamp-2">{p.resumo_linha}</span>
                           </span>
-                        </>
-                      ) : <span className="text-muted">—</span>}
-                      {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
-                    </td>
-                    <td className="whitespace-nowrap">
-                      {um
-                        ? <><span className="text-data">{dmy(um.dia)}</span><span className="mt-0.5 block text-caption text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
-                        : <span className="text-muted">sem movimentação</span>}
-                    </td>
-                    <td className="text-right">{p.novas > 0 ? <span className="badge rounded-full border-info/30 bg-info-50 font-mono text-info">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
-                    <td className="text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
-                    <td className="pr-4">
-                      {STATUS_LABEL[p.status] ?? p.status}
-                      {p.etapa && p.etapa !== "conhecimento" && <span className="mt-0.5 block text-caption text-muted">{faseLabel(p.etapa)}</span>}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas/40 px-4 py-3 text-small">
-            <span className="text-muted" aria-live="polite">Mostrando <span className="font-mono tabular-nums text-ink-2">{from + 1}–{from + linhas.length}</span> de <span className="font-mono tabular-nums text-ink-2">{total}</span></span>
-            {total > POR_PAGINA && (
-              <span className="flex gap-2">
-                {pagina > 1 && <Link href={params({ pag: pagina - 1 > 1 ? String(pagina - 1) : null })} className="btn-ghost" rel="prev">Anterior</Link>}
-                {from + linhas.length < total && <Link href={params({ pag: String(pagina + 1) })} className="btn-ghost" rel="next">Próxima</Link>}
-              </span>
-            )}
+                        ) : um
+                          ? <><span className="text-data">{dmy(um.dia)}</span><span className="mt-0.5 block text-caption text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
+                          : <span className="text-muted">sem movimentação</span>}
+                      </td>
+                      <td className="whitespace-nowrap">
+                        {p.prox_fim ? (
+                          <>
+                            <SeloPrazo iso={p.prox_fim} hoje={hoje} />
+                            <span className="mt-1 block text-caption text-muted">
+                              {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
+                              {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
+                            </span>
+                          </>
+                        ) : <span className="text-muted" title="Sem prazo aberto">—<span className="sr-only">Sem prazo aberto</span></span>}
+                        {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
+                      </td>
+                      <td className="text-right">{p.novas > 0 ? <span className="badge rounded-full border-info/30 bg-info-50 font-mono text-info">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
+                      <td className="text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
+                      <td className="pr-4">{STATUS_LABEL[p.status] ?? p.status}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-canvas/40 px-4 py-3 text-small">
+              <span className="text-muted" aria-live="polite">Mostrando <span className="font-mono tabular-nums text-ink-2">{from + 1}–{from + linhas.length}</span> de <span className="font-mono tabular-nums text-ink-2">{total}</span></span>
+              {total > POR_PAGINA && (
+                <span className="flex gap-2">
+                  {pagina > 1 && <Link href={params({ pag: pagina - 1 > 1 ? String(pagina - 1) : null })} className="btn-ghost" rel="prev">Anterior</Link>}
+                  {from + linhas.length < total && <Link href={params({ pag: String(pagina + 1) })} className="btn-ghost" rel="next">Próxima</Link>}
+                </span>
+              )}
+            </div>
           </div>
-        </div>
+        </SelecaoProcessos>
       ) : vazio()}
     </>
   );

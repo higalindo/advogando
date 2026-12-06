@@ -26,13 +26,15 @@ export async function ZerarTab({ ctx }: { ctx: EscCtx }) {
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Continua como está</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
-            <li>Equipe, funções e convites</li>
-            <li>OABs monitoradas e plano</li>
-            <li>Preferências</li>
+            <li>Equipe e convites</li>
+            <li>Funções e acessos de cada pessoa</li>
+            <li>OABs monitoradas e plano (a captura segue de onde parou)</li>
+            <li>Preferências e colunas do Board</li>
+            <li>Modelos de checklist e etiquetas</li>
             <li>Trilha de auditoria (registra esta ação)</li>
           </ul>
         </div>
-        <p className="rounded-[14px] border border-danger/30 bg-danger-50 p-4 text-danger shadow-sheet">Irreversível. {perms.has("dados.exportar") ? <>Antes, <Link className="underline" href="/app/escritorio?parte=exportar">baixe uma cópia</Link>.</> : "Antes, peça uma cópia dos dados."}</p>
+        <p className="rounded-[14px] border border-danger/30 bg-danger-50 p-4 text-danger shadow-sheet">Irreversível. {perms.has("dados.exportar") ? <>Antes, <Link className="underline" href="/app/escritorio?aba=exportar">baixe uma cópia</Link>.</> : "Antes, peça uma cópia dos dados."}</p>
       </div>
     </div>
   );

@@ -13,7 +13,9 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
   const [pending, start] = useTransition();
   const total = [...sel].reduce((s, a) => s + (counts[a] ?? 0), 0);
   const confOk = conf.trim().toLowerCase() === officeName.trim().toLowerCase();
-  const motivo = !sel.size ? "Escolha ao menos uma área." : !confOk ? "Digite o nome do escritório para confirmar." : null;
+  const comDados = AREAS.filter((a) => counts[a] > 0);
+  const tudo = comDados.length > 0 && comDados.every((a) => sel.has(a));
+  const motivo = !sel.size ? "Marque ao menos uma área." : !confOk ? "Digite o nome do escritório para confirmar." : null;
   return (
     <form className="space-y-4" onSubmit={(e) => {
       e.preventDefault(); if (motivo) return; setMsg(null);
@@ -27,7 +29,12 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
       });
     }}>
       <fieldset>
-        <legend className="label">O que apagar</legend>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <legend className="label">O que apagar</legend>
+          {comDados.length > 0 && (
+            <button type="button" className="btn-link text-small" onClick={() => setSel(tudo ? new Set() : new Set(comDados))}>{tudo ? "Desmarcar tudo" : "Marcar tudo"}</button>
+          )}
+        </div>
         <ul className="divide-y divide-line rounded-lg border border-line bg-sheet">
           {AREAS.map((a) => (
             <li key={a}>
@@ -35,7 +42,7 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
                 <input type="checkbox" className="mt-0.5 size-4" checked={sel.has(a)} disabled={!counts[a]}
                   onChange={(e) => { const s = new Set(sel); if (e.target.checked) s.add(a); else s.delete(a); setSel(s); }} />
                 <span className="flex-1">
-                  <span className="font-semibold text-ink">{AREA_LABEL[a]}</span> <span className="font-mono text-[0.75rem] tabular-nums text-muted">· {(counts[a] ?? 0).toLocaleString("pt-BR")}</span>
+                  <span className="font-semibold text-ink">{AREA_LABEL[a]}</span> {counts[a] ? <span className="font-mono text-[0.75rem] tabular-nums text-muted">· {counts[a].toLocaleString("pt-BR")}</span> : <span className="text-small text-muted">· Nada aqui.</span>}
                   {AREA_NOTA[a] && <span className="block text-small font-normal text-muted">{AREA_NOTA[a]}</span>}
                 </span>
               </label>
@@ -55,7 +62,7 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn bg-danger text-on-danger hover:opacity-90" disabled={pending || !!motivo} aria-describedby="rz-motivo">
-          {pending ? "Apagando…" : total ? `Apagar ${total.toLocaleString("pt-BR")} item(ns)` : "Apagar"}
+          {pending ? "Apagando…" : total ? `Apagar o que marquei (${total.toLocaleString("pt-BR")} ${total === 1 ? "item" : "itens"})` : "Apagar o que marquei"}
         </button>
         {motivo && <span id="rz-motivo" className="text-small text-muted">{motivo}</span>}
       </div>

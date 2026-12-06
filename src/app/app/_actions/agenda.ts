@@ -296,9 +296,13 @@ const eventSchema = z.object({
   location: z.string().trim().max(300, "Local muito longo.").optional(),
   link: z.string().trim().max(500, "Link muito longo.").refine((s) => !s || /^https?:\/\/\S+$/i.test(s), "O link precisa começar com http:// ou https://.").optional(),
   description: z.string().max(2000, "Observações muito longas.").optional(),
-  recurrence: z.enum(["", "semanal", "quinzenal", "mensal"]).optional(),
+  recurrence: z.enum(["", "semanal", "quinzenal", "mensal", "anual"]).optional(),
   repeat_count: z.coerce.number().int().min(2, "Repita ao menos 2 vezes.").max(52, "No máximo 52 repetições.").optional(),
 });
+
+/** Ocorrências criadas quando "Quantas vezes" fica em branco, e o máximo por tipo de repetição. */
+const REPETE_PADRAO: Record<string, number> = { semanal: 8, quinzenal: 8, mensal: 6, anual: 5 };
+const REPETE_MAX: Record<string, number> = { semanal: 52, quinzenal: 52, mensal: 24, anual: 10 };
 
 /** Soma meses mantendo o dia (31 → último dia do mês quando não existe). */
 function addMonths(iso: string, n: number) {
@@ -368,14 +372,16 @@ export async function saveEventAction(form: FormData): Promise<{ ok: true; id: s
 
     // ---------- Criação (com ou sem repetição) ----------
     const rec = d.recurrence || "";
-    const n = rec ? Math.min(d.repeat_count ?? (rec === "mensal" ? 6 : 8), rec === "mensal" ? 24 : 52) : 1;
-    const dates = Array.from({ length: n }, (_, k) => (rec === "mensal" ? addMonths(d.date, k) : addDaysISO(d.date, k * (rec === "quinzenal" ? 14 : 7))));
+    // "Quantas vezes" é opcional: em branco, vale o padrão de cada repetição (todo ano: 5 anos; no máximo 10).
+    const n = rec ? Math.min(d.repeat_count ?? REPETE_PADRAO[rec], REPETE_MAX[rec]) : 1;
+    const dates = Array.from({ length: n }, (_, k) => (rec === "anual" ? addMonths(d.date, 12 * k) : rec === "mensal" ? addMonths(d.date, k) : addDaysISO(d.date, k * (rec === "quinzenal" ? 14 : 7))));
     const seriesId = rec ? randomUUID() : null;
     const rows = dates.map((date) => ({ office_id: ctx.office.id, ...base, starts_at: startOf(date), ends_at: endOf(date), created_by: ctx.user.id }));
     let ins = await ctx.supabase.from("events").insert(rows.map((r) => ({ ...r, ...extras, recurrence: rec || null, series_id: seriesId }))).select("id");
     if (missingColumn(ins.error) && !extras.location && !extras.link && !rec) ins = await ctx.supabase.from("events").insert(rows).select("id");
     if (ins.error || !ins.data?.length) {
       if (missingColumn(ins.error)) return fail("Local, link e repetição ainda não estão disponíveis. Atualize o banco (migração da Agenda).");
+      if (ins.error?.code === "23514" && rec === "anual") return fail("Repetir todo ano ainda não está disponível. Atualize o banco (migração da Agenda).", "recurrence");
       return fail(ins.error?.code === "23514" ? "Tipo de compromisso não aceito ainda. Atualize o banco (migração da Agenda)." : "Não foi possível salvar.");
     }
     const id = String(ins.data[0].id);

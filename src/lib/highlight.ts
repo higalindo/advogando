@@ -66,7 +66,7 @@ export function highlightDetalhado(text: string, opts?: { destaques?: boolean; f
     const inner = esc(text.slice(s.start, s.end));
     out += esc(text.slice(pos, s.start));
     if (s.cat === "foco") {
-      out += `<mark id="pub-foco" tabindex="-1" class="rounded bg-[#cfe0ff] px-0.5 text-[#0b1b33] outline-none ring-2 ring-info"><span class="sr-only">Início do trecho citado: </span>${inner}<span class="sr-only"> (fim do trecho citado)</span></mark>`;
+      out += `<mark id="pub-foco" tabindex="-1" class="rounded bg-[#cfe0ff] px-0.5 text-[#141414] outline-none ring-2 ring-info"><span class="sr-only">Início do trecho citado: </span>${inner}<span class="sr-only"> (fim do trecho citado)</span></mark>`;
     } else {
       out += `<mark class="hl-${s.cat}" data-hl="${s.cat}"><span class="sr-only">[${HL_ROTULO[s.cat]}] </span>${inner}<span class="sr-only"> [fim]</span></mark>`;
     }

@@ -236,7 +236,7 @@ export function LoginForm() {
           <label className="label" htmlFor="pw">Senha</label>
           <input id="pw" type="password" autoComplete="current-password" className="input" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
           <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-primary w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar"}</button>
-          <p className="text-caption text-muted">Não tem senha? Use o Google ou o código por e-mail: são as formas principais de entrar e não exigem senha.</p>
+          <p className="text-caption text-muted">Não tem senha ou esqueceu? Entre pelo código enviado ao e-mail (ou pelo Google) e crie uma nova no menu da conta, em Senha e acesso.</p>
           <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">← Outras formas de entrar</button>
         </form>
       )}

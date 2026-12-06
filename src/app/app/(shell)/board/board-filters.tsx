@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { AREAS, TIPOS_TAREFA, areaLabel, isoValida, tipoLabel } from "./board-config";
@@ -20,10 +20,13 @@ const VENC_PRAZO: [string, string][] = [["atual", "Vence esta semana"], ["1", "V
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
 /**
- * Busca e filtros por aba. A busca fica à vista; os demais filtros ficam no painel "Filtros (n)".
- * Tudo vai para a URL (dá para salvar e compartilhar o link).
+ * Busca e filtros por aba, tudo na URL (dá para salvar e compartilhar o link).
+ *  - Prazos: busca, Tribunal e "Vence esta semana" sempre à vista; "Filtros" abre a linha com vencimento e período.
+ *  - Tarefas: busca; "Filtros (n)" abre a linha com Tipo, Vencimento e os botões Prioridade alta e Arquivadas.
+ *  - Processos: busca, Área e Tribunal à vista.
+ * `acao`: botão à direita da barra (Nova tarefa, Sugerir etapas).
  */
-export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; tribunais: string[]; total: number; mostrando: number }) {
+export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: Aba; tribunais: string[]; total: number; mostrando: number; acao?: ReactNode }) {
   const router = useRouter();
   const sp = useSearchParams();
   const [q, setQ] = useState(sp.get("q") ?? "");
@@ -62,30 +65,12 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
     setQ(qUrl);
   }, [qUrl]);
 
-  /* ---------- Painel "Filtros" ---------- */
-  const [aberto, setAberto] = useState(false);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const popRef = useRef<HTMLDivElement>(null);
-  const popId = useId();
-  useEffect(() => {
-    if (!aberto) return;
-    const fora = (e: MouseEvent) => {
-      const alvo = e.target as Node;
-      if (!popRef.current?.contains(alvo) && !btnRef.current?.contains(alvo)) setAberto(false);
-    };
-    const tecla = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setAberto(false);
-      btnRef.current?.focus();
-    };
-    document.addEventListener("mousedown", fora);
-    // fase de captura: o Esc fecha só o painel, não a gaveta do Board que também escuta o Esc
-    document.addEventListener("keydown", tecla, true);
-    popRef.current?.querySelector<HTMLElement>("select, input, button")?.focus();
-    return () => { document.removeEventListener("mousedown", fora); document.removeEventListener("keydown", tecla, true); };
-  }, [aberto]);
+
+  /* ---------- Segunda linha "Filtros": abre e fecha à vista (começa aberta se já houver filtro dela) ---------- */
+  const DA_LINHA: Record<Aba, string[]> = { prazos: ["semana", "de", "ate"], tarefas: ["tipo", "venc", "alta", "arq"], processos: [] };
+  const naLinha = DA_LINHA[tab].filter((k) => !!val(k)).length;
+  const [aberto, setAberto] = useState(naLinha > 0);
+  const linhaId = useId();
 
   /* ---------- Período da data fatal: mesma regra do servidor (data inválida é ignorada; de > até se inverte) ---------- */
   let perDe = isoValida(val("de")) ?? "", perAte = isoValida(val("ate")) ?? "";
@@ -114,124 +99,129 @@ export function BoardFilters({ tab, tribunais, total, mostrando }: { tab: Aba; t
   const n = chips.length;
   const temBusca = !!q.trim();
   const limpar = () => { setQ(""); aplicar(Object.fromEntries(["q", ...FILTROS[tab]].map((k) => [k, null]))); };
-  const sel = "input py-2";
+  const sel = "input w-auto py-2";
+  const chipToggle = (on: boolean) => `inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-small transition-quick ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken"}`;
+  const semanaOn = val("semana") === "atual";
 
   return (
     <div className="mb-4" role="search" aria-label="Filtrar o quadro" aria-busy={filtrando || undefined}>
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
           <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-          <label htmlFor="board-q" className="sr-only">Buscar</label>
+          <label htmlFor="board-q" className="sr-only">{tab === "processos" ? "Buscar processo" : tab === "prazos" ? "Buscar por peça, cliente, partes ou número" : "Buscar tarefa ou processo"}</label>
           <input id="board-q" type="search" className="input rounded-full py-2 pl-9" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={tab === "processos" ? "Número, cliente ou classe" : tab === "prazos" ? "Prazo ou número do processo" : "Buscar tarefa"} />
+            placeholder={tab === "processos" ? "Parte, cliente ou número" : tab === "prazos" ? "Peça, cliente, partes ou número" : "Tarefa, cliente ou processo"} />
         </div>
 
-        <div className="relative">
-          <button ref={btnRef} type="button" className={`btn-ghost rounded-full py-2 ${n ? "border-ink/40 bg-sunken text-ink" : ""}`}
-            aria-expanded={aberto} aria-controls={popId} aria-haspopup="dialog" onClick={() => setAberto((o) => !o)}>
-            <SlidersHorizontal size={15} aria-hidden /> Filtros{n ? ` (${n})` : ""}
-            {n > 0 && <span className="sr-only">{n === 1 ? " filtro ativo" : " filtros ativos"}</span>}
+        {(tab === "prazos" || tab === "processos") && (tab === "prazos" || tribunais.length > 0) && (
+          <div>
+            <label htmlFor="board-trib" className="sr-only">Tribunal</label>
+            <select id="board-trib" className={sel} value={val("trib")} onChange={(e) => aplicar({ trib: e.target.value || null })}>
+              <option value="">Todos os tribunais</option>
+              {tribunais.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+        )}
+
+        {tab === "prazos" && (
+          <button type="button" role="switch" aria-checked={semanaOn} className="inline-flex items-center gap-2 rounded-full px-1 py-1 text-small text-ink-2 hover:text-ink"
+            onClick={() => aplicar({ semana: semanaOn ? null : "atual" })} title="De segunda a domingo">
+            <span aria-hidden className={`relative inline-block h-5 w-9 rounded-full transition-quick ${semanaOn ? "bg-ink" : "bg-line-strong/40"}`}>
+              <span className={`absolute top-0.5 size-4 rounded-full bg-sheet shadow-sheet transition-quick ${semanaOn ? "left-[1.125rem]" : "left-0.5"}`} />
+            </span>
+            Vence esta semana
           </button>
-          {aberto && (
-            <div ref={popRef} id={popId} role="dialog" aria-label="Filtros do quadro"
-              className="absolute left-0 z-40 mt-2 w-[min(20rem,calc(100vw-2rem))] space-y-3 rounded-[14px] border border-line bg-sheet p-4 shadow-raised">
-              {(tab === "prazos" || tab === "processos") && tribunais.length > 0 && (
-                <div>
-                  <label htmlFor="board-trib" className="label">Tribunal</label>
-                  <select id="board-trib" className={sel} value={val("trib")} onChange={(e) => aplicar({ trib: e.target.value || null })}>
-                    <option value="">Todos os tribunais</option>
-                    {tribunais.map((t) => <option key={t} value={t}>{t}</option>)}
-                  </select>
-                </div>
-              )}
+        )}
 
-              {tab === "prazos" && (
-                <>
-                  <div>
-                    <label htmlFor="board-semana" className="label">Vencimento</label>
-                    <select id="board-semana" className={sel} value={val("semana")} onChange={(e) => aplicar({ semana: e.target.value || null })}>
-                      <option value="">Qualquer data</option>
-                      {VENC_PRAZO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </select>
-                    <p className="hint">“Esta semana” vai de segunda a domingo.</p>
-                  </div>
-                  <fieldset>
-                    <legend className="label">Data fatal no período</legend>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label htmlFor="board-de" className="text-small font-medium text-ink-2">De</label>
-                        <input id="board-de" type="date" className={sel} value={periodo.de} max={periodo.ate || undefined}
-                          onChange={(e) => aplicar({ de: isoValida(e.target.value) })} />
-                      </div>
-                      <div>
-                        <label htmlFor="board-ate" className="text-small font-medium text-ink-2">Até</label>
-                        <input id="board-ate" type="date" className={sel} value={periodo.ate} min={periodo.de || undefined}
-                          onChange={(e) => aplicar({ ate: isoValida(e.target.value) })} />
-                      </div>
-                    </div>
-                    <p className="hint">Com a data inicial, entram também os prazos já cumpridos no período.</p>
-                  </fieldset>
-                </>
-              )}
+        {tab === "processos" && (
+          <div>
+            <label htmlFor="board-area" className="sr-only">Área</label>
+            <select id="board-area" className={sel} value={val("area")} onChange={(e) => aplicar({ area: e.target.value || null })}>
+              <option value="">Todas as áreas</option>
+              {[...AREAS].sort((a, b) => (a[0] === "outra" ? 1 : b[0] === "outra" ? -1 : a[1].localeCompare(b[1], "pt-BR"))).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              <option value="sem">Sem área</option>
+            </select>
+          </div>
+        )}
 
-              {tab === "tarefas" && (
-                <>
-                  <div>
-                    <label htmlFor="board-tipo" className="label">Tipo</label>
-                    <select id="board-tipo" className={sel} value={val("tipo")} onChange={(e) => aplicar({ tipo: e.target.value || null })}>
-                      <option value="">Todos os tipos</option>
-                      {TIPOS_TAREFA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="board-venc" className="label">Vencimento</label>
-                    <select id="board-venc" className={sel} value={val("venc")} onChange={(e) => aplicar({ venc: e.target.value || null })}>
-                      <option value="">Qualquer vencimento</option>
-                      {VENC_TAREFA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    </select>
-                    <p className="hint">“Esta semana” vai de segunda a domingo.</p>
-                  </div>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4" checked={val("alta") === "1"} onChange={(e) => aplicar({ alta: e.target.checked ? "1" : null })} />
-                    Só prioridade alta
-                  </label>
-                  <label className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4" checked={val("arq") === "1"} onChange={(e) => aplicar({ arq: e.target.checked ? "1" : null })} />
-                    Ver arquivadas
-                  </label>
-                </>
-              )}
-
-              {tab === "processos" && (
-                <div>
-                  <label htmlFor="board-area" className="label">Área</label>
-                  <select id="board-area" className={sel} value={val("area")} onChange={(e) => aplicar({ area: e.target.value || null })}>
-                    <option value="">Todas as áreas</option>
-                    {AREAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-                    <option value="sem">Sem área</option>
-                  </select>
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2 border-t border-line pt-3">
-                <button type="button" className="btn-link text-sm" disabled={!n} onClick={() => aplicar(Object.fromEntries(FILTROS[tab].map((k) => [k, null])))}>
-                  Limpar filtros
-                </button>
-                <button type="button" className="btn-primary px-3 py-1.5 text-sm" onClick={() => { setAberto(false); btnRef.current?.focus(); }}>Fechar</button>
-              </div>
-            </div>
-          )}
-        </div>
+        {tab !== "processos" && (
+          <button type="button" className={`btn-ghost rounded-full py-2 ${naLinha ? "border-ink/40 bg-sunken text-ink" : ""}`}
+            aria-expanded={aberto} aria-controls={linhaId} onClick={() => setAberto((o) => !o)}>
+            <SlidersHorizontal size={15} aria-hidden /> Filtros{naLinha ? ` (${naLinha})` : ""}
+            {naLinha > 0 && <span className="sr-only">{naLinha === 1 ? " filtro ativo" : " filtros ativos"}</span>}
+          </button>
+        )}
 
         {(n > 0 || temBusca) && (
           <button type="button" className="btn-link inline-flex items-center gap-1" onClick={limpar}>
-            <X size={14} aria-hidden /> Limpar tudo
+            <X size={14} aria-hidden /> Limpar filtros
           </button>
         )}
         <p className="ml-auto text-small tabular text-muted" aria-live="polite">
           {filtrando ? "Filtrando…" : n > 0 || temBusca ? `${mostrando} de ${total}` : `${total} ${total === 1 ? "item" : "itens"}`}
         </p>
+        {acao}
       </div>
+
+      {tab !== "processos" && (
+        <div id={linhaId} hidden={!aberto} className="mt-2 flex flex-wrap items-end gap-3 rounded-[14px] border border-line bg-sheet p-3 shadow-sheet">
+          {tab === "prazos" && (
+            <>
+              <div>
+                <label htmlFor="board-semana" className="label">Vencimento</label>
+                <select id="board-semana" className={sel} value={val("semana")} onChange={(e) => aplicar({ semana: e.target.value || null })}>
+                  <option value="">Qualquer data</option>
+                  {VENC_PRAZO.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </div>
+              <fieldset className="flex flex-wrap items-end gap-2">
+                <legend className="label">Data fatal no período</legend>
+                <div>
+                  <label htmlFor="board-de" className="text-small font-medium text-ink-2">De</label>
+                  <input id="board-de" type="date" className={sel} value={periodo.de} max={periodo.ate || undefined}
+                    onChange={(e) => aplicar({ de: isoValida(e.target.value) })} />
+                </div>
+                <div>
+                  <label htmlFor="board-ate" className="text-small font-medium text-ink-2">Até</label>
+                  <input id="board-ate" type="date" className={sel} value={periodo.ate} min={periodo.de || undefined}
+                    onChange={(e) => aplicar({ ate: isoValida(e.target.value) })} />
+                </div>
+              </fieldset>
+              <p className="hint basis-full">“Esta semana” vai de segunda a domingo. Com a data inicial, entram também os prazos já cumpridos no período.</p>
+            </>
+          )}
+
+          {tab === "tarefas" && (
+            <>
+              <div>
+                <label htmlFor="board-tipo" className="label">Tipo</label>
+                <select id="board-tipo" className={sel} value={val("tipo")} onChange={(e) => aplicar({ tipo: e.target.value || null })}>
+                  <option value="">Todos os tipos</option>
+                  {TIPOS_TAREFA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="board-venc" className="label">Vencimento</label>
+                <select id="board-venc" className={sel} value={val("venc")} onChange={(e) => aplicar({ venc: e.target.value || null })}>
+                  <option value="">Qualquer data</option>
+                  {VENC_TAREFA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+                </select>
+              </div>
+              <button type="button" className={chipToggle(val("alta") === "1")} aria-pressed={val("alta") === "1"} onClick={() => aplicar({ alta: val("alta") === "1" ? null : "1" })}>
+                Prioridade alta
+              </button>
+              <button type="button" className={chipToggle(val("arq") === "1")} aria-pressed={val("arq") === "1"} onClick={() => aplicar({ arq: val("arq") === "1" ? null : "1" })}>
+                Arquivadas
+              </button>
+            </>
+          )}
+          {naLinha > 0 && (
+            <button type="button" className="btn-link ml-auto text-sm" onClick={() => aplicar(Object.fromEntries(DA_LINHA[tab].map((k) => [k, null])))}>
+              Limpar estes filtros
+            </button>
+          )}
+        </div>
+      )}
 
       {n > 0 && (
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Filtros ativos">

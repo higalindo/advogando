@@ -8,15 +8,30 @@ export const STATUS_CLS: Record<string, string> = {
   respondido: "border-brand/30 bg-brand-50 text-brand-700",
   resolvido: "border-line-strong/40 bg-sunken text-ink-2",
 };
+/** Opções do "Sobre o quê" de uma conversa nova (padrão: "Outro"). Mesma lista do z.enum em _actions/shell.ts. */
 export const CATEGORIAS: [string, string][] = [
+  ["publicacoes", "Publicações e prazos"],
+  ["processos", "Processos"],
+  ["agenda", "Agenda e tarefas"],
+  ["cobranca", "Cobrança e plano"],
+  ["outro", "Outro"],
+];
+export const CATEGORIA_PADRAO = "outro";
+/** Categorias antigas: seguem valendo nos chamados já abertos (rótulo) e em links antigos (?categoria=prazo). */
+const CATEGORIAS_ANTIGAS: [string, string][] = [
   ["duvida", "Dúvida de uso"],
   ["prazo", "Prazo ou contagem"],
   ["captura", "Captura do DJEN"],
-  ["cobranca", "Plano e cobrança"],
   ["erro", "Algo não funciona"],
   ["sugestao", "Sugestão"],
 ];
-export const CATEGORIA_LABEL: Record<string, string> = Object.fromEntries(CATEGORIAS);
+const DE_ANTIGA: Record<string, string> = { prazo: "publicacoes", captura: "publicacoes", duvida: "outro", erro: "outro", sugestao: "outro" };
+/** Categoria inicial do formulário: uma das 5 atuais (uma antiga vira a atual equivalente). */
+export function categoriaInicial(v: string | undefined | null): string {
+  if (v && CATEGORIAS.some(([k]) => k === v)) return v;
+  return (v && DE_ANTIGA[v]) || CATEGORIA_PADRAO;
+}
+export const CATEGORIA_LABEL: Record<string, string> = Object.fromEntries([...CATEGORIAS, ...CATEGORIAS_ANTIGAS]);
 
 /* ---------- Anexos ---------- */
 

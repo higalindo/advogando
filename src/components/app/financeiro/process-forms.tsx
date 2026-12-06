@@ -199,7 +199,7 @@ export function RepasseButton({ id, valor, hoje }: { id: string; valor: number; 
  * Contrato de honorários com prévia das parcelas
  * ------------------------------------------------------------------- */
 
-export function ContractForm({ hoje }: { hoje: string }) {
+export function ContractForm({ hoje, defaultClient }: { hoje: string; /** Cliente já escolhido (ex.: ficha do cliente). */ defaultClient?: FinOption | null }) {
   const [kind, setKind] = useState("parcelado");
   const [total, setTotal] = useState(0);
   const [n, setN] = useState(3);
@@ -239,7 +239,7 @@ export function ContractForm({ hoje }: { hoje: string }) {
       <label className="text-sm sm:col-span-6">Descrição<span className="text-danger"> *</span>
         <input name="description" required maxLength={200} className="input mt-1" placeholder="Honorários contratuais — ação de cobrança" />
       </label>
-      <div className="sm:col-span-3"><FinCombobox name="client_id" kind="clients" label="Cliente" required={kind !== "exito"} /></div>
+      <div className="sm:col-span-3"><FinCombobox name="client_id" kind="clients" label="Cliente" required={kind !== "exito"} defaultValue={defaultClient} /></div>
       <div className="sm:col-span-3"><FinCombobox name="process_id" kind="processes" label="Processo" required={kind === "exito"} hint={kind === "exito" ? "Obrigatório no êxito: o honorário nasce no levantamento." : "Opcional."} /></div>
 
       {kind === "exito" ? (

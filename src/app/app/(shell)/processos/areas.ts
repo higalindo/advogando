@@ -14,14 +14,15 @@ export const AREAS = [
   ["criminal", "Criminal"],
   ["empresarial", "Empresarial"],
   ["administrativo", "Administrativo"],
+  ["bancario", "Bancário"],
   ["imobiliario", "Imobiliário"],
   ["outra", "Outra"],
 ] as const;
 export type Area = (typeof AREAS)[number][0];
 export const AREA_KEYS = AREAS.map(([k]) => k) as unknown as readonly [Area, ...Area[]];
 export const areaLabel = (k?: string | null) => AREAS.find(([v]) => v === k)?.[1] ?? null;
-/** Áreas que só valem depois da migração 20261208000500_1 (o check antigo do banco recusa). */
-export const AREAS_NOVAS: readonly Area[] = ["imobiliario"];
+/** Áreas que só valem depois das migrações 20261208000500_1 (imobiliário) e 20261210000500_1 (bancário). */
+export const AREAS_NOVAS: readonly Area[] = ["imobiliario", "bancario"];
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 
@@ -39,6 +40,7 @@ export const AREA_SINONIMOS: [RegExp, Area][] = [
   [/\b(criminal|penal)\b/, "criminal"],
   [/\b(empresar|comercial|falenc|societ)/, "empresarial"],
   [/\badministrativ/, "administrativo"],
+  [/\b(bancari|banco|financiament|emprestimo|revisional)/, "bancario"],
   [/\b(imobil|imovel|imoveis|locacao|condomin|usucapi)/, "imobiliario"],
 ];
 

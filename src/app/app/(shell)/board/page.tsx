@@ -8,6 +8,7 @@ import { hojeBR } from "@/lib/sync";
 import { normalizeBusca } from "@/lib/doc";
 import { cnjDigits } from "@/lib/cnj";
 import { Quadro as QuadroDesenho, Pasta as PastaDesenho } from "@/components/illustrations";
+import { Prancheta as PranchetaDesenho } from "@/components/illustrations/prancheta";
 import { PageHeader, Tabs, Empty, dmy, diaBR, addDiasISO, situacaoPrazo, feriadosDoTribunal, escoposDe } from "@/components/app/bits";
 import {
   normalizeConfig, colunasPrazo, colunasTarefa, colunasProcesso, labelEtapaPrazo, labelTaskCol, labelEtapaProcesso,
@@ -16,6 +17,7 @@ import {
   type EtapaPrazo, type TaskCol, type EtapaProcesso, type Label, type Template, type PubResumo,
 } from "./board-config";
 import { iaProcessoLigada } from "../processos/dados";
+import { canalLiberado, CANAIS_LGPD, type CanalLgpd } from "../clientes/regras";
 import { DndBoard, DropZone } from "./dnd";
 import { BoardRealtime } from "./realtime";
 import { Historico, ACOES_HISTORICO, type HistoricoItem } from "./historico";
@@ -38,6 +40,8 @@ type CardRef = { tipo: "t" | "d" | "p"; id: string };
 type SP = {
   tab?: string; aba?: string; novo?: string; meus?: string; q?: string; trib?: string; semana?: string; tipo?: string;
   venc?: string; alta?: string; arq?: string; area?: string; card?: string; config?: string; etapas?: string;
+  /** Com etapas=1: "Sugerir etapas" pede a leitura com IA ao abrir a gaveta. */
+  ler?: string;
   /** Prazos: "lista" mostra a tabela; de/ate filtram a data fatal; ordem=desc inverte a lista. */
   visao?: string; de?: string; ate?: string; ordem?: string;
 };
@@ -68,6 +72,16 @@ async function emPaginas<T>(
   return { rows, cortado: rows.length >= max };
 }
 
+/** Título do processo pelas partes: "Autor x Réu e outros" (ou só o primeiro nome conhecido). */
+function tituloDasPartes(partes: { nome: string; polo: string }[]): string | null {
+  if (!partes.length) return null;
+  const ativo = partes.find((x) => x.polo === "ativo")?.nome ?? null;
+  const passivo = partes.find((x) => x.polo === "passivo")?.nome ?? null;
+  const base = ativo && passivo ? `${ativo} x ${passivo}` : ativo ?? passivo ?? partes[0].nome;
+  const usados = ativo && passivo ? 2 : 1;
+  return partes.length > usados ? `${base} e outros` : base;
+}
+
 export default async function Board({ searchParams }: { searchParams: Promise<SP> }) {
   // parâmetro repetido na URL chega como lista: fica valendo o primeiro
   const raw = (await searchParams) as Record<string, string | string[] | undefined>;
@@ -91,7 +105,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   const semana = sp.semana === "1" || sp.semana === "atual" ? sp.semana : undefined;
 
   /* ---------- Configuração e equipe ---------- */
-  const [{ data: cfgRow }, { data: membrosRows }, podeBaixar, podeConfirmar, podeExcluirTarefa, podeVerClientes, podeCriarProcesso] = await Promise.all([
+  const [{ data: cfgRow }, { data: membrosRows }, podeBaixar, podeConfirmar, podeExcluirTarefa, podeVerClientes, podeCriarProcesso, permReabrir, permPassar, permConfigurar, permModelos, permConferir, permProtocolar, permEditarTarefa, permOutros] = await Promise.all([
     supabase.from("board_settings").select("config").eq("office_id", office.id).maybeSingle(),
     supabase.from("office_members").select("user_id").eq("office_id", office.id).limit(1000),
     can({ supabase, office, user }, "prazo.baixar"),
@@ -99,7 +113,22 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     can({ supabase, office, user }, "tarefa.excluir"),
     can({ supabase, office, user }, "cliente.ver"),
     can({ supabase, office, user }, "processo.criar"),
+    can({ supabase, office, user }, "prazo.reabrir"),
+    can({ supabase, office, user }, "prazo.passar"),
+    can({ supabase, office, user }, "board.configurar"),
+    can({ supabase, office, user }, "board.modelos"),
+    can({ supabase, office, user }, "board.conferir"),
+    can({ supabase, office, user }, "board.protocolar_direto"),
+    can({ supabase, office, user }, "tarefa.editar"),
+    can({ supabase, office, user }, "tarefa.outros"),
   ]);
+  // Permissões finas (Escritório › Funções): sócios sempre podem; membros conforme a função.
+  const podeReabrirPrazo = socio || permReabrir;
+  const podeConfigurarQuadro = socio || permConfigurar || permModelos;
+  const podeConferirPrazos = socio || permConferir;
+  /** Mover, editar, arquivar: "tarefa.editar"; tarefa de outra pessoa (não é responsável, apoio nem quem criou) exige "tarefa.outros". */
+  const podeMexerTarefa = (t: { assignedTo: string | null; createdBy: string | null; apoios: string[] }) =>
+    permEditarTarefa && (socio || permOutros || t.assignedTo === user.id || t.createdBy === user.id || t.apoios.includes(user.id));
   /** Como confirmar um prazo "a confirmar" direto no Board (null: só pelo link de conferência).
    *  "Cadastrar e confirmar" cria o processo: exige também a permissão de criar processo. */
   const modoConfirmar = (d: { processId: string | null; publicationId: string | null }): "confirmar" | "cadastrar" | null =>
@@ -110,7 +139,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   /** Motivo para não concluir o prazo: permissão da função (Escritório › Equipe) e regra de conferência. */
   const SEM_BAIXA = "Sua função no escritório não permite dar baixa em prazo.";
   const motivoConcluir = (i: Omit<Parameters<typeof bloqueioConclusao>[0], "exigir" | "sociosDispensam" | "souSocio" | "equipeDeUm">) =>
-    !podeBaixar ? SEM_BAIXA : bloqueioConclusao({ exigir: cfg.exigirConferencia, sociosDispensam: cfg.sociosDispensam, souSocio: socio, equipeDeUm, ...i });
+    !podeBaixar ? SEM_BAIXA : bloqueioConclusao({ exigir: cfg.exigirConferencia, sociosDispensam: cfg.sociosDispensam, souSocio: socio, protocolarDireto: socio || permProtocolar, equipeDeUm, ...i });
   const nomes = new Map<string, { curto: string; nome: string }>();
   if (idsEquipe.length) {
     const { data: perfis } = await supabase.from("profiles").select("id, full_name, email").in("id", idsEquipe);
@@ -159,17 +188,57 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     }));
   }
   const chip = (l: Label): LabelChip => ({ id: l.id, name: l.name, color: l.color });
+
+  /* ---------- Partes dos processos (título dos cartões e busca) ---------- */
+  type PartesInfo = { titulo: string | null; busca: string };
+  /** Partes por processo. Sem `ids`, traz as do escritório inteiro (em páginas). */
+  async function partesDos(ids?: string[]): Promise<Map<string, PartesInfo>> {
+    const brutas: { process_id: unknown; nome: unknown; polo: unknown }[] = [];
+    if (ids) {
+      const unicos = [...new Set(ids)];
+      for (let i = 0; i < unicos.length; i += 150) {
+        const { data } = await supabase.from("process_parties").select("process_id, nome, polo")
+          .eq("office_id", office.id).in("process_id", unicos.slice(i, i + 150)).order("created_at").limit(3000);
+        brutas.push(...(data ?? []));
+      }
+    } else {
+      const { rows } = await emPaginas((de, ate) => supabase.from("process_parties").select("process_id, nome, polo")
+        .eq("office_id", office.id).order("process_id").order("created_at").order("id").range(de, ate), 20_000);
+      brutas.push(...rows);
+    }
+    const por = new Map<string, { nome: string; polo: string }[]>();
+    for (const r of brutas) {
+      const k = String(r.process_id);
+      const arr = por.get(k) ?? [];
+      arr.push({ nome: String(r.nome ?? "").trim(), polo: String(r.polo ?? "outro") });
+      por.set(k, arr);
+    }
+    const out = new Map<string, PartesInfo>();
+    for (const [k, arr] of por) out.set(k, { titulo: tituloDasPartes(arr.filter((x) => x.nome)), busca: normalizeBusca(arr.map((x) => x.nome).join(" ")) });
+    return out;
+  }
   const etiquetaPorId = new Map(etiquetas.map((l) => [l.id, l]));
 
   /* ---------- Processos e clientes para os seletores ---------- */
   let opcoes: { processos: Opcao[]; clientes: Opcao[] } = { processos: [], clientes: [] };
   if (tab === "tarefas" || card?.tipo === "t") {
     const [{ rows: ps }, { rows: cs }] = await Promise.all([
-      emPaginas((de, ate) => supabase.from("processes").select("id, numero_mask, clients(name)").eq("office_id", office.id).order("numero_mask").order("id").range(de, ate)),
+      emPaginas((de, ate) => supabase.from("processes").select("id, numero_mask, client_id, clients(name)").eq("office_id", office.id).order("numero_mask").order("id").range(de, ate)),
       emPaginas((de, ate) => supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").order("id").range(de, ate)),
     ]);
+    const partesOp = await partesDos(ps.length <= 600 ? ps.map((p) => String(p.id)) : undefined);
     opcoes = {
-      processos: ps.map((p) => ({ id: String(p.id), nome: [p.numero_mask as string | null, one<{ name: string }>(p.clients)?.name].filter(Boolean).join(" · ") || "Processo sem número" })),
+      // rótulo pelas partes (como no cartão), com número e cliente na segunda linha; a busca cobre os três
+      processos: ps.map((p) => {
+        const numero = (p.numero_mask as string | null) ?? null;
+        const cliente = one<{ name: string }>(p.clients)?.name ?? null;
+        const pt = partesOp.get(String(p.id));
+        const nome = pt?.titulo || [numero, cliente].filter(Boolean).join(" · ") || "Processo sem número";
+        return {
+          id: String(p.id), nome, sub: pt?.titulo ? [numero, cliente].filter(Boolean).join(" · ") || null : null,
+          busca: [numero, cnjDigits(numero), cliente, pt?.busca].filter(Boolean).join(" "), clienteId: (p.client_id as string | null) ?? null,
+        };
+      }),
       clientes: cs.map((c) => ({ id: String(c.id), nome: String(c.name) })),
     };
   }
@@ -188,7 +257,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
   /* ---------- Gaveta ---------- */
   let gaveta: ReactNode = null;
-  if (sp.config === "1" && socio) {
+  if (sp.config === "1" && podeConfigurarQuadro) {
     gaveta = (
       <CardDrawer title="Configurar quadro" eyebrow="Board" closeHref={closeHref}>
         <BoardSettings config={cfg} etiquetas={etiquetas} modelos={modelos} />
@@ -197,7 +266,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   } else if (sp.etapas === "1") {
     gaveta = (
       <CardDrawer title="Revisar etapas" eyebrow="Processos" closeHref={closeHref}>
-        <StageSuggestions itens={sugestoes} iaLigada={iaProcessoLigada(office)} />
+        <StageSuggestions itens={sugestoes} iaLigada={iaProcessoLigada(office)} lerAoAbrir={sp.ler === "1"} />
       </CardDrawer>
     );
   } else if (card) {
@@ -224,12 +293,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
             <Link href={url({ meus: "1", card: null })} aria-current={meus ? "true" : undefined} className={toggle(meus)}>Só os meus</Link>
           </div>
         )}
-        {tab === "processos" && (
-          <Link href={url({ etapas: "1" })} scroll={false} className="btn-ghost">
-            <Sparkles size={15} aria-hidden /> Revisar etapas{sugestoes.length ? ` (${sugestoes.length})` : ""}
-          </Link>
-        )}
-        {socio && (
+        {podeConfigurarQuadro && (
           <Link href={url({ config: "1" })} scroll={false} className="btn-ghost"><Settings2 size={15} aria-hidden /> Configurar quadro</Link>
         )}
       </PageHeader>
@@ -248,10 +312,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
   /* =================================================================== */
 
-  function Vazio({ texto, children, desenho }: { texto: string; children?: ReactNode; desenho?: ReactNode }) {
+  function Vazio({ titulo, texto, children, desenho }: { titulo?: string; texto: string; children?: ReactNode; desenho?: ReactNode }) {
     return (
-      <Empty ilustracao={desenho ?? <QuadroDesenho size={128} />}>
-        <p className="mx-auto max-w-[52ch] font-medium text-ink-2">{texto}</p>
+      <Empty ilustracao={desenho ?? <QuadroDesenho size={128} />} title={titulo}>
+        <p className={`mx-auto max-w-[52ch] ${titulo ? "text-ink-2" : "font-medium text-ink-2"}`}>{texto}</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">{children}</div>
       </Empty>
     );
@@ -297,14 +361,16 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     // com período escolhido (data inicial), entram também os cumpridos com data fatal no período
     const cumpridosNoPeriodo = de ? `,and(status.eq.cumprido,data_fim.gte.${de}${ate ? `,data_fim.lte.${ate}` : ""})` : "";
     const { rows: data, cortado: c } = await emPaginas((ini, fim) => supabase.from("deadlines")
-      .select("id, title, data_fim, meta_interna, status, etapa, etapa_desde, publication_id, process_id, assigned_to, confirmed_by, conferido_tribunal, conferido_por, enviado_conferencia_por, done_at, processes(numero_mask, tribunal), publications(tribunal)")
+      .select("id, title, data_fim, meta_interna, status, etapa, etapa_desde, publication_id, process_id, assigned_to, confirmed_by, conferido_tribunal, conferido_por, enviado_conferencia_por, done_at, processes(numero_mask, tribunal, clients(name)), publications(tribunal)")
       .eq("office_id", office.id)
       .or(`status.in.(sugerido,confirmado),and(status.eq.cumprido,done_at.gte."${desde}")${cumpridosNoPeriodo}`)
       .order("data_fim", { ascending: true, nullsFirst: false }).order("id").range(ini, fim));
     cortado = c;
 
+    const partesPrazo = await partesDos(data.map((d) => d.process_id).filter((x): x is string => !!x).map(String));
     const todos = data.map((d) => {
-      const proc = one<{ numero_mask: string | null; tribunal: string | null }>(d.processes);
+      const proc = one<{ numero_mask: string | null; tribunal: string | null; clients: unknown }>(d.processes);
+      const pt = d.process_id ? partesPrazo.get(String(d.process_id)) : undefined;
       const pub = one<{ tribunal: string | null }>(d.publications);
       const status = String(d.status);
       const col: EtapaPrazo | "a_confirmar" = status === "sugerido" ? "a_confirmar" : status === "cumprido" ? "concluido" : isEtapaPrazo(d.etapa) ? d.etapa : "a_fazer";
@@ -315,6 +381,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         conferidoPor: (d.conferido_por as string | null) ?? null, enviadoPor: (d.enviado_conferencia_por as string | null) ?? null,
         conferidoTribunal: !!d.conferido_tribunal, etapaDesde: (d.etapa_desde as string | null) ?? null,
         publicationId: (d.publication_id as string | null) ?? null, processId: (d.process_id as string | null) ?? null,
+        cliente: one<{ name: string }>(proc?.clients)?.name ?? null, partes: pt?.busca ?? "", partesTitulo: pt?.titulo ?? null,
       };
     });
 
@@ -322,9 +389,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       const { count } = await supabase.from("publications").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "nova").eq("ativo", true);
       const n = count ?? 0;
       return (
-        <Vazio texto={n > 0
-          ? `Nenhum prazo no quadro. ${n === 1 ? "1 publicação espera" : `${n} publicações esperam`} leitura; os prazos sugeridos nelas aparecem aqui.`
-          : "Nenhum prazo no quadro. Quando uma publicação trouxer prazo, ele aparece aqui para confirmar."}>
+        <Vazio titulo="Nenhum prazo em andamento" texto={n > 0
+          ? `O cartão aparece aqui quando o prazo de uma publicação é confirmado. ${n === 1 ? "Há 1 publicação" : `Há ${n} publicações`} na caixa esperando leitura.`
+          : "O cartão aparece aqui quando o prazo de uma publicação é confirmado. Por enquanto não há publicação esperando leitura."}>
           <Link href="/app/publicacoes" className={n > 0 ? "btn-primary" : "btn-ghost"}>{n > 0 ? "Abrir publicações" : "Ver publicações"}</Link>
         </Vazio>
       );
@@ -332,13 +399,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
     // "Só os meus" também traz o que espera a minha conferência (quem confere é outra pessoa, não o responsável)
     const esperaMinhaConferencia = (d: (typeof todos)[number]) =>
-      d.col === "conferir" && !d.conferidoPor && !equipeDeUm && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm);
+      d.col === "conferir" && !d.conferidoPor && !equipeDeUm && podeConferirPrazos && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm);
     const base = meus ? todos.filter((d) => d.responsavelId === user.id || esperaMinhaConferencia(d)) : todos;
     const tribunais = [...new Set(todos.map((d) => d.tribunal).filter((t): t is string => !!t))].sort();
     const limiteSemana = addDiasISO(hoje, 7);
     const estaSemana = semanaAtual(hoje);
     const lista = base.filter((d) => {
-      if (qn && !(normalizeBusca(d.title).includes(qn) || (qd.length >= 4 && cnjDigits(d.numero).includes(qd)))) return false;
+      if (qn && !(normalizeBusca(d.title).includes(qn) || normalizeBusca(d.cliente).includes(qn) || d.partes.includes(qn) || (qd.length >= 4 && cnjDigits(d.numero).includes(qd)))) return false;
       if (sp.trib && d.tribunal !== sp.trib) return false;
       if (semana === "1" && (d.col === "concluido" || !d.fatal || d.fatal > limiteSemana)) return false;
       if (semana === "atual" && (d.col === "concluido" || !d.fatal || d.fatal < estaSemana.de || d.fatal > estaSemana.ate)) return false;
@@ -351,7 +418,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       return <Vazio texto="Nenhum prazo com você como responsável nem esperando a sua conferência."><Link href={url({ meus: "0" })} className="btn-ghost">Ver os de todos</Link></Vazio>;
     }
     if (lista.length === 0) {
-      return <Vazio texto="Nenhum prazo com esses filtros."><Link href={semFiltros("prazos")} className="btn-ghost">Limpar filtros</Link></Vazio>;
+      return <Vazio titulo="Nenhum cartão com esses filtros" texto="Tire os filtros para ver o fluxo inteiro."><Link href={semFiltros("prazos")} className="btn-ghost">Limpar filtros</Link></Vazio>;
     }
 
     // feriados para a situação em dias úteis
@@ -394,12 +461,12 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                 // prazo lançado à mão (sem publicação) se confere e confirma pela ficha rápida da Agenda
                 return (
                   <li key={d.id}>
-                    <DeadlineCard id={d.id} title={d.title} processo={d.numero} fatal={d.fatal} meta={d.meta}
+                    <DeadlineCard id={d.id} title={d.title} processo={d.numero} cliente={d.cliente ?? d.partesTitulo} fatal={d.fatal} meta={d.meta}
                       situacao={situacaoPrazo(d.fatal, hoje, feriados(d.tribunal), d.meta)} etapa={etapa} sugerido={sugerido}
                       responsavel={resp(d.responsavelId)} conferidoPor={d.conferidoPor ? resp(d.conferidoPor)?.curto ?? null : null}
                       conferidoTribunal={d.conferidoTribunal} parado={diasDesde(d.etapaDesde)}
-                      cols={visiveis} bloqueios={curto ? { concluido: curto } : {}} semVoltar={etapa === "concluido" && !socio}
-                      podeConferirAgora={etapa === "conferir" && !d.conferidoPor && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm)}
+                      cols={visiveis} bloqueios={curto ? { concluido: curto } : {}} semVoltar={etapa === "concluido" && !podeReabrirPrazo}
+                      podeConferirAgora={etapa === "conferir" && !d.conferidoPor && podeConferirPrazos && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm)}
                       openHref={cardHref("d", d.id)} confirmar={sugerido ? modoConfirmar(d) : null}
                       publicacaoHref={d.publicationId ? `/app/publicacoes/${d.publicationId}` : `/app/agenda?abrir=prazo:${d.id}`} />
                   </li>
@@ -486,10 +553,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   async function tarefas(): Promise<ReactNode> {
     const arquivadas = sp.arq === "1";
     const desde = new Date(Date.now() - cfg.diasNoQuadro * DAY).toISOString();
+    // apoio_ids só existe depois da migração 20261210000400_1: sem ela, vale o apoio único (apoio_id)
+    const { error: semApoios } = await supabase.from("tasks").select("apoio_ids").eq("office_id", office.id).limit(1);
+    const colApoios = semApoios ? "" : ", apoio_ids";
     // tarefas ligadas a prazo ficam fora: o prazo anda na aba Prazos (sem duplicar)
     const consulta = (de: number, ate: number) => {
       let tq = supabase.from("tasks")
-        .select("id, title, col, due_date, priority, tipo, labels, checklist, assigned_to, apoio_id, col_desde, archived_at, recorrencia, processes(numero_mask), clients(name)")
+        .select(`id, title, col, due_date, priority, tipo, labels, checklist, assigned_to, created_by, apoio_id${colApoios}, col_desde, archived_at, recorrencia, processes(numero_mask), clients(name)`)
         .eq("office_id", office.id).is("deadline_id", null);
       tq = arquivadas ? tq.not("archived_at", "is", null) : tq.is("archived_at", null).or(`col.neq.feito,done_at.gte."${desde}"`);
       return (arquivadas ? tq.order("archived_at", { ascending: false }) : tq.order("position", { ascending: true })).order("id").range(de, ate);
@@ -497,17 +567,19 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const { rows: data, cortado: c } = await emPaginas(consulta);
     cortado = c;
 
-    const todas = data.map((t) => {
+    const todas = (data as unknown as Record<string, unknown>[]).map((t) => {
       const ck = parseChecklist(t.checklist);
+      const apoios = Array.isArray(t.apoio_ids) ? (t.apoio_ids as unknown[]).map(String) : t.apoio_id ? [String(t.apoio_id)] : [];
       return {
         id: String(t.id), title: String(t.title), col: (isTaskCol(t.col) ? t.col : "a_fazer") as TaskCol, due: (t.due_date as string | null) ?? null,
         priority: String(t.priority ?? "normal"), tipo: (t.tipo as string | null) ?? null, labels: Array.isArray(t.labels) ? (t.labels as string[]) : [],
-        feitos: ck.filter((c) => c.done).length, total: ck.length, assignedTo: (t.assigned_to as string | null) ?? null, apoio: (t.apoio_id as string | null) ?? null,
+        feitos: ck.filter((c) => c.done).length, total: ck.length, assignedTo: (t.assigned_to as string | null) ?? null, apoios,
+        createdBy: (t.created_by as string | null) ?? null,
         colDesde: (t.col_desde as string | null) ?? null, archivedAt: (t.archived_at as string | null) ?? null, recorrente: !!t.recorrencia,
         processo: one<{ numero_mask: string | null }>(t.processes)?.numero_mask ?? null, cliente: one<{ name: string }>(t.clients)?.name ?? null,
       };
     });
-    const base = meus ? todas.filter((t) => t.assignedTo === user.id || t.apoio === user.id) : todas;
+    const base = meus ? todas.filter((t) => t.assignedTo === user.id || t.apoios.includes(user.id)) : todas;
     const em7 = addDiasISO(hoje, 7);
     const estaSemana = semanaAtual(hoje);
     const lista = base.filter((t) => {
@@ -522,33 +594,36 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       if (sp.venc === "sem" && t.due) return false;
       return true;
     });
-    filtros = <BoardFilters tab="tarefas" tribunais={[]} total={base.length} mostrando={lista.length} />;
-
-    const form = (
-      <div className="mb-4">
-        <NewTaskForm open={!!sp.novo} userId={user.id} hoje={hoje} amanha={addDiasISO(hoje, 1)} membros={membros}
-          processos={opcoes.processos} clientes={opcoes.clientes} etiquetas={etiquetas.filter((l) => !l.archived).map(chip)}
-          modelos={modelos.filter((m) => !m.archived)} abrirBase={`${url({ tab: "tarefas", card: null })}&card=t.`} />
-      </div>
+    // "Nova tarefa" fica na barra de filtros (abre a janela); ?novo=1 também abre (estado vazio, atalhos, menu)
+    const novaTarefa = (
+      <NewTaskForm open={!!sp.novo} userId={user.id} hoje={hoje} amanha={addDiasISO(hoje, 1)} membros={membros}
+        processos={opcoes.processos} clientes={opcoes.clientes} etiquetas={etiquetas.filter((l) => !l.archived).map(chip)}
+        modelos={modelos.filter((m) => !m.archived)} abrirBase={`${url({ tab: "tarefas", card: null })}&card=t.`} botaoClassName="btn-primary py-2" />
     );
+    filtros = <BoardFilters tab="tarefas" tribunais={[]} total={base.length} mostrando={lista.length} acao={novaTarefa} />;
 
     if (arquivadas) {
       return (
         <>
           {lista.length === 0
-            ? <Vazio texto="Nenhuma tarefa arquivada."><Link href={url({ arq: null })} className="btn-ghost">Voltar ao quadro</Link></Vazio>
-            : <ul className="space-y-2">{lista.map((t) => <ArchivedTask key={t.id} id={t.id} title={t.title} quando={t.archivedAt ? dmy(diaBR(t.archivedAt)) : "—"} openHref={cardHref("t", t.id)} podeExcluir={podeExcluirTarefa} />)}</ul>}
+            ? <Vazio desenho={<PranchetaDesenho size={128} />} titulo="Nenhuma tarefa arquivada" texto="As tarefas arquivadas ficam aqui, prontas para restaurar."><Link href={url({ arq: null })} className="btn-ghost">Voltar ao quadro</Link></Vazio>
+            : <ul className="space-y-2">{lista.map((t) => <ArchivedTask key={t.id} id={t.id} title={t.title} quando={t.archivedAt ? dmy(diaBR(t.archivedAt)) : "—"} openHref={cardHref("t", t.id)} podeExcluir={podeExcluirTarefa} podeRestaurar={podeMexerTarefa(t)} />)}</ul>}
         </>
       );
     }
 
     let vazio: ReactNode = null;
     if (todas.length === 0) {
-      vazio = <Vazio texto="Nenhuma tarefa no quadro. Anote o que precisa ser feito e mova pelas colunas até concluir."><Link href={url({ novo: "1" })} className="btn-primary">Nova tarefa</Link></Vazio>;
+      vazio = (
+        <Vazio desenho={<PranchetaDesenho size={128} />} titulo="Nenhuma tarefa em andamento"
+          texto="Anote o que precisa ser feito: a tarefa entra na primeira coluna, com responsável e data, e anda pelas colunas até ficar pronta.">
+          <Link href={url({ novo: "1" })} scroll={false} className="btn-primary">+ Nova tarefa</Link>
+        </Vazio>
+      );
     } else if (base.length === 0) {
-      vazio = <Vazio texto="Nenhuma tarefa com você como responsável ou apoio."><Link href={url({ meus: "0" })} className="btn-ghost">Ver as de todos</Link></Vazio>;
+      vazio = <Vazio desenho={<PranchetaDesenho size={128} />} texto="Nenhuma tarefa com você como responsável ou apoio."><Link href={url({ meus: "0" })} className="btn-ghost">Ver as de todos</Link></Vazio>;
     } else if (lista.length === 0) {
-      vazio = <Vazio texto="Nenhuma tarefa com esses filtros."><Link href={semFiltros("tarefas")} className="btn-ghost">Limpar filtros</Link></Vazio>;
+      vazio = <Vazio desenho={<PranchetaDesenho size={128} />} titulo="Nenhuma tarefa com esses filtros" texto="Tire os filtros para ver todas."><Link href={semFiltros("tarefas")} className="btn-ghost">Limpar filtros</Link></Vazio>;
     }
 
     const visiveis = colunasTarefa(cfg);
@@ -557,7 +632,6 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
 
     return (
       <>
-        {form}
         {vazio ?? (
           <Quadro tipo="t">
             {colunas.map((c) => {
@@ -569,10 +643,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                   {items.map((t) => (
                     <li key={t.id}>
                       <TaskCard id={t.id} col={t.col} title={t.title} priority={t.priority} due={t.due} hoje={hoje}
-                        processo={t.processo} cliente={t.cliente} responsavel={resp(t.assignedTo)} apoio={t.apoio ? resp(t.apoio) : null}
+                        processo={t.processo} cliente={t.cliente} responsavel={resp(t.assignedTo)} apoios={t.apoios.map((a) => resp(a)).filter((r): r is NonNullable<Responsavel> => !!r)}
                         tipo={tipoLabel(t.tipo)} labels={t.labels.map((id) => etiquetaPorId.get(id)).filter((l): l is Label => !!l).map(chip)}
                         checklist={{ feitos: t.feitos, total: t.total }} parado={diasDesde(t.colDesde)} recorrente={t.recorrente}
-                        cols={visiveis} openHref={cardHref("t", t.id)} />
+                        cols={visiveis} openHref={cardHref("t", t.id)} podeMexer={podeMexerTarefa(t)} />
                     </li>
                   ))}
                 </Coluna>
@@ -602,8 +676,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       if (arr.length < 3) arr.push({ tipo_documento: p.tipo_documento, classe: p.classe, ai_ato: p.ai_ato, ai_title: p.ai_title, ai_summary: p.ai_summary, data: p.data_disponibilizacao });
       porProcesso.set(k, arr);
     }
+    const partesProc = await partesDos(data.length <= 600 ? data.map((p) => String(p.id)) : undefined);
     const todos = data.map((p) => {
       const etapa: EtapaProcesso = isEtapaProcesso(p.etapa) ? p.etapa : "conhecimento";
+      const pt = partesProc.get(String(p.id));
       const sug = sugestaoFinal(etapa, p.etapa_ignorada,
         { etapa: p.etapa_sugerida, motivo: p.etapa_sugerida_motivo, trecho: p.etapa_sugerida_trecho },
         sugerirEtapa(etapa, p.classe as string | null, porProcesso.get(String(p.id)) ?? []));
@@ -611,12 +687,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         id: String(p.id), numero: (p.numero_mask as string | null) ?? "sem número", classe: (p.classe as string | null) ?? null,
         tribunal: ((p.tribunal as string | null) ?? null)?.toUpperCase() ?? null, status: String(p.status ?? "ativo"), etapa,
         etapaDesde: (p.etapa_desde as string | null) ?? null, area: (p.area as string | null) ?? null,
-        cliente: one<{ name: string }>(p.clients)?.name ?? null, sug,
+        cliente: one<{ name: string }>(p.clients)?.name ?? null, sug, titulo: pt?.titulo ?? null, partes: pt?.busca ?? "",
       };
     });
     sugestoes = todos.filter((p) => p.sug).map((p) => ({
       id: p.id, numero: p.numero, atual: labelEtapaProcesso(cfg, p.etapa), etapa: p.sug!.etapa, label: labelEtapaProcesso(cfg, p.sug!.etapa),
       motivo: p.sug!.motivo, trecho: p.sug!.trecho ?? null, ia: !!p.sug!.ia, href: cardHref("p", p.id),
+      titulo: p.titulo, tribunal: p.tribunal, fonte: p.sug!.fonte ?? null, fichaHref: `/app/processos/${p.id}`,
     }));
 
     if (todos.length === 0) {
@@ -628,14 +705,21 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     }
     const tribunais = [...new Set(todos.map((p) => p.tribunal).filter((t): t is string => !!t))].sort();
     const lista = todos.filter((p) => {
-      if (qn && !(normalizeBusca(p.cliente).includes(qn) || normalizeBusca(p.classe).includes(qn) || (qd.length >= 4 && cnjDigits(p.numero).includes(qd)))) return false;
+      if (qn && !(normalizeBusca(p.cliente).includes(qn) || p.partes.includes(qn) || normalizeBusca(p.classe).includes(qn) || (qd.length >= 4 && cnjDigits(p.numero).includes(qd)))) return false;
       if (sp.area === "sem" ? !!p.area : sp.area && p.area !== sp.area) return false;
       if (sp.trib && p.tribunal !== sp.trib) return false;
       return true;
     });
-    if (tab === "processos") filtros = <BoardFilters tab="processos" tribunais={tribunais} total={todos.length} mostrando={lista.length} />;
+    const sugerir = (
+      <Link href={url({ etapas: "1", ler: iaProcessoLigada(office) ? "1" : undefined })} scroll={false} className="btn-ghost py-2"
+        title="A IA lê as movimentações e publicações e sugere a etapa de cada processo. Você aceita ou ignora.">
+        <Sparkles size={15} aria-hidden /> Sugerir etapas
+        {sugestoes.length > 0 && <span className="rounded-full bg-ink px-1.5 font-mono text-caption tabular-nums text-sheet">{sugestoes.length}<span className="sr-only"> {sugestoes.length === 1 ? "sugestão para revisar" : "sugestões para revisar"}</span></span>}
+      </Link>
+    );
+    if (tab === "processos") filtros = <BoardFilters tab="processos" tribunais={tribunais} total={todos.length} mostrando={lista.length} acao={sugerir} />;
     if (lista.length === 0) {
-      return <Vazio texto="Nenhum processo com esses filtros."><Link href={semFiltros("processos")} className="btn-ghost">Limpar filtros</Link></Vazio>;
+      return <Vazio desenho={<PastaDesenho size={128} />} titulo="Nenhum processo com esses filtros" texto="Tire os filtros para ver todas as etapas."><Link href={semFiltros("processos")} className="btn-ghost">Limpar filtros</Link></Vazio>;
     }
 
     const visiveis = colunasProcesso(cfg);
@@ -649,7 +733,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
             <Coluna key={c.key} id={`proc-${c.key}`} label={c.label} count={items.length} oculta={c.oculta} dropKey={c.key}>
               {items.map((p) => (
                 <li key={p.id}>
-                  <ProcessCard id={p.id} numero={p.numero} tribunal={p.tribunal} classe={p.classe} cliente={p.cliente} area={areaLabel(p.area)}
+                  <ProcessCard id={p.id} numero={p.numero} titulo={p.titulo} tribunal={p.tribunal} classe={p.classe} cliente={p.cliente} area={areaLabel(p.area)}
                     suspenso={p.status === "suspenso"} etapa={p.etapa} parado={diasDesde(p.etapaDesde)}
                     sugestao={p.sug ? labelEtapaProcesso(cfg, p.sug.etapa) : null} cols={visiveis} openHref={cardHref("p", p.id)} />
                 </li>
@@ -719,14 +803,16 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   }
 
   async function gavetaTarefa(id: string): Promise<ReactNode> {
-    const { data: t } = await supabase.from("tasks")
-      .select("id, title, description, tipo, assigned_to, apoio_id, requested_by, due_date, priority, process_id, client_id, labels, recorrencia, checklist, archived_at, deadline_id, col, created_by, created_at, done_at, processes(numero_mask)")
+    // "*": inclui apoio_ids quando a migração 20261210000400_1 já rodou
+    const { data: t } = await supabase.from("tasks").select("*, processes(numero_mask)")
       .eq("id", id).eq("office_id", office.id).maybeSingle();
     if (!t) return <NaoEncontrado />;
     const labels = Array.isArray(t.labels) ? (t.labels as string[]) : [];
     const task: TaskData = {
       id: String(t.id), title: String(t.title), description: (t.description as string | null) ?? "", tipo: (t.tipo as string | null) ?? "",
-      assigned_to: (t.assigned_to as string | null) ?? "", apoio_id: (t.apoio_id as string | null) ?? "", requested_by: (t.requested_by as string | null) ?? "",
+      assigned_to: (t.assigned_to as string | null) ?? "", apoio_id: (t.apoio_id as string | null) ?? "",
+      apoio_ids: Array.isArray(t.apoio_ids) ? (t.apoio_ids as unknown[]).map(String) : t.apoio_id ? [String(t.apoio_id)] : [],
+      requested_by: (t.requested_by as string | null) ?? "",
       due_date: (t.due_date as string | null) ?? "", priority: String(t.priority ?? "normal"), process_id: (t.process_id as string | null) ?? "",
       client_id: (t.client_id as string | null) ?? "", labels, recorrencia: (t.recorrencia as string | null) ?? "",
       checklist: parseChecklist(t.checklist), archived: !!t.archived_at, deadlineLinked: !!t.deadline_id,
@@ -747,9 +833,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           {task.process_id && <> · <Link href={`/app/processos/${task.process_id}`} className="btn-link text-small">abrir processo</Link></>}
           {t.deadline_id && <> · <Link href={cardHref("d", String(t.deadline_id))} scroll={false} className="btn-link text-small">ver o prazo</Link></>}
         </p>
-        <TaskEditor key={task.id} task={task} col={col} cols={colsTarefa} membros={membros} processos={procs} clientes={opcoes.clientes}
+        <TaskEditor key={task.id} task={task} col={col} hoje={hoje} amanha={addDiasISO(hoje, 1)} cols={colsTarefa} membros={membros} processos={procs} clientes={opcoes.clientes}
           etiquetas={etiquetas.filter((l) => !l.archived || labels.includes(l.id)).map(chip)}
-          podeExcluir={podeExcluirTarefa} closeHref={closeHref} />
+          podeExcluir={podeExcluirTarefa} closeHref={closeHref}
+          podeEditar={podeMexerTarefa({ assignedTo: task.assigned_to || null, createdBy: (t.created_by as string | null) ?? null, apoios: task.apoio_ids })} />
         <Historico itens={await historico("task", id)} />
       </CardDrawer>
     );
@@ -792,20 +879,24 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const mensagemCliente = !sugerido && (etapa === "avisar_cliente" || etapa === "concluido")
       ? `Olá${primeiroNome ? `, ${primeiroNome}` : ""}. Passando para avisar que cumprimos o prazo "${String(d.title)}"${numero ? ` no processo ${numero}` : ""}. Seguimos acompanhando e avisamos assim que houver novidade.`
       : null;
-    // contato do cliente para "Avisar o cliente" (só para quem vê clientes; sem a coluna de canal preferido, segue sem ela)
+    // contato do cliente para "Avisar o cliente" (só para quem vê clientes; sem as colunas de canal preferido/bloqueios, segue sem elas)
+    // Canais bloqueados pelo cliente (LGPD) e "não contatar" não viram atalho de envio.
     let contato: ContatoCliente | null = null;
     if (mensagemCliente && cli?.id && podeVerClientes) {
-      let r = await supabase.from("clients").select("email, phone, preferred_channel").eq("id", cli.id).eq("office_id", office.id).maybeSingle();
+      let r = await supabase.from("clients").select("email, phone, preferred_channel, canais_bloqueados").eq("id", cli.id).eq("office_id", office.id).maybeSingle();
+      if (r.error) r = await supabase.from("clients").select("email, phone, preferred_channel").eq("id", cli.id).eq("office_id", office.id).maybeSingle();
       if (r.error) r = await supabase.from("clients").select("email, phone").eq("id", cli.id).eq("office_id", office.id).maybeSingle();
-      const c = (r.data ?? null) as { email?: string | null; phone?: string | null; preferred_channel?: string | null } | null;
+      const c = (r.data ?? null) as { email?: string | null; phone?: string | null; preferred_channel?: string | null; canais_bloqueados?: unknown } | null;
       if (c) {
         const fone = String(c.phone ?? "").replace(/\D/g, "");
         const wa = fone.length === 10 || fone.length === 11 ? `55${fone}` : (fone.length === 12 || fone.length === 13) && fone.startsWith("55") ? fone : null;
         const email = (c.email ?? "").trim();
+        const liberado = (canal: CanalLgpd) => canalLiberado(canal, c);
+        const bloqueados = CANAIS_LGPD.filter(([k]) => !liberado(k)).map(([, label]) => label);
         contato = {
-          nome: cliente, whatsapp: wa, telefone: fone.length >= 8 ? (wa ?? fone) : null,
-          email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
-          preferido: c.preferred_channel ?? null,
+          nome: cliente, whatsapp: liberado("whatsapp") ? wa : null, telefone: liberado("ligacao") && fone.length >= 8 ? (wa ?? fone) : null,
+          email: liberado("email") && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
+          preferido: c.preferred_channel ?? null, bloqueados,
           assunto: numero ? `Andamento do processo ${numero}` : `Andamento: ${String(d.title)}`,
         };
       }
@@ -836,11 +927,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           {d.process_id && <Link href={`/app/processos/${d.process_id}`} className="btn-ghost">Abrir processo</Link>}
         </div>
         <DeadlinePanel key={String(d.id)} id={String(d.id)} etapa={etapa} sugerido={sugerido} cumprido={cumprido} cols={colsComAtual}
-          bloqueioConcluir={motivo} podeReabrir={socio}
-          responsavelId={assigned} podeTrocarResponsavel={socio || assigned === user.id} membros={membros}
+          bloqueioConcluir={motivo} podeReabrir={podeReabrirPrazo}
+          responsavelId={assigned} podeTrocarResponsavel={socio || permPassar || assigned === user.id} membros={membros}
           naConferencia={etapa === "conferir"}
           conferidoTexto={conferido ? `Conferido por ${resp(conferido)?.nome ?? "alguém da equipe"}${d.conferido_em ? ` em ${dmy(diaBR(String(d.conferido_em)))}` : ""}. Pode protocolar.` : null}
-          podeConferirAgora={etapa === "conferir" && !conferido && podeConferir(user.id, enviado, assigned, equipeDeUm)}
+          podeConferirAgora={etapa === "conferir" && !conferido && podeConferirPrazos && podeConferir(user.id, enviado, assigned, equipeDeUm)}
           mensagemCliente={mensagemCliente} contato={contato} />
         <Historico itens={await historico("deadline", id)} />
       </CardDrawer>

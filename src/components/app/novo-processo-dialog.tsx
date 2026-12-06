@@ -1,4 +1,5 @@
 "use client";
+import { confirmarDescarte } from "@/components/app/descartar";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -155,8 +156,8 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
 
   const fechar = useRef<() => void>(() => {});
   fechar.current = () => {
-    if (sujo && !pending && !msg?.ok && !window.confirm("Descartar os dados digitados?")) return;
-    onClose();
+    if (!(sujo && !pending && !msg?.ok)) { onClose(); return; }
+    void confirmarDescarte().then((sim) => { if (sim) onClose(); });
   };
 
   useEffect(() => {

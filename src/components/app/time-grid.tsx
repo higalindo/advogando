@@ -185,7 +185,7 @@ export function TimeGrid({ days, items, slotHref, startHour = 7, endHour = 20, e
       {hasTimed ? body : (
         <details className="group">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-small text-muted hover:bg-sunken">
-            <span>Nenhum horário marcado{days.length > 1 ? " nestes dias" : " neste dia"}. Abrir a grade das {startHour}h às {endHour}h para marcar.</span>
+            <span>Nenhum horário marcado{days.length > 1 ? " nesta semana" : " neste dia"} · <span className="text-brand-700 underline-offset-2 group-hover:underline"><span className="group-open:hidden">Mostrar a grade</span><span className="hidden group-open:inline">Recolher a grade</span></span> <span className="text-caption">({startHour}h às {endHour}h; clique numa hora para marcar)</span></span>
             <span aria-hidden className="transition group-open:rotate-45">+</span>
           </summary>
           {body}

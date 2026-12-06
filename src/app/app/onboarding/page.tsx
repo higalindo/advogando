@@ -35,7 +35,7 @@ export default async function Onboarding() {
         <h1 className="mt-2 text-title-1 text-ink">Vamos montar seu escritório</h1>
         <p className="mt-1.5 font-voice text-[1.125rem] leading-[1.625rem]">Três respostas e começamos a ler o DJEN por você.</p>
         <p className="mt-3 text-body text-ink-2">Olá{nome ? `, ${nome}` : ""}. Depois disso, as publicações da sua OAB começam a chegar sozinhas.</p>
-        <OnboardingForm defaults={{ officeName: lead?.office_name ?? "", oabUf: lead?.oab_uf ?? "", oabNumber: lead?.oab_number ?? "" }} needName={needName} />
+        <OnboardingForm defaults={{ officeName: lead?.office_name ?? "", oabUf: lead?.oab_uf ?? "", oabNumber: lead?.oab_number ?? "" }} needName={needName} email={user.email ?? ""} temSenha={!!user.user_metadata?.senha_definida_em} />
       </div>
     </main>
   );

@@ -629,25 +629,26 @@ async function aplicarCancelamentos(sb: SB, officeId: string, itens: DjenItem[])
 /**
  * Sino + push para todos do escritório. `kind` vira a categoria do aviso (notifications.kind, 20261206000007).
  * `opcional`: aviso que a pessoa pode desligar em Avisos › Preferências ("Publicação nova" → profiles.notify_publications).
+ * A preferência desliga só o push: o sino continua recebendo tudo.
  */
 export async function notificarEscritorio(sb: SB, officeId: string, title: string, body: string, link: string, kind?: string, opcional = false) {
   const { data: members } = await sb.from("office_members").select("user_id").eq("office_id", officeId);
-  let userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
+  const userIds = (members ?? []).map((m: { user_id: string }) => m.user_id);
   if (!userIds.length) return;
+  let pushIds = userIds;
   if (opcional) {
     // Sem a coluna (migração do shell pendente), avisa todos.
     const { data: prefs, error } = await sb.from("profiles").select("id, notify_publications").in("id", userIds);
     if (!error) {
       const desligou = new Set((prefs ?? []).filter((p: { notify_publications?: boolean | null }) => p.notify_publications === false).map((p: { id: string }) => p.id));
-      userIds = userIds.filter((u) => !desligou.has(u));
+      pushIds = userIds.filter((u) => !desligou.has(u));
     }
-    if (!userIds.length) return;
   }
   const rows = userIds.map((user_id) => ({ user_id, office_id: officeId, title, body, link, ...(kind ? { kind } : {}) }));
   const ins = await sb.from("notifications").insert(rows);
   if (ins.error && kind) await sb.from("notifications").insert(userIds.map((user_id) => ({ user_id, office_id: officeId, title, body, link })));
   try {
-    await sendPush(userIds, { title, body, url: link });
+    if (pushIds.length) await sendPush(pushIds, { title, body, url: link });
   } catch { /* push é melhor esforço */ }
 }
 

@@ -16,6 +16,17 @@ const TOM: Record<Situacao["tom"], string> = { danger: "text-danger font-semibol
 
 type Grupo = { chave: string; titulo: string; itens: PubItem[] };
 
+/** Estado vazio de cada situação (sem filtros). */
+const VAZIO: Partial<Record<Aba, { titulo: string; texto: string }>> = {
+  ciencia: { titulo: "Nada só para ciência", texto: "Aqui ficam as listas de distribuição, editais e outros avisos sem prazo nem providência." },
+  confirmadas: { titulo: "Nenhum prazo confirmado ainda", texto: "Ao confirmar o prazo de uma publicação, ela vem para cá e o prazo vai para a Agenda e o Board." },
+  arquivadas: { titulo: "Nada arquivado", texto: "Aqui ficam as publicações marcadas como “Lida, sem providência”." },
+  descartadas: { titulo: "Nenhuma publicação descartada", texto: "Descartadas saem da caixa com o motivo registrado. Dá para devolvê-las à caixa a qualquer momento." },
+  todas: { titulo: "Caixa vazia", texto: "Nenhuma publicação aberta. As novas chegam sozinhas do DJEN todos os dias." },
+  lidas: { titulo: "Nenhuma publicação lida na caixa", texto: "As que você marcar como lidas, sem arquivar, ficam aqui." },
+  decidir: { titulo: "Nada para ler e decidir", texto: "Decisões, sentenças e outros atos sem prazo claro aparecem aqui quando chegam." },
+};
+
 /** "A confirmar" agrupada por urgência (dias úteis até a data fatal). */
 function agrupar(itens: PubItem[], hoje: string, feriadosDe: (t: string | null) => Set<string>): Grupo[] {
   const g: Record<string, Grupo> = {
@@ -37,7 +48,8 @@ function agrupar(itens: PubItem[], hoje: string, feriadosDe: (t: string | null) 
 
 /** `botoes`: quantos botões ficam no canto direito do cartão (reserva espaço para o título não passar por baixo). */
 function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }: { i: PubItem; href: string; selecionado: boolean; soXl: boolean; compacto: boolean; hoje: string; feriados: Set<string>; botoes: number }) {
-  const nova = i.status === "nova" && i.ativo;
+  // Não lida é marca à parte (read_at): vale também em "Sem providência" e "Descartadas"
+  const nova = i.naoLida;
   const sit = i.prazo?.fim && i.prazo.status !== "cumprido" ? situacaoPrazo(i.prazo.fim, hoje, feriados, i.prazo.meta) : null;
   const cat = i.categoria ? CATEGORIAS[i.categoria] : null;
   return (
@@ -49,7 +61,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
-          {nova && <span className="size-2 rounded-full bg-brand" role="img" aria-label="Não lida" />}
+          {nova && <span className="size-2 rounded-full bg-brand" role="img" aria-label="Não lida" title="Não lida" />}
           <Urgencia v={i.urgencia} />
           {cat && <span className={`badge ${cat.cls}`}>{cat.label}</span>}
           {!i.ativo && <span className="badge border-danger/30 bg-danger-50 text-danger">Cancelada no DJEN</span>}
@@ -73,6 +85,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
               {i.prazo.status === "sugerido" ? "Prazo a confirmar" : i.prazo.status === "confirmado" ? "Prazo confirmado" : "Prazo cumprido"}
             </span>
             {i.prazo.fim && <span className="font-mono tabular-nums text-ink-2"> · {dm(i.prazo.fim)}</span>}
+            {i.prazo.fim && i.prazo.recesso && i.prazo.status !== "cumprido" && <span className="text-ink-2">, depois do recesso</span>}
             {sit && <span className={TOM[sit.tom]}> · {sit.texto}</span>}
           </p>
         )}
@@ -127,7 +140,8 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
             {botoes > 0 && (
               <div className="absolute right-2 top-2 flex gap-1">
                 {rapida && <LidaRapida id={i.id} titulo={i.titulo} />}
-                {podeTriar && <CartaoMenu id={i.id} titulo={i.titulo} status={(["nova", "lida", "arquivada", "descartada"].includes(i.status) ? i.status : "nova") as PubStatus} ativo={i.ativo} membros={lista.membros} eu={eu} />}
+                {podeTriar && <CartaoMenu id={i.id} titulo={i.titulo} status={(["nova", "lida", "arquivada", "descartada"].includes(i.status) ? i.status : "nova") as PubStatus} ativo={i.ativo}
+                  naoLida={i.naoLida} processo={i.processId ? { id: i.processId, nome: i.numero ?? "Processo" } : null} membros={lista.membros} eu={eu} />}
               </div>
             )}
           </li>
@@ -164,7 +178,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
       {/* Sempre com quebra: os filtros abertos ocupam a linha inteira abaixo da busca */}
       <div className="flex flex-wrap items-start gap-2">
         <div className="min-w-0 flex-1"><PubSearch inicial={filtros.q} params={params} /></div>
-        <PubFilters params={params} tribunais={lista.tribunais} oabs={lista.oabs} orgaos={lista.orgaos} mais={ABAS_MAIS} ativos={ativos} />
+        <PubFilters params={params} tribunais={lista.tribunais} oabs={lista.oabs} orgaos={lista.orgaos} mais={ABAS_MAIS} ativos={ativos} contagens={contagens} />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <PubOrdem params={params} atual={ordem} padrao={ordemPadrao(filtros.f)} opcoes={ORDENS} />
@@ -175,9 +189,18 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
         <p role="alert" className="card border-danger/30 bg-danger-50 p-4 text-small text-danger">Não conseguimos carregar as publicações agora. Atualize a página em instantes.</p>
       )}
 
+      {abaMais && (
+        <p className="text-small text-ink-2" aria-hidden>{ROTULO_ABA[filtros.f]}: {plural(n ?? total, "publicação", "publicações")}{filtrando ? " com os filtros atuais" : ""}.</p>
+      )}
+
       {itens.length ? (
         <SelecaoProvider ids={itens.map((i) => i.id)} podeTriar={podeTriar}>
         <div className="card overflow-hidden">
+          {abaMais && !grupos && (
+            <h3 className="flex items-center gap-2 border-b border-line bg-sunken px-4 py-2.5 text-overline text-ink-2">
+              {ROTULO_ABA[filtros.f]}<span className="rounded-full bg-sheet px-1.5 font-mono text-[11px] font-semibold tabular-nums tracking-normal text-ink-2">{n ?? total}</span>
+            </h3>
+          )}
           {grupos ? grupos.map((g) => (
             <section key={g.chave} aria-labelledby={`grp-${g.chave}`}>
               <h3 id={`grp-${g.chave}`} className={`border-b px-4 py-2.5 text-overline ${g.chave === "vencido" || g.chave === "ja" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : g.chave === "semana" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-line bg-sunken text-ink-2"}`}>
@@ -222,6 +245,12 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
               <p className="mt-4 text-title-3 text-ink">Nenhum prazo a confirmar.</p>
               <div className="mt-3"><Link href={abaHref("novas")} className="btn-ghost">Ver publicações para ler</Link></div>
             </>
+          ) : VAZIO[filtros.f] ? (
+            <>
+              <p className="mt-4 text-title-3 text-ink">{VAZIO[filtros.f]!.titulo}</p>
+              <p className="mx-auto mt-1 max-w-[46ch] text-muted">{VAZIO[filtros.f]!.texto}</p>
+              <div className="mt-3"><Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link></div>
+            </>
           ) : (
             <>
               <p className="mt-4 text-title-3 text-ink">Nada por aqui.</p>
@@ -242,7 +271,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
       )}
 
       {atalhos && <p className="hidden text-caption text-muted md:block">
-        Atalhos: <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">J</kbd>/<kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">K</kbd> próxima e anterior · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">A</kbd> lida · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">U</kbd> não lida · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">C</kbd> ir para confirmar · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">/</kbd> buscar · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">Esc</kbd> voltar
+        Atalhos: <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">J</kbd>/<kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">K</kbd> ou setas, próxima e anterior · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">A</kbd> lida, sem providência · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">L</kbd> lida e seguir · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">U</kbd> não lida · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">C</kbd> ir para o prazo · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">/</kbd> buscar · <kbd className="mono rounded-sm border border-line bg-sheet px-1 shadow-sheet">?</kbd> todos
       </p>}
     </div>
   );

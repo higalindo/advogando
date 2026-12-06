@@ -2,16 +2,49 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodada, avisarAgora,
-  avisoFeriado, feriadoAteOFatal, entePublico,
+  avisoFeriado, feriadoAteOFatal, entePublico, diaInteiroAvisa, proximaRodadaAgenda, avisoTarefa,
 } from "../src/lib/lembretes.ts";
 
 const brt = (iso: string) => Date.parse(`${iso}-03:00`);
 
 test("agendaPrefs: padrões e valores inválidos", () => {
-  assert.deepEqual(agendaPrefs(null), { lembrete_agenda: true, lembrete_agenda_min: 60, lembrete_dia_inteiro: true });
+  assert.deepEqual(agendaPrefs(null), { lembrete_agenda: true, lembrete_agenda_min: 30, lembrete_dia_inteiro: true, lembrete_dia_inteiro_modo: "dia_8h" });
   assert.deepEqual(agendaPrefs({ lembrete_agenda: false, lembrete_agenda_min: 1440, lembrete_dia_inteiro: false }),
-    { lembrete_agenda: false, lembrete_agenda_min: 1440, lembrete_dia_inteiro: false });
-  assert.equal(agendaPrefs({ lembrete_agenda_min: 7 }).lembrete_agenda_min, 60);
+    { lembrete_agenda: false, lembrete_agenda_min: 1440, lembrete_dia_inteiro: false, lembrete_dia_inteiro_modo: "nao" });
+  assert.equal(agendaPrefs({ lembrete_agenda_min: 7 }).lembrete_agenda_min, 30);
+  assert.equal(agendaPrefs({ lembrete_agenda_min: 10 }).lembrete_agenda_min, 10);
+  assert.equal(agendaPrefs({ lembrete_dia_inteiro_modo: "vespera_18h" }).lembrete_dia_inteiro_modo, "vespera_18h");
+  assert.equal(agendaPrefs({ lembrete_dia_inteiro_modo: "xyz", lembrete_dia_inteiro: true }).lembrete_dia_inteiro_modo, "dia_8h");
+});
+
+test("dia inteiro: quando avisa cada modo", () => {
+  assert.deepEqual(diaInteiroAvisa("dia_8h"), { dia: "8h", vespera: false });
+  assert.deepEqual(diaInteiroAvisa("dia_resumo"), { dia: "resumo", vespera: false });
+  assert.deepEqual(diaInteiroAvisa("vespera_18h"), { dia: null, vespera: true });
+  assert.deepEqual(diaInteiroAvisa("vespera_e_dia"), { dia: "8h", vespera: true });
+  assert.deepEqual(diaInteiroAvisa("nao"), { dia: null, vespera: false });
+});
+
+test("rodadas de 10 em 10 minutos da agenda", () => {
+  assert.equal(proximaRodadaAgenda(brt("2026-12-07T08:00:05")), brt("2026-12-07T08:10:00"));
+  assert.equal(proximaRodadaAgenda(brt("2026-12-07T08:55:00")), brt("2026-12-07T09:00:00"));
+  // 12h cheia não tem rodada; 12h10 tem
+  assert.equal(proximaRodadaAgenda(brt("2026-12-07T11:50:30")), brt("2026-12-07T12:10:00"));
+  assert.equal(proximaRodadaAgenda(brt("2026-12-07T20:50:00")), brt("2026-12-08T05:00:00"));
+  assert.equal(proximaRodadaAgenda(brt("2026-12-07T23:30:00")), brt("2026-12-08T05:00:00"));
+  // 10 min antes de 14h30: sai na rodada das 14h20
+  const now = brt("2026-12-07T14:20:00");
+  assert.equal(avisarAgora(brt("2026-12-07T14:30:00"), 10, now, proximaRodadaAgenda(now)), true);
+  assert.equal(avisarAgora(brt("2026-12-07T14:30:00"), 10, brt("2026-12-07T14:10:00"), proximaRodadaAgenda(brt("2026-12-07T14:10:00"))), false);
+});
+
+test("aviso de tarefa pelo vencimento", () => {
+  assert.equal(avisoTarefa("2026-12-07", "2026-12-07"), "hoje");
+  assert.equal(avisoTarefa("2026-12-08", "2026-12-07"), "amanha");
+  assert.equal(avisoTarefa("2026-12-02", "2026-12-07"), "vencida");
+  assert.equal(avisoTarefa("2026-12-01", "2026-12-07"), null);
+  assert.equal(avisoTarefa("2026-12-10", "2026-12-07"), null);
+  assert.equal(avisoTarefa(null, "2026-12-07"), null);
 });
 
 test("hora do resumo: pessoa x escritório", () => {

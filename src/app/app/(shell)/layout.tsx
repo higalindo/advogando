@@ -12,6 +12,8 @@ import { NavProgress } from "@/components/app/nav-progress";
 import { PreviewBanner } from "@/components/app/preview-banner";
 import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
 import { permsFor, type Perm } from "@/lib/permissions";
+import { ProcessoDrawer } from "@/components/app/processo-drawer";
+import { passosJuridicos, motivoAguardando } from "./hoje/passos";
 
 export const metadata: Metadata = { title: { default: "App", template: "%s · Advogando" }, robots: { index: false, follow: false } };
 
@@ -97,7 +99,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     return r.error ? 0 : r.count ?? 0;
   };
 
-  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procComCliente, offices, verFinanceiro, perms] = await Promise.all([
+  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procN, equipeN, offices, verFinanceiro, perms] = await Promise.all([
     novasQ,
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "sugerido"),
     supabase.from("notifications").select("id, title, body, link, read_at, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(12),
@@ -106,7 +108,13 @@ export default async function AppShell({ children }: { children: React.ReactNode
     suporteQ,
     ob.celular ? Promise.resolve(1) : contar(supabase.from("push_subscriptions").select("id", { count: "exact", head: true }).eq("user_id", user.id)),
     ob.primeiro_prazo ? Promise.resolve(1) : contar(supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).in("status", ["confirmado", "cumprido"])),
-    ob.cliente ? Promise.resolve(1) : contar(supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", oid).not("client_id", "is", null)),
+    ob.processos ? Promise.resolve(1) : contar(supabase.from("processes").select("id", { count: "exact", head: true }).eq("office_id", oid)),
+    // "Chame sua equipe": mais alguém no escritório ou convite ainda não aceito
+    ob.equipe ? Promise.resolve(1) : (async () => {
+      const membros = await contar(supabase.from("office_members").select("user_id", { count: "exact", head: true }).eq("office_id", oid));
+      if (membros > 1) return 1;
+      return contar(supabase.from("office_invites").select("id", { count: "exact", head: true }).eq("office_id", oid).is("accepted_at", null));
+    })(),
     officesQ,
     finQ,
     permsQ,
@@ -115,15 +123,19 @@ export default async function AppShell({ children }: { children: React.ReactNode
   // "+ Novo" e Ctrl K sem o que a pessoa não pode criar. Sem permissões lidas (erro), não esconde nada.
   const novoEscondidos = perms.size ? [...escondidas, ...Object.entries(NOVO_PERM).filter(([, p]) => !perms.has(p)).map(([h]) => h)] : escondidas;
 
-  // Primeiros passos com valor jurídico; completam-se pelo uso.
-  const items: StepsData["items"] = [
-    { key: "oab", label: "Cadastrar a OAB monitorada", hint: "As publicações do DJEN chegam por ela.", href: "/app/escritorio?parte=captura", done: !!ob.oab || oabs.rows.length > 0 },
-    { key: "celular", label: "Ativar avisos no celular", hint: "Lembretes de prazo chegam mesmo com o app fechado.", href: "/app/notificacoes?aba=preferencias", done: pushN > 0 },
-    { key: "ver_prazo", label: "Ver como um prazo foi contado", hint: "Abra uma publicação e confira “Como contamos”.", href: "/app/publicacoes", done: !!ob.ver_prazo },
-    { key: "primeiro_prazo", label: "Confirmar o primeiro prazo", hint: "Confirmado, ele vai para a Agenda e gera lembretes.", href: "/app/hoje", done: prazosConf > 0 },
-    { key: "cliente", label: "Ligar um cliente a um processo", hint: "Na ficha do processo, escolha o cliente.", href: "/app/processos", done: procComCliente > 0 },
-    { key: "ficha", label: "Abrir a ficha de um processo", hint: "Publicações, prazos e cliente num só lugar.", href: "/app/processos", done: !!ob.ficha },
-  ];
+  // Primeiros passos (fonte única: hoje/passos.ts); completam-se pelo uso.
+  const items: StepsData["items"] = passosJuridicos({
+    steps: ob,
+    temOab: oabs.rows.length > 0,
+    temCelular: pushN > 0,
+    temProcesso: procN > 0,
+    temPrazoConfirmado: prazosConf > 0,
+    temEquipe: equipeN > 0,
+    temSugerido: (sugeridos ?? 0) > 0,
+  }).map((p) => ({
+    key: p.key, label: p.label, hint: p.detalhe, href: p.href, done: p.estado === "feito",
+    aguardando: p.estado === "aguardando" ? motivoAguardando(p.key) : null, cta: p.cta, acao: p.acao, extra: p.extra,
+  }));
   const steps: StepsData | null = items.every((s) => s.done) ? null : { items, hidden: !!prefs.passos_ocultos };
 
   // Saúde da captura: falha na última busca ou atraso em dia útil.
@@ -204,6 +216,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
       <ShortcutsDialog enabled={prefs.atalhos !== false} hidden={escondidas} />
       <ScreenTip seen={tipsSeen} />
       <Tour />
+      <ProcessoDrawer />
       <NavProgress />
       {ctx.preview && <PreviewBanner name={ctx.preview.name} expiresAt={ctx.preview.expiresAt} />}
     </div>

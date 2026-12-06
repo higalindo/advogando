@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { CheckSquare, X } from "lucide-react";
 import { marcarPublicacoesEmLote, type PubStatus } from "@/app/app/_actions/publicacoes";
 import { mostrarToast } from "./toast";
+import { MotivoCampo } from "./descartar-dialog";
 
 /**
  * Seleção de várias publicações na caixa (ações em lote). Só aparece para quem tem "pub.triar".
@@ -41,7 +42,7 @@ const ACOES: { para: PubStatus; rotulo: string; confirmar?: string; ok: (n: numb
   },
   {
     para: "descartada", rotulo: "Descartar",
-    confirmar: "Descartar as publicações selecionadas? Os prazos ainda a confirmar delas saem da Agenda. Dá para restaurar pela aba Descartadas.",
+    confirmar: "Descartar as publicações selecionadas? Os prazos ainda a confirmar delas saem da Agenda. Dá para devolver à caixa pela aba Descartadas.",
     ok: (n) => `${n === 1 ? "1 publicação descartada" : `${n} publicações descartadas`}.`,
   },
 ];
@@ -51,6 +52,7 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
 }) {
   const [pending, start] = useTransition();
   const [pedindo, setPedindo] = useState<(typeof ACOES)[number] | null>(null);
+  const [motivo, setMotivo] = useState("");
   const router = useRouter();
   const uid = useId();
   const todos = ids.length > 0 && ids.every((i) => sel.has(i));
@@ -61,12 +63,17 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
   const rodar = (a: (typeof ACOES)[number]) => {
     setPedindo(null);
     const lista = [...sel];
+    const razao = a.para === "descartada" ? motivo.trim() : "";
+    setMotivo("");
     start(async () => {
-      const r = await marcarPublicacoesEmLote(lista, a.para);
+      const r = await marcarPublicacoesEmLote(lista, a.para, razao || null);
       if (!r.ok) { mostrarToast({ texto: r.error, tom: "erro" }); return; }
       const extra = r.prazosDescartados ? ` ${r.prazosDescartados === 1 ? "1 prazo a confirmar saiu" : `${r.prazosDescartados} prazos a confirmar saíram`} da Agenda.` : "";
-      const iguais = lista.length - r.alteradas;
-      mostrarToast({ texto: r.alteradas ? `${a.ok(r.alteradas)}${iguais ? ` ${iguais} já estava${iguais === 1 ? "" : "m"} assim.` : ""}${extra}` : "Nada mudou: as selecionadas já estavam assim." });
+      // Descartadas que a função não pode reabrir (pub.decidir) ficam como estão
+      const mantidas = r.descartadasMantidas;
+      const travadas = mantidas ? ` ${mantidas === 1 ? "1 descartada continua descartada" : `${mantidas} descartadas continuam descartadas`} (reabrir é com um sócio).` : "";
+      const iguais = lista.length - r.alteradas - mantidas;
+      mostrarToast({ texto: r.alteradas ? `${a.ok(r.alteradas)}${iguais ? ` ${iguais} já estava${iguais === 1 ? "" : "m"} assim.` : ""}${travadas}${extra}` : `Nada mudou: as selecionadas já estavam assim.${travadas}` });
       setSel(new Set());
       router.refresh();
     });
@@ -105,6 +112,7 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
         <div role="alertdialog" aria-labelledby={`${uid}-conf`} className="mt-2 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink"
           onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setPedindo(null); } }}>
           <p id={`${uid}-conf`}>{pedindo.confirmar} ({sel.size === 1 ? "1 publicação" : `${sel.size} publicações`})</p>
+          {pedindo.para === "descartada" && <div className="mt-2"><MotivoCampo valor={motivo} onChange={setMotivo} idBase={`${uid}-lote`} /></div>}
           <div className="mt-2 flex gap-2">
             <button type="button" className={pedindo.para === "descartada" ? "btn bg-danger px-3 py-1.5 text-on-danger hover:opacity-90" : "btn-primary px-3 py-1.5"} autoFocus onClick={() => rodar(pedindo)}>
               {pedindo.rotulo}

@@ -19,16 +19,70 @@ export function iaProcessoLigada(office: unknown) {
 
 export { AREAS, AREA_KEYS, areaLabel, AREAS_NOVAS, AREA_SINONIMOS, areaDeTexto, type Area } from "./areas";
 
-/** Fase processual = processes.etapa (sempre preenchida; padrão "conhecimento"). */
+/**
+ * Fase processual = processes.etapa (sempre preenchida; padrão "conhecimento").
+ * Seis fases, na ordem da trilha. As chaves antigas "recursal" e "cumprimento" continuam
+ * (o Board e o histórico usam); "instrucao" e "sentenca" valem depois da migração 20261210000500_1.
+ */
 export const FASES = [
   ["conhecimento", "Conhecimento"],
-  ["recursal", "Fase recursal"],
-  ["cumprimento", "Cumprimento ou execução"],
+  ["instrucao", "Instrução"],
+  ["sentenca", "Sentença"],
+  ["recursal", "Recurso"],
+  ["cumprimento", "Cumprimento de sentença"],
   ["encerrado", "Encerrado"],
 ] as const;
 export type Fase = (typeof FASES)[number][0];
 export const FASE_KEYS = FASES.map(([k]) => k) as unknown as readonly [Fase, ...Fase[]];
 export const faseLabel = (k?: string | null) => FASES.find(([v]) => v === k)?.[1] ?? null;
+/** Rótulo curto da trilha de fases. */
+export const FASE_CURTA: Record<Fase, string> = {
+  conhecimento: "Conhecimento", instrucao: "Instrução", sentenca: "Sentença", recursal: "Recurso", cumprimento: "Cumprimento", encerrado: "Encerrado",
+};
+/** Fases que o check antigo do banco recusa até a migração 20261210000500_1. */
+export const FASES_NOVAS: readonly Fase[] = ["instrucao", "sentenca"];
+export const isFase = (v: unknown): v is Fase => typeof v === "string" && (FASE_KEYS as readonly string[]).includes(v);
+
+/**
+ * Papel processual da parte (process_parties.papel). O polo sai do papel:
+ * autor/requerente/... = ativo; réu/requerido/... = passivo; litisconsorte, interessado... = terceiro.
+ */
+export const PAPEIS = [
+  ["autor", "Autor", "ativo"], ["reu", "Réu", "passivo"],
+  ["requerente", "Requerente", "ativo"], ["requerido", "Requerido", "passivo"],
+  ["reclamante", "Reclamante", "ativo"], ["reclamado", "Reclamado", "passivo"],
+  ["exequente", "Exequente", "ativo"], ["executado", "Executado", "passivo"],
+  ["embargante", "Embargante", "ativo"], ["embargado", "Embargado", "passivo"],
+  ["agravante", "Agravante", "ativo"], ["agravado", "Agravado", "passivo"],
+  ["apelante", "Apelante", "ativo"], ["apelado", "Apelado", "passivo"],
+  ["impetrante", "Impetrante", "ativo"], ["impetrado", "Impetrado", "passivo"],
+  ["litisconsorte", "Litisconsorte", "terceiro"], ["interessado", "Interessado", "terceiro"],
+  ["terceiro_interessado", "Terceiro interessado", "terceiro"], ["assistente", "Assistente", "terceiro"],
+  ["denunciado", "Denunciado", "terceiro"], ["outro", "Outro", "outro"],
+] as const;
+export type Papel = (typeof PAPEIS)[number][0];
+export const PAPEL_KEYS = PAPEIS.map(([k]) => k) as unknown as readonly [Papel, ...Papel[]];
+export const papelLabel = (k?: string | null) => PAPEIS.find(([v]) => v === k)?.[1] ?? null;
+export const poloDoPapel = (k?: string | null): "ativo" | "passivo" | "terceiro" | "outro" =>
+  (PAPEIS.find(([v]) => v === k)?.[2] as "ativo" | "passivo" | "terceiro" | "outro" | undefined) ?? "outro";
+/** Papel padrão de cada polo (parte sem papel gravado). */
+export const papelDoPolo = (p?: string | null): Papel => (p === "ativo" ? "autor" : p === "passivo" ? "reu" : p === "terceiro" ? "terceiro_interessado" : "outro");
+
+/**
+ * Título do processo: o nome curto, se houver; senão "Autor x Réu", com "e outros" quando há mais partes.
+ * Sem partes: null (a tela mostra o número).
+ */
+export function tituloProcesso(nomeCurto: string | null | undefined, partes: { nome: string; polo: string }[]): string | null {
+  const curto = String(nomeCurto ?? "").trim();
+  if (curto) return curto;
+  const ativos = partes.filter((p) => p.polo === "ativo");
+  const passivos = partes.filter((p) => p.polo === "passivo");
+  if (!ativos.length && !passivos.length) return null;
+  const a = ativos[0] ? nomeExibicao(ativos[0].nome) : "Parte autora";
+  const r = passivos[0] ? nomeExibicao(passivos[0].nome) : null;
+  const outros = ativos.length > 1 || passivos.length > 1;
+  return `${a}${r ? ` x ${r}` : ""}${outros ? " e outros" : ""}`;
+}
 
 export const POLOS = [
   ["ativo", "Polo ativo (autor)"],

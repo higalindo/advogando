@@ -3,7 +3,7 @@ import { requireOffice, logActivity } from "@/lib/auth";
 import { rateLimit } from "@/lib/security";
 import { can } from "@/lib/permissions";
 import { xlsxBuffer, XLSX_MIME, type Celula } from "@/lib/xlsx-write";
-import { lerFiltros, aplicarFiltros, ABAS, type Aba, type FiltrosSP } from "../filtros";
+import { lerFiltros, aplicarFiltros, clientesDaBusca, ABAS, type Aba, type FiltrosSP } from "../filtros";
 import { areaLabel, faseLabel, formatValorBR, poloPalavra } from "../dados";
 import { membrosDoEscritorio } from "../membros";
 
@@ -24,11 +24,12 @@ type Row = {
   id: string; numero: string; numero_mask: string | null; tribunal: string | null; classe: string | null; orgao: string | null;
   area: string | null; etapa: string | null; status: string; polo: string | null; valor_causa_cents: number | null;
   client_name: string | null; responsible_id: string | null; prox_fim: string | null; prox_meta: string | null; prox_status: string | null;
-  sugeridos: number; novas: number; ultima_mov: string | null; created_at: string; ultimo_andamento?: string | null;
+  sugeridos: number; novas: number; ultima_mov: string | null; created_at: string; ultimo_andamento?: string | null; titulo?: string | null;
 };
 
 /** Coluna: título, valor para CSV/texto e (opcional) valor numérico para o XLSX. */
 const COLS: [string, (r: Row, resp: Map<string, string>) => unknown, ((r: Row) => Celula)?][] = [
+  ["Processo", (r) => r.titulo ?? ""],
   ["Número", (r) => r.numero_mask ?? r.numero],
   ["Tribunal", (r) => r.tribunal],
   ["Vara ou órgão", (r) => r.orgao],
@@ -65,7 +66,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const formato = url.searchParams.get("formato") === "xlsx" ? "xlsx" : "csv";
   const sp: FiltrosSP = {};
-  for (const k of ["q", "aba", "trib", "area", "fase", "resp", "sem", "ordem"] as const) {
+  for (const k of ["q", "aba", "trib", "area", "fase", "resp", "sem", "ordem", "dir"] as const) {
     const v = url.searchParams.get(k);
     if (v) sp[k] = v;
   }
@@ -74,13 +75,18 @@ export async function GET(req: Request) {
   if (!verCli && sp.ordem === "cliente") delete sp.ordem;
   const f = lerFiltros(sp, ctx.user.id);
   const aba: Aba = f.abaPedida ?? "todos";
+  // Sem cliente.ver a busca não olha search_text; CPF/CNPJ do cliente casa pelos clientes visíveis.
+  const cli = { verClientes: verCli, clienteIds: await clientesDaBusca(ctx.supabase, ctx.office.id, f, verCli) };
 
   const rows: Row[] = [];
+  // Visão antiga (sem titulo/encerrado, migração 20261210000500_1 pendente): repete sem as colunas novas.
+  let legado = false;
+  const COLS_BASE = "id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, polo, valor_causa_cents, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, created_at";
   for (let from = 0; rows.length < LIMITE; from += 1000) {
-    const base = ctx.supabase.from("process_overview")
-      .select("id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, polo, valor_causa_cents, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, created_at")
-      .eq("office_id", ctx.office.id);
-    const { data, error } = await aplicarFiltros(base, f, aba).range(from, from + 999);
+    const consulta = () => aplicarFiltros(ctx.supabase.from("process_overview").select(legado ? COLS_BASE : `${COLS_BASE}, titulo`)
+      .eq("office_id", ctx.office.id), f, aba, legado, cli).range(from, from + 999);
+    let { data, error } = await consulta();
+    if (error && from === 0 && !legado) { legado = true; ({ data, error } = await consulta()); }
     if (error) return voltar("falha");
     const lote = (data ?? []) as Row[];
     rows.push(...lote);

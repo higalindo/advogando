@@ -9,7 +9,7 @@ export type FeedInfo = { id: string; scope: "meus" | "escritorio"; createdAt: st
 const quando = (ts: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(ts));
 
 /** "Conectar calendário": gera link ICS de mão única (Google, Outlook, Apple). O link aparece uma vez só. */
-export function IcsCard({ feeds, socio, disponivel }: { feeds: FeedInfo[]; socio: boolean; disponivel: boolean }) {
+export function IcsCard({ feeds, socio, disponivel, compacto = false }: { feeds: FeedInfo[]; socio: boolean; disponivel: boolean; /** sem o parágrafo de explicação (o diálogo já explica) */ compacto?: boolean }) {
   const [pending, start] = useTransition();
   const [novo, setNovo] = useState<{ url: string; webcal: string; scope: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -39,13 +39,14 @@ export function IcsCard({ feeds, socio, disponivel }: { feeds: FeedInfo[]; socio
 
   return (
     <div className="space-y-3 text-small">
-      <p className="text-ink-2">
+      {!compacto && <p className="text-ink-2">
         Veja prazos e compromissos no Google Agenda, Outlook ou Apple. É de mão única: o que mudar aqui aparece lá em até algumas horas.
         Vão só data, tipo, título e número do processo. Observações e textos de publicação não saem do sistema.
         Prazos chegam com aviso 3 dias antes e na véspera.
-      </p>
+      </p>}
+      {compacto && <p className="text-ink-2">Vão data, tipo, título e número do processo. Prazos chegam com aviso 3 dias antes e na véspera.</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="button" className="btn-ghost" disabled={pending} onClick={() => gerar("meus")}><Link2 size={15} aria-hidden />{pending ? "Gerando…" : "Link da minha agenda"}</button>
+        <button type="button" className="btn-ghost" disabled={pending} onClick={() => gerar("meus")}><Link2 size={15} aria-hidden />{pending ? "Gerando…" : lista.some((f) => f.mine && f.scope === "meus") ? "Gerar outro link meu" : "Criar meu link"}</button>
         {socio && <button type="button" className="btn-ghost" disabled={pending} onClick={() => gerar("escritorio")}><Link2 size={15} aria-hidden />Link do escritório inteiro</button>}
       </div>
       {err && <p role="alert" className="text-danger">{err}</p>}

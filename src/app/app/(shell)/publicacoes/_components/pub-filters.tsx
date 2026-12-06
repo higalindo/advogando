@@ -6,16 +6,19 @@ import { CATEGORIAS, CATEGORIA_ORDEM } from "../_lib/categorias";
 
 /**
  * Filtros da caixa (item 92): Tribunal (só os que aparecem na caixa), Categoria, Vara ou órgão, OAB que recebeu e Mais
- * (Só ciência, Com prazo confirmado, Sem providência, Descartadas). Tudo na URL.
+ * (Só ciência, Com prazo confirmado, Sem providência, Descartadas, Tudo), com a contagem de cada uma. Tudo na URL.
+ * OAB: cada OAB do escritório ou "Nenhuma OAB do escritório" (captadas pelo número do processo ou pelo nome).
  */
-export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos }: {
+export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos, contagens }: {
   params: Record<string, string>;
   tribunais: { tribunal: string; n: number }[];
   oabs: { id: string; label: string }[];
   orgaos?: { valor: string; label: string; n: number }[];
   mais: [string, string][];
   ativos: number;
+  contagens?: Partial<Record<string, number>> | null;
 }) {
+  const conta = (k: string) => { const n = contagens?.[k]; return typeof n === "number" ? ` · ${n > 999 ? "999+" : n}` : ""; };
   const router = useRouter();
   const [pending, start] = useTransition();
   const ir = (k: string, v: string) => {
@@ -45,14 +48,14 @@ export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos 
       <div className="card-raised mt-2 grid gap-4 p-5 sm:grid-cols-2" aria-busy={pending || undefined}>
         <label className="text-caption font-semibold text-ink-2">Tribunal
           <select className="input mt-1" value={params.trib ?? ""} onChange={(e) => ir("trib", e.target.value)}>
-            <option value="">Todos</option>
+            <option value="">Todos os tribunais</option>
             {tribunais.map((t) => <option key={t.tribunal} value={t.tribunal}>{t.tribunal} ({t.n})</option>)}
             {params.trib && !tribunais.some((t) => t.tribunal === params.trib) && <option value={params.trib}>{params.trib}</option>}
           </select>
         </label>
         <label className="text-caption font-semibold text-ink-2">Categoria
           <select className="input mt-1" value={params.cat ?? ""} onChange={(e) => ir("cat", e.target.value)}>
-            <option value="">Todas</option>
+            <option value="">Todas as categorias</option>
             {CATEGORIA_ORDEM.map((c) => <option key={c} value={c}>{CATEGORIAS[c].label}</option>)}
           </select>
         </label>
@@ -64,15 +67,16 @@ export function PubFilters({ params, tribunais, oabs, orgaos = [], mais, ativos 
           </select>
         </label>
         <label className="text-caption font-semibold text-ink-2">OAB que recebeu
-          <select className="input mt-1" value={params.oab ?? ""} onChange={(e) => ir("oab", e.target.value)} disabled={!oabs.length}>
-            <option value="">Todas</option>
+          <select className="input mt-1" value={params.oab ?? ""} onChange={(e) => ir("oab", e.target.value)}>
+            <option value="">Todas as OABs</option>
             {oabs.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+            <option value="nenhuma">Nenhuma OAB do escritório</option>
           </select>
         </label>
         <label className="text-caption font-semibold text-ink-2">Mais
-          <select className="input mt-1" value={maisAtual} onChange={(e) => ir("f", e.target.value || "todas")}>
+          <select className="input mt-1" aria-label="Outras situações" value={maisAtual} onChange={(e) => ir("f", e.target.value || "todas")}>
             <option value="">—</option>
-            {mais.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {mais.map(([k, l]) => <option key={k} value={k}>{l}{conta(k)}</option>)}
           </select>
         </label>
         {(ativos > 0 || maisAtual) && (

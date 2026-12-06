@@ -6,7 +6,7 @@
 import type { Perm } from "@/lib/permissions";
 
 export type ExportTable =
-  | "clients" | "processes" | "publications" | "deadlines" | "events" | "tasks"
+  | "clients" | "processes" | "process_parties" | "publications" | "deadlines" | "events" | "tasks"
   | "financial_entries" | "fin_payments" | "fin_contracts" | "fin_expenses" | "fin_levantamentos";
 
 export type ExportSpec = {
@@ -24,7 +24,7 @@ export type ExportSpec = {
 };
 
 export const EXPORT_TABLES: ExportTable[] = [
-  "clients", "processes", "publications", "deadlines", "events", "tasks",
+  "clients", "processes", "process_parties", "publications", "deadlines", "events", "tasks",
   "financial_entries", "fin_payments", "fin_contracts", "fin_expenses", "fin_levantamentos",
 ];
 
@@ -38,6 +38,11 @@ export const EXPORT_SPECS: Record<ExportTable, ExportSpec> = {
     label: "Processos", file: "processos", needs: ["clients"],
     select: "id, numero_mask, tribunal, classe, orgao, polo, status, notes, client_id, created_at",
     csv: ["numero_mask", "cliente", "tribunal", "classe", "orgao", "polo", "status", "notes", "created_at"],
+  },
+  process_parties: {
+    label: "Partes", file: "partes", perm: "cliente.ver", needs: ["processes", "clients"],
+    select: "id, nome, polo, documento, process_id, client_id, created_at",
+    csv: ["processo", "nome", "polo", "documento", "cliente", "created_at"],
   },
   publications: {
     label: "Publicações", file: "publicacoes", perm: "pub.ver", needs: ["processes"],

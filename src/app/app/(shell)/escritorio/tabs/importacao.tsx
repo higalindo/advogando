@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ListPlus, Plus } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ImportPanel, UndoImportButton } from "../import-client";
 import { AstreaImport } from "../astrea-client";
@@ -17,6 +18,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
   const { data: ppl } = ids.length ? await admin.from("profiles").select("id, full_name, email").in("id", ids) : { data: [] as { id: string; full_name: string | null; email: string }[] };
   const nome = (id: string | null) => { const p = (ppl ?? []).find((x) => x.id === id); return p?.full_name || p?.email || "—"; };
   const semanaAtras = Date.now() - 7 * 86_400_000;
+  const podeDesfazerLote = perms.has("importacao.desfazer");
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -26,19 +28,31 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
         <p className="mt-2 text-sm text-ink-2">Traga clientes ou processos de outro sistema ou de uma planilha (.xlsx ou .csv). Você confere a prévia antes de gravar e pode desfazer por 7 dias.</p>
         {error ? <p role="status" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 p-3 text-sm text-ink">A importação fica disponível após a atualização do banco.</p> : <div className="mt-4"><ImportPanel /></div>}
       </div>
+      {perms.has("processo.criar") && <div className="card flex flex-wrap items-center gap-3 p-5 text-sm lg:col-start-1">
+        <ListPlus size={22} strokeWidth={1.5} className="text-brand-700" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-heading text-ink">Cadastrar vários processos</h2>
+          <p className="mt-0.5 text-ink-2">Só tem os números? Cole a lista (um por linha) e o app busca os dados de cada processo.</p>
+        </div>
+        <Link className="btn-ghost inline-flex items-center gap-1.5" href="/app/processos?varios=1"><Plus size={14} aria-hidden />Cadastrar vários</Link>
+      </div>}
       <div className="card p-5 lg:col-start-1">
         <h2 className="text-heading text-ink">Vindo do Astrea? Traga o backup inteiro</h2>
         <p className="mt-1 text-sm text-ink-2">Envie o arquivo .zip do backup como ele veio. Achamos sozinhos as planilhas de contatos e de processos, mostramos a prévia de cada uma e você confirma.</p>
         <details className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
           <summary className="cursor-pointer py-1 font-semibold text-ink">Como gerar o backup no Astrea</summary>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink-2">
-            <li>Entre no Astrea com um usuário que seja administrador da conta.</li>
-            <li>Abra as configurações da conta e procure a parte de exportação ou backup de dados.</li>
-            <li>Peça a exportação completa (contatos e processos). Se houver opção de formato, prefira planilha Excel (.xlsx).</li>
-            <li>Quando o arquivo ficar pronto, baixe o .zip. Não precisa abrir nem descompactar.</li>
-            <li>Volte aqui, escolha o .zip abaixo e importe primeiro os contatos, depois os processos.</li>
+            <li>Entre no Astrea com um usuário administrador da conta.</li>
+            <li>Vá em <span className="font-semibold">Administração › Escritório › Manutenção de conta</span> e clique em <span className="font-semibold">Exportar os dados</span>.</li>
+            <li>O Astrea manda um e-mail com o link do arquivo .zip quando ele fica pronto.</li>
+            <li>Baixe o .zip e envie aqui do jeito que veio, sem abrir nem descompactar.</li>
+            <li>Importe primeiro os contatos, depois os processos.</li>
           </ol>
-          <p className="mt-2 text-small text-muted">Os nomes das telas no Astrea podem mudar. Se não achar a opção, o suporte deles gera o backup. Também dá para exportar só as listas de contatos e de processos e usar a importação de planilha acima.</p>
+          <p className="mt-2 text-small text-muted">Os nomes das telas no Astrea podem mudar. Se não achar a opção, o suporte deles gera o backup.</p>
+        </details>
+        <details className="mt-2 rounded-lg border border-line px-3 py-2 text-sm">
+          <summary className="cursor-pointer py-1 font-semibold text-ink">Prefere trazer só os processos?</summary>
+          <p className="mt-2 text-ink-2">No Astrea, abra a lista de processos, use a opção de exportar para Excel e envie a planilha .xlsx aqui embaixo (ou na importação de planilha acima). Os contatos ligados entram como clientes.</p>
         </details>
         {error ? null : <div className="mt-4"><AstreaImport /></div>}
       </div>
@@ -74,7 +88,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
                       <p className="truncate text-small text-muted">{b.file_name ?? "planilha"} · <span className="font-mono tabular-nums">{quando(b.created_at)}</span> · {nome(b.created_by)}</p>
                       {b.undone_at && <p className="text-small text-muted">Desfeita em <span className="font-mono tabular-nums">{quando(b.undone_at)}</span></p>}
                     </div>
-                    {podeDesfazer && <UndoImportButton id={b.id} />}
+                    {podeDesfazer && podeDesfazerLote && <UndoImportButton id={b.id} />}
                   </li>
                 );
               })}

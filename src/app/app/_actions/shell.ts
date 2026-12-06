@@ -310,7 +310,8 @@ export async function paletteSearch(q: string): Promise<PaletteItem[]> {
 
 /* ---------- Central de suporte ---------- */
 
-const CATEGORIAS = ["duvida", "prazo", "captura", "cobranca", "sugestao", "erro"] as const;
+// As 5 atuais (ajuda/suporte/status.ts) + as antigas, aceitas por compatibilidade (migração 20261210000900_1).
+const CATEGORIAS = ["publicacoes", "processos", "agenda", "cobranca", "outro", "duvida", "prazo", "captura", "sugestao", "erro"] as const;
 const ticketSchema = z.object({
   subject: z.string().trim().min(3, "Escreva um assunto (mínimo 3 letras).").max(140, "Assunto muito longo."),
   category: z.enum(CATEGORIAS, { errorMap: () => ({ message: "Escolha uma categoria." }) }),

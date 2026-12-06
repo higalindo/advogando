@@ -6,6 +6,7 @@ import { lerBackupAstrea, ERRO_ZIP, MAX_ASTREA_BYTES, type BackupAstrea, type Pa
 import { inflateNoNavegador, navegadorDescompacta, ZipError } from "@/lib/import/zip";
 import { KIND_LABEL, type ImportKind, type PreviewResult, type PreviewStatus } from "@/lib/import/schema";
 import { undoImport } from "../../_actions/escritorio";
+import { zipUmArquivo } from "./zip-store";
 
 /** Mesma cota de gravações por hora da rota /api/import para partes do Astrea. */
 const LIMITE_HORA = 60;
@@ -47,15 +48,19 @@ export function AstreaImport() {
   const onFile = async (f: File | undefined) => {
     setErr(null); setBackup(null); setEstado({}); setAtiva(null); setLimite(false);
     if (!f) return;
-    if (!/\.zip$/i.test(f.name)) { setErr("Escolha o arquivo .zip do backup, sem descompactar."); return; }
+    const xlsx = /\.xlsx$/i.test(f.name);
+    if (!/\.zip$/i.test(f.name) && !xlsx) { setErr("Escolha o arquivo .zip do backup, sem descompactar, ou uma planilha .xlsx do Astrea."); return; }
     if (f.size > MAX_ASTREA_BYTES) { setErr(ERRO_ZIP["too-big"]); return; }
     setLendo(true);
     try {
       let r: BackupAstrea;
       if (navegadorDescompacta()) {
-        r = await lerBackupAstrea(new Uint8Array(await f.arrayBuffer()), inflateNoNavegador);
+        const bytes = new Uint8Array(await f.arrayBuffer());
+        // planilha avulsa: embrulha num .zip sem compressão e usa o mesmo leitor do backup
+        r = await lerBackupAstrea(xlsx ? zipUmArquivo(f.name, bytes) : bytes, inflateNoNavegador);
       } else {
-        const res = await fetch("/api/import/astrea", { method: "POST", headers: { "content-type": "application/zip" }, body: f });
+        const corpo = xlsx ? new Blob([zipUmArquivo(f.name, new Uint8Array(await f.arrayBuffer())) as BlobPart], { type: "application/zip" }) : f;
+        const res = await fetch("/api/import/astrea", { method: "POST", headers: { "content-type": "application/zip" }, body: corpo });
         const j = await res.json().catch(() => ({}));
         if (!res.ok) { setErr(j.error ?? "Não conseguimos ler este backup."); return; }
         r = j as BackupAstrea;
@@ -107,8 +112,8 @@ export function AstreaImport() {
     <div className="space-y-4">
       <div className="rounded-[14px] border-2 border-dashed border-line-strong/30 bg-sheet/60 p-6 text-center">
         <Archive className="mx-auto text-muted" size={22} aria-hidden />
-        <label htmlFor="astrea-file" className="mt-2 block text-sm font-semibold">Escolha o backup do Astrea (.zip, até 30 MB)</label>
-        <input id="astrea-file" type="file" accept=".zip,application/zip,application/x-zip-compressed" className="mx-auto mt-2 block w-full max-w-full text-sm"
+        <label htmlFor="astrea-file" className="mt-2 block text-sm font-semibold">Escolha o backup do Astrea (.zip ou .xlsx, até 30 MB)</label>
+        <input id="astrea-file" type="file" accept=".zip,.xlsx,application/zip,application/x-zip-compressed,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="mx-auto mt-2 block w-full max-w-full text-sm"
           onChange={(e) => onFile(e.target.files?.[0])} aria-describedby="astrea-file-h" disabled={lendo} />
         <p id="astrea-file-h" className="hint">O arquivo é aberto aqui no seu navegador. Nada é gravado antes de você conferir e confirmar cada planilha.</p>
       </div>

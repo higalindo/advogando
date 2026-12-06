@@ -1,28 +1,38 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
-import { requireOffice } from "@/lib/auth";
+import { ArrowLeft, CalendarPlus, ChevronDown } from "lucide-react";
+import { requireOffice, officeHasAccess } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { calendarioContagem, escoposFeriados } from "@/lib/cnj";
 import { VenceEm, SectionHeader, dmy, diaBR, IconeEvento, TIPO_EVENTO } from "@/components/app/bits";
 import { SeloPrazo, Etiqueta, corDaArea } from "../visual";
-import { LinhaDoTempo, type ItemLinha } from "./linha-do-tempo";
+import { LinhaDoTempo, type ItemLinha, type ContatoCliente } from "./linha-do-tempo";
 import { CalendarioSelo } from "../novo-form";
-import { areaLabel, faseLabel, formatValorBR, nomeNorm, poloPalavra, iaProcessoLigada, type Polo } from "../dados";
+import { areaLabel, faseLabel, nomeNorm, poloPalavra, iaProcessoLigada, tituloProcesso, papelLabel, papelDoPolo, nomeExibicao, type Polo } from "../dados";
 import { membrosDoEscritorio } from "../membros";
-import { ProcessEditor } from "./editor";
 import { PartesDoProcesso, type ParteFicha } from "./partes";
 import { FichaAcoes } from "./acoes";
 import { DespesasDoProcesso } from "@/components/app/financeiro/despesas-do-processo";
+import { consultaTribunalUrl } from "./consulta-tribunal";
+import { CopiarNumero, BuscarNoTribunal, InformarValor, Detalhes, MenuProcesso } from "./cabecalho";
+import { TrilhaFases } from "./trilha-fases";
+import { NovaTarefa } from "./nova-tarefa";
+import { ResumoIACard, SugestoesCard } from "./resumo-ia";
+import { DocumentosDoProcesso, type DocFicha } from "./documentos";
+import { canalLiberado } from "../../clientes/regras";
+import type { ResumoIA } from "../../../_actions/processos";
 
 export const metadata: Metadata = { title: "Processo" };
 // "Buscar publicações" consulta o DJEN dentro da server action (até ~40 s).
 export const maxDuration = 120;
 
-type Pub = { id: string; ai_title: string | null; ai_summary: string | null; ai_urgencia: string | null; data_disponibilizacao: string; status: string; ativo?: boolean | null; meio?: string | null; motivo_cancelamento?: string | null; tipo_documento?: string | null };
-type Parte = { id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string };
+type Pub = {
+  id: string; ai_title: string | null; ai_summary: string | null; ai_urgencia: string | null; data_disponibilizacao: string; status: string;
+  ativo?: boolean | null; meio?: string | null; motivo_cancelamento?: string | null; tipo_documento?: string | null; link?: string | null; created_at?: string | null;
+};
+type Parte = { id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string; papel?: string | null };
 
 const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", suspenso: "Suspenso", arquivado: "Arquivado" };
 
@@ -35,38 +45,76 @@ const ACAO_LABEL: Record<string, string> = {
   "process.etapa": "Fase alterada",
   "process.party_added": "Parte incluída",
   "process.party_removed": "Parte removida",
+  "process.parties_saved": "Partes atualizadas",
   "process.client_from_party": "Cliente ligado pela parte",
   "process.djen_lookup": "Dados completados pelo DJEN",
   "process.ai_suggest": "IA sugeriu dados",
   "process.ai_applied": "Sugestões da IA aplicadas",
   "process.ai_etapas": "IA sugeriu a fase",
+  "process.document_added": "Documento enviado",
+  "process.document_removed": "Documento apagado",
+  "process.responsible": "Responsável trocado",
 };
 
-export default async function ProcessoDetalhe({ params }: { params: Promise<{ id: string }> }) {
+const ABAS_DETALHE = [
+  ["geral", "Visão geral"],
+  ["prazos", "Prazos e tarefas"],
+  ["partes", "Partes"],
+  ["documentos", "Documentos"],
+  ["financeiro", "Financeiro"],
+] as const;
+type AbaDetalhe = (typeof ABAS_DETALHE)[number][0];
+
+/** Andamentos de rotina (somem com "Só o principal"). */
+const ANDAMENTO_MENOR = /juntada|conclus|remetid|remessa|recebid|certid|expedi|decorrid|publicad|disponibiliz|mero expediente|ato ordinat/i;
+
+const horaBR = (ts: string) => new Date(ts).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
+export default async function ProcessoDetalhe({ params, searchParams }: {
+  params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const { id } = await params;
+  const sp = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
+  const abaSp = typeof sp.aba === "string" ? sp.aba : "";
+  const aba: AbaDetalhe = (ABAS_DETALHE.find(([k]) => k === abaSp)?.[0]) ?? "geral";
+  const feitas = sp.feitas === "1";
+
   const ctx = await requireOffice();
   const { supabase, office, user } = ctx;
   // cliente.ver / pub.ver (sócio sempre vê): sem a permissão, nomes de clientes e publicações não aparecem aqui.
   const socioCtx = ctx.role === "owner" || ctx.role === "admin";
-  const [verClientes, verPubs] = await Promise.all([
+  const [verClientes, verPubs, podeEditar, podeExcluir, podeTarefa, docEnviar, docGerirOutros, podeLigarCliente] = await Promise.all([
     socioCtx || can(ctx, "cliente.ver"),
     socioCtx || can(ctx, "pub.ver"),
+    can(ctx, "processo.editar"),
+    can(ctx, "processo.excluir"),
+    can(ctx, "tarefa.editar"),
+    can(ctx, "documento.enviar"),
+    can(ctx, "documento.gerir_outros"),
+    can(ctx, "processo.cliente"),
   ]);
-  const { data: p } = await supabase.from("processes").select("*, clients(id, name)").eq("id", id).eq("office_id", office.id).maybeSingle();
+  let { data: p } = await supabase.from("processes").select("*, clients(id, name, phone, email)").eq("id", id).eq("office_id", office.id).maybeSingle();
+  if (!p) ({ data: p } = await supabase.from("processes").select("*, clients(id, name)").eq("id", id).eq("office_id", office.id).maybeSingle());
   if (!p) notFound();
 
+  // Registra a visita (base do "Novidades"); só com acesso de escrita e fora da visualização por função.
+  const emPreview = "preview" in ctx && !!(ctx as { preview?: unknown }).preview;
+  if (!emPreview && officeHasAccess(office as { status: string; trial_ends_at: string | null })) {
+    await supabase.from("process_visits").upsert({ office_id: office.id, process_id: id, user_id: user.id, seen_at: new Date().toISOString() }, { onConflict: "process_id,user_id" })
+      .then(() => null, () => null);
+  }
+
   const pubsQuery = (completo: boolean) => completo
-    ? supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento")
+    ? supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at")
       .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50)
-    : supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status")
+    : supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at")
       .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50);
   const escopos = escoposFeriados(p.tribunal);
-  // Quais calendários (escopos da tabela holidays) têm registro, para o selo do item 17.
   const contagensP = Promise.all(escopos.map((s) =>
     supabase.from("holidays").select("day", { count: "exact", head: true }).eq("scope", s).then((r) => r.count ?? 0)));
   const hoje = hojeBR();
-  const [pubsRes, { data: dlsRaw }, { data: clients }, contagens, partesRes, membros, { data: evsRaw }, { data: tasksRaw }] = await Promise.all([
+  const [pubsRes, { data: dlsRaw }, { data: clients }, contagens, partesRes, membros, { data: evsRaw }, tasksRes, notasRes, docsRes, criadoRes] = await Promise.all([
     verPubs ? pubsQuery(true) : Promise.resolve({ data: [] as Pub[], error: null }),
     supabase.from("deadlines").select("id, title, data_fim, meta_interna, status, publication_id").eq("office_id", office.id).eq("process_id", id)
       .neq("status", "descartado").order("data_fim", { ascending: false }).limit(100),
@@ -74,222 +122,426 @@ export default async function ProcessoDetalhe({ params }: { params: Promise<{ id
       ? supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").limit(1000)
       : Promise.resolve({ data: [] as { id: string; name: string }[] }),
     contagensP,
-    supabase.from("process_parties").select("id, nome, polo, documento, client_id, origem").eq("office_id", office.id).eq("process_id", id)
-      .order("polo").order("nome").limit(200),
+    supabase.from("process_parties").select("*").eq("office_id", office.id).eq("process_id", id).order("polo").order("nome").limit(200),
     membrosDoEscritorio(supabase, office.id, user.id),
-    // Compromissos de hoje em diante (00:00 de Brasília)
     supabase.from("events").select("id, title, kind, starts_at, all_day").eq("office_id", office.id).eq("process_id", id)
-      .gte("starts_at", `${hoje}T00:00:00-03:00`).order("starts_at").limit(8),
-    supabase.from("tasks").select("id, title, col, due_date").eq("office_id", office.id).eq("process_id", id)
-      .neq("col", "feito").is("archived_at", null).order("due_date", { ascending: true, nullsFirst: false }).limit(10),
+      .gte("starts_at", `${hoje}T00:00:00-03:00`).order("starts_at").limit(12),
+    supabase.from("tasks").select("id, title, col, due_date, done_at, assigned_to, archived_at").eq("office_id", office.id).eq("process_id", id)
+      .is("archived_at", null).order("due_date", { ascending: true, nullsFirst: false }).limit(100),
+    supabase.from("process_notes").select("id, body, created_by, created_at").eq("office_id", office.id).eq("process_id", id).order("created_at", { ascending: false }).limit(200),
+    supabase.from("process_documents").select("id, name, size_bytes, created_at, created_by").eq("office_id", office.id).eq("process_id", id).order("created_at", { ascending: false }).limit(300),
+    supabase.from("activity_log").select("user_id, created_at").eq("office_id", office.id).eq("entity", "process").eq("entity_id", id)
+      .in("action", ["process.created", "process.batch_created"]).order("created_at").limit(1),
   ]);
   const eventos = (evsRaw ?? []) as { id: string; title: string; kind: string; starts_at: string; all_day: boolean }[];
-  const tarefas = (tasksRaw ?? []) as { id: string; title: string; col: string; due_date: string | null }[];
+  const todasTarefas = (tasksRes.error ? [] : tasksRes.data ?? []) as { id: string; title: string; col: string; due_date: string | null; done_at: string | null; assigned_to: string | null }[];
+  const tarefasAbertas = todasTarefas.filter((t) => t.col !== "feito" && !t.done_at);
 
-  // Sem as colunas novas de publications (migração do DJEN não aplicada): lista sem elas.
   const pubs = ((pubsRes.error ? (await pubsQuery(false)).data : pubsRes.data) ?? []) as Pub[];
   const comFeriados = escopos.filter((_, i) => (contagens[i] ?? 0) > 0);
   const cal = calendarioContagem(p.tribunal, comFeriados);
-  // Prazo cancelado no DJEN não aparece como pendente (filtrado aqui para não depender do valor novo do enum).
   const dls = ((dlsRaw ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null; status: string; publication_id: string | null }[]).filter((d) => d.status !== "cancelado");
-  // ---------- Linha do tempo: tudo do processo (cada fonte falha sozinha, sem derrubar a página) ----------
-  const [movsRes, evsTodosRes, tasksTodasRes, logRes] = await Promise.all([
-    supabase.from("process_movements").select("id, nome, descricao, data_hora, grau, orgao").eq("office_id", office.id).eq("process_id", id)
-      .order("data_hora", { ascending: false }).limit(300),
-    supabase.from("events").select("id, title, kind, starts_at, all_day").eq("office_id", office.id).eq("process_id", id)
-      .order("starts_at", { ascending: false }).limit(200),
-    supabase.from("tasks").select("id, title, col, due_date, created_at, done_at, archived_at").eq("office_id", office.id).eq("process_id", id)
-      .order("created_at", { ascending: false }).limit(200),
-    // Histórico: sócios leem tudo; os demais, o que a política do Board libera (RLS).
-    supabase.from("activity_log").select("id, action, user_id, created_at").eq("office_id", office.id).eq("entity", "process").eq("entity_id", id)
-      .order("created_at", { ascending: false }).limit(200),
-  ]);
-  const movs = (movsRes.error ? [] : movsRes.data ?? []) as { id: string; nome: string; descricao: string | null; data_hora: string; grau: string | null; orgao: string | null }[];
   const nomeMembro = new Map(membros.map((m) => [m.id, m.nome]));
-  const itens: ItemLinha[] = [];
-  for (const x of pubs) {
-    const cancelada = x.ativo === false;
-    const selos: NonNullable<ItemLinha["selos"]> = [];
-    if (cancelada) selos.push({ texto: "Cancelada no DJEN", tom: "danger" });
-    else {
-      if (x.ai_urgencia === "alta") selos.push({ texto: "Urgente", tom: "danger" });
-      if (x.status === "nova") selos.push({ texto: "Nova", tom: "brand" });
-    }
-    if (x.meio === "E") selos.push({ texto: "Edital", tom: "info" });
-    itens.push({
-      id: x.id, tipo: "publicacao", quando: x.data_disponibilizacao.slice(0, 10), titulo: x.ai_title ?? x.tipo_documento ?? "Publicação",
-      detalhe: cancelada && x.motivo_cancelamento ? `Motivo: ${x.motivo_cancelamento}` : x.ai_summary, href: `/app/publicacoes/${x.id}`, selos, riscado: cancelada,
-    });
-  }
-  for (const m of movs) {
-    const extra = m.descricao && m.descricao !== m.nome ? m.descricao : null;
-    itens.push({
-      id: m.id, tipo: "andamento", quando: m.data_hora, comHora: true, titulo: m.nome,
-      detalhe: [extra, m.orgao, m.grau ? `grau ${m.grau}` : null].filter(Boolean).join(" · ") || null,
-      selos: [{ texto: "DataJud", tom: "info" }],
-    });
-  }
-  for (const d of dls) {
-    if (!d.data_fim) continue;
-    itens.push({
-      id: d.id, tipo: "prazo", quando: d.data_fim, titulo: d.title,
-      detalhe: d.meta_interna && d.meta_interna !== d.data_fim ? `Meta interna ${dmy(d.meta_interna)}` : null,
-      href: d.publication_id ? `/app/publicacoes/${d.publication_id}` : null,
-      selos: [d.status === "cumprido" ? { texto: "Cumprido", tom: "muted" } : d.status === "sugerido" ? { texto: "A confirmar", tom: "warn" } : { texto: "Confirmado", tom: "brand" }],
-    });
-  }
-  for (const e of (evsTodosRes.error ? [] : evsTodosRes.data ?? []) as { id: string; title: string; kind: string; starts_at: string; all_day: boolean }[]) {
-    itens.push({
-      id: e.id, tipo: "evento", quando: e.all_day ? diaBR(e.starts_at) : e.starts_at, comHora: !e.all_day, titulo: e.title,
-      detalhe: (TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label, href: `/app/agenda?v=dia&d=${diaBR(e.starts_at)}`,
-    });
-  }
-  for (const t of (tasksTodasRes.error ? [] : tasksTodasRes.data ?? []) as { id: string; title: string; col: string; due_date: string | null; created_at: string; done_at: string | null; archived_at: string | null }[]) {
-    const feita = t.col === "feito" || !!t.done_at;
-    itens.push({
-      id: t.id, tipo: "tarefa", quando: feita && t.done_at ? t.done_at : t.due_date ?? t.created_at, comHora: false, titulo: t.title,
-      detalhe: feita ? "Concluída" : t.due_date ? `Para ${dmy(t.due_date)}` : "Sem data",
-      href: `/app/board?tab=tarefas&card=t.${t.id}`,
-      selos: t.archived_at ? [{ texto: "Arquivada", tom: "muted" }] : feita ? [{ texto: "Feita", tom: "brand" }] : undefined,
-    });
-  }
-  for (const a of (logRes.error ? [] : logRes.data ?? []) as { id: number; action: string; user_id: string | null; created_at: string }[]) {
-    itens.push({
-      id: String(a.id), tipo: "registro", quando: a.created_at, comHora: true, titulo: ACAO_LABEL[a.action] ?? "Alteração no processo",
-      detalhe: a.user_id ? `Por ${a.user_id === user.id ? "você" : nomeMembro.get(a.user_id) ?? "alguém que saiu da equipe"}` : null,
-    });
-  }
-  const avisosLinha: string[] = [];
-  if (!verPubs) avisosLinha.push("Sua função não permite ver publicações; elas não aparecem aqui.");
-  if (movsRes.error) avisosLinha.push("Os andamentos do DataJud aparecem aqui depois da atualização do banco.");
-  const checadoEm = (p.datajud_checked_at as string | null | undefined) ?? null;
-  if (!movsRes.error && !movs.length && checadoEm) avisosLinha.push(`Consultamos o DataJud em ${dmy(diaBR(checadoEm))} e ainda não há andamentos públicos deste processo.`);
+  const quem = (uid: string | null | undefined) => (uid ? (uid === user.id ? "você" : nomeMembro.get(uid) ?? "alguém que saiu da equipe") : null);
 
-  const clienteReal = p.clients as { id: string; name: string } | null;
-  // Sem cliente.ver o embed clients(...) volta null pela RLS: o vínculo vem de p.client_id.
-  // Mantém o vínculo (o editor não pode apagar o cliente sem querer), mas sem o nome.
+  // ---------- Cliente e partes ----------
+  const clienteReal = p.clients as { id: string; name: string; phone?: string | null; email?: string | null } | null;
   const clientId = ((p.client_id as string | null) ?? clienteReal?.id) || null;
   const cliente = !verClientes
     ? (clientId ? { id: clientId, name: "Cliente vinculado (sem acesso ao cadastro)" } : null)
     : clienteReal;
-  const listaClientes = verClientes ? (clients ?? []) as { id: string; name: string }[] : cliente ? [cliente] : [];
-  // "Mesmo nome de cliente" só com a lista real (o rótulo "Cliente vinculado..." não é nome de ninguém).
+  const listaClientes = verClientes ? (clients ?? []) as { id: string; name: string }[] : cliente ? [{ id: cliente.id, name: cliente.name }] : [];
   const porNome = new Map((verClientes ? listaClientes : []).map((c) => [nomeNorm(c.name), c] as [string, { id: string; name: string }]));
-  const partes: ParteFicha[] = ((partesRes.data ?? []) as Parte[]).map((x) => ({ ...x, igual: porNome.get(nomeNorm(x.nome)) ?? null }));
+  const partesRaw = (partesRes.data ?? []) as Parte[];
+  const partes: ParteFicha[] = partesRaw.map((x) => ({
+    id: x.id, nome: x.nome, polo: x.polo, documento: x.documento, client_id: x.client_id, origem: x.origem, papel: x.papel ?? null,
+    igual: porNome.get(nomeNorm(x.nome)) ?? null,
+  }));
+  // Canais bloqueados pelo titular (LGPD, aba Privacidade) e "não contatar": o aviso não oferece esse canal.
+  // canais_bloqueados é de 20261210000600_1; sem a coluna, lê só preferred_channel.
+  let lgpd: { canais_bloqueados?: unknown; preferred_channel?: string | null } = {};
+  if (verClientes && clienteReal) {
+    const rb = await supabase.from("clients").select("canais_bloqueados, preferred_channel").eq("id", clienteReal.id).eq("office_id", office.id).maybeSingle();
+    const rp = rb.error ? await supabase.from("clients").select("preferred_channel").eq("id", clienteReal.id).eq("office_id", office.id).maybeSingle() : null;
+    lgpd = ((rp ? rp.data : rb.data) ?? {}) as typeof lgpd;
+  }
+  const contato: ContatoCliente = verClientes && clienteReal
+    ? { id: clienteReal.id, nome: clienteReal.name, telefone: clienteReal.phone ?? null, email: clienteReal.email ?? null,
+        whatsapp: canalLiberado("whatsapp", lgpd), emailLiberado: canalLiberado("email", lgpd) } : null;
+
+  const numero = String(p.numero_mask ?? p.numero);
+  // Mesma ordem da visão process_overview (parte cliente primeiro, depois a mais antiga): o título bate com a lista.
+  const paraTitulo = [...partesRaw].sort((a, b) =>
+    Number(!!b.client_id) - Number(!!a.client_id)
+    || String((a as { created_at?: string }).created_at ?? "").localeCompare(String((b as { created_at?: string }).created_at ?? ""))
+    || a.nome.localeCompare(b.nome));
+  const titulo = tituloProcesso(p.nome_curto as string | null, paraTitulo);
   const origem = (p.campos_origem ?? {}) as Record<string, string>;
   const responsavel = membros.find((m) => m.id === p.responsible_id);
-  const iaLigada = iaProcessoLigada(office);
+  const iaEscritorio = iaProcessoLigada(office);
   const area = areaLabel(p.area), fase = faseLabel(p.etapa);
-  const valor = typeof p.valor_causa_cents === "number" ? formatValorBR(p.valor_causa_cents) : null;
   const pendentes = dls.filter((d) => d.status === "sugerido" || d.status === "confirmado");
+  const novasPubs = pubs.filter((x) => x.status === "nova" && x.ativo !== false);
+  const consulta = consultaTribunalUrl(p.tribunal as string | null);
+  const criadoPor = quem((p.created_by as string | null | undefined) ?? (criadoRes.data?.[0]?.user_id as string | null | undefined));
+  const criadoEm = (p.created_at as string | null) ?? (criadoRes.data?.[0]?.created_at as string | undefined) ?? null;
+  const notasOk = !notasRes.error;
+  const docsOk = !docsRes.error;
+  const docs: DocFicha[] = ((docsRes.data ?? []) as { id: string; name: string; size_bytes: number; created_at: string; created_by: string | null }[])
+    .map((d) => ({ id: d.id, name: d.name, size_bytes: Number(d.size_bytes) || 0, created_at: d.created_at, autor: quem(d.created_by),
+      apagavel: docGerirOutros || (docEnviar && d.created_by === user.id) }));
+
   const dadosFicha = {
     status: String(p.status ?? "ativo"), client_id: cliente?.id ?? null, polo: (p.polo as string | null) ?? null, notes: (p.notes as string | null) ?? "",
     tribunal: (p.tribunal as string | null) ?? null, classe: (p.classe as string | null) ?? null, orgao: (p.orgao as string | null) ?? null,
     area: (p.area as string | null) ?? null, fase: (p.etapa as string | null) ?? null,
     valor_causa_cents: typeof p.valor_causa_cents === "number" ? p.valor_causa_cents : null, responsible_id: (p.responsible_id as string | null) ?? null,
+    nome_curto: (p.nome_curto as string | null) ?? "",
   };
-  const horaBR = (ts: string) => new Date(ts).toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
+
+  const abaHref = (k: AbaDetalhe) => (k === "geral" ? `/app/processos/${id}` : `/app/processos/${id}?aba=${k}`);
+  const lancarPrazo = `/app/agenda?novo=prazo&proc=${id}#novo`;
+  const tarefaProps = { processId: id, clientId: clientId, membros, userId: user.id, responsavelPadrao: (p.responsible_id as string | null) ?? null, hoje };
+
+  // ---------- Linha do tempo (só na visão geral) ----------
+  const itens: ItemLinha[] = [];
+  const avisosLinha: string[] = [];
+  let ultimoAndamento: string | null = null;
+  if (aba === "geral") {
+    const [movsRes, evsTodosRes, tasksTodasRes, logRes] = await Promise.all([
+      supabase.from("process_movements").select("id, nome, descricao, data_hora, grau, orgao").eq("office_id", office.id).eq("process_id", id)
+        .order("data_hora", { ascending: false }).limit(300),
+      supabase.from("events").select("id, title, kind, starts_at, all_day").eq("office_id", office.id).eq("process_id", id)
+        .order("starts_at", { ascending: false }).limit(200),
+      supabase.from("tasks").select("id, title, col, due_date, created_at, done_at, archived_at").eq("office_id", office.id).eq("process_id", id)
+        .order("created_at", { ascending: false }).limit(200),
+      supabase.from("activity_log").select("id, action, user_id, created_at").eq("office_id", office.id).eq("entity", "process").eq("entity_id", id)
+        .order("created_at", { ascending: false }).limit(200),
+    ]);
+    const movs = (movsRes.error ? [] : movsRes.data ?? []) as { id: string; nome: string; descricao: string | null; data_hora: string; grau: string | null; orgao: string | null }[];
+    ultimoAndamento = movs[0]?.data_hora ?? null;
+    for (const x of pubs) {
+      const cancelada = x.ativo === false;
+      const selos: NonNullable<ItemLinha["selos"]> = [];
+      if (cancelada) selos.push({ texto: "Cancelada no DJEN", tom: "danger" });
+      else {
+        if (x.ai_urgencia === "alta") selos.push({ texto: "Urgente", tom: "danger" });
+        if (x.status === "nova") selos.push({ texto: "Nova", tom: "brand" });
+      }
+      if (x.meio === "E") selos.push({ texto: "Edital", tom: "info" });
+      const links: NonNullable<ItemLinha["links"]> = [{ rotulo: "Certidão do CNJ", href: `/api/publicacoes/${x.id}/certidao` }];
+      if (x.link && /^https:\/\//i.test(x.link)) links.push({ rotulo: "Documento no tribunal", href: x.link, externo: true });
+      itens.push({
+        id: x.id, tipo: "publicacao", quando: x.data_disponibilizacao.slice(0, 10), titulo: x.ai_title ?? x.tipo_documento ?? "Publicação",
+        detalhe: cancelada && x.motivo_cancelamento ? `Motivo: ${x.motivo_cancelamento}` : x.ai_summary, href: `/app/publicacoes/${x.id}`, selos, riscado: cancelada,
+        links, avisar: !cancelada && verClientes,
+      });
+    }
+    for (const m of movs) {
+      const extra = m.descricao && m.descricao !== m.nome ? m.descricao : null;
+      itens.push({
+        id: m.id, tipo: "andamento", quando: m.data_hora, comHora: true, titulo: m.nome,
+        detalhe: [extra, m.orgao, m.grau ? `grau ${m.grau}` : null].filter(Boolean).join(" · ") || null,
+        selos: [{ texto: "DataJud", tom: "info" }], principal: !ANDAMENTO_MENOR.test(m.nome),
+      });
+    }
+    for (const d of dls) {
+      if (!d.data_fim) continue;
+      itens.push({
+        id: d.id, tipo: "prazo", quando: d.data_fim, titulo: d.title,
+        detalhe: d.meta_interna && d.meta_interna !== d.data_fim ? `Meta interna ${dmy(d.meta_interna)}` : null,
+        href: d.publication_id ? `/app/publicacoes/${d.publication_id}` : null,
+        selos: [d.status === "cumprido" ? { texto: "Cumprido", tom: "muted" } : d.status === "sugerido" ? { texto: "A confirmar", tom: "warn" } : { texto: "Confirmado", tom: "brand" }],
+      });
+    }
+    for (const e of (evsTodosRes.error ? [] : evsTodosRes.data ?? []) as { id: string; title: string; kind: string; starts_at: string; all_day: boolean }[]) {
+      itens.push({
+        id: e.id, tipo: "evento", quando: e.all_day ? diaBR(e.starts_at) : e.starts_at, comHora: !e.all_day, titulo: e.title,
+        detalhe: (TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label, href: `/app/agenda?v=dia&d=${diaBR(e.starts_at)}`,
+      });
+    }
+    for (const t of (tasksTodasRes.error ? [] : tasksTodasRes.data ?? []) as { id: string; title: string; col: string; due_date: string | null; created_at: string; done_at: string | null; archived_at: string | null }[]) {
+      const feita = t.col === "feito" || !!t.done_at;
+      itens.push({
+        id: t.id, tipo: "tarefa", quando: feita && t.done_at ? t.done_at : t.due_date ?? t.created_at, comHora: false, titulo: t.title,
+        detalhe: feita ? "Concluída" : t.due_date ? `Para ${dmy(t.due_date)}` : "Sem data",
+        href: `/app/board?tab=tarefas&card=t.${t.id}`,
+        selos: t.archived_at ? [{ texto: "Arquivada", tom: "muted" }] : feita ? [{ texto: "Feita", tom: "brand" }] : undefined,
+        principal: !feita && !t.archived_at,
+      });
+    }
+    for (const n of (notasOk ? notasRes.data ?? [] : []) as { id: string; body: string; created_by: string | null; created_at: string }[]) {
+      itens.push({
+        id: n.id, tipo: "nota", quando: n.created_at, comHora: true, titulo: n.body, autor: quem(n.created_by),
+        apagavel: n.created_by === user.id || socioCtx,
+      });
+    }
+    for (const a of (logRes.error ? [] : logRes.data ?? []) as { id: number; action: string; user_id: string | null; created_at: string }[]) {
+      itens.push({
+        id: String(a.id), tipo: "registro", quando: a.created_at, comHora: true, titulo: ACAO_LABEL[a.action] ?? "Alteração no processo",
+        detalhe: a.user_id ? `Por ${quem(a.user_id)}` : null, principal: false,
+      });
+    }
+    if (!verPubs) avisosLinha.push("Sua função não permite ver publicações; elas não aparecem aqui.");
+    if (movsRes.error) avisosLinha.push("Os andamentos do DataJud aparecem aqui depois da atualização do banco.");
+    const checadoEm = (p.datajud_checked_at as string | null | undefined) ?? null;
+    if (!movsRes.error && !movs.length && checadoEm) avisosLinha.push(`Consultamos o DataJud em ${dmy(diaBR(checadoEm))} e ainda não há andamentos públicos deste processo.`);
+  }
+
+  // Bytes usados pelo escritório (só na aba de documentos). office_storage_bytes já soma clientes + processos;
+  // sem essa função (migração de clientes pendente), conta só os documentos de processos.
+  let usados = 0;
+  if (aba === "documentos" && docsOk) {
+    const total = await supabase.rpc("office_storage_bytes", { p_office: office.id });
+    usados = !total.error
+      ? Number(total.data) || 0
+      : await supabase.rpc("process_storage_bytes", { p_office: office.id }).then((r) => Number(r.data) || 0, () => 0);
+  }
+
+  const listaPrazos = (
+    <ul className="mt-3 divide-y divide-line text-ui font-normal">
+      {dls.map((d) => (
+        <li key={d.id} className="py-2.5 first:pt-0 last:pb-0">
+          {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="font-medium text-ink hover:underline">{d.title}</Link> : <span className="font-medium text-ink">{d.title}</span>}
+          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption">
+            {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <SeloPrazo iso={d.data_fim} hoje={hoje} />}
+            {d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}
+            {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted">meta <span className="font-mono">{dmy(d.meta_interna)}</span></span>}
+          </span>
+        </li>
+      ))}
+      {!dls.length && <li className="font-voice text-[0.9375rem]">Sem prazos. Eles nascem das publicações deste processo ou de &quot;Lançar prazo&quot;.</li>}
+    </ul>
+  );
+  const listaEventos = (
+    <ul className="mt-3 space-y-3 text-ui font-normal">
+      {eventos.map((e) => (
+        <li key={e.id} className="flex items-start gap-2">
+          <IconeEvento kind={e.kind} size={14} className="mt-0.5 text-brand-700" />
+          <span className="min-w-0">
+            <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
+            <span className="mt-0.5 block text-caption text-muted">
+              {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · <span className="font-mono tabular-nums">{dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` ${horaBR(e.starts_at)}`}</span>
+            </span>
+          </span>
+        </li>
+      ))}
+      {!eventos.length && <li className="font-voice text-[0.9375rem]">Nada marcado na agenda.</li>}
+    </ul>
+  );
 
   return (
     <div className="space-y-6">
       <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
-      <header className="card space-y-4 p-6 max-sm:p-5">
-        <div>
-          <p className="eyebrow"><span className="font-mono tracking-normal">{p.tribunal ?? ""}</span>{p.tribunal && p.orgao ? " · " : ""}{p.orgao ?? ""}{!p.tribunal && !p.orgao ? "Tribunal não informado" : ""}</p>
-          <h1 className="mono mt-2 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem]">{p.numero_mask ?? p.numero}</h1>
-          {p.classe && <p className="mt-1.5 text-title-3 font-normal text-ink-2">{p.classe}</p>}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className={`badge rounded-md ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand-100 bg-brand-50 text-brand-700"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
-            {fase && <span className="badge rounded-md border-line bg-canvas text-ink-2">{fase}</span>}
-            {area && <Etiqueta cor={corDaArea(p.area)}>{area}</Etiqueta>}
-            {valor && <span className="badge rounded-md border-line bg-canvas text-ink-2">Valor da causa <span className="mono text-ink">{valor}</span></span>}
+
+      <header className="card space-y-5 p-6 max-sm:p-5">
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="eyebrow">
+              {p.tribunal ? <span className="badge mr-1.5 rounded-md border-line bg-canvas font-mono tracking-normal text-ink-2">{p.tribunal}</span> : null}
+              {p.orgao ?? (!p.tribunal ? "Tribunal não informado" : "")}
+            </p>
+            <h1 className={`mt-2 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem] ${titulo ? "" : "mono"}`}>{titulo ?? numero}</h1>
+            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+              {titulo && <span className="mono text-data text-ink-2">{numero}</span>}
+              <CopiarNumero numero={numero} />
+              {consulta && p.tribunal && <BuscarNoTribunal url={consulta} tribunal={String(p.tribunal)} numero={numero} />}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-2">
+              <span className={`badge rounded-md ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand-100 bg-brand-50 text-brand-700"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
+              {area && <Etiqueta cor={corDaArea(p.area)}>{area}</Etiqueta>}
+              <span>Responsável: {responsavel ? <span className="text-ink">{responsavel.nome}</span> : <span className="text-muted">{p.responsible_id ? "fora da equipe" : "ninguém"}</span>}</span>
+              <InformarValor id={id} cents={dadosFicha.valor_causa_cents} podeEditar={podeEditar} />
+            </div>
+            <p className="mt-2 text-small text-ink-2">
+              <span className="text-muted">Cliente: </span>{cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
+              {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
+            </p>
           </div>
-          <p className="mt-4 border-t border-line pt-4 text-body text-ink">
-            <span className="text-muted">Cliente: </span> {cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
-            {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
-            <span className="text-muted"> · Responsável: </span>{responsavel ? responsavel.nome : <span className="text-muted">{p.responsible_id ? "fora da equipe" : "ninguém"}</span>}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {podeTarefa && <NovaTarefa {...tarefaProps} />}
+            <Link href={lancarPrazo} className="btn-ghost inline-flex items-center gap-1.5"><CalendarPlus size={14} aria-hidden />Lançar prazo</Link>
+            <Detalhes>
+              <dl className="space-y-2.5 text-small">
+                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "Não informada"}</dd></div>
+                <div><dt className="text-muted">Fase</dt><dd className="text-ink">{fase ?? "Não informada"}</dd></div>
+                <div><dt className="mb-1 text-muted">Contagem de prazos</dt><dd><CalendarioSelo cal={cal} compact /></dd></div>
+                {criadoEm && <div><dt className="text-muted">Cadastro</dt><dd className="text-ink">Criado{criadoPor ? ` por ${criadoPor}` : ""} em {dmy(diaBR(criadoEm))}</dd></div>}
+              </dl>
+            </Detalhes>
+            <MenuProcesso id={id} numero={numero} dados={dadosFicha} origem={origem} clients={listaClientes} membros={membros} userId={user.id}
+              podeEditar={podeEditar} podeExcluir={podeExcluir} verClientes={verClientes} />
+          </div>
         </div>
-        <div className="max-w-xl"><CalendarioSelo cal={cal} /></div>
-        <FichaAcoes processId={id} iaLigada={iaLigada} temPublicacoes={pubs.length > 0} />
+        <TrilhaFases id={id} fase={(p.etapa as string | null) ?? null} sugerida={(p.etapa_sugerida as string | null | undefined) ?? null} podeEditar={podeEditar} />
       </header>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-8">
-          <PartesDoProcesso processId={id} partes={partes} temCliente={!!cliente} clienteId={cliente?.id ?? null} />
+      <nav aria-label="Seções do processo" className="-mb-2 flex gap-1 overflow-x-auto border-b border-line">
+        {ABAS_DETALHE.map(([k, l]) => {
+          const n = k === "prazos" ? pendentes.length + tarefasAbertas.length : k === "partes" ? partes.length : k === "documentos" ? docs.length : 0;
+          return (
+            <Link key={k} href={abaHref(k)} aria-current={aba === k ? "page" : undefined} scroll={false}
+              className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${aba === k ? "border-brand font-semibold text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>
+              {l}{n > 0 && <span className="ml-1.5 font-mono text-caption text-muted">{n}</span>}
+            </Link>
+          );
+        })}
+      </nav>
 
-          {/* Some sozinho para quem não acessa o financeiro ou sem a migração do financeiro */}
-          <DespesasDoProcesso processId={id} />
-
-          <section aria-labelledby="linha-titulo">
-            <SectionHeader id="linha-titulo" title="Linha do tempo" count={itens.length || undefined}
-              voice="Tudo o que aconteceu, do mais recente para o mais antigo." />
-            <p className="hint -mt-1 mb-3">
-              Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas e alterações.
-              {movs.length > 0 && <> Último andamento em <span className="font-mono tabular-nums">{dmy(diaBR(movs[0].data_hora))}</span>.</>}
-            </p>
-            <LinhaDoTempo itens={itens} avisos={avisosLinha} />
-            {verPubs && !pubs.length && (
-              <p className="mt-2 text-small text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
-            )}
-          </section>
-        </div>
-
-        <aside className="space-y-4">
-          <section className="card p-5" aria-labelledby="prazos-titulo">
-            <h2 id="prazos-titulo" className="text-overline text-ink-2">Prazos{pendentes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {pendentes.length} em aberto</span> : null}</h2>
-            <ul className="mt-3 divide-y divide-line text-ui font-normal">
-              {dls.map((d) => (
-                <li key={d.id} className="py-2.5 first:pt-0 last:pb-0">
-                  {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="font-medium text-ink hover:underline">{d.title}</Link> : <span className="font-medium text-ink">{d.title}</span>}
-                  <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption">
-                    {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <SeloPrazo iso={d.data_fim} hoje={hoje} />}
-                    {d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}
-                    {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted">meta <span className="font-mono">{dmy(d.meta_interna)}</span></span>}
-                  </span>
-                </li>
-              ))}
-              {!dls.length && <li className="font-voice text-[0.9375rem]">Sem prazos. Eles nascem das publicações deste processo.</li>}
-            </ul>
-          </section>
-          <section className="card p-5" aria-labelledby="agenda-titulo">
-            <h2 id="agenda-titulo" className="text-overline text-ink-2">Agenda e tarefas{eventos.length + tarefas.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {eventos.length + tarefas.length}</span> : null}</h2>
-            <ul className="mt-3 space-y-3 text-ui font-normal">
-              {eventos.map((e) => (
-                <li key={e.id} className="flex items-start gap-2">
-                  <IconeEvento kind={e.kind} size={14} className="mt-0.5 text-brand-700" />
-                  <span className="min-w-0">
-                    <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
-                    <span className="mt-0.5 block text-caption text-muted">
-                      {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · <span className="font-mono tabular-nums">{dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` ${horaBR(e.starts_at)}`}</span>
-                    </span>
-                  </span>
-                </li>
-              ))}
-              {tarefas.map((t) => (
-                <li key={t.id}>
-                  <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="hover:underline">{t.title}</Link>
-                  <span className="mt-0.5 block text-caption tabular text-muted">Tarefa{t.due_date ? <> · <VenceEm iso={t.due_date} hoje={hoje} /></> : " sem data"}</span>
-                </li>
-              ))}
-              {!eventos.length && !tarefas.length && (
-                <li className="font-voice text-[0.9375rem]">Nada marcado. Audiências e tarefas ligadas a este processo aparecem aqui.</li>
+      {aba === "geral" && (
+        <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+          <div className="space-y-6">
+            <ResumoIACard processId={id} resumo={verPubs ? (p.resumo_ia as ResumoIA | null | undefined) ?? null : null} geradoEm={(p.resumo_ia_em as string | null | undefined) ?? null}
+              conferidoEm={(p.resumo_conferido_em as string | null | undefined) ?? null} desligada={!!p.ia_desligada} iaEscritorio={iaEscritorio && verPubs}
+              podeEditar={podeEditar} ultimaPub={pubs.reduce<string | null>((m, x) => (x.created_at && (!m || x.created_at > m) ? x.created_at : m), null)} temPubs={pubs.length > 0} />
+            {iaEscritorio && !p.ia_desligada && <SugestoesCard processId={id} podeEditar={podeEditar} />}
+            <FichaAcoes processId={id} iaLigada={iaEscritorio && !p.ia_desligada} temPublicacoes={pubs.length > 0} />
+            <section aria-labelledby="linha-titulo">
+              <SectionHeader id="linha-titulo" title="Movimentações" count={itens.length || undefined}
+                voice="Tudo o que aconteceu, do mais recente para o mais antigo." />
+              <p className="hint -mt-1 mb-3">
+                Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas, anotações e alterações.
+                {ultimoAndamento && <> Último andamento em <span className="font-mono tabular-nums">{dmy(diaBR(ultimoAndamento))}</span>.</>}
+              </p>
+              <LinhaDoTempo itens={itens} avisos={avisosLinha} processId={id} podeAnotar={podeEditar && notasOk} contato={contato} numero={numero} />
+              {verPubs && !pubs.length && (
+                <p className="mt-2 text-small text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
               )}
+            </section>
+          </div>
+
+          <aside className="space-y-4">
+            <section className="card p-5" aria-labelledby="mapa-t">
+              <h2 id="mapa-t" className="text-overline text-ink-2">Mapa do processo</h2>
+              <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2.5 text-small">
+                <div><dt className="text-muted">Fase</dt><dd className="text-ink">{fase ?? "—"}</dd></div>
+                <div><dt className="text-muted">Área</dt><dd className="text-ink">{area ?? "—"}</dd></div>
+                <div><dt className="text-muted">Prazos em aberto</dt><dd className="font-mono text-ink">{pendentes.length}</dd></div>
+                <div><dt className="text-muted">Tarefas abertas</dt><dd className="font-mono text-ink">{tarefasAbertas.length}</dd></div>
+                <div><dt className="text-muted">Publicações</dt><dd className="font-mono text-ink">{pubs.length}</dd></div>
+                <div><dt className="text-muted">Documentos</dt><dd className="font-mono text-ink">{docs.length}</dd></div>
+              </dl>
+            </section>
+
+            <section className="card p-5" aria-labelledby="seguir-t">
+              <h2 id="seguir-t" className="text-overline text-ink-2">A seguir</h2>
+              <ul className="mt-3 space-y-2 text-ui font-normal">
+                {novasPubs.length > 0 && <li className="text-small text-muted">{novasPubs.length} publicaç{novasPubs.length === 1 ? "ão" : "ões"} para ler</li>}
+                {novasPubs.slice(0, 3).map((x) => (
+                  <li key={x.id}><Link href={`/app/publicacoes/${x.id}`} className="btn-link">{x.ai_title ?? x.tipo_documento ?? "Publicação"}</Link> <span className="font-mono text-caption text-muted">{dmy(x.data_disponibilizacao.slice(0, 10))}</span></li>
+                ))}
+                {pendentes.filter((d) => d.data_fim && d.data_fim >= hoje).sort((a, b) => String(a.data_fim).localeCompare(String(b.data_fim))).slice(0, 3).map((d) => (
+                  <li key={d.id} className="flex flex-wrap items-center gap-1.5"><span className="min-w-0 flex-1 text-ink">{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} /></li>
+                ))}
+                {eventos.slice(0, 2).map((e) => (
+                  <li key={e.id} className="text-ink">{e.title} <span className="font-mono text-caption text-muted">{dmy(diaBR(e.starts_at))}</span></li>
+                ))}
+                {!novasPubs.length && !pendentes.length && !eventos.length && <li className="font-voice text-[0.9375rem]">Nada pendente agora.</li>}
+              </ul>
+              <Link href={abaHref("prazos")} className="btn-link mt-2 inline-block text-sm">Ver prazos e tarefas</Link>
+            </section>
+
+            <section className="card p-5" aria-labelledby="trib-t">
+              <h2 id="trib-t" className="text-overline text-ink-2">Dados do tribunal</h2>
+              <dl className="mt-3 space-y-2 text-small">
+                <div><dt className="text-muted">Tribunal</dt><dd className="font-mono text-ink">{p.tribunal ?? "—"}</dd></div>
+                <div><dt className="text-muted">Vara/órgão</dt><dd className="text-ink">{p.orgao ?? "—"}</dd></div>
+                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "—"}</dd></div>
+                <div><dt className="text-muted">DataJud</dt><dd className="text-ink">{p.datajud_checked_at ? `Consultado em ${dmy(diaBR(String(p.datajud_checked_at)))}` : "Ainda não consultado"}</dd></div>
+              </dl>
+            </section>
+
+            <section className="card p-5" aria-labelledby="partes-mini-t">
+              <h2 id="partes-mini-t" className="text-overline text-ink-2">Partes{partes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {partes.length}</span> : null}</h2>
+              <ul className="mt-3 space-y-1.5 text-small">
+                {partes.slice(0, 6).map((x) => (
+                  <li key={x.id} className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-ink">{nomeExibicao(x.nome)}</span>
+                    <span className="text-muted">· {papelLabel(x.papel) ?? papelLabel(papelDoPolo(x.polo))}</span>
+                    {x.client_id && x.client_id === clientId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">seu cliente</span>}
+                  </li>
+                ))}
+                {!partes.length && <li className="text-muted">Nenhuma parte registrada.</li>}
+              </ul>
+              {contato && (
+                <p className="mt-3 border-t border-line pt-3 text-small text-ink-2">
+                  {contato.telefone || contato.email
+                    ? <>{contato.telefone && <span className="font-mono">{contato.telefone}</span>}{contato.telefone && contato.email ? " · " : ""}{contato.email}</>
+                    : <span className="text-warn-700">Sem telefone nem e-mail no cadastro do cliente. <Link href={`/app/clientes/${contato.id}`} className="btn-link">Completar</Link></span>}
+                </p>
+              )}
+              <Link href={abaHref("partes")} className="btn-link mt-2 inline-block text-sm">Ver todas as partes</Link>
+            </section>
+          </aside>
+        </div>
+      )}
+
+      {aba === "prazos" && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <section className="card p-5" aria-labelledby="prazos-titulo">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="prazos-titulo" className="text-overline text-ink-2">Prazos{pendentes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {pendentes.length} em aberto</span> : null}</h2>
+              <Link href={lancarPrazo} className="btn-ghost inline-flex items-center gap-1.5 text-sm"><CalendarPlus size={14} aria-hidden />Lançar prazo</Link>
+            </div>
+            {listaPrazos}
+          </section>
+          <section className="card p-5" aria-labelledby="tarefas-t">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="tarefas-t" className="text-overline text-ink-2">Tarefas{tarefasAbertas.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {tarefasAbertas.length} abertas</span> : null}</h2>
+              {podeTarefa && <NovaTarefa {...tarefaProps} classe="btn-ghost text-sm" />}
+            </div>
+            <ul className="mt-3 space-y-2.5 text-ui font-normal">
+              {(feitas ? todasTarefas : tarefasAbertas).map((t) => {
+                const feita = t.col === "feito" || !!t.done_at;
+                return (
+                  <li key={t.id}>
+                    <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className={`hover:underline ${feita ? "text-muted line-through" : "text-ink"}`}>{t.title}</Link>
+                    <span className="mt-0.5 block text-caption tabular text-muted">
+                      {feita ? "Feita" : t.due_date ? <VenceEm iso={t.due_date} hoje={hoje} /> : "Sem data"}
+                      {t.assigned_to ? ` · ${quem(t.assigned_to)}` : ""}
+                    </span>
+                  </li>
+                );
+              })}
+              {!(feitas ? todasTarefas : tarefasAbertas).length && <li className="font-voice text-[0.9375rem]">Nenhuma tarefa {feitas ? "" : "aberta "}neste processo.</li>}
             </ul>
+            <Link href={feitas ? abaHref("prazos") : `${abaHref("prazos")}&feitas=1`} scroll={false} className="btn-link mt-3 inline-block text-sm">
+              {feitas ? "Esconder feitas" : "Mostrar feitas"}
+            </Link>
+          </section>
+          <section className="card p-5 lg:col-span-2" aria-labelledby="agenda-titulo">
+            <h2 id="agenda-titulo" className="text-overline text-ink-2">Agenda{eventos.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {eventos.length}</span> : null}</h2>
+            {listaEventos}
             <Link href={`/app/agenda?v=lista&proc=${id}`} className="btn-link mt-2 inline-block text-sm">Ver a agenda deste processo</Link>
           </section>
-          {/* O editor acompanha sozinho os dados do servidor (DJEN, IA, "É meu cliente") sem perder o que está sendo digitado. */}
-          <ProcessEditor
-            key={id}
-            id={id}
-            dados={dadosFicha}
-            origem={origem}
-            clients={listaClientes}
-            membros={membros}
-            userId={user.id}
-          />
-        </aside>
-      </div>
+        </div>
+      )}
+
+      {aba === "partes" && (
+        <PartesDoProcesso processId={id} partes={partes} temCliente={!!cliente} clienteId={cliente?.id ?? null} podeEditar={podeEditar} podeLigarCliente={podeLigarCliente} />
+      )}
+
+      {aba === "documentos" && (
+        <DocumentosDoProcesso processId={id} docs={docs} usados={usados} podeEditar={podeEditar && docEnviar} indisponivel={!docsOk} />
+      )}
+
+      {aba === "financeiro" && (
+        <div className="space-y-4">
+          <details className="relative inline-block">
+            <summary className="btn-primary inline-flex cursor-pointer list-none items-center gap-1.5">+ Novo lançamento<ChevronDown size={14} aria-hidden /></summary>
+            <div role="menu" className="absolute left-0 z-20 mt-2 w-64 rounded-[14px] border border-line bg-sheet p-1.5 shadow-overlay">
+              {[
+                ["Contrato de honorários", `/app/financeiro/contratos?novo=1&processo=${id}`],
+                ["Valor a receber", `/app/financeiro?tab=receber&novo=1&processo=${id}`],
+                ["Despesa do processo", `/app/financeiro?tab=despesas&novo=1&processo=${id}`],
+                ["Levantamento (alvará)", `/app/financeiro?tab=levantamentos&novo=1&processo=${id}`],
+              ].map(([l, h]) => <Link key={h} role="menuitem" href={h} className="block rounded-md px-3 py-2 text-ui hover:bg-sunken">{l}</Link>)}
+            </div>
+          </details>
+          {/* Some sozinho para quem não acessa o financeiro ou sem a migração do financeiro */}
+          <DespesasDoProcesso processId={id} />
+        </div>
+      )}
     </div>
   );
 }

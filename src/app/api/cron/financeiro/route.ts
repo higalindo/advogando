@@ -19,14 +19,23 @@ export const dynamic = "force-dynamic";
  *     (fin_settings.reminders_enabled; sem configuração = ligado, 3 dias antes, no dia, 1/7/15 depois),
  *     um resumo por pessoa que cuida do financeiro, no sino e por push. Idempotente por dia (fin_reminder_log).
  * Quem recebe: titular e sócios, e membros com acesso ao financeiro cuja função permite lançar ou dar baixa.
+ *  3) Repasses atrasados (fin_settings.remind_transfer_days, padrão 5): levantamentos "a repassar" com saldo do
+ *     cliente há mais de N dias entram num aviso próprio, só para quem pode registrar pagamentos (fin.baixar).
+ * Ajustes (migração 20261210000700_1): atrasos de 2+ dias com contato registrado depois do vencimento ficam de fora
+ * (remind_after_no_contact) e o texto pode trazer só contagens, sem nomes nem valores (remind_counts_only).
  */
 
 type OfficeAccess = { id: string; status: string; trial_ends_at: string | null };
-type Settings = { office_id: string; reminders_enabled: boolean; remind_before_days: number; remind_on_due: boolean; remind_after_days: number[] | null };
-type Entry = { id: string; office_id: string; description: string; open_cents: number; due_date: string; clients: { name: string } | { name: string }[] | null };
+type Settings = {
+  office_id: string; reminders_enabled: boolean; remind_before_days: number; remind_on_due: boolean; remind_after_days: number[] | null;
+  remind_after_no_contact?: boolean | null; remind_transfer_days?: number | null; remind_counts_only?: boolean | null;
+};
+type Entry = { id: string; office_id: string; description: string; open_cents: number; due_date: string; last_contact_at?: string | null; clients: { name: string } | { name: string }[] | null };
+type Repasse = { id: string; office_id: string; client_cents: number; received_on: string; clients: { name: string } | { name: string }[] | null };
 type Member = { office_id: string; user_id: string; role: string; can_finance?: boolean | null; function_key?: string | null };
 
-const PADRAO = { reminders_enabled: true, remind_before_days: 3, remind_on_due: true, remind_after_days: [1, 7, 15] };
+const PADRAO = { reminders_enabled: true, remind_before_days: 3, remind_on_due: true, remind_after_days: [1, 7, 15], remind_after_no_contact: true, remind_transfer_days: 5, remind_counts_only: true };
+const SETTINGS_BASE = "office_id, reminders_enabled, remind_before_days, remind_on_due, remind_after_days";
 const diff = (a: string, b: string) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86_400_000);
 const short = (s: string, n = 40) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -71,12 +80,21 @@ async function run() {
   }
 
   // 2) Régua de avisos internos
-  const { data: stRows, error: stErr } = await sb.from("fin_settings").select("office_id, reminders_enabled, remind_before_days, remind_on_due, remind_after_days");
-  if (stErr) throw new Error(stErr.message);
-  const settings = new Map(((stRows ?? []) as Settings[]).map((s) => [s.office_id, s]));
+  // Colunas novas da régua (migração de paridade); sem elas, relê as antigas e usa o padrão.
+  let stQ = await sb.from("fin_settings").select(`${SETTINGS_BASE}, remind_after_no_contact, remind_transfer_days, remind_counts_only`);
+  const temColunasNovas = !stQ.error;
+  if (stQ.error) stQ = await sb.from("fin_settings").select(SETTINGS_BASE);
+  if (stQ.error) throw new Error(stQ.error.message);
+  const settings = new Map(((stQ.data ?? []) as Settings[]).map((s) => [s.office_id, s]));
   const regra = (officeId: string) => {
     const s = settings.get(officeId);
-    return s ? { ...s, remind_after_days: (s.remind_after_days ?? []).map(Number) } : { office_id: officeId, ...PADRAO };
+    if (!s) return { office_id: officeId, ...PADRAO };
+    return {
+      ...s, remind_after_days: (s.remind_after_days ?? []).map(Number),
+      remind_after_no_contact: s.remind_after_no_contact ?? PADRAO.remind_after_no_contact,
+      remind_transfer_days: Number(s.remind_transfer_days ?? PADRAO.remind_transfer_days),
+      remind_counts_only: s.remind_counts_only ?? PADRAO.remind_counts_only,
+    };
   };
   const comAviso = offices.filter((o) => regra(o.id).reminders_enabled);
   if (!comAviso.length) return { hoje, parcelas, falhasContrato, avisos: 0 };
@@ -84,9 +102,28 @@ async function run() {
   const maxAfter = Math.max(1, ...comAviso.map((o) => Math.max(0, ...regra(o.id).remind_after_days)));
   const maxBefore = Math.max(0, ...comAviso.map((o) => regra(o.id).remind_before_days));
   const entries = await fetchAllRows<Entry>((a, b) => sb.from("financial_entries")
-    .select("id, office_id, description, open_cents, due_date, clients(name)")
+    .select("id, office_id, description, open_cents, due_date, last_contact_at, clients(name)")
     .eq("kind", "receita").gt("open_cents", 0).gte("due_date", addDaysISO(hoje, -maxAfter)).lte("due_date", addDaysISO(hoje, maxBefore))
     .order("id").range(a, b));
+
+  // 3) Repasses parados: um corte por escritório (hoje - N dias); busca até o maior corte e filtra por escritório.
+  const comRepasse = temColunasNovas ? comAviso.filter((o) => regra(o.id).remind_transfer_days > 0) : [];
+  const repassesPorOffice = new Map<string, (Repasse & { dias: number })[]>();
+  if (comRepasse.length) {
+    const corteMax = addDaysISO(hoje, -Math.min(...comRepasse.map((o) => regra(o.id).remind_transfer_days)));
+    const repasses = await fetchAllRows<Repasse>((a, b) => sb.from("fin_levantamentos")
+      .select("id, office_id, client_cents, received_on, clients(name)")
+      .eq("transfer_status", "a_repassar").gt("client_cents", 0).lte("received_on", corteMax)
+      .in("office_id", comRepasse.map((o) => o.id).slice(0, 500))
+      .order("id").range(a, b)).catch(() => [] as Repasse[]);
+    for (const r of repasses) {
+      const dias = diff(hoje, r.received_on);
+      if (dias < regra(r.office_id).remind_transfer_days) continue;
+      const l = repassesPorOffice.get(r.office_id) ?? [];
+      l.push({ ...r, dias });
+      repassesPorOffice.set(r.office_id, l);
+    }
+  }
 
   type Item = { e: Entry; kind: "antes" | "hoje" | "atraso"; dias: number };
   const porOffice = new Map<string, Item[]>();
@@ -98,16 +135,20 @@ async function run() {
     let it: Item | null = null;
     if (d === 0 && r.remind_on_due) it = { e, kind: "hoje", dias: 0 };
     else if (d > 0 && r.remind_before_days > 0 && d === r.remind_before_days) it = { e, kind: "antes", dias: d };
-    else if (d < 0 && r.remind_after_days.includes(-d)) it = { e, kind: "atraso", dias: -d };
+    else if (d < 0 && r.remind_after_days.includes(-d)) {
+      // Já houve contato depois do vencimento: atrasos de 2+ dias saem do aviso (se o escritório quiser).
+      const contatou = !!e.last_contact_at && e.last_contact_at.slice(0, 10) >= e.due_date;
+      if (!(r.remind_after_no_contact && -d >= 2 && contatou)) it = { e, kind: "atraso", dias: -d };
+    }
     if (!it) continue;
     const l = porOffice.get(e.office_id) ?? [];
     l.push(it);
     porOffice.set(e.office_id, l);
   }
-  if (!porOffice.size) return { hoje, parcelas, falhasContrato, avisos: 0 };
+  if (!porOffice.size && !repassesPorOffice.size) return { hoje, parcelas, falhasContrato, avisos: 0 };
 
   // Quem recebe em cada escritório
-  const officeIds = [...porOffice.keys()];
+  const officeIds = [...new Set([...porOffice.keys(), ...repassesPorOffice.keys()])];
   let members: Member[] = [];
   for (const ids of chunks(officeIds, 100)) {
     // function_key vem da migração da equipe; sem ela, cai para as colunas básicas
@@ -131,22 +172,25 @@ async function run() {
   const bloqueados = new Set(((profR.data ?? []) as { id: string; is_blocked: boolean | null }[]).filter((p) => p.is_blocked).map((p) => p.id));
   members = members.filter((m) => !bloqueados.has(m.user_id));
 
-  const cuidaDoFinanceiro = (m: Member): boolean => {
-    if (m.role === "owner" || m.role === "admin") return true;
-    if (m.can_finance === false) return false;
+  const permsFin = (m: Member): { lancar: boolean; baixar: boolean } => {
+    if (m.role === "owner" || m.role === "admin") return { lancar: true, baixar: true };
+    if (m.can_finance === false) return { lancar: false, baixar: false };
     const fk = m.function_key ?? null;
     // Função ajustada pelo escritório > função padrão > padrão do papel (resolvePerms, com functionPerms null)
     const functionPerms = fk ? customRoles.get(`${m.office_id}|${fk}`) ?? funcaoPadrao(fk)?.perms ?? null : null;
     try {
       const perms = resolvePerms({ role: "member", functionPerms, exceptions: exc.get(`${m.office_id}|${m.user_id}`) ?? [] });
-      return perms.has("fin.ver") && (perms.has("fin.lancar") || perms.has("fin.baixar"));
+      if (!perms.has("fin.ver")) return { lancar: false, baixar: false };
+      return { lancar: perms.has("fin.lancar"), baixar: perms.has("fin.baixar") };
     } catch {
-      return false;
+      return { lancar: false, baixar: false };
     }
   };
+  const recebeCobranca = (m: Member) => { const p = permsFin(m); return porOffice.has(m.office_id) && (p.lancar || p.baixar); };
+  const recebeRepasse = (m: Member) => repassesPorOffice.has(m.office_id) && permsFin(m).baixar;
 
   // Reserva o envio do dia (um resumo por pessoa e escritório)
-  const wanted = members.filter((m) => porOffice.has(m.office_id) && cuidaDoFinanceiro(m));
+  const wanted = members.filter((m) => recebeCobranca(m) || recebeRepasse(m));
   const claimed = new Set<string>();
   for (const rows of chunks(wanted.map((m) => ({ office_id: m.office_id, user_id: m.user_id, sent_on: hoje })), 500)) {
     const { data, error } = await sb.from("fin_reminder_log").upsert(rows, { onConflict: "office_id,user_id,sent_on", ignoreDuplicates: true }).select("office_id, user_id");
@@ -158,6 +202,21 @@ async function run() {
   const pushes: { userId: string; title: string; body: string; url: string }[] = [];
   for (const m of wanted) {
     if (!claimed.has(`${m.office_id}|${m.user_id}`)) continue;
+    const soContagens = regra(m.office_id).remind_counts_only && temColunasNovas;
+    const nomeCliente = (c: { name: string } | { name: string }[] | null) => (Array.isArray(c) ? c[0] : c)?.name ?? null;
+    if (recebeRepasse(m)) {
+      const reps = (repassesPorOffice.get(m.office_id) ?? []).slice().sort((a, b) => b.dias - a.dias || b.client_cents - a.client_cents);
+      const totalRep = reps.reduce((s, r) => s + r.client_cents, 0);
+      const titleRep = `Repasses: ${plural(reps.length, "parado", "parados")} há mais de ${regra(m.office_id).remind_transfer_days} dias`;
+      const bodyRep = soContagens
+        ? `${plural(reps.length, "levantamento espera", "levantamentos esperam")} repasse ao cliente. O mais antigo caiu há ${reps[0].dias} dias.`
+        : reps.slice(0, 3).map((r) => `${short(nomeCliente(r.clients) ?? "Cliente", 30)} ${brl(r.client_cents)} (há ${r.dias} dias)`).join("; ")
+          + (reps.length > 3 ? `; e mais ${reps.length - 3}.` : ".") + ` Total: ${brl(totalRep)}.`;
+      const linkRep = "/app/financeiro?tab=levantamentos&repasse=a_repassar";
+      notes.push({ user_id: m.user_id, office_id: m.office_id, title: titleRep, body: bodyRep, link: linkRep });
+      pushes.push({ userId: m.user_id, title: titleRep, body: bodyRep, url: linkRep });
+    }
+    if (!recebeCobranca(m)) continue;
     const items = (porOffice.get(m.office_id) ?? []).slice().sort((a, b) =>
       (a.kind === "atraso" ? 0 : a.kind === "hoje" ? 1 : 2) - (b.kind === "atraso" ? 0 : b.kind === "hoje" ? 1 : 2) || b.e.open_cents - a.e.open_cents);
     const atrasados = items.filter((i) => i.kind === "atraso").length;
@@ -169,13 +228,15 @@ async function run() {
       atrasados ? plural(atrasados, "atrasado", "atrasados") : null,
       antes ? plural(antes, "vence em breve", "vencem em breve") : null,
     ].filter(Boolean);
-    const title = `Cobranças: ${partes.join(", ")} (${brl(total)})`;
+    const title = soContagens ? `Cobranças: ${partes.join(", ")}` : `Cobranças: ${partes.join(", ")} (${brl(total)})`;
     const linha = (i: Item) => {
       const cl = Array.isArray(i.e.clients) ? i.e.clients[0] : i.e.clients;
       const quando = i.kind === "hoje" ? "hoje" : i.kind === "antes" ? `em ${i.dias} dias` : `atrasado ${i.dias} dias`;
       return `${cl?.name ? short(cl.name, 30) : short(i.e.description)} ${brl(i.e.open_cents)} (${quando})`;
     };
-    const body = items.slice(0, 3).map(linha).join("; ") + (items.length > 3 ? `; e mais ${items.length - 3}.` : ".");
+    const body = soContagens
+      ? `${plural(items.length, "título pede", "títulos pedem")} atenção hoje. Abra o financeiro para ver quem cobrar.`
+      : items.slice(0, 3).map(linha).join("; ") + (items.length > 3 ? `; e mais ${items.length - 3}.` : ".");
     const link = atrasados ? "/app/financeiro?tab=receber&situacao=vencidos" : "/app/financeiro?tab=receber";
     notes.push({ user_id: m.user_id, office_id: m.office_id, title, body, link });
     pushes.push({ userId: m.user_id, title, body, url: link });
@@ -188,5 +249,5 @@ async function run() {
   for (const group of chunks(pushes, 10)) {
     await Promise.all(group.map((p) => sendPush([p.userId], { title: p.title, body: p.body, url: p.url }).catch(() => null)));
   }
-  return { hoje, parcelas, falhasContrato, escritorios: porOffice.size, avisos: notes.length };
+  return { hoje, parcelas, falhasContrato, escritorios: officeIds.length, avisos: notes.length };
 }

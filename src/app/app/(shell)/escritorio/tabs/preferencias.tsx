@@ -3,6 +3,8 @@ import { MetaDiasForm, ThemePicker, PushToggle, PersonalPrefsForm, ResumoHoraFor
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";
 import type { EscCtx } from "./types";
+import { BoardColunas, ModelosChecklist, Etiquetas } from "../board-prefs-client";
+import { normalizeConfig, isLabelColor, type Label, type Template } from "../../board/board-config";
 
 export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
   const { office, perms, profile, role } = ctx;
@@ -15,6 +17,18 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
   const socio = role === "owner" || role === "admin";
   // offices.settings.avisos.resumo_hora; sem a coluna settings, o formulário avisa ao salvar
   const resumoHora = horaDoEscritorio(office.settings);
+  // Board: colunas, modelos de checklist e etiquetas (sócios editam aqui mesmo)
+  const [cfgRes, labRes, modRes] = socio ? await Promise.all([
+    ctx.supabase.from("board_settings").select("config").eq("office_id", office.id).maybeSingle(),
+    ctx.supabase.from("task_labels").select("id, name, color, archived_at").eq("office_id", office.id).order("name").limit(500),
+    ctx.supabase.from("checklist_templates").select("id, name, steps, keywords, archived_at").eq("office_id", office.id).order("name").limit(200),
+  ]) : [null, null, null];
+  const boardOk = !!cfgRes && !cfgRes.error;
+  const boardCfg = normalizeConfig(cfgRes?.data?.config);
+  const etiquetas: Label[] = ((labRes?.data ?? []) as { id: string; name: string; color: string; archived_at: string | null }[])
+    .map((l) => ({ id: l.id, name: l.name, color: isLabelColor(l.color) ? l.color : "slate", archived: !!l.archived_at }));
+  const modelos: Template[] = ((modRes?.data ?? []) as { id: string; name: string; steps: unknown; keywords: unknown; archived_at: string | null }[])
+    .map((m) => ({ id: m.id, name: m.name, steps: Array.isArray(m.steps) ? m.steps.map(String) : [], keywords: Array.isArray(m.keywords) ? m.keywords.map(String) : [], archived: !!m.archived_at }));
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">
@@ -39,16 +53,31 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
             : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 7}h</strong> (Brasília).</p>}
         </div>
         <div className="card p-5">
-          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Board</h3>
-          <p className="mt-1 text-sm text-muted">Colunas, nomes das etapas, dias no quadro, conferência por outra pessoa, etiquetas e modelos de checklist.</p>
-          {socio
-            ? <Link href="/app/board?config=1" className="btn-ghost mt-3">Configurar o Board</Link>
-            : <p className="mt-3 text-sm text-muted">Só sócios configuram o Board.</p>}
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Colunas do Board</h3>
+          <p className="mt-1 text-sm text-muted">Quais colunas aparecem, a regra de conferência antes do protocolo e quantos dias o que foi cumprido continua no quadro.</p>
+          {socio && boardOk
+            ? <BoardColunas inicial={boardCfg} />
+            : <p className="mt-3 text-sm text-muted">{socio ? "A configuração do Board fica disponível após a atualização do sistema." : "Só sócios configuram o Board."}</p>}
+          {socio && <Link href="/app/board?config=1" className="btn-link mt-2 inline-block text-small">Configuração completa no Board</Link>}
         </div>
+        {socio && boardOk && (
+          <>
+            <div className="card p-5">
+              <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Modelos de checklist</h3>
+              <p className="mt-1 text-sm text-muted">Listas de passos prontas para tarefas que se repetem.</p>
+              <ModelosChecklist modelos={modelos} />
+            </div>
+            <div className="card p-5">
+              <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Etiquetas</h3>
+              <p className="mt-1 text-sm text-muted">Marcam tarefas por assunto ou urgência. Etiqueta aposentada some das escolhas, mas fica nas tarefas antigas.</p>
+              <Etiquetas etiquetas={etiquetas} />
+            </div>
+          </>
+        )}
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">IA</h3>
           <p className="mt-1 text-sm text-muted">Resumo da publicação e resumo do processo ligam e desligam separadamente.</p>
-          <Link href="/app/escritorio?parte=ia" className="btn-ghost mt-3">Abrir IA</Link>
+          <Link href="/app/escritorio?aba=resumos-ia" className="btn-ghost mt-3">Abrir IA</Link>
         </div>
       </section>
 

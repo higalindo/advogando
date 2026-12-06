@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, FileText, PanelRight } from "lucide-react";
 import { moveDeadlineEtapa, conferirPrazo } from "../../_actions/board";
 import { MoveButtons } from "./move-buttons";
+import { CardMenu, type ItemMenu } from "./card-menu";
 import { ConfirmarPrazoButton } from "./confirmar-prazo";
 import { useArrastavel } from "./dnd";
 import type { EtapaPrazo } from "./board-config";
@@ -16,7 +17,10 @@ const TOM = { danger: "text-danger font-semibold", warn: "text-warn font-semibol
  * Sugeridos ("A confirmar") não se movem: levam à publicação para conferir a contagem e confirmar.
  */
 export function DeadlineCard(p: {
-  id: string; title: string; processo: string | null; fatal: string | null; meta: string | null;
+  id: string; title: string; processo: string | null;
+  /** Cliente do processo (também entra na busca). */
+  cliente?: string | null;
+  fatal: string | null; meta: string | null;
   situacao: { texto: string; tom: keyof typeof TOM }; etapa: EtapaPrazo; sugerido: boolean;
   responsavel: Responsavel; conferidoPor: string | null; conferidoTribunal: boolean; parado: number;
   cols: { key: EtapaPrazo; label: string }[]; bloqueios: Partial<Record<EtapaPrazo, string>>; semVoltar: boolean;
@@ -29,6 +33,10 @@ export function DeadlineCard(p: {
   const dm = (iso: string | null) => (iso ? iso.slice(0, 10).split("-").reverse().slice(0, 2).join("/") : "—");
   const mostraMeta = !!p.meta && !!p.fatal && p.meta < p.fatal && p.etapa !== "concluido";
   // sugeridos não se arrastam: precisam ser conferidos e confirmados na publicação
+  const itensMenu: ItemMenu[] = [
+    { tipo: "link", label: "Abrir o prazo", href: p.openHref, scroll: false, icon: <PanelRight size={14} aria-hidden /> },
+    ...(p.publicacaoHref ? [{ tipo: "link" as const, label: p.publicacaoHref.startsWith("/app/publicacoes") ? "Abrir a publicação" : "Abrir na Agenda", href: p.publicacaoHref, icon: <FileText size={14} aria-hidden /> }] : []),
+  ];
   const arr = useArrastavel({ id: p.id, from: p.etapa, title: p.title, bloqueios: p.bloqueios, semVoltar: p.semVoltar, desligado: p.sugerido });
 
   return (
@@ -37,6 +45,7 @@ export function DeadlineCard(p: {
         {p.title}
       </Link>
       <p className="mt-1 truncate text-data text-muted">{p.processo ?? "sem processo"}</p>
+      {p.cliente && <p className="mt-0.5 truncate text-xs text-ink-2" title={p.cliente}>{p.cliente}</p>}
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption">
         <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${p.etapa === "concluido" ? "border-line bg-sunken text-muted" : p.situacao.tom === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : p.situacao.tom === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>Fatal {dm(p.fatal)}</span>
         {mostraMeta && <span className="font-mono tabular-nums text-ink-2">meta {dm(p.meta)}</span>}
@@ -49,6 +58,7 @@ export function DeadlineCard(p: {
         <span className={`ml-auto ${p.responsavel ? "text-ink-2" : "text-muted"}`} title={p.responsavel ? `Responsável: ${p.responsavel.nome}` : undefined}>
           {p.responsavel ? p.responsavel.curto : "sem responsável"}
         </span>
+        {p.sugerido && <CardMenu titulo={`prazo ${p.title}`} itens={itensMenu} />}
       </div>
       {p.sugerido ? (
         p.confirmar ? (
@@ -73,7 +83,15 @@ export function DeadlineCard(p: {
             </div>
           )}
           {err && <p role="alert" className="mt-1 text-small text-danger">{err}</p>}
-          <MoveButtons idBase={`d-${p.id}`} cols={p.cols} current={p.etapa} mover={(k) => moveDeadlineEtapa(p.id, k)} bloqueios={p.bloqueios} semVoltar={p.semVoltar} />
+          <div className="mt-1 flex items-end gap-1">
+            <div className="min-w-0 flex-1">
+              <MoveButtons idBase={`d-${p.id}`} cols={p.cols} current={p.etapa} mover={(k) => moveDeadlineEtapa(p.id, k)} bloqueios={p.bloqueios} semVoltar={p.semVoltar} />
+            </div>
+            <div className="shrink-0 pb-0.5">
+              <CardMenu titulo={`prazo ${p.title}`} cols={p.cols} current={p.etapa} mover={(k) => moveDeadlineEtapa(p.id, k)}
+                bloqueios={p.bloqueios} semVoltar={p.semVoltar} itens={itensMenu} />
+            </div>
+          </div>
         </>
       )}
     </article>

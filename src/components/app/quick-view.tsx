@@ -311,7 +311,7 @@ async function EventoView(p: ViewProps): Promise<View> {
   const dia = diaBR(e.starts_at);
   const quando = `${extenso(dia)}${e.all_day ? " · dia inteiro" : ` · ${hmBR(e.starts_at)}${e.ends_at ? ` às ${hmBR(e.ends_at)}` : ""}`}`;
   const responsavel = await nomeDe(ctx, e.assigned_to);
-  const REC: Record<string, string> = { semanal: "Repete toda semana", quinzenal: "Repete a cada 2 semanas", mensal: "Repete todo mês" };
+  const REC: Record<string, string> = { semanal: "Repete toda semana", quinzenal: "Repete a cada 2 semanas", mensal: "Repete todo mês", anual: "Repete todo ano" };
 
   return {
     eyebrow: t.label,

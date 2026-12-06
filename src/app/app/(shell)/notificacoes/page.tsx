@@ -5,7 +5,9 @@ import { PageHeader, Empty, SectionHeader, relTime } from "@/components/app/bits
 import { Sino, Celular } from "@/components/illustrations";
 import { ActionButton } from "@/components/app/action";
 import { markAllNotificationsRead, clearReadNotifications } from "@/app/app/_actions/shell";
-import { agendaPrefs, horaDoEscritorio } from "@/lib/lembretes";
+import { agendaPrefs, avisaSuporte, horaDoEscritorio } from "@/lib/lembretes";
+import { CheckCheck } from "lucide-react";
+import { InstalarPainel } from "@/components/app/instalar-painel";
 import { NotifOpen, PrefsForm, EnablePush, TestPushButton, RemoveDevice, type ExtraPrefs } from "./client";
 
 export const metadata: Metadata = { title: "Avisos" };
@@ -46,7 +48,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
   const { supabase, user, profile } = ctx;
 
   const abas = (
-    <nav className="mb-6 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Seções">
+    <nav className="mb-6 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Áreas dos avisos">
       {([["avisos", "Avisos"], ["preferencias", "Preferências"]] as const).map(([k, l]) => (
         <Link key={k} href={k === "avisos" ? "/app/notificacoes" : "/app/notificacoes?aba=preferencias"} aria-current={aba === k ? "page" : undefined}
           className={`whitespace-nowrap rounded-full px-4 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${aba === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
@@ -73,20 +75,20 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
     const propria = (p.prefs && typeof p.prefs === "object" ? (p.prefs as Record<string, unknown>).resumo_hora_propria : undefined);
     // Segue o escritório? mesma regra do cron (horaDoResumo): sem a marca, quem está no padrão segue o escritório.
     const segueEscritorio = horaEscritorio !== null && (propria === false || (propria === undefined && initial.digest_hour === 7));
-    const extra: ExtraPrefs = { ...ag, segue_escritorio: segueEscritorio };
+    const extra: ExtraPrefs = { ...ag, segue_escritorio: segueEscritorio, notify_support: avisaSuporte(p.prefs) };
     const d1 = await supabase.from("push_subscriptions").select("id, created_at, endpoint, device_label, last_seen_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
     const d2 = d1.error ? await supabase.from("push_subscriptions").select("id, created_at, endpoint").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20) : null;
     const devices = ((d2 ? d2.data : d1.data) ?? []) as Device[];
 
     return (
       <>
-        <PageHeader title="Avisos" sub="Escolha o que receber e em quais aparelhos." />
+        <PageHeader title="Avisos" sub="Escolha o que chega no celular e no computador. O sino mostra tudo." />
         {abas}
         <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
           <PrefsForm initial={initial} completo={completo} extraInicial={extra} extraDisponivel={temPrefsJson} horaEscritorio={horaEscritorio} />
           <section className="card space-y-4 p-5" aria-labelledby="aparelhos-titulo">
             <div>
-              <h2 id="aparelhos-titulo" className="text-heading text-ink">Aparelhos</h2>
+              <h2 id="aparelhos-titulo" className="text-heading text-ink">Onde chegam</h2>
               <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">O aviso chega mesmo com o app fechado.</p>
               <p className="hint">No celular ou no computador.</p>
             </div>
@@ -112,7 +114,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
             ) : (
               <div className="rounded-lg border border-dashed border-line-strong/30 bg-sunken/40 px-4 py-5 text-center text-sm text-muted">
                 <div className="mx-auto mb-2 flex justify-center text-ink-2" aria-hidden><Celular size={72} /></div>
-                Nenhum aparelho recebe avisos ainda. Ative acima neste aparelho.
+                Nenhum aparelho recebe avisos ainda: por enquanto, tudo aparece só no sino. Ligue acima neste aparelho.
               </div>
             )}
           </section>
@@ -131,22 +133,54 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
   const n1 = await build(`${cols}, kind`);
   const n2 = n1.error ? await build(cols) : null;
   const notifs = ((n2 ? n2.data : n1.data) ?? []) as unknown as Notif[];
-  const { count: naoLidos } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
+  const { count: naoLidosN } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("user_id", user.id).is("read_at", null);
+  const naoLidos = naoLidosN ?? 0;
   const temLidos = notifs.some((n) => n.read_at);
   const now = Date.now();
+  const novas = notifs.filter((n) => !n.read_at);
+  const lidas = notifs.filter((n) => n.read_at);
+  const atencao = naoLidos === 0 ? "Tudo lido. Bom sinal."
+    : naoLidos === 1 ? "Um aviso espera por você." : `${naoLidos} avisos esperam por você.`;
+
+  const linha = (n: Notif) => {
+    const cat = CATEGORIA[categoria(n)];
+    const unread = !n.read_at;
+    const content = (
+      <div className="flex items-start gap-3">
+        <span className={`mt-[7px] size-2 shrink-0 rounded-full ${unread ? "bg-brand ring-4 ring-brand/15" : "bg-transparent"}`} aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`badge ${cat.cls}`}>{cat.label}</span>
+            <span className={`text-[0.9375rem] ${unread ? "font-semibold text-ink" : "text-ink-2"}`}>{n.title}</span>
+            {unread && <span className="sr-only">(não lido)</span>}
+          </div>
+          {n.body && <p className="mt-1 text-sm text-ink-2">{n.body}</p>}
+        </div>
+        <time dateTime={n.created_at} className="shrink-0 text-right font-mono text-[0.75rem] leading-5 tabular-nums text-muted" title={relTime(n.created_at, now)}>
+          {horaAbsoluta(n.created_at)}
+        </time>
+      </div>
+    );
+    return (
+      <li key={n.id}>
+        {n.link && n.link.startsWith("/")
+          ? <NotifOpen id={n.id} href={n.link} unread={unread} className={`block px-5 py-4 transition-quick hover:bg-sunken/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${unread ? "bg-brand-50/30" : ""}`}>{content}</NotifOpen>
+          : <div className={`px-5 py-4 ${unread ? "bg-brand-50/30" : ""}`}>{content}</div>}
+      </li>
+    );
+  };
 
   return (
     <>
-      <PageHeader title="Avisos" sub="Prazos, publicações, tarefas e respostas do suporte.">
-        {(naoLidos ?? 0) > 0 && <ActionButton action={markAllNotificationsRead} className="btn-ghost">Marcar todos como lidos</ActionButton>}
+      <PageHeader title="Avisos" sub="Prazos, publicações, tarefas, agenda e respostas do suporte.">
+        {naoLidos > 0 && <ActionButton action={markAllNotificationsRead} className="btn-ghost"><CheckCheck size={15} aria-hidden />Marcar todos como lidos</ActionButton>}
         {temLidos && <ActionButton action={clearReadNotifications} className="btn-ghost" confirm="Apagar todos os avisos já lidos? Não dá para desfazer.">Limpar lidos</ActionButton>}
       </PageHeader>
       {abas}
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
-        <SectionHeader className="!mb-0" title={soNaoLidos ? "Por ler" : "Recentes"} count={notifs.length}
-          voice={(naoLidos ?? 0) > 0 ? "Comece pelos prazos: eles não esperam." : "Tudo lido. Bom sinal."} />
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <p className="font-voice text-[1.1875rem] leading-7" role="status">{atencao}</p>
         <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Filtro">
-          {([["todos", "Todos", "/app/notificacoes", null], ["nao_lidos", "Não lidos", "/app/notificacoes?f=nao_lidos", naoLidos ?? 0]] as const).map(([k, l, h, c]) => {
+          {([["todos", "Todos", "/app/notificacoes", null], ["nao_lidos", "Não lidos", "/app/notificacoes?f=nao_lidos", naoLidos]] as const).map(([k, l, h, c]) => {
             const on = (k === "nao_lidos") === soNaoLidos;
             return (
               <Link key={k} href={h} aria-current={on ? "page" : undefined}
@@ -158,42 +192,54 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
         </nav>
       </div>
       {notifs.length ? (
-        <ul className="card divide-y divide-line overflow-hidden">
-          {notifs.map((n) => {
-            const cat = CATEGORIA[categoria(n)];
-            const unread = !n.read_at;
-            const content = (
-              <div className="flex items-start gap-3">
-                <span className={`mt-[7px] size-2 shrink-0 rounded-full ${unread ? "bg-brand ring-4 ring-brand/15" : "bg-transparent"}`} aria-hidden />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={`badge ${cat.cls}`}>{cat.label}</span>
-                    <span className={`text-[0.9375rem] ${unread ? "font-semibold text-ink" : "text-ink-2"}`}>{n.title}</span>
-                    {unread && <span className="sr-only">(não lido)</span>}
-                  </div>
-                  {n.body && <p className="mt-1 text-sm text-ink-2">{n.body}</p>}
-                </div>
-                <time dateTime={n.created_at} className="shrink-0 font-mono text-[0.75rem] leading-5 tabular-nums text-muted" title={new Date(n.created_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}>
-                  {relTime(n.created_at, now)}
-                </time>
-              </div>
-            );
-            return (
-              <li key={n.id}>
-                {n.link && n.link.startsWith("/")
-                  ? <NotifOpen id={n.id} href={n.link} unread={unread} className={`block px-5 py-4 transition-quick hover:bg-sunken/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${unread ? "bg-brand-50/30" : ""}`}>{content}</NotifOpen>
-                  : <div className={`px-5 py-4 ${unread ? "bg-brand-50/30" : ""}`}>{content}</div>}
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-6">
+          {novas.length > 0 && (
+            <section aria-labelledby="grupo-novas">
+              <SectionHeader id="grupo-novas" title="Novas" count={novas.length} />
+              <ul className="card divide-y divide-line overflow-hidden">{novas.map(linha)}</ul>
+            </section>
+          )}
+          {lidas.length > 0 && (
+            <section aria-labelledby="grupo-lidas">
+              <SectionHeader id="grupo-lidas" title="Já lidas" count={lidas.length} />
+              <ul className="card divide-y divide-line overflow-hidden">{lidas.map(linha)}</ul>
+            </section>
+          )}
+        </div>
       ) : (
-        <Empty ilustracao={<Sino size={120} />} title={soNaoLidos ? "Nenhum aviso por ler" : "Nenhum aviso ainda"}
-          action={<Link href="/app/notificacoes?aba=preferencias" className="btn-ghost">Ativar avisos no celular</Link>}>
-          {soNaoLidos ? "Tudo em dia. Os avisos já lidos continuam em Todos." : "Lembretes de prazo, publicações novas e respostas do suporte aparecem aqui."}
+        <Empty ilustracao={<Sino size={120} />} title={soNaoLidos ? "Nenhum aviso por ler" : "Nenhum aviso ainda"}>
+          {soNaoLidos ? "Tudo em dia. Os avisos já lidos continuam em Todos." : "Lembretes de prazo, publicações novas, compromissos e respostas do suporte aparecem aqui."}
         </Empty>
       )}
       {notifs.length === 100 && <p className="hint mt-3">Mostrando os 100 avisos mais recentes.</p>}
+
+      <div className="mt-8 grid gap-4 lg:grid-cols-2">
+        <section className="card space-y-3 p-5" aria-labelledby="neste-aparelho">
+          <div>
+            <h2 id="neste-aparelho" className="text-heading text-ink">Avisos neste aparelho</h2>
+            <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">O aviso chega mesmo com o app fechado.</p>
+          </div>
+          <p className="text-sm text-ink-2">Publicação nova, prazo pedindo atenção e compromisso chegando aparecem na tela deste celular ou computador.</p>
+          <EnablePush vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+          <p className="hint">O aviso mostra o processo e um resumo. Para esconder o conteúdo com o celular bloqueado, ajuste as notificações da tela de bloqueio nas configurações do aparelho.</p>
+          <p className="text-small"><Link href="/app/notificacoes?aba=preferencias" className="btn-link text-small">Escolher o que avisar</Link></p>
+        </section>
+        <section className="card p-5" aria-labelledby="receba-celular">
+          <h2 id="receba-celular" className="text-heading text-ink">Receba no celular</h2>
+          <p className="mb-4 mt-0.5 font-voice text-[1.0625rem] leading-6">Abra no telefone e ligue os avisos.</p>
+          <InstalarPainel />
+        </section>
+      </div>
     </>
   );
+}
+
+/** "04/12, 21h08" (Brasília); com o ano quando não é o ano corrente. */
+function horaAbsoluta(ts: string) {
+  const d = new Date(ts);
+  const parte = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(d);
+  const ano = parte({ year: "numeric" });
+  const anoAtual = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", year: "numeric" }).format(new Date());
+  const [h, m] = parte({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).split(":");
+  return `${parte({ day: "2-digit", month: "2-digit" })}${ano !== anoAtual ? `/${ano}` : ""}, ${h}h${m}`;
 }
