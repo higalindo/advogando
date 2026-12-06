@@ -10,7 +10,7 @@ import { TarefaForm, type EtiquetaOpcao } from "./tarefa-form";
 import type { ProcessoOpcao } from "./processo-combobox";
 import { IconeTipo } from "./tipos";
 
-export type TipoNovo = "prazo" | TipoLancamento | "tarefa";
+import { isTipoNovo, type TipoNovo } from "./tipo-novo";
 
 /** Os seis tipos de lançamento, na ordem do seletor. `icone` usa os ícones de tipos.tsx. */
 const TIPOS: { k: TipoNovo; label: string; titulo: string; icone: string }[] = [
@@ -21,8 +21,6 @@ const TIPOS: { k: TipoNovo; label: string; titulo: string; icone: string }[] = [
   { k: "atendimento", label: "Atendimento", titulo: "Novo atendimento ao cliente", icone: "atendimento" },
   { k: "diligencia", label: "Diligência", titulo: "Nova diligência", icone: "diligencia" },
 ];
-const TIPO_KEYS = TIPOS.map((t) => t.k) as string[];
-export const isTipoNovo = (v: unknown): v is TipoNovo => typeof v === "string" && TIPO_KEYS.includes(v);
 const chaveUltimo = (userId: string) => `advogando:agenda:ultimo-tipo:${userId}`;
 
 /**
