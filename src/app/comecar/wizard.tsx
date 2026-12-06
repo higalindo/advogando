@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Loader2 } from "lucide-react";
 import { PLANS, UFS, preco as brl, EXTRA_OAB_CENTS, TRIAL_RULE, normalizePlan, allowsExtraOabs, planTotalCents, EXTRA_OAB_PLAN, type PlanCode } from "@/lib/plans";
+import { OabTitular } from "@/components/oab-titular";
 import { track } from "@/components/tracking";
 import { SITE } from "@/lib/site";
 
@@ -73,6 +74,7 @@ export function SignupWizard() {
     extraOabs: 0, oabUf: "", oabNumber: "", officeName: "", acceptTerms: false, marketing: false,
   });
   const [result, setResult] = useState<{ trialEligible: boolean; email: string } | null>(null);
+  const [oabPronta, setOabPronta] = useState(false);
   const set = <K extends keyof typeof form>(k: K, v: (typeof form)[K]) => setForm((f) => ({ ...f, [k]: v }));
   const emailFix = sugestaoEmail(form.email);
 
@@ -99,6 +101,7 @@ export function SignupWizard() {
   async function next2(e: React.FormEvent) {
     e.preventDefault();
     if (!form.acceptTerms) return setError("Para continuar, aceite os termos de uso e a política de privacidade.");
+    if (!oabPronta) return setError("Confira a OAB: marque que o nome do titular mostrado é o certo (ou aguarde a conferência terminar).");
     const d = await submit({ step: 2, plan: form.plan, extraOabs: form.extraOabs, oabUf: form.oabUf, oabNumber: form.oabNumber, officeName: form.officeName, acceptTerms: true, marketing: form.marketing });
     if (d) {
       track("CompleteRegistration", { plan: form.plan });
@@ -174,7 +177,7 @@ export function SignupWizard() {
         <form onSubmit={next2} className="mt-8 space-y-6">
           <div className="flex items-start justify-between gap-4">
             <div>
-              <h1 className="text-title text-ink">Escolha o plano e informe sua OAB</h1>
+              <h1 className="text-title text-ink">Escolha o plano e informe a OAB</h1>
               <p className="mt-2 text-body text-ink-2">Falta pouco. Nada é cobrado agora. O cartão é pedido no app, depois de criar o acesso; a primeira cobrança é só no 8º dia.</p>
               <p className="mt-2 text-caption text-muted">Seus dados: {form.name} · {form.email} · <span className="tabular">{form.phone}</span></p>
             </div>
@@ -205,7 +208,7 @@ export function SignupWizard() {
           </fieldset>
 
           <fieldset>
-            <legend className="mb-3 text-heading text-ink">{form.roleType === "escritorio" ? "OAB do advogado" : "Sua OAB"}</legend>
+            <legend className="mb-3 text-heading text-ink">OAB que vamos acompanhar</legend>
             <div className="grid grid-cols-[110px_1fr] gap-3">
               <div>
                 <label className="label" htmlFor="uf">UF *</label>
@@ -225,7 +228,8 @@ export function SignupWizard() {
                 />
               </div>
             </div>
-            <p id="oab-dica" className="hint">É a OAB que vamos acompanhar no DJEN. Pode colar no formato &quot;SP 123456&quot;. Conferimos se o número existe.</p>
+            <p id="oab-dica" className="hint">É a OAB que vamos acompanhar no DJEN. Pode colar no formato &quot;SP 123456&quot;. Não precisa estar no seu nome: mostramos o titular para você confirmar.</p>
+            <OabTitular uf={form.oabUf} numero={form.oabNumber} onChange={setOabPronta} className="mt-3" />
           </fieldset>
 
           <div><label className="label" htmlFor="office">Nome do escritório (opcional)</label><input id="office" autoComplete="organization" className="input" value={form.officeName} onChange={(e) => set("officeName", e.target.value)} /></div>
@@ -238,7 +242,7 @@ export function SignupWizard() {
               <span>Quero receber novidades e ofertas do {SITE.name} por e-mail e WhatsApp.<span className="mt-0.5 block text-caption text-muted">Opcional. Você pode sair a qualquer momento.</span></span></label>
           </div>
 
-          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo sua OAB…</> : "Iniciar meu teste grátis"}</button>
+          <button disabled={busy} className="btn-primary w-full py-3.5 text-base">{busy ? <><Loader2 className="size-4 animate-spin" aria-hidden /> Conferindo a OAB…</> : "Iniciar meu teste grátis"}</button>
           <p className="text-center text-caption text-muted">Você não paga nada hoje. Cancele em 1 clique antes do 8º dia e nada é cobrado.</p>
         </form>
       )}
@@ -254,7 +258,7 @@ export function SignupWizard() {
           ) : (
             <>
               <h1 className="text-title text-ink">Você já usou o teste grátis.</h1>
-              <p className="text-body text-ink-2">Este e-mail ou esta OAB já tiveram um teste. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações.</p>
+              <p className="text-body text-ink-2">Este e-mail já teve um teste grátis. Entre no app para assinar em Escritório › Plano e reativar a captura das suas publicações.</p>
             </>
           )}
           <div className="flex flex-wrap gap-3">

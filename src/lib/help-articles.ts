@@ -179,7 +179,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Convide quantas pessoas precisar em Escritório › Equipe, inclusive quem não tem OAB.",
       "Cada OAB monitorada na captura conta no plano.",
       "Cartão ou Pix, mensal, sem fidelidade. Cancele em Escritório › Plano.",
-      "Teste grátis de 7 dias: cadastre o cartão em Escritório › Plano. A primeira cobrança é só no 8º dia e você cancela em 1 clique antes disso. Avisamos 2 dias antes e no último dia.",
+      "Teste grátis de 7 dias: cadastre o cartão em Escritório › Plano. Ao cadastrar, fazemos uma autorização de R$ 1,00 para validar o cartão, cancelada na hora. A primeira mensalidade é cobrada automaticamente no 8º dia, se você não cancelar antes em 1 clique.",
       "Cancelou no teste? Não há cobrança e o acesso continua até o fim do teste. Cancelou depois? Não há novas cobranças e o acesso continua até o fim do período já pago. Dá para reativar no mesmo lugar.",
       "Pix não tem teste: a assinatura começa com o pagamento.",
     ],

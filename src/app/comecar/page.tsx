@@ -25,7 +25,7 @@ export default function ComecarPage() {
     { t: "Em poucos minutos", d: "Buscamos no DJEN as publicações da sua OAB dos últimos 30 dias." },
     { t: "Todo dia útil", d: "Publicações lidas, resumidas e com prazo sugerido, de hora em hora." },
     { t: "7º dia depois do cartão", d: `Último dia do teste (cartão cadastrado hoje: ${ddmm(lastDay)}). Se não quiser continuar, cancele em 1 clique em Escritório › Plano.` },
-    { t: "8º dia", d: `Primeira cobrança, só se você não cancelar (cartão cadastrado hoje: ${ddmm(chargeDay)}). Avisamos antes.` },
+    { t: "8º dia", d: `Primeira cobrança, só se você não cancelar (cartão cadastrado hoje: ${ddmm(chargeDay)}). A cobrança é automática se o plano não for cancelado no teste.` },
   ];
   return (
     <div className="force-light grid min-h-dvh lg:grid-cols-[1.1fr_1fr]">

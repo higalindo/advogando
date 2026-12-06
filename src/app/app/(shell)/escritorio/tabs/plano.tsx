@@ -76,7 +76,7 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
 
   return (
     <div className="space-y-6">
-      {semTeste && <p className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Este e-mail ou OAB já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
+      {semTeste && <p className="rounded-[14px] border border-warn/40 bg-warn-50 p-4 text-sm text-ink">Este e-mail, CPF/CNPJ ou cartão já usou o teste grátis. Escolha um plano para ativar a captura.</p>}
       <div className="card flex flex-wrap items-center gap-5 p-6">
         <Moeda size={88} className="shrink-0 text-ink-2 max-sm:hidden" />
         <div className="min-w-0 flex-1">

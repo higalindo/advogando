@@ -62,12 +62,12 @@ export async function POST(req: Request) {
     const { data: lead } = await sb.from("signup_leads").select("*").eq("id", leadId).maybeSingle();
     if (!lead) return NextResponse.json({ error: "Cadastro não encontrado. Recomece." }, { status: 400 });
 
-    const oab = await validarOab(p.data.oabUf, p.data.oabNumber, lead.role_type === "advogado" ? lead.name : undefined);
+    const oab = await validarOab(p.data.oabUf, p.data.oabNumber);
     if (!oab.ok) return NextResponse.json({ error: oab.message, field: "oab" }, { status: 422 });
 
-    // Teste grátis só para quem nunca testou (e-mail OU OAB)
+    // Teste grátis só para quem nunca testou (e-mail; cartão e CPF/CNPJ são conferidos no /api/checkout)
     // (só informativo: a concessão de fato acontece no onboarding, com as mesmas chaves normalizadas)
-    const keys = trialKeys({ email: lead.email, uf: oab.uf ?? p.data.oabUf, numero: oab.numero ?? p.data.oabNumber });
+    const keys = trialKeys({ email: lead.email });
     const { data: used } = await sb.from("trial_registry").select("key").in("key", keys.check);
     const trialEligible = !used?.length;
 

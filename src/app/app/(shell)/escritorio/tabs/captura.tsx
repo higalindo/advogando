@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, Clock } from "lucide-react";
-import { planOabLimit, allowsExtraOabs, UFS } from "@/lib/plans";
+import { planOabLimit, allowsExtraOabs } from "@/lib/plans";
+import { IncluirOabCampos } from "./incluir-oab";
 import { hojeBR } from "@/lib/sync";
 import { dmy, addDiasISO, Empty, SectionHeader } from "@/components/app/bits";
 import { Pasta } from "@/components/illustrations";
@@ -174,15 +175,12 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
         <div className="card h-fit p-5 lg:sticky lg:top-20">
           <h2 className="text-title-3 text-ink">Incluir OAB</h2>
           <p className="mt-1 text-sm text-muted">
-            Conferimos a inscrição antes de monitorar. Na primeira busca trazemos os últimos 30 dias.
+            Conferimos a inscrição e mostramos o titular para você confirmar. Pode ser a OAB de qualquer advogado do escritório. Na primeira busca trazemos os últimos 30 dias.
             {activeCount >= limit && !allowsExtraOabs(office.plan) ? <> Seu plano chegou ao limite de OABs. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?aba=plano#trocar-plano">Troque de plano</Link> para incluir mais.</> : "Peça a quem gerencia o plano para trocá-lo."}</> : ""}
           </p>
           <FocoInicial id="oab-uf" />
           <ActionForm action={addOabWithOwner} submitLabel="Conferir e incluir" className="mt-3 space-y-2">
-            <div className="grid grid-cols-[90px_1fr] gap-2">
-              <select id="oab-uf" name="uf" required className="input" aria-label="UF"><option value="">UF</option>{UFS.map((u) => <option key={u}>{u}</option>)}</select>
-              <input name="number" required className="input mono" placeholder="Número" aria-label="Número da OAB" inputMode="numeric" maxLength={14} />
-            </div>
+            <IncluirOabCampos />
             <label className="block text-sm font-medium text-ink">
               <span className="label">De quem é</span>
               <select name="owner_id" className="input" defaultValue="">

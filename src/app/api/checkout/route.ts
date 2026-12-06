@@ -134,7 +134,7 @@ export async function POST(req: Request) {
   }
 
   // P1-4: o CPF/CNPJ do pagador barra um novo teste grátis (chave "doc:" em hash, como no onboarding).
-  const docKeys = trialKeys({ email: ctx.user.email ?? "", uf: "", numero: "", documento: p.data.document }).claim.filter((k) => k.startsWith("doc:"));
+  const docKeys = trialKeys({ email: ctx.user.email ?? "", documento: p.data.document }).claim.filter((k) => k.startsWith("doc:"));
   if (p.data.trial) {
     try {
       if ((await keysUsedElsewhere(sb, docKeys, officeId)).length) {

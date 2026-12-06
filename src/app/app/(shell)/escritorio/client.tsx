@@ -418,8 +418,8 @@ export function Checkout({ publicKey, currentPlan, trial = null, initialExtra = 
         {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
         {comTeste && datasTeste && (
           <p className="rounded-lg bg-sunken px-3 py-2 text-small text-ink-2" aria-live="polite">
-            Nada é cobrado hoje. Teste até <span className="text-data">{ddmm(datasTeste.lastDay)}</span>; a primeira cobrança, de <span className="text-data">{brl(total)}</span>, será em <span className="text-data">{ddmm(datasTeste.chargeDay)}</span>. Cancele antes disso em 1 clique, aqui no Plano.
-            {trial?.preauth ? " Para validar o cartão, fazemos uma autorização de R$ 1,00 que é cancelada na hora (não vira cobrança)." : ""}
+            Nada é cobrado hoje. Teste até <span className="text-data">{ddmm(datasTeste.lastDay)}</span>; a primeira cobrança, de <span className="text-data">{brl(total)}</span>, é feita automaticamente em <span className="text-data">{ddmm(datasTeste.chargeDay)}</span>. Para não ser cobrado, cancele antes em 1 clique, aqui no Plano.
+            {trial?.preauth ? " Para validar o cartão e o limite, fazemos agora uma autorização de R$ 1,00, cancelada na hora (não vira cobrança)." : ""}
           </p>
         )}
         <button className="btn-brand w-full" disabled={busy || semChaveCartao}>{busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : `Assinar por ${brl(total)}/mês`}</button>

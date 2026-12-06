@@ -26,8 +26,8 @@ const schema = z.object({
   oabUf: z.enum(UFS, { errorMap: () => ({ message: "Escolha a UF da OAB." }) }),
   oabNumber: z.string({ required_error: "Informe o número da OAB.", invalid_type_error: "Informe o número da OAB." })
     .trim().min(1, "Informe o número da OAB.").max(10, "O número da OAB pode ter até 10 caracteres."),
-  // Nome do titular da OAB: pedido só quando não há nome no perfil nem cadastro do site (login direto por código).
-  fullName: z.string({ invalid_type_error: "Informe o nome do titular da OAB." })
+  // Nome de quem está criando a conta (só para o perfil, quando ainda não há nome). Não precisa ser o titular da OAB.
+  fullName: z.string({ invalid_type_error: "Informe seu nome." })
     .trim().max(120, "O nome pode ter até 120 caracteres.").optional(),
 });
 
@@ -96,19 +96,15 @@ export async function POST(req: Request) {
       : { data: null };
 
     const { data: profile } = await sb.from("profiles").select("full_name, phone, role_type").eq("id", user.id).maybeSingle();
-    // Nome usado para conferir o titular da OAB. Sem cadastro do site e sem nome no perfil (login direto
-    // por código), pede o nome do titular: sem ele, a OAB de qualquer pessoa passaria na conferência.
+    // A OAB não precisa estar no nome de quem cadastra (secretaria e equipe cadastram a OAB do advogado):
+    // conferimos só número e UF, e a tela mostra o nome do titular para a pessoa confirmar.
     const informado = (p.data.fullName ?? "").replace(/\s+/g, " ").trim();
     const profileName = (profile?.full_name ?? "").trim();
-    if (!lead && !profileName && (informado.length < 5 || !informado.includes(" "))) {
-      return fail("Informe o nome completo do titular da OAB.", 400, { field: "office", needName: true });
-    }
-    const nome = lead?.role_type === "advogado" ? lead.name : profileName || (!lead ? informado : "") || undefined;
-    const oab = await validarOab(p.data.oabUf, p.data.oabNumber, nome ?? undefined);
+    const oab = await validarOab(p.data.oabUf, p.data.oabNumber);
     if (!oab.ok) return fail(oab.message, 422, { field: "oab" });
 
-    // Teste grátis: uma vez por e-mail canônico e por OAB (sem zeros à esquerda, UF maiúscula).
-    const keys = trialKeys({ email, uf: oab.uf ?? p.data.oabUf, numero: oab.numero ?? p.data.oabNumber });
+    // Teste grátis: uma vez por e-mail canônico (cartão e CPF/CNPJ são conferidos no /api/checkout). A OAB não conta.
+    const keys = trialKeys({ email });
     const { data: used, error: usedErr } = await sb.from("trial_registry").select("key").in("key", keys.check);
     if (usedErr) return fail("Não foi possível concluir agora. Tente de novo em instantes.", 500);
     let trialEligible = !used?.length;

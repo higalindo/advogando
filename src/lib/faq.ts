@@ -5,7 +5,7 @@ export type FaqItem = { q: string; a: string };
 
 /** Perguntas gerais (home e /perguntas-frequentes). */
 export const FAQ: FaqItem[] = [
-  { q: "Como funciona o teste grátis?", a: `${TRIAL_RULE} Avisamos 2 dias antes e no último dia do teste. O teste vale uma vez por e-mail, OAB, CPF/CNPJ e cartão.` },
+  { q: "Como funciona o teste grátis?", a: `${TRIAL_RULE} Se o plano não for cancelado durante o teste, a primeira mensalidade é cobrada automaticamente no 8º dia. O teste vale uma vez por e-mail, CPF/CNPJ e cartão. A mesma OAB pode estar em mais de um escritório.` },
   { q: "De onde vêm as publicações?", a: "Do DJEN, o Diário de Justiça Eletrônico Nacional do CNJ, consultado pela sua OAB de hora em hora nos dias úteis (6h às 20h) e uma vez às 9h no sábado e no domingo. Ao cadastrar a OAB, buscamos também os últimos 30 dias." },
   { q: "A IA decide o prazo?", a: "Não. A IA lê a publicação e indica quantos dias o ato concede. A data é calculada por regras fixas (dias úteis, feriados, suspensão de fim de ano, prazo em dobro) e aparece com a conta dia a dia. O prazo só vira definitivo quando alguém do escritório confirma." },
   { q: "Como funcionam os lembretes de prazo?", a: "Depois de confirmado, o prazo gera avisos no celular (notificação do web app) e no sino do app: na meta interna, na véspera, no dia fatal e se vencer sem baixa. Toda manhã, por volta das 7h, chega um resumo do que vence." },
@@ -21,7 +21,7 @@ export const FAQ: FaqItem[] = [
 
 /** Perguntas de cobrança (página /planos). */
 export const FAQ_COBRANCA: FaqItem[] = [
-  { q: "Preciso de cartão para testar?", a: `Sim. ${TRIAL_RULE} Para validar o cartão, pode ser feita uma autorização de R$ 1,00, cancelada na hora (não vira cobrança). Prefere Pix? Assine direto, sem teste: a assinatura começa com o pagamento.` },
+  { q: "Preciso de cartão para testar?", a: `Sim. ${TRIAL_RULE} Ao cadastrar o cartão, fazemos uma autorização de R$ 1,00 para validar o cartão e o limite. Ela é cancelada na hora e não vira cobrança (alguns bancos mostram como pendente por alguns dias). Prefere Pix? Assine direto, sem teste: a assinatura começa com o pagamento.` },
   { q: "O que acontece quando o teste acaba?", a: "No 8º dia vem a primeira cobrança no cartão e tudo continua funcionando. Se você cancelou antes, nada é cobrado: o escritório fica em modo leitura e a captura pausa. Seus dados continuam lá e podem ser exportados." },
   { q: "Como é a cobrança?", a: "Mensal e antecipada. No cartão, a renovação é automática; no Pix, geramos uma cobrança a cada ciclo. Os pagamentos são processados pelo Pagar.me, e o número do cartão não passa pelos nossos servidores." },
   { q: "Tem fidelidade ou multa?", a: "Não. Cancele em Escritório › Plano quando quiser. O acesso continua até o fim do período já pago; não há reembolso proporcional do mês em curso. Se mudar de ideia até 7 dias depois da primeira cobrança, peça o reembolso ao suporte." },

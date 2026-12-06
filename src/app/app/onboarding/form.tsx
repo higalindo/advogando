@@ -6,6 +6,7 @@ import { SenhaForm } from "@/components/app/senha-form";
 import { useRouter } from "next/navigation";
 import { UFS } from "@/lib/plans";
 import { track } from "@/components/tracking";
+import { OabTitular } from "@/components/oab-titular";
 
 export function OnboardingForm({ defaults, needName = false, email = "", temSenha = false }: { defaults: { officeName: string; oabUf: string; oabNumber: string }; needName?: boolean; email?: string; temSenha?: boolean }) {
   const [destino, setDestino] = useState<string | null>(null);
@@ -22,6 +23,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
   const [worksAlone, setWorksAlone] = useState<boolean | null>(null);
   const [oabUf, setOabUf] = useState(defaults.oabUf);
   const [oabNumber, setOabNumber] = useState(defaults.oabNumber);
+  const [oabPronta, setOabPronta] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -37,7 +39,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
       setCidadeLivre(true);
     }
     const f = fullName.replace(/\s+/g, " ").trim();
-    if (askName && (f.length < 5 || !f.includes(" "))) return setErr("Informe o nome completo do titular da OAB.");
+    if (askName && (f.length < 5 || !f.includes(" "))) return setErr("Informe seu nome completo.");
     setOfficeName(n); setFullName(f); setErr(null); setStep(2);
   }
 
@@ -45,6 +47,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
     if (busy) return;
     if (!oabUf) return setErr("Escolha a UF da OAB.");
     if (!oabNumber.trim()) return setErr("Informe o número da OAB.");
+    if (!oabPronta) return setErr("Confira a OAB: marque que o nome do titular mostrado é o certo (ou aguarde a conferência terminar).");
     setBusy(true); setErr(null);
     let ok = false;
     try {
@@ -52,11 +55,10 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ officeName: officeName.trim(), city: city.trim(), worksAlone: worksAlone ?? true, oabUf, oabNumber: oabNumber.trim(), ...(askName ? { fullName: fullName.trim() } : {}) }),
       });
-      const j = await r.json().catch(() => ({})) as { error?: string; field?: string; trialEligible?: boolean; blocked?: boolean; needName?: boolean };
+      const j = await r.json().catch(() => ({})) as { error?: string; field?: string; trialEligible?: boolean; blocked?: boolean };
       if (r.status === 401) { setErr("Sua sessão expirou. Entre novamente."); router.replace("/entrar?next=/app/onboarding"); return; }
       if (j.blocked) { router.replace("/entrar?bloqueado=1"); return; }
       if (!r.ok) {
-        if (j.needName) setAskName(true);
         setErr(j.error ?? "Não foi possível concluir. Tente de novo.");
         if (j.field === "office") setStep(1); else if (j.field === "oab") setStep(3);
         return;
@@ -108,9 +110,9 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
           </div>
           {askName && (
             <div>
-              <label className="label" htmlFor="fullName">Nome completo do titular da OAB</label>
-              <input id="fullName" className="input" aria-describedby="fullName-h" required autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Como aparece na carteira da OAB" />
-              <p id="fullName-h" className="hint">Usamos para conferir a inscrição.</p>
+              <label className="label" htmlFor="fullName">Seu nome completo</label>
+              <input id="fullName" className="input" aria-describedby="fullName-h" required autoComplete="name" maxLength={120} value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="Ex.: Maria Souza" />
+              <p id="fullName-h" className="hint">Aparece para a equipe. A OAB pode ser de outra pessoa do escritório.</p>
             </div>
           )}
           {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
@@ -135,7 +137,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
         <form onSubmit={(e) => { e.preventDefault(); submit(); }} className="space-y-4">
           <div>
             <h2 className="text-heading text-ink">Qual OAB vamos monitorar?</h2>
-            <p className="mt-1 text-sm text-ink-2">Buscamos as publicações dela no DJEN. Conferimos a inscrição antes de começar.</p>
+            <p className="mt-1 text-sm text-ink-2">Buscamos as publicações dela no DJEN. Pode ser a OAB de outro advogado do escritório: mostramos o titular para você confirmar.</p>
           </div>
           <div className="grid grid-cols-[110px_1fr] gap-3">
             <div>
@@ -149,6 +151,7 @@ export function OnboardingForm({ defaults, needName = false, email = "", temSenh
               <input id="num" className="input mono" required inputMode="numeric" maxLength={10} value={oabNumber} onChange={(e) => setOabNumber(e.target.value.replace(/[^0-9a-zA-Z]/g, ""))} placeholder="123456" />
             </div>
           </div>
+          <OabTitular uf={oabUf} numero={oabNumber} onChange={setOabPronta} />
           {err && <p role="alert" className="rounded-lg bg-danger-50 px-3 py-2 text-sm text-danger">{err}</p>}
           <button className="btn-brand w-full" disabled={busy} aria-busy={busy}>{busy ? "Conferindo a OAB…" : "Começar a monitorar"}</button>
           <button type="button" className="btn-link" disabled={busy} onClick={() => { setErr(null); setStep(2); }}>Voltar</button>

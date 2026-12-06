@@ -25,7 +25,7 @@ export default async function Onboarding() {
     : { data: null };
 
   const nome = (profile?.full_name || lead?.name || "").trim().split(" ")[0];
-  // Sem cadastro do site e sem nome no perfil: o formulário pede o nome do titular (conferido com a OAB).
+  // Sem cadastro do site e sem nome no perfil: o formulário pede o nome da pessoa (só para o perfil; a OAB pode ser de outro advogado).
   const needName = !lead && !(profile?.full_name ?? "").trim();
   return (
     <main className="paper-glow grid min-h-dvh place-items-center px-4 py-10">

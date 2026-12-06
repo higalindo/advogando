@@ -44,6 +44,7 @@ export function ChatWidget() {
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (open && !suggestions.length) fetch("/api/chat").then((r) => r.json()).then((d) => setSuggestions(d.suggestions ?? [])).catch(() => {});
@@ -53,10 +54,13 @@ export function ChatWidget() {
     endRef.current?.scrollIntoView({ behavior: semMovimento ? "auto" : "smooth", block: "nearest" });
   }, [msgs, loading]);
 
-  // Foco no campo ao abrir; Esc fecha e devolve o foco ao botão
+  // Ao abrir: no computador o cursor já vai para o campo; em tela de toque o foco vai para o painel,
+  // sem abrir o teclado por cima das sugestões (a pessoa toca no campo quando quiser escrever).
+  // Esc fecha e devolve o foco ao botão.
   useEffect(() => {
     if (!open) return;
-    inputRef.current?.focus();
+    const toque = window.matchMedia("(pointer: coarse)").matches;
+    if (toque) panelRef.current?.focus({ preventScroll: true }); else inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") { setOpen(false); toggleRef.current?.focus(); } };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
@@ -117,10 +121,12 @@ export function ChatWidget() {
       {open && (
         <section
           id="chat-duvidas"
+          ref={panelRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="false"
           aria-labelledby="chat-titulo"
-          className={`fixed right-4 z-40 flex h-[min(560px,70dvh)] w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-sheet shadow-[var(--shadow-pop)] ${bannerUp ? "bottom-64 sm:bottom-56" : "bottom-20"}`}
+          className={`fixed right-4 z-40 flex h-[min(560px,70dvh)] outline-none w-[min(380px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line bg-sheet shadow-[var(--shadow-pop)] ${bannerUp ? "bottom-64 sm:bottom-56" : "bottom-20"}`}
         >
           <header className="border-b border-line bg-ink px-4 py-3 text-sheet">
             <h2 id="chat-titulo" className="text-ui font-semibold">Dúvidas antes de assinar?</h2>

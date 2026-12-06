@@ -21,36 +21,22 @@ export type OabCheck = {
 /** Número de OAB comparável: só dígitos, sem zeros à esquerda. */
 const soDigitos = (s: string | null | undefined) => String(s ?? "").replace(/\D/g, "").replace(/^0+/, "");
 
-/** Chave canônica da OAB: `oab:UF:número sem zeros à esquerda` (UF maiúscula). */
-export function oabKey(uf: string, numero: string) {
-  return `oab:${uf.trim().toUpperCase()}:${soDigitos(numero)}`;
-}
-
 /**
  * Chaves anti-abuso do teste grátis (tabela trial_registry).
- *  - `claim`: chaves canônicas gravadas quando o teste é concedido (e-mail canônico, OAB sem zeros, CPF/CNPJ se houver).
- *  - `check`: `claim` + variantes antigas (e-mail só em minúsculas; OAB gravada com zeros à esquerda),
- *    para que registros anteriores à normalização continuem barrando um segundo teste.
+ *  - `claim`: chaves canônicas gravadas quando o teste é concedido (e-mail canônico e CPF/CNPJ se houver).
+ *    O cartão tem chave própria (pagarme.ts), gravada no /api/checkout.
+ *  - `check`: `claim` + a variante antiga do e-mail (só em minúsculas), para que registros anteriores à
+ *    normalização continuem barrando um segundo teste.
+ * A OAB NÃO entra: a mesma inscrição pode estar em mais de um escritório (ex.: o advogado testa sozinho e depois
+ * o escritório assina um plano maior com todas as OABs, ou a secretaria cadastra a OAB do advogado).
+ * Chaves "oab:" antigas que ainda existam na tabela deixam de ser consultadas.
  */
-export function trialKeys(input: { email: string; uf: string; numero: string; documento?: string | null }) {
-  const uf = input.uf.trim().toUpperCase();
-  const num = soDigitos(input.numero);
+export function trialKeys(input: { email: string; documento?: string | null }) {
   const claim = [`email:${sha256(canonicalEmail(input.email))}`];
-  if (num) claim.push(`oab:${uf}:${num}`);
   const doc = String(input.documento ?? "").replace(/\D/g, "");
   if (doc.length === 11 || doc.length === 14) claim.push(`doc:${sha256(doc)}`);
   const variants = [`email:${sha256(input.email.trim().toLowerCase())}`];
-  if (num) for (let len = num.length + 1; len <= 10; len++) variants.push(`oab:${uf}:${num.padStart(len, "0")}`);
   return { claim: [...new Set(claim)], check: [...new Set([...claim, ...variants])] };
-}
-
-const norm = (s: string) =>
-  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/\s+/g, " ").trim();
-
-/** Nomes "batem" se o primeiro e o último nome coincidem. */
-export function namesMatch(a: string, b: string) {
-  const x = norm(a).split(" "), y = norm(b).split(" ");
-  return x[0] === y[0] && x[x.length - 1] === y[y.length - 1];
 }
 
 /**
@@ -60,8 +46,10 @@ export function namesMatch(a: string, b: string) {
  *    O CNA oficial (cna.oab.org.br) não tem API pública e usa reCAPTCHA, por isso usamos um provedor.
  * 3) DJEN: se houver comunicação com essa OAB no último ano, o próprio DJEN devolve o nome do titular.
  * Se nada confirmar, a OAB fica "pendente": o teste começa normalmente e o admin vê a pendência.
+ * Não exige que o titular seja quem está cadastrando (secretaria e equipe incluem OABs dos advogados):
+ * devolve o nome do titular para a pessoa conferir na tela que é a inscrição certa.
  */
-export async function validarOab(uf: string, numero: string, nomeInformado?: string): Promise<OabCheck> {
+export async function validarOab(uf: string, numero: string): Promise<OabCheck> {
   const f = validarOabFormato(uf, numero);
   if (!f.ok) return { ok: false, verified: false, holderName: null, source: null, message: f.error };
   uf = f.uf;
@@ -83,9 +71,6 @@ export async function validarOab(uf: string, numero: string, nomeInformado?: str
         if (situacao && /CANCEL|FALECID|EXCLU/.test(situacao)) {
           return { ok: false, verified: true, holderName: holder, source: "infosimples", message: `Inscrição com situação: ${situacao}.`, ...extra };
         }
-        if (nomeInformado && holder && !namesMatch(holder, nomeInformado)) {
-          return { ok: false, verified: true, holderName: holder, source: "infosimples", message: "Essa OAB está em nome de outra pessoa. Confira o número e a UF.", ...extra };
-        }
         return { ok: true, verified: true, holderName: holder, source: "infosimples", message: "OAB confirmada no Cadastro Nacional.", ...extra };
       }
       if (j.code === 612) {
@@ -105,9 +90,6 @@ export async function validarOab(uf: string, numero: string, nomeInformado?: str
       );
       if (adv) {
         const holder = adv.advogado.nome;
-        if (nomeInformado && !namesMatch(holder, nomeInformado)) {
-          return { ok: false, verified: true, holderName: holder, source: "djen", message: "Essa OAB aparece no DJEN em nome de outra pessoa. Confira o número e a UF.", ...extra };
-        }
         return { ok: true, verified: true, holderName: holder, source: "djen", message: "OAB confirmada pelas publicações do DJEN.", ...extra };
       }
     }
