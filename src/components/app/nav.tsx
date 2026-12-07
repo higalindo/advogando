@@ -455,7 +455,7 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
   const item = "flex items-center gap-2.5 rounded-lg px-3 py-2 text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   return (
     <details ref={ref} className="relative" onKeyDown={onKey}>
-      <summary className="btn-ghost list-none px-3.5 [&::-webkit-details-marker]:hidden" title="Novo (N)" data-tour="novo"><Plus size={16} strokeWidth={1.75} aria-hidden />Novo</summary>
+      <summary className="btn-ghost list-none px-3.5 [&::-webkit-details-marker]:hidden" title="Novo (N)" data-tour="novo"><Plus size={16} strokeWidth={1.75} aria-hidden /><span className="max-[380px]:sr-only">Novo</span></summary>
       <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-60 overflow-y-auto p-1.5 shadow-raised" role="menu" aria-label="Criar">
         {(() => {
           const lista = NEW_ITEMS.filter((n) => visivel(n.href, hidden));

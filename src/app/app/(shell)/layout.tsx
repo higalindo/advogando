@@ -209,14 +209,15 @@ export default async function AppShell({ children }: { children: React.ReactNode
         {/* Busca centralizada no espaço livre entre a borda esquerda do topo e o grupo da direita (Novo, ajuda, sino, conta). */}
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
           <MobileNavButton />
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:justify-center">
+          {/* No celular a busca vira só o ícone e não pode encolher (senão fica por baixo do Novo). */}
+          <div className="flex min-w-fit flex-1 items-center gap-2 sm:min-w-0 lg:justify-center">
             <CommandPalette hidden={novoEscondidos} />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             <div className="mr-1 flex"><NewMenu hidden={novoEscondidos} /></div>
             {ehAdmin && (
               <Link href="/admin" title="Área de administrador" aria-label="ADMIN: Área de administrador"
-                className="mr-1 inline-flex items-center gap-1 rounded-full border border-line bg-sheet px-2.5 py-1 text-overline text-ink-2 shadow-sheet transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                className="mr-1 hidden items-center gap-1 rounded-full sm:inline-flex border border-line bg-sheet px-2.5 py-1 text-overline text-ink-2 shadow-sheet transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                 <ShieldCheck className="size-3.5" strokeWidth={1.75} aria-hidden />ADMIN
               </Link>
             )}

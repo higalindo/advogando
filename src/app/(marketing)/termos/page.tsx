@@ -20,7 +20,7 @@ const SECOES = [
   { id: "ferramenta-de-apoio", titulo: "Ferramenta de apoio e dever de conferência" },
   { id: "fontes-publicas", titulo: "Fontes públicas e serviços de terceiros" },
   { id: "inteligencia-artificial", titulo: "Inteligência artificial" },
-  { id: "prazos", titulo: "Prazos sugeridos, feriados e calendário" },
+  { id: "prazos", titulo: "Prazos: inteligência artificial, conferência e comunicação de erros" },
   { id: "notificacoes", titulo: "Notificações e lembretes" },
   { id: "calculadoras", titulo: "Calculadoras e índices" },
   { id: "disponibilidade", titulo: "Disponibilidade, manutenção e força maior" },
@@ -70,7 +70,7 @@ export default function Termos() {
       <h1 className="mt-5 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">Termos de uso</h1>
       <p className="mt-4 font-serif text-[1.1875rem] leading-[1.75rem] italic text-brand-700">As regras do serviço, os limites dele e o que cabe a cada parte.</p>
       <dl className="mt-8 grid gap-x-6 gap-y-2 rounded-[14px] border border-line bg-sheet p-5 text-small shadow-sheet sm:grid-cols-[auto_1fr] sm:p-6">
-        <dt className="text-muted">Versão</dt><dd className="mono text-ink">06/12/2026</dd>
+        <dt className="text-muted">Versão</dt><dd className="mono text-ink">07/12/2026</dd>
         <dt className="text-muted">Vigência</dt><dd className="text-ink">Para novos cadastros, desde a publicação. Para escritórios que aceitaram uma versão anterior, 30 dias depois do aviso por e-mail e no app (seção <a href="#alteracoes" className="text-brand-700 underline underline-offset-4">28</a>); até lá, vale a versão aceita.</dd>
         <dt className="text-muted">Fornecedor</dt><dd className="text-ink">{legalIdentity()}</dd>
       </dl>
@@ -100,7 +100,7 @@ export default function Termos() {
       </ul>
 
       <Titulo id="aceite" />
-      <p>Ao criar a conta, aceitar um convite ou usar o {n}, você declara ter lido e aceitado estes termos e a Política de privacidade, na versão indicada no topo. A data e a versão do aceite ficam registradas.</p>
+      <p>Ao criar a conta, aceitar um convite, contratar a assinatura, efetuar qualquer pagamento ou usar o {n}, você declara ter lido, entendido e aceitado integralmente estes termos e a Política de privacidade, na versão indicada no topo, inclusive as regras sobre a contagem de prazos (seção <a href="#prazos">8</a>) e a limitação de responsabilidade (seção <a href="#responsabilidade">12</a>). A data e a versão do aceite ficam registradas.</p>
       <p>O {n} é destinado ao uso profissional, por advogados regularmente inscritos na OAB, sociedades de advogados, departamentos jurídicos e as equipes que trabalham com eles. Quem usa o serviço declara ser maior de 18 anos e plenamente capaz, e, quando age em nome de uma sociedade ou empresa, ter poderes para vinculá-la a estes termos.</p>
       <p>A relação é, em regra, entre profissionais e empresas, para insumo da atividade profissional do contratante, e não uma relação de consumo. Quando, no caso concreto, a lei reconhecer a condição de consumidor, prevalecem os direitos que ela torna irrenunciáveis.</p>
 
@@ -145,14 +145,20 @@ export default function Termos() {
       <p>Textos sugeridos para enviar a clientes ou a terceiros devem ser revisados e aprovados por uma pessoa do escritório antes do envio, que passa a ser de responsabilidade de quem envia. A IA pode ficar indisponível, atingir limites de uso ou ser desligada pelo escritório; nesses casos, a publicação continua disponível para leitura humana.</p>
 
       <Titulo id="prazos" />
-      <p>O cálculo de prazos usa regras gerais da legislação processual e um calendário de feriados e de dias sem expediente mantido pelo {n}. Ainda assim, o prazo sugerido pode não refletir, entre outros:</p>
+      <p><strong>O {n} usa inteligência artificial para ler as publicações, identificar o tipo de ato e de prazo, contar os prazos e, quando o escritório escolhe o modo automático, agendá-los sozinho na agenda.</strong> A contagem combina a leitura da IA com regras gerais da legislação processual e um calendário de feriados e de dias sem expediente mantido pelo {n}. A IA pode errar o tipo de ato, o tipo de recurso, o número de dias, a forma de contagem (dias úteis ou corridos), o termo inicial e a data final, e as próprias regras podem não abranger o caso concreto. O prazo calculado ou agendado pode não refletir, entre outros:</p>
       <ul>
         <li>feriados municipais e estaduais, pontos facultativos e dias sem expediente forense específicos de uma comarca, vara ou tribunal;</li>
         <li>suspensões de prazo, indisponibilidades de sistema, portarias, resoluções e atos normativos locais, inclusive os editados depois do cálculo;</li>
         <li>regras especiais do caso (prazo em dobro, prazos fixados pelo juiz, ritos especiais, contagem em dias corridos, intimação por outro meio que já tenha aberto o prazo, entre outros);</li>
         <li>mudanças de entendimento jurisprudencial ou de legislação.</li>
       </ul>
-      <p>A memória de cálculo é exibida justamente para permitir a conferência. Cabe ao advogado confirmar, ajustar ou descartar o prazo sugerido.</p>
+      <p>A memória de cálculo é exibida justamente para permitir a conferência. Por isso, o usuário reconhece e aceita que:</p>
+      <ul>
+        <li><strong>todo prazo, sugerido ou agendado automaticamente, deve ser conferido pelo advogado</strong> no inteiro teor da publicação e nas fontes oficiais, que é quem decide a data a cumprir. Prazo agendado automaticamente não é prazo conferido;</li>
+        <li><strong>o {n} não é responsável pela perda de qualquer prazo nem por contagem incorreta feita pela inteligência artificial, pelas regras de cálculo ou pelo tribunal</strong>, inclusive quando a publicação, a data de disponibilização ou o calendário da fonte oficial estiverem errados;</li>
+        <li>ao perceber que um prazo foi contado de forma errada (por exemplo, o número de dias de um recurso, de uma apelação ou de contrarrazões, ou a contagem em dias úteis no lugar de corridos), o usuário deve corrigir o prazo no próprio {n} e <strong>avisar imediatamente o suporte ({suporte})</strong>, informando o processo, a publicação e a regra correta. É dever do usuário comunicar qualquer erro de contagem que encontrar, para que a regra seja corrigida para todos os usuários;</li>
+        <li>recebido o aviso, o {n} analisa e corrige a regra o quanto antes. A correção vale para os cálculos seguintes e não altera prazos já confirmados ou agendados, que continuam sob a conferência do escritório.</li>
+      </ul>
 
       <Titulo id="notificacoes" />
       <p>Lembretes, resumos diários e avisos por notificação (push) ou por e-mail são uma camada extra de conveniência, não um meio garantido de comunicação. Eles podem atrasar ou não chegar por motivos como: permissão de notificação negada ou revogada, navegador ou aplicativo fechado, modo de economia de energia, aparelho desligado ou sem conexão, troca de aparelho, filtros de spam ou de promoções, caixa de entrada cheia, endereço de e-mail incorreto ou falhas dos serviços de entrega. O usuário deve acompanhar a caixa de entrada e a agenda do {n} diretamente e manter seus próprios controles.</p>
@@ -166,10 +172,10 @@ export default function Termos() {
       <p>Nenhuma das partes responde por falhas ou atrasos causados por caso fortuito ou força maior (art. 393 do Código Civil), incluindo falhas de energia ou de internet de grande escala, desastres naturais, epidemias, atos de autoridade, greves e indisponibilidade das fontes oficiais. Ataques cibernéticos só se enquadram aqui quando não puderem ser evitados nem contidos pelas medidas de segurança razoáveis e compatíveis com o estado da técnica adotadas pelo {n} (seção <a href="#seguranca">23</a>); a proteção da plataforma continua sendo dever nosso.</p>
 
       <Titulo id="responsabilidade" />
-      <p>O {n} responde pelos danos que causar, na medida da sua participação neles. Como o serviço é uma ferramenta de apoio que pressupõe a conferência humana descrita na seção <a href="#ferramenta-de-apoio">5</a>, a responsabilidade observa o nexo causal:</p>
+      <p>O {n} é uma ferramenta de apoio que pressupõe a conferência humana descrita nas seções <a href="#ferramenta-de-apoio">5</a> e <a href="#prazos">8</a>. Na máxima extensão permitida pela lei, <strong>o {n} não é responsável, em nenhuma hipótese, pela perda de prazos, por contagem incorreta de prazos (seja pela inteligência artificial, pelas regras de cálculo, pelo tribunal ou pela fonte oficial), nem pelas preclusões, revelias, multas, sanções processuais ou disciplinares, condenações, perda de causa, de clientes ou de honorários que daí decorram</strong>, cabendo ao advogado e ao escritório, com exclusividade, a conferência e o cumprimento dos prazos. O usuário declara que contrata e usa o serviço ciente dessa condição, que é essencial ao preço e à natureza do serviço, e se compromete a não imputar ao {n} os resultados de prazos não conferidos. Além disso:</p>
       <ol>
         <li>o {n} não responde quando o dano decorrer exclusivamente da falta da conferência prevista na seção <a href="#ferramenta-de-apoio">5</a>, de informação incorreta fornecida pelo usuário, de ato do próprio usuário ou da sua equipe, de descumprimento destes termos, ou de falha, erro ou omissão exclusiva da fonte oficial ou de serviço de terceiro escolhido pelo usuário (seção <a href="#fontes-publicas">6</a>). Isso inclui perdas de prazo, preclusões, revelias, multas e sanções processuais ou disciplinares que a conferência teria evitado;</li>
-        <li>quando o dano tiver mais de uma causa, inclusive a falta de conferência ao lado de uma falha do serviço, a indenização devida pelo {n} é proporcional à sua participação, levando em conta a culpa concorrente do usuário (art. 945 do Código Civil);</li>
+        <li>nos demais casos, quando o dano tiver mais de uma causa, inclusive a falta de conferência ao lado de uma falha do serviço, a indenização devida pelo {n} é proporcional à sua participação, levando em conta a culpa concorrente do usuário (art. 945 do Código Civil);</li>
         <li>nas relações que não sejam de consumo, e na máxima extensão permitida pela lei, o {n} não responde por danos indiretos, lucros cessantes, perda de receita ou de clientes e danos à reputação, e a sua responsabilidade total, somadas todas as reclamações, fica limitada ao maior entre: (a) o valor efetivamente pago pelo escritório ao {n} nos 12 meses anteriores ao fato que deu origem à reclamação; e (b) o equivalente a 12 mensalidades do plano contratado na data desse fato, pelo preço de tabela.</li>
       </ol>
       <p>Esses critérios refletem a natureza de ferramenta de apoio, o preço do serviço e o dever de conferência que o profissional mantém (art. 421-A do Código Civil). Eles não se aplicam a danos causados por dolo ou culpa grave do {n} nem afastam a responsabilidade prevista na Lei Geral de Proteção de Dados nos casos em que ela não admitir limitação. <strong>Havendo relação de consumo</strong>, não se aplicam a exclusão de danos indiretos nem o limite de valor do item 3, e o {n} só deixa de responder nas hipóteses previstas no Código de Defesa do Consumidor, como a culpa exclusiva do consumidor ou de terceiro (art. 14, § 3º).</p>
