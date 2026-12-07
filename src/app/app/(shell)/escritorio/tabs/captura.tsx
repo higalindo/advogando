@@ -89,7 +89,8 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="space-y-3">
-        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-3 sm:divide-x sm:divide-line [&>div]:sm:pl-5 [&>div:first-child]:sm:pl-0">
+        {/* Três blocos de mesma largura, conteúdo centralizado em cada um (no celular, empilhados à esquerda). */}
+        <div className="card grid gap-4 p-5 text-sm sm:grid-cols-3 sm:divide-x sm:divide-line sm:text-center [&>div]:sm:px-4">
           <div>
             <p className="eyebrow">OABs</p>
             <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink">{activeCount}<span className="text-muted">/{limit}</span></p>
@@ -97,7 +98,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           </div>
           <div>
             <p className="eyebrow">Próxima conferência</p>
-            <p className="mt-1.5 flex items-center gap-1.5 font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink"><Clock size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden />{activeCount ? prox.texto : "—"}</p>
+            <p className="mt-1.5 flex items-center gap-1.5 sm:justify-center font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink"><Clock size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden />{activeCount ? prox.texto : "—"}</p>
             <p className="text-small text-muted">Dias úteis de hora em hora (6h–20h); fins de semana às 9h.</p>
           </div>
           <div>
