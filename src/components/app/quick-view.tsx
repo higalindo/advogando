@@ -413,7 +413,7 @@ async function PubView({ ctx, id, base, membros }: ViewProps): Promise<View> {
         )}
         <section aria-labelledby="qv-resumo">
           <h3 id="qv-resumo" className="mb-1.5 text-ui text-ink">Resumo</h3>
-          <p className="text-body text-ink-2">{p.ai_status === "done" ? (p.ai_summary ?? "Sem resumo.") : "Resumo em preparação…"}</p>
+          <p className="text-body text-ink-2">{p.ai_status === "done" ? (p.ai_summary ?? "Sem resumo.") : p.ai_status === "skipped" ? "Sem resumo automático. Leia o texto integral." : p.ai_status === "error" ? "Resumo indisponível agora. Leia o texto integral." : "Resumo em preparação…"}</p>
           {p.ai_providencia && <p className="mt-2 text-ink"><span className="font-semibold">Providência sugerida:</span> {p.ai_providencia}</p>}
           <p className="mt-2 text-caption text-muted">Resumo feito por IA. Confira no texto integral antes de decidir.</p>
         </section>

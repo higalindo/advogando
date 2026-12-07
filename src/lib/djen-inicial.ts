@@ -41,7 +41,7 @@ export async function buscaInicialAposCadastro(officeId: string, opts?: { budget
       const r = await syncDjen("onboarding", { oabId: o.id, semCartao: true, budgetMs: resta });
       if (!("skipped" in r)) created += r.created;
     }
-    // Resumos por IA das publicações trazidas (a fila geral; o cron da IA também passa de 15 em 15 min).
+    // Resumos por IA das publicações trazidas (a fila geral; o cron da IA também passa de 10 em 10 min, o dia todo).
     const restaIa = 270_000 - (Date.now() - inicio);
     if (created > 0 && restaIa > 30_000) await processAiQueue(30, { budgetMs: Math.min(restaIa - 15_000, 90_000) });
     return { created };

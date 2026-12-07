@@ -491,7 +491,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                           </span>
                         </div>
                         <p className="mt-1.5 font-semibold leading-6 text-ink">{p.ai_title ?? p.numero_processo_mask ?? "Publicação"}</p>
-                        <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{p.ai_status === "done" ? p.ai_summary : "Resumo em preparação…"}</p>
+                        <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{p.ai_status === "done" ? p.ai_summary : p.ai_status === "skipped" ? "Sem resumo automático. Leia o texto integral." : p.ai_status === "error" ? "Resumo indisponível agora. Leia o texto integral." : "Resumo em preparação…"}</p>
                         {p.ai_title && p.numero_processo_mask && <p className="mt-1 text-data text-muted">{p.numero_processo_mask}</p>}
                       </Link>
                     </li>

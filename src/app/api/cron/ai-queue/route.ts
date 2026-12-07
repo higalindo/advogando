@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  return NextResponse.json(await processAiQueue(40));
+  return NextResponse.json(await processAiQueue(150));
 }
 
 /** Exceção não tratada: responde 500 e avisa os admins da plataforma (1 alerta por cron a cada 6 h). */

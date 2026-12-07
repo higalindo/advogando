@@ -858,6 +858,8 @@ export async function classificarSemCategoria(limit = 500): Promise<{ classifica
 const AI_PRESA_MIN = 10;
 /** Tentativas de leitura por IA de uma publicação (cada início de leitura conta, inclusive as que travaram). */
 const AI_MAX_TENTATIVAS = 3;
+/** Leituras simultâneas na fila da IA (cada uma espera a resposta do modelo; o limite evita estourar a taxa do provedor). */
+const AI_CONCORRENCIA = 6;
 
 /**
  * Publicações presas em "processing" há mais de 10 min (a função que lia caiu por tempo ou erro) voltam para
@@ -946,8 +948,8 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   };
 
   let processed = 0;
-  for (const p of pending) {
-    if (Date.now() > deadline) break;
+  let parar = false;
+  const lerUma = async (p: (typeof pending)[number]) => {
     // Data de publicação = 1º dia útil após a disponibilização (Lei 11.419/06, art. 4º, §3º)
     const holidays = await feriados(p.tribunal);
     const dataPublicacao = dataPublicacaoDJEN(String(p.data_disponibilizacao).slice(0, 10), holidays);
@@ -971,7 +973,7 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
         },
       }).eq("id", p.id).eq("ativo", true);
       processed++;
-      continue;
+      return;
     }
 
     if (aiOff.has(p.office_id) || !p.texto) {
@@ -979,15 +981,15 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
       await sb.from("publications").update({
         ai_status: "skipped", data_publicacao: dataPublicacao, categoria: pre?.categoria ?? "leia_decida",
       }).eq("id", p.id);
-      continue;
+      return;
     }
     const marca = { ai_status: "processing", ai_attempts: p.ai_attempts + 1 };
-    if (colunaProcessing) {
-      const { error: errMarca } = await sb.from("publications").update({ ...marca, ai_processing_at: new Date().toISOString() }).eq("id", p.id);
-      if (errMarca) { colunaProcessing = false; await sb.from("publications").update(marca).eq("id", p.id); }
-    } else {
-      await sb.from("publications").update(marca).eq("id", p.id);
-    }
+    // Reserva condicional: outra rodada (cron, cadastro, busca inicial) que já pegou esta publicação ganha; esta pula.
+    const reservar = (dados: Record<string, unknown>) => sb.from("publications").update(dados)
+      .eq("id", p.id).in("ai_status", ["pending", "error"]).select("id");
+    let reserva = colunaProcessing ? await reservar({ ...marca, ai_processing_at: new Date().toISOString() }) : await reservar(marca);
+    if (reserva.error && colunaProcessing) { colunaProcessing = false; reserva = await reservar(marca); }
+    if (!reserva.error && !reserva.data?.length) return;
     try {
       const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, officeId: p.office_id });
       // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
@@ -1051,9 +1053,18 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
       console.error("[ai-queue] falha ao ler publicação", p.id, (e as Error).message);
       const ultima = Number(p.ai_attempts) + 1 >= AI_MAX_TENTATIVAS;
       await sb.from("publications").update(ultima ? { ai_status: "error", categoria: "leia_decida" } : { ai_status: "error" }).eq("id", p.id);
-      if ((e as Error).message.includes("Orçamento")) break;
+      if ((e as Error).message.includes("Orçamento")) parar = true;
     }
-  }
+  };
+  // Várias leituras ao mesmo tempo: cada uma leva segundos na IA; uma por vez, centenas de publicações levavam horas.
+  let proxima = 0;
+  const trabalhador = async () => {
+    while (!parar && proxima < pending.length && Date.now() < deadline) {
+      const p = pending[proxima++];
+      await lerUma(p).catch((e) => console.error("[ai-queue] falha inesperada", p.id, (e as Error).message));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(AI_CONCORRENCIA, pending.length) }, trabalhador));
   // Regras da caixa que dependem da leitura (categoria/ato) e devolução de "sem providência" que ganhou prazo. Nunca lança.
   await aplicarRegrasAposLeitura(sb, pending.map((p) => p.id as string));
   return { processed, retomadas: presas.ids.size };
