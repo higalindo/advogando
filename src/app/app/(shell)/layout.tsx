@@ -226,9 +226,9 @@ export default async function AppShell({ children }: { children: React.ReactNode
               initialDensity={prefs.densidade ?? null} officeId={office.id} offices={offices.length > 1 ? offices : []} />
           </div>
         </header>
-        <main id="conteudo" tabIndex={-1} className="app-tela mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-10">{children}</main>
+        <main id="conteudo" tabIndex={-1} className="app-tela mx-auto w-full min-w-0 max-w-[var(--app-largura)] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-9">{children}</main>
         {saudeLinha && (
-          <footer className="mx-auto w-full max-w-[1200px] px-4 pb-6 lg:px-10">
+          <footer className="mx-auto w-full max-w-[var(--app-largura)] px-4 pb-6 lg:px-10">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-caption text-muted">
               <span className={`size-1.5 rounded-full ${saudeLinha.tom === "ok" ? "bg-brand" : saudeLinha.tom === "warn" ? "bg-warn" : "bg-danger"}`} aria-hidden />
               <span>Publicações conferidas <span className="font-mono tabular-nums">{saudeLinha.quando}</span></span>

@@ -20,7 +20,7 @@ export default async function CalculadoraPage({ searchParams }: { searchParams: 
   const sp = await searchParams;
   const referencia = typeof sp.ref === "string" ? sp.ref.slice(0, 120) : "";
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <div className="print:hidden">
         <PageHeader
           overline="Ferramentas"

@@ -116,6 +116,8 @@
  */
 :root {
   color-scheme: light;
+  /* Largura padrão das telas do painel (/app): a mesma em todos os menus; conteúdo útil = isto − 80px de margem */
+  --app-largura: 1520px;
   --motion-quick: 160ms;
   --motion-settle: 240ms;
   --motion-stamp: 520ms;

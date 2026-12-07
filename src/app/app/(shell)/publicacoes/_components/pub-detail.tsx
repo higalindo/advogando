@@ -294,7 +294,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             : <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>}
         </div>
         <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-72">
             <Titulo id="pub-titulo" className="text-title-2 text-ink">{titulo}</Titulo>
             <p className="mt-1.5 text-small text-ink-2">
               {[p.tipo_comunicacao, p.tipo_documento].filter(Boolean).join(" · ") || "Comunicação"}
