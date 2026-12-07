@@ -13,7 +13,7 @@
  *  3. Passados os 3 dias sem cartão, nada mais é buscado até o cartão ser cadastrado (aí o teste de
  *     7 dias começa e a OAB entra na busca diária, como qualquer escritório com acesso).
  */
-import { DJEN_HORA_BRT, ultimaBuscaPrevista } from "./djen-agenda.ts";
+import { DJEN_HORA_BRT, DJEN_MIN_BRT, ultimaBuscaPrevista } from "./djen-agenda.ts";
 
 export type EscritorioCaptura = { status: string; trial_ends_at: string | null; created_at?: string | null };
 export type OabCaptura = {
@@ -77,8 +77,8 @@ export function buscaSemCartaoDevida(f: EscritorioCaptura, oab: OabCaptura, now 
 // ---------------------------------------------------------------------
 
 /**
- * Folga (horas) depois da busca diária (9h de Brasília, dias úteis) para a OAB sem sucesso contar como atrasada.
- * As rodadas de retomada (9h20, 9h40 e de hora em hora até 20h) cobrem quem falhou ou ficou para trás.
+ * Folga (horas) depois da busca diária (8h24 de Brasília, dias úteis) para a OAB sem sucesso contar como atrasada.
+ * As rodadas de retomada (8h44 e de hora em hora, das 9h04 às 20h04) cobrem quem falhou ou ficou para trás.
  */
 export const SAUDE_FOLGA_H = 3;
 
@@ -93,16 +93,16 @@ export function partesBR(now = Date.now()) {
 }
 
 /**
- * Conferir atraso da captura agora? Em dia útil, das 12h às 23h (Brasília): a busca diária é às 9h e as
- * retomadas seguem até as 20h; a partir das 12h (9h + SAUDE_FOLGA_H) quem ainda não teve sucesso é problema.
+ * Conferir atraso da captura agora? Em dia útil, das 12h às 23h (Brasília): a busca diária é às 8h24 e as
+ * retomadas seguem até as 20h; a partir das 12h (primeira hora cheia depois de 8h24 + SAUDE_FOLGA_H) quem ainda não teve sucesso é problema.
  */
 export function horarioDeConferirSaude(now = Date.now()): boolean {
   const { hora, diaSemana } = partesBR(now);
-  return diaSemana >= 1 && diaSemana <= 5 && hora >= DJEN_HORA_BRT + SAUDE_FOLGA_H && hora <= 23;
+  return diaSemana >= 1 && diaSemana <= 5 && hora >= DJEN_HORA_BRT + SAUDE_FOLGA_H + (DJEN_MIN_BRT > 0 ? 1 : 0) && hora <= 23;
 }
 
 /**
- * OAB atrasada: sem busca bem-sucedida desde a última busca diária prevista (dia útil, 9h de Brasília),
+ * OAB atrasada: sem busca bem-sucedida desde a última busca diária prevista (dia útil, 8h24 de Brasília),
  * passadas SAUDE_FOLGA_H horas dela. OAB criada depois dessa busca não conta (a busca inicial cuida dela).
  */
 export function oabAtrasada(oab: OabCaptura, now = Date.now()): boolean {

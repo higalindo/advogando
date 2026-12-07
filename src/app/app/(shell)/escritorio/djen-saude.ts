@@ -15,10 +15,10 @@ import { ultimaBuscaPrevista } from "@/lib/djen-agenda";
 export type EstadoDjen = "ok" | "instavel" | "fora" | "atrasado" | "sem_dados";
 export type SaudeDjen = { estado: EstadoDjen; conferidoEm: string | null; ultimaOkEm: string | null };
 
-/** Último horário de busca automática previsto antes de `agora` (busca diária: dia útil, 9h de Brasília). */
+/** Último horário de busca automática previsto antes de `agora` (busca diária: dia útil, 8h24 de Brasília). */
 export const ultimoHorarioPrevisto = (agora = new Date()): Date => ultimaBuscaPrevista(agora);
 
-const FOLGA_MS = 75 * 60_000; // a rodada pode levar alguns minutos e tem retomadas às 9h20 e 9h40: folga antes de chamar de atraso
+const FOLGA_MS = 75 * 60_000; // a rodada pode levar alguns minutos e tem retomada às 8h44: folga antes de chamar de atraso
 
 let cache: { em: number; v: SaudeDjen } | null = null;
 

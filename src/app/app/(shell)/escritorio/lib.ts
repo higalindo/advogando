@@ -35,7 +35,7 @@ export function readProfilePrefs(profile: unknown): ProfilePrefs {
 
 /* ---------------- Próxima conferência do DJEN (item 77) ---------------- */
 
-// Busca diária (dia útil, 9h de Brasília): regra em src/lib/djen-agenda.ts. Na tela, sem horário (decisão do produto).
+// Busca diária (dia útil, 8h24 de Brasília): regra em src/lib/djen-agenda.ts. Na tela, sem horário (decisão do produto).
 /** Próxima busca automática: { quando, texto } com texto "hoje", "amanhã" ou o dia da semana. */
 export function proximaConferencia(now = new Date()): { quando: Date; texto: string } {
   return { quando: proximaBuscaPrevista(now), texto: textoProximaBusca(now) };

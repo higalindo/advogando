@@ -15,9 +15,9 @@ const SEM_CARTAO_MAX_MS = 60_000; // teto da rodada sem cartão (a captura de qu
 
 /**
  * Agenda (vercel.json, horários em UTC = BRT+3; regra em src/lib/djen-agenda.ts):
- *  - busca diária nos dias úteis às 9h (BRT), com retomadas às 9h20 e 9h40 → "0,20,40 12 * * 1-5"
- *  - de hora em hora das 10h às 20h (BRT), só retomada                     → "0 13-23 * * 1-5"
- * Cada OAB é buscada uma vez por dia: as rodadas depois das 9h só pegam as que ainda não concluíram desde as 9h
+ *  - busca diária nos dias úteis às 8h24 (BRT), com retomada às 8h44      → "24,44 11 * * 1-5"
+ *  - de hora em hora das 9h04 às 20h04 (BRT), só retomada                → "4 12-23 * * 1-5"
+ * Cada OAB é buscada uma vez por dia: as rodadas depois das 8h24 só pegam as que ainda não concluíram desde as 8h24
  * (faltou tempo ou deu erro) e as recém-incluídas (carga inicial). Sem busca no fim de semana. Fora disso, só a
  * busca manual (1 por dia por escritório, em Escritório › Captura).
  *
