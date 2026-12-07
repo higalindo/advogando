@@ -21,14 +21,17 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
   const podeDesfazerLote = perms.has("importacao.desfazer");
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+    // Duas colunas independentes: os cartões da esquerda ficam com a altura do próprio conteúdo
+    // (antes, as linhas da grade esticavam para acompanhar a coluna da direita e sobrava espaço em branco).
+    <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="space-y-6">
       <div className="card p-5">
         <h2 className="text-heading text-ink">Importar planilha</h2>
         <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">Você confere tudo antes de gravar.</p>
         <p className="mt-2 text-sm text-ink-2">Traga clientes ou processos de outro sistema ou de uma planilha (.xlsx ou .csv). Você confere a prévia antes de gravar e pode desfazer por 7 dias.</p>
         {error ? <p role="status" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 p-3 text-sm text-ink">A importação fica disponível após a atualização do banco.</p> : <div className="mt-4"><ImportPanel /></div>}
       </div>
-      {perms.has("processo.criar") && <div className="card flex flex-wrap items-center gap-3 p-5 text-sm lg:col-start-1">
+      {perms.has("processo.criar") && <div className="card flex flex-wrap items-center gap-3 p-5 text-sm">
         <ListPlus size={22} strokeWidth={1.5} className="text-brand-700" aria-hidden />
         <div className="min-w-0 flex-1">
           <h2 className="text-heading text-ink">Cadastrar vários processos</h2>
@@ -36,7 +39,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
         </div>
         <Link className="btn-ghost inline-flex items-center gap-1.5" href="/app/processos?varios=1"><Plus size={14} aria-hidden />Cadastrar vários</Link>
       </div>}
-      <div className="card p-5 lg:col-start-1">
+      <div className="card p-5">
         <h2 className="text-heading text-ink">Vindo do Astrea? Traga o backup inteiro</h2>
         <p className="mt-1 text-sm text-ink-2">Envie o arquivo .zip do backup como ele veio. Achamos sozinhos as planilhas de contatos e de processos, mostramos a prévia de cada uma e você confirma.</p>
         <details className="mt-3 rounded-lg border border-line px-3 py-2 text-sm">
@@ -56,7 +59,8 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
         </details>
         {error ? null : <div className="mt-4"><AstreaImport /></div>}
       </div>
-      <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+      </div>
+      <div className="space-y-4">
         <div className="card p-5 text-sm">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">O que entra</h3>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
