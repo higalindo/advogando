@@ -109,16 +109,23 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
           <span className="block truncate text-caption text-muted">{papel} · {officeName}</span>
         </span>
       </summary>
-      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-72 overflow-y-auto p-2 shadow-raised">
-        <div className="border-b border-line px-3 pb-2 pt-1">
-          <p className="truncate text-ui text-ink">{name || email}</p>
-          {name && <p className="truncate text-small text-muted">{email}</p>}
-          <p className="mt-1.5 truncate text-caption text-muted"><span className="text-ink-2">{officeName}</span> · {papel}</p>
+      <div ref={panelRef} className="card absolute right-0 z-40 mt-2 max-h-[calc(100dvh-5rem)] w-[19rem] overflow-y-auto p-1.5 shadow-raised">
+        {/* Quem está logado: avatar, nome, e-mail e o escritório com a função. */}
+        <div className="flex items-center gap-3 px-3 pb-3 pt-2">
+          <span className="grid size-10 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 font-display text-base font-semibold text-brand-700" aria-hidden>{initial}</span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-ui font-semibold text-ink">{name || email}</p>
+            {name && <p className="truncate text-small text-muted">{email}</p>}
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-caption text-muted"><span className="truncate text-ink-2">{officeName}</span><span className="badge shrink-0 border-line bg-sunken px-1.5 py-0 text-ink-2">{papel}</span></p>
+          </div>
         </div>
 
-        <fieldset className="px-3 pt-3">
-          <legend className="eyebrow mb-1.5">Tema</legend>
-          <div className="flex gap-1 rounded-xl border border-line p-1" role="radiogroup" aria-label="Tema">
+        {/* Aparência: rótulo em cima de cada controle, com respiro entre as duas opções. */}
+        <div className="space-y-3 border-t border-line px-3 py-3">
+        <p className="eyebrow">Aparência</p>
+        <div>
+          <p id="am-tema" className="mb-1.5 text-small font-medium text-ink-2">Tema</p>
+          <div className="flex gap-1 rounded-xl border border-line bg-canvas p-1" role="radiogroup" aria-labelledby="am-tema">
             {([["auto", "Sistema", Monitor], ["light", "Claro", Sun], ["dark", "Escuro", Moon]] as const).map(([k, l, Icon]) => (
               <button key={k} type="button" role="radio" aria-checked={theme === k} className={seg(theme === k)}
                 onClick={() => { setTheme(k); applyTheme(k); }}>
@@ -126,11 +133,10 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
               </button>
             ))}
           </div>
-        </fieldset>
-
-        <fieldset className="px-3 pb-2 pt-3">
-          <legend className="eyebrow mb-1.5">Densidade das listas</legend>
-          <div className="flex gap-1 rounded-xl border border-line p-1" role="radiogroup" aria-label="Densidade">
+        </div>
+        <div>
+          <p id="am-densidade" className="mb-1.5 text-small font-medium text-ink-2">Densidade das listas</p>
+          <div className="flex gap-1 rounded-xl border border-line bg-canvas p-1" role="radiogroup" aria-labelledby="am-densidade">
             {([["conforto", "Confortável", Rows3], ["compacta", "Compacta", Rows4]] as const).map(([k, l, Icon]) => (
               <button key={k} type="button" role="radio" aria-checked={density === k} className={seg(density === k)}
                 onClick={() => { setDens(k); applyDensity(k); setDensity(k).catch(() => {}); }}>
@@ -138,11 +144,12 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
               </button>
             ))}
           </div>
-        </fieldset>
+        </div>
+        </div>
 
         {offices.length > 1 && (
           <div className="border-t border-line px-1 pb-1 pt-2">
-            <p className="eyebrow flex items-center gap-1.5 px-2 pb-1"><ArrowLeftRight size={12} aria-hidden />Trocar escritório</p>
+            <p className="eyebrow flex items-center gap-1.5 px-2 pb-1 pt-1"><ArrowLeftRight size={12} aria-hidden />Trocar escritório</p>
             <ul aria-label="Seus escritórios">
               {offices.map((o) => {
                 const atual = o.id === officeId;
@@ -170,13 +177,20 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
           </div>
         )}
 
-        <div className="mt-1 border-t border-line pt-1">
-          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} strokeWidth={1.5} aria-hidden />Avisos e aparelhos</Link>
-          {role !== "member" && <Link href="/app/escritorio?parte=plano" onClick={close} className={item}><CreditCard size={15} strokeWidth={1.5} aria-hidden />Plano e cobrança</Link>}
+        {/* Minha conta (só da pessoa) e Escritório (do time), separados; Sair sozinho no fim. */}
+        <div className="border-t border-line py-1.5">
+          <p className="eyebrow px-3 pb-1 pt-1.5">Minha conta</p>
           <Link href="/app/escritorio?parte=preferencias" onClick={close} className={item}><SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden />Minhas preferências</Link>
+          <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} strokeWidth={1.5} aria-hidden />Avisos e aparelhos</Link>
           <Link href="/app/conta/senha" onClick={close} className={item}><KeyRound size={15} strokeWidth={1.5} aria-hidden />Senha e acesso</Link>
+        </div>
+        <div className="border-t border-line py-1.5">
+          <p className="eyebrow px-3 pb-1 pt-1.5">Escritório</p>
+          <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} strokeWidth={1.5} aria-hidden />Configurações do escritório</Link>
+          {role !== "member" && <Link href="/app/escritorio?parte=plano" onClick={close} className={item}><CreditCard size={15} strokeWidth={1.5} aria-hidden />Plano e cobrança</Link>}
           <Link href="/app/escritorio?parte=indique" onClick={close} className={item}><Gift size={15} strokeWidth={1.5} aria-hidden />Indique um colega</Link>
-          <Link href="/app/escritorio" onClick={close} className={item}><Building2 size={15} strokeWidth={1.5} aria-hidden />Escritório</Link>
+        </div>
+        <div className="border-t border-line pt-1.5">
           <form action="/auth/sair" method="post" onSubmit={limparDadosLocais}>
             <button type="submit" className={`${item} text-danger`}><LogOut size={15} strokeWidth={1.5} aria-hidden />Sair</button>
           </form>
