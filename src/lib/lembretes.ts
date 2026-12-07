@@ -159,6 +159,21 @@ export function avisarAgora(startMs: number, antecedenciaMin: number, nowMs: num
 /** Até quanto tempo à frente o cron precisa olhar (maior antecedência + maior intervalo entre rodadas). */
 export const JANELA_AGENDA_MS = (1440 + 17 * 60) * 60_000;
 
+/* ---------- Prazos agendados automaticamente (resumo da manhã) ---------- */
+
+/**
+ * Linha do resumo da manhã (push, sino e e-mail) sobre os prazos que a leitura agendou sozinha
+ * (status 'confirmado', auto_agendado, revisado_em nulo) e que ninguém manteve nem descartou. Null se não houver.
+ */
+export function fraseAutoRevisar(n: number): string | null {
+  const q = Math.max(0, Math.floor(Number(n) || 0));
+  if (!q) return null;
+  return q === 1 ? "1 prazo agendado automaticamente espera revisão" : `${q} prazos agendados automaticamente esperam revisão`;
+}
+
+/** Link do Hoje direto na seção dos agendados automaticamente. */
+export const LINK_AUTO_REVISAR = "/app/hoje#h-auto";
+
 /* ---------- Tarefas que vencem (aviso da manhã) ---------- */
 
 export type TarefaAviso = "hoje" | "amanha" | "vencida";

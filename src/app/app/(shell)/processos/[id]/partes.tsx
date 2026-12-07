@@ -2,7 +2,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Plus, UserPlus, X } from "lucide-react";
-import { addParteAction, removeParteAction, definirClienteDaParte, salvarPartes } from "../../../_actions/processos";
+import { addParteAction, removeParteAction, definirClientesDasPartes, salvarPartes } from "../../../_actions/processos";
 import { POLOS, POLO_CURTO, PAPEIS, nomeExibicao, papelLabel, papelDoPolo, type Polo } from "../dados";
 import { useConfirmacao } from "../modal";
 import { OrigemTag } from "../ia-sugestoes";
@@ -70,31 +70,7 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId, pod
       </div>
       {editando && <EditorPartes processId={processId} partes={partes} clienteId={clienteId} podeLigarCliente={podeLigarCliente} onFechar={() => setEditando(false)} />}
 
-      {sugeridas.length > 0 && (
-        <div className="rounded-[14px] border border-deadline-soon-line bg-deadline-soon-bg px-4 py-3.5 text-ui font-normal text-ink">
-          <p className="text-title-3 text-[1.0625rem] leading-6">Quem é o seu cliente?</p>
-          <p className="text-small text-ink-2">Escolha a parte que você representa. Se já for cliente, ligamos ao cadastro; senão, cadastramos com o nome.</p>
-          <ul className="mt-2 space-y-1.5">
-            {sugeridas.slice(0, 8).map((p) => (
-              <li key={p.id} className="flex flex-wrap items-center gap-2">
-                <span className="badge rounded-md border-line bg-sheet text-ink-2">{POLO_CURTO[p.polo]}</span>
-                <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
-                {p.igual ? (
-                  <button type="button" className="btn-ghost text-sm" disabled={pending}
-                    onClick={() => run(() => definirClienteDaParte(p.id, p.igual!.id), `Processo ligado ao cliente ${p.igual!.name}.`)}>
-                    Vincular a {p.igual.name}
-                  </button>
-                ) : (
-                  <button type="button" className="btn-ghost inline-flex items-center gap-1.5 text-sm" disabled={pending}
-                    onClick={() => run(() => definirClienteDaParte(p.id, null), "Cliente cadastrado e ligado ao processo.")}>
-                    <UserPlus size={14} aria-hidden />É meu cliente
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {sugeridas.length > 0 && <EscolherClientes processId={processId} sugeridas={sugeridas.slice(0, 12)} onPronto={(texto) => sucessoDepoisDeAtualizar(texto)} />}
 
       {partes.length ? (
         <div className={`grid gap-4 ${colunas.length >= 3 ? "lg:grid-cols-3" : colunas.length === 2 ? "lg:grid-cols-2" : ""}`}>
@@ -210,7 +186,7 @@ function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar
     }}>
       <div className="relative overflow-x-auto">
         <table className="w-full text-ui">
-          <thead><tr className="text-left text-caption text-muted"><th className="pb-2 font-medium">Nome</th><th className="pb-2 font-medium">Papel</th><th className="pb-2 font-medium">É nosso cliente</th><th className="pb-2"><span className="sr-only">Remover</span></th></tr></thead>
+          <thead><tr className="text-left text-caption text-muted"><th className="pb-2 font-medium">Nome</th><th className="pb-2 font-medium">Papel</th><th className="w-px whitespace-nowrap px-4 pb-2 text-center font-medium">É nosso cliente</th><th className="w-px pb-2"><span className="sr-only">Remover</span></th></tr></thead>
           <tbody>
             {linhas.map((l, i) => (
               <tr key={l.chave}>
@@ -220,8 +196,8 @@ function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar
                     {PAPEIS.map(([k, lab]) => <option key={k} value={k}>{lab}</option>)}
                   </select>
                 </td>
-                <td className="py-1 pr-2 text-center"><input type="checkbox" className="size-4 accent-[var(--color-brand)]" aria-label={`${l.nome || "Parte"} é nosso cliente`} checked={l.cliente} disabled={travarCliente && !l.cliente} title={travarCliente ? "Sua função não permite ligar o cliente ao processo." : undefined} onChange={(e) => mudar(l.chave, { cliente: e.target.checked })} /></td>
-                <td className="py-1"><button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label={`Remover ${l.nome || "parte"}`} onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}><X size={14} aria-hidden /></button></td>
+                <td className="w-px px-4 py-1 text-center"><input type="checkbox" className="size-4 accent-[var(--color-brand)]" aria-label={`${l.nome || "Parte"} é nosso cliente`} checked={l.cliente} disabled={travarCliente && !l.cliente} title={travarCliente ? "Sua função não permite ligar o cliente ao processo." : undefined} onChange={(e) => mudar(l.chave, { cliente: e.target.checked })} /></td>
+                <td className="w-px py-1"><button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label={`Remover ${l.nome || "parte"}`} onClick={() => setLinhas((ls) => ls.filter((x) => x.chave !== l.chave))}><X size={14} aria-hidden /></button></td>
               </tr>
             ))}
           </tbody>
@@ -237,5 +213,49 @@ function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar
         <button className="btn-primary" disabled={pending}>{pending ? "Salvando…" : "Salvar partes"}</button>
       </div>
     </form>
+  );
+}
+
+/** "Quem é o seu cliente?": marca uma ou mais partes e confirma de uma vez (cada uma vira cliente, ou liga ao cadastro igual). */
+function EscolherClientes({ processId, sugeridas, onPronto }: { processId: string; sugeridas: ParteFicha[]; onPronto: (texto: string) => void }) {
+  const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
+  const [erro, setErro] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const alternar = (id: string) => setMarcadas((m) => { const n = new Set(m); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const confirmar = () => {
+    if (!marcadas.size) return;
+    setErro(null);
+    const escolhas = sugeridas.filter((p) => marcadas.has(p.id)).map((p) => ({ parteId: p.id, clienteId: p.igual?.id ?? null }));
+    start(async () => {
+      const r = await definirClientesDasPartes(processId, escolhas);
+      if (!r.ok) { setErro(r.error); return; }
+      const n = r.criados + r.ligados;
+      onPronto(n === 1 ? "Cliente ligado ao processo." : `${n} clientes ligados ao processo.`);
+    });
+  };
+  return (
+    <div className="rounded-[14px] border border-deadline-soon-line bg-deadline-soon-bg px-4 py-3.5 text-ui font-normal text-ink">
+      <p className="text-title-3 text-[1.0625rem] leading-6">Quem é o seu cliente?</p>
+      <p className="text-small text-ink-2">Marque as partes que você representa (pode ser mais de uma) e confirme. Quem já é cliente é ligado ao cadastro; os demais são cadastrados com o nome.</p>
+      <ul className="mt-2 space-y-1">
+        {sugeridas.map((p) => (
+          <li key={p.id}>
+            <label className="flex cursor-pointer flex-wrap items-center gap-2.5 rounded-lg px-1.5 py-1.5 hover:bg-sheet/60">
+              <input type="checkbox" className="size-4 shrink-0 accent-[var(--color-brand)]" checked={marcadas.has(p.id)} disabled={pending} onChange={() => alternar(p.id)} />
+              <span className="badge rounded-md border-line bg-sheet text-ink-2">{POLO_CURTO[p.polo]}</span>
+              <span className="min-w-0 flex-1">{nomeExibicao(p.nome)}</span>
+              {p.igual && <span className="text-small text-muted">já é cliente: {p.igual.name}</span>}
+            </label>
+          </li>
+        ))}
+      </ul>
+      {erro && <p role="alert" className="mt-2 text-small text-danger">{erro}</p>}
+      <div className="mt-3 flex justify-end">
+        <button type="button" className="btn-primary inline-flex items-center gap-1.5" disabled={pending || !marcadas.size} onClick={confirmar}>
+          <UserPlus size={15} aria-hidden />
+          {pending ? "Salvando…" : marcadas.size > 1 ? `Confirmar ${marcadas.size} clientes` : "Confirmar cliente"}
+        </button>
+      </div>
+    </div>
   );
 }

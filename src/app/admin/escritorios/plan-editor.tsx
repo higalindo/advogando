@@ -1,6 +1,7 @@
 "use client";
 import { useState, useTransition } from "react";
 import { setOfficePlan } from "../actions";
+import { confirmar } from "@/components/app/confirmar";
 import { PLANS, normalizePlan, type PlanCode } from "@/lib/plans";
 
 type Plano = PlanCode;
@@ -42,16 +43,14 @@ export function PlanEditor({ id, plan: planRaw, status, cobranca = null }: { id:
           {!conhecida && <option value={status}>{status}</option>}
           {SITUACOES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
-        <button type="button" className="btn-ghost w-full px-2 py-1 text-caption" disabled={pending} onClick={() => {
+        <button type="button" className="btn-ghost w-full px-2 py-1 text-caption" disabled={pending} onClick={async () => {
           if (p === plan && s === status) { setMsg({ ok: true, t: "Nada mudou." }); return; }
           if (!SITUACOES.some(([k]) => k === s)) { setMsg({ ok: false, t: "Escolha uma situação válida." }); return; }
           const corta = s === "canceled" || s === "expired";
           const aviso = cobranca === false
             ? "Isto só muda o Advogando; nada é alterado na Stripe."
             : `Isto NÃO altera a assinatura na Stripe${cobranca === null ? " (se houver)" : ""}: a cobrança continua no valor atual${corta ? ", mesmo com o acesso cortado" : ""}, e o próximo pagamento confirmado volta o escritório para Ativo no plano da assinatura.`;
-          if (!confirm(`Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?
-
-${aviso}`)) return;
+          if (!(await confirmar({ titulo: `Alterar para ${rotulo(PLANOS, p)} / ${rotulo(SITUACOES, s)}?`, texto: aviso, ok: "Alterar" }))) return;
           setMsg(null);
           start(async () => {
             try { const r = await setOfficePlan(id, p as Plano, s as Situacao); setMsg(r.ok ? { ok: true, t: "Salvo." } : { ok: false, t: r.error }); }

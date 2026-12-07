@@ -109,6 +109,7 @@ export async function enviarResumosEmail<D extends PrazoLinha, E extends EventoL
   const offices = [...new Set(recebe.flatMap((u) => escritoriosDe.get(u) ?? []))];
   const pubsDe = new Map<string, PubResumo[]>();
   const aConfirmarDe = new Map<string, number>();
+  const autoRevisarDe = new Map<string, number>();
   const nomeDe: Record<string, string> = {};
   type PubLinha = { id: string; office_id: string; created_at: string; numero_processo_mask: string | null; tribunal: string | null; ai_title: string | null; ai_summary: string | null; tipo_comunicacao: string | null };
   for (const grupo of chunks(offices, 10)) {
@@ -122,8 +123,13 @@ export async function enviarResumosEmail<D extends PrazoLinha, E extends EventoL
         id: p.id, officeId: p.office_id, criadaEm: p.created_at, processo: p.numero_processo_mask, tribunal: p.tribunal,
         titulo: p.ai_title, resumo: p.ai_summary, tipo: p.tipo_comunicacao,
       })));
-      const a = await sb.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "sugerido");
+      const [a, au] = await Promise.all([
+        sb.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "sugerido"),
+        // Agendados automaticamente sem revisão. Sem a coluna auto_agendado (migração pendente), conta 0.
+        sb.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null),
+      ]);
       aConfirmarDe.set(o, a.count ?? 0);
+      autoRevisarDe.set(o, au.error ? 0 : au.count ?? 0);
     }));
   }
   for (const ids of chunks(offices, CHUNK)) {
@@ -193,6 +199,7 @@ export async function enviarResumosEmail<D extends PrazoLinha, E extends EventoL
       prazos: prazosDe.get(u) ?? [],
       compromissos: compromissosDe.get(u) ?? [],
       aConfirmar: os.reduce((s, o) => s + (aConfirmarDe.get(o) ?? 0), 0),
+      autoRevisar: os.reduce((s, o) => s + (autoRevisarDe.get(o) ?? 0), 0),
       escritorios: Object.fromEntries(os.filter((o) => nomeDe[o]).map((o) => [o, nomeDe[o]])),
     });
     if (r.vazio) continue;

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   lerPeriodo, intervalo, addDias, diaBR, horasEntre, mediana, media, duracaoLegivel, percentual,
-  classificarPrazo, faixaIdade, triagemDe, calcularIndicadores, lerIndicadoresDoBanco, pivotarPrazos,
+  classificarPrazo, faixaIdade, triagemDe, calcularIndicadores, lerIndicadoresDoBanco, pivotarPrazos, confirmacaoHumana,
   linhasPorPessoa, linhasPorTribunal, csvIndicadores, celulaCSV, totalEncerrados, rotuloOab,
 } from "../src/lib/indicadores.ts";
 import { resolvePerms, funcaoPadrao } from "../src/lib/permissions.ts";
@@ -246,4 +246,28 @@ test("permissão indicadores.ver: sócio tem, demais funções padrão não", ()
   assert.ok(funcaoPadrao("socio")!.perms.includes("indicadores.ver"));
   // concedida por exceção a um membro
   assert.ok(resolvePerms({ role: "member", functionPerms: null, exceptions: [{ perm: "indicadores.ver", allowed: true }] }).has("indicadores.ver"));
+});
+
+test("tempo até confirmar: agendado automaticamente não conta como confirmação humana instantânea", () => {
+  const C = "55555555-5555-4555-8555-555555555555";
+  // sem as colunas (migração pendente): confirmação de sempre
+  assert.deepEqual(confirmacaoHumana({ confirmed_by: A, confirmed_at: "2026-12-05T20:00:00Z" }), { por: A, em: "2026-12-05T20:00:00Z" });
+  // automático sem revisão: fora
+  assert.equal(confirmacaoHumana({ confirmed_by: null, confirmed_at: "2026-12-05T13:01:00Z", auto_agendado: true, revisado_em: null }), null);
+  // automático mantido: conta a revisão (quem e quando), não o instante da leitura nem o confirmed_by
+  assert.deepEqual(confirmacaoHumana({ confirmed_by: C, confirmed_at: "2026-12-05T13:01:00Z", auto_agendado: true, revisado_em: "2026-12-06T13:00:00Z", revisado_por: B }),
+    { por: B, em: "2026-12-06T13:00:00Z" });
+
+  const base = entrada();
+  const e = { ...base, confirmados: [
+    ...base.confirmados,
+    { confirmed_by: null, confirmed_at: "2026-12-05T13:01:00Z", pub_created_at: "2026-12-05T13:00:00Z", tribunal: "TJSP", auto_agendado: true, revisado_em: null },
+    { confirmed_by: B, confirmed_at: "2026-12-09T13:01:00Z", pub_created_at: "2026-12-09T13:00:00Z", tribunal: "TRT2", auto_agendado: true, revisado_em: "2026-12-09T15:00:00Z", revisado_por: B },
+  ] };
+  const d = calcularIndicadores(e);
+  assert.equal(d.confirmacao.qtd, 3); // 7 h, 24 h e a revisão de 2 h; o não revisado fica de fora
+  assert.equal(d.confirmacao.mediana_h, 7);
+  assert.equal(d.confirmacaoPorPessoa.find((p) => p.user_id === null), undefined); // nada de "confirmado por ninguém em 0 h"
+  assert.equal(d.confirmacaoPorPessoa.find((p) => p.user_id === B)?.qtd, 1);
+  assert.equal(calcularIndicadores({ ...e, pessoa: B }).confirmacao.qtd, 1);
 });

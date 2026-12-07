@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type FocusEvent } from "react";
 import { validarDocumento, onlyDigits, maskCEP, maskCPF, isValidCPF } from "@/lib/doc";
 import { MaskedInput } from "@/components/app/masked-input";
+import { confirmar } from "@/components/app/confirmar";
 import { createClientV2, deleteClientV2, updateClientV2 } from "../../../_actions/clientes";
 import { TELEFONE_ERRO, telefoneValido } from "../regras";
 import { segTrilho, segItem } from "../../processos/visual";
@@ -248,13 +249,13 @@ export function DeleteClientButton({ id, name }: { id: string; name: string }) {
   return (
     <span className="inline-flex flex-col">
       <button type="button" className="btn-ghost text-danger" disabled={pending}
-        onClick={() => {
-          if (!window.confirm(`Excluir o cliente "${name}"? Essa ação não pode ser desfeita.`)) return;
+        onClick={async () => {
+          if (!(await confirmar(`Excluir o cliente "${name}"? Essa ação não pode ser desfeita.`))) return;
           setErr(null);
           start(async () => {
             let r = await deleteClientV2(id);
             if (!r.ok && r.precisaConfirmar) {
-              if (!window.confirm(r.error)) return;
+              if (!(await confirmar({ titulo: "Continuar mesmo assim?", texto: r.error, ok: "Continuar" }))) return;
               r = await deleteClientV2(id, true);
             }
             if (r.ok) { router.push("/app/clientes"); router.refresh(); }

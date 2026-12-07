@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Columns3, List, Settings2, Sparkles } from "lucide-
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
+import { colunaAutoAusente } from "@/lib/prazos-modo";
 import { normalizeBusca } from "@/lib/doc";
 import { cnjDigits } from "@/lib/cnj";
 import { Quadro as QuadroDesenho, Pasta as PastaDesenho } from "@/components/illustrations";
@@ -62,11 +63,12 @@ const LIMITE_QUADRO = 5_000;
 async function emPaginas<T>(
   pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
   max = LIMITE_QUADRO,
-): Promise<{ rows: T[]; cortado: boolean }> {
+): Promise<{ rows: T[]; cortado: boolean; erro?: { code?: string; message?: string } }> {
   const rows: T[] = [];
   for (let de = 0; de < max; de += 1000) {
     const { data, error } = await pagina(de, Math.min(de + 999, max - 1));
-    if (error || !data) break;
+    if (error) return { rows, cortado: false, erro: error as { code?: string; message?: string } };
+    if (!data) break;
     rows.push(...data);
     if (data.length < 1000) return { rows, cortado: false };
   }
@@ -364,11 +366,15 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const desde = new Date(Date.now() - cfg.diasNoQuadro * DAY).toISOString();
     // com período escolhido (data inicial), entram também os cumpridos com data fatal no período
     const cumpridosNoPeriodo = de ? `,and(status.eq.cumprido,data_fim.gte.${de}${ate ? `,data_fim.lte.${ate}` : ""})` : "";
-    const { rows: data, cortado: c } = await emPaginas((ini, fim) => supabase.from("deadlines")
-      .select("id, title, data_fim, meta_interna, status, etapa, etapa_desde, publication_id, process_id, assigned_to, confirmed_by, conferido_tribunal, conferido_por, enviado_conferencia_por, done_at, processes(numero_mask, tribunal, clients(name)), publications(tribunal)")
+    // auto_agendado/revisado_em: selo "Automático · revisar". Sem as colunas (migração pendente), refaz sem elas.
+    const buscarPrazos = (comAuto: boolean) => emPaginas<Record<string, unknown>>((ini, fim) => supabase.from("deadlines")
+      .select(`id, title, data_fim, meta_interna, status, etapa, etapa_desde, publication_id, process_id, assigned_to, confirmed_by, conferido_tribunal, conferido_por, enviado_conferencia_por, done_at${comAuto ? ", auto_agendado, revisado_em" : ""}, processes(numero_mask, tribunal, clients(name)), publications(tribunal)`)
       .eq("office_id", office.id)
       .or(`status.in.(sugerido,confirmado),and(status.eq.cumprido,done_at.gte."${desde}")${cumpridosNoPeriodo}`)
-      .order("data_fim", { ascending: true, nullsFirst: false }).order("id").range(ini, fim));
+      .order("data_fim", { ascending: true, nullsFirst: false }).order("id").range(ini, fim) as unknown as PromiseLike<{ data: Record<string, unknown>[] | null; error: unknown }>);
+    let r = await buscarPrazos(true);
+    if (r.erro && colunaAutoAusente(r.erro)) r = await buscarPrazos(false);
+    const { rows: data, cortado: c } = r;
     cortado = c;
 
     const partesPrazo = await partesDos(data.map((d) => d.process_id).filter((x): x is string => !!x).map(String));
@@ -386,6 +392,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         conferidoTribunal: !!d.conferido_tribunal, etapaDesde: (d.etapa_desde as string | null) ?? null,
         publicationId: (d.publication_id as string | null) ?? null, processId: (d.process_id as string | null) ?? null,
         cliente: one<{ name: string }>(proc?.clients)?.name ?? null, partes: pt?.busca ?? "", partesTitulo: pt?.titulo ?? null,
+        autoRevisar: status === "confirmado" && (d as { auto_agendado?: boolean | null }).auto_agendado === true && !(d as { revisado_em?: string | null }).revisado_em,
       };
     });
 
@@ -471,7 +478,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                       conferidoTribunal={d.conferidoTribunal} parado={diasDesde(d.etapaDesde)}
                       cols={visiveis} bloqueios={curto ? { concluido: curto } : {}} semVoltar={etapa === "concluido" && !podeReabrirPrazo}
                       podeConferirAgora={etapa === "conferir" && !d.conferidoPor && podeConferirPrazos && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm)}
-                      openHref={cardHref("d", d.id)} confirmar={sugerido ? modoConfirmar(d) : null}
+                      openHref={cardHref("d", d.id)} confirmar={sugerido ? modoConfirmar(d) : null} autoRevisar={d.autoRevisar}
                       publicacaoHref={d.publicationId ? `/app/publicacoes/${d.publicationId}` : `/app/agenda?abrir=prazo:${d.id}`} />
                   </li>
                 );
@@ -488,6 +495,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     itens: {
       id: string; title: string; fatal: string | null; meta: string | null; col: EtapaPrazo | "a_confirmar"; numero: string | null;
       tribunal: string | null; responsavelId: string | null; publicationId: string | null; processId: string | null; conferidoPor: string | null;
+      autoRevisar?: boolean;
     }[],
     feriados: (t: string | null) => Set<string>,
   ): ReactNode {
@@ -537,7 +545,13 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                   </th>
                   <td className="text-data whitespace-nowrap px-3 py-2.5 text-ink-2">{d.numero ?? "sem processo"}{d.tribunal ? <span className="block font-sans text-caption text-muted">{d.tribunal}</span> : null}</td>
                   <td className={`px-3 py-2.5 text-small ${concluido ? "text-muted" : TOM[sit.tom]}`}>{concluido ? "Cumprido" : sit.texto}</td>
-                  <td className="px-3 py-2.5 text-small">{sugerido ? <span className="badge border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}</td>
+                  <td className="px-3 py-2.5 text-small">
+                    {sugerido ? <span className="badge border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">A confirmar</span> : labelEtapaPrazo(cfg, d.col as EtapaPrazo)}
+                    {d.autoRevisar && (
+                      <Link href="/app/hoje#h-auto" className="badge ml-1.5 border-line bg-sunken text-ink-2 hover:bg-sheet hover:text-ink"
+                        title="Agendado automaticamente pela leitura da publicação. Revise na tela Hoje: mantenha ou descarte.">Automático · revisar</Link>
+                    )}
+                  </td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-small" title={r?.nome}>{r ? r.curto : <span className="text-muted">sem responsável</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     {modo

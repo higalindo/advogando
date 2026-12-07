@@ -3,6 +3,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
 import { relTime } from "@/components/app/bits";
+import { confirmar } from "@/components/app/confirmar";
 import { addClientNoteV2, deleteClientNoteV2 } from "../../../_actions/clientes";
 
 export type Anotacao = { id: string; body: string; author_name: string | null; created_by: string | null; created_at: string };
@@ -63,8 +64,8 @@ export function Anotacoes({ clientId, notas, podeAnotar, userId, removerOutros, 
                   <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-body text-ink">{n.body}</p>
                   {pode && (
                     <button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label="Apagar anotação" disabled={apagando === n.id}
-                      onClick={() => {
-                        if (!window.confirm("Apagar esta anotação?")) return;
+                      onClick={async () => {
+                        if (!(await confirmar("Apagar esta anotação?"))) return;
                         setApagando(n.id);
                         start(async () => {
                           const r = await deleteClientNoteV2(n.id).catch(() => ({ ok: false as const, error: "Falha de conexão. Tente de novo." }));

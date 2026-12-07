@@ -8,6 +8,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { CalendarCheck2, Loader2 } from "lucide-react";
 import { fmtBR } from "@/lib/prazos";
+import { confirmar as perguntar } from "@/components/app/confirmar"; // "confirmar" já é um campo do formulário
 import { PrazoExplicacao } from "@/components/prazo-explicacao";
 import { DatePicker, feriadosPara, type FeriadoDia } from "@/components/app/date-picker";
 import { DOBRO_OPCOES, type DobroPara, type Marco, type ModoPrazo, type PrazoManualResult } from "./prazo-manual";
@@ -112,14 +113,14 @@ export function PrazoForm({ processos, membros, userId, socio, defaults = {}, do
   return (
     <form className="grid gap-4 lg:grid-cols-[1fr_minmax(0,20rem)]" noValidate
       onChange={() => setDirty(true)}
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
         const fd = new FormData(e.currentTarget);
         fd.set("modo", modo); fd.set("marco", marco); fd.set("contagem", contagem); fd.set("dobro_para", modo === "data" ? "nao" : dobro);
         fd.set("confirmar", podeConfirmar && confirmar ? "1" : "0");
         const hoje = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
         const fimPrev = modo === "data" ? (ISO.test(dataFim) ? dataFim : undefined) : (!calculando ? preview?.r.dataFim : undefined);
-        if (fimPrev && fimPrev < hoje && !window.confirm(`O vencimento (${fmtBR(fimPrev)}) já passou. Lançar mesmo assim?`)) return;
+        if (fimPrev && fimPrev < hoje && !(await perguntar({ titulo: "Lançar mesmo assim?", texto: `O vencimento (${fmtBR(fimPrev)}) já passou.`, ok: "Lançar" }))) return;
         setErr(null);
         start(async () => {
           let r: Awaited<ReturnType<typeof createPrazoManualAction>>;

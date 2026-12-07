@@ -6,6 +6,7 @@ import { UFS } from "@/lib/plans";
 import { ALL_PERMS, OWNER_ONLY_PERMS, type Perm } from "@/lib/permissions";
 import { inviteMember, resendInvite, revokeInvite, changeMemberFunction, setMemberPermissions, setMemberOab, revokeMember } from "../../_actions/escritorio";
 import { Drawer, PermSwitches } from "./acessos-ui";
+import { confirmar } from "@/components/app/confirmar";
 
 export type FuncaoOpt = { key: string; name: string; description: string; base: "admin" | "member"; perms: Perm[] };
 
@@ -185,7 +186,7 @@ export function InviteActions({ id, email }: { id: string; email: string }) {
           Novo link
         </button>
         <button type="button" className="btn-ghost px-3 py-1.5 text-small text-danger" disabled={pending}
-          onClick={() => { if (!window.confirm(`Cancelar o convite de ${email}? O link deixa de funcionar.`)) return; setErr(null); start(async () => { const r = await revokeInvite(id); if (r.ok) router.refresh(); else setErr(r.error); }); }}>
+          onClick={async () => { if (!(await confirmar(`Cancelar o convite de ${email}? O link deixa de funcionar.`))) return; setErr(null); start(async () => { const r = await revokeInvite(id); if (r.ok) router.refresh(); else setErr(r.error); }); }}>
           Cancelar
         </button>
       </div>

@@ -6,6 +6,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Flag
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
+import { colunaAutoAusente } from "@/lib/prazos-modo";
 import { fromISO, toISO, isRecesso } from "@/lib/prazos";
 import { Calendario } from "@/components/illustrations";
 import { PageHeader, Empty, situacaoPrazo, feriadosDoTribunal, escoposDe, dm, dmy, type Situacao } from "@/components/app/bits";
@@ -64,7 +65,12 @@ const longo = (iso: string) => fmt(iso, { weekday: "long", day: "numeric", month
 type DeadlineJoin = {
   id: string; publication_id: string | null; status: string; data_fim: string | null; meta_interna: string | null;
   processes: { tribunal: string | null } | null; publications: { tribunal: string | null } | null;
+  /** Ausentes antes da migração 20261217000100_1 (prazo agendado automaticamente). */
+  auto_agendado?: boolean | null; revisado_em?: string | null;
 } | null;
+
+/** Prazo agendado automaticamente (modo "automatico") que ninguém manteve nem descartou ainda. */
+const autoRevisar = (d: DeadlineJoin) => !!d && d.status === "confirmado" && d.auto_agendado === true && !d.revisado_em;
 type EvRow = {
   id: string; title: string; kind: string; starts_at: string; ends_at: string | null; all_day: boolean; provisional: boolean;
   deadline_id: string | null; process_id: string | null; assigned_to: string | null; location?: string | null;
@@ -167,7 +173,8 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const verPrazos = !tipos.length || tipos.includes("prazo");
 
   // ---------- Dados ----------
-  const evCols = "id, title, kind, starts_at, ends_at, all_day, provisional, deadline_id, process_id, assigned_to, location, processes(numero_mask), deadlines(id, publication_id, status, data_fim, meta_interna, processes(tribunal), publications(tribunal))";
+  const evCols = "id, title, kind, starts_at, ends_at, all_day, provisional, deadline_id, process_id, assigned_to, location, processes(numero_mask), deadlines(id, publication_id, status, data_fim, meta_interna, auto_agendado, revisado_em, processes(tribunal), publications(tribunal))";
+  const COLS_AUTO = ", auto_agendado, revisado_em";
   const eventsQuery = (cols: string) => {
     let q = supabase.from("events").select(cols).eq("office_id", office.id)
       .gte("starts_at", `${start}T00:00:00-03:00`).lte("starts_at", `${end}T23:59:59-03:00`).order("starts_at").limit(1000);
@@ -181,9 +188,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   // em toda troca de semana). Os campos "Processo" buscam o resto no servidor (buscar-processos.ts).
   const novoAberto = !!novo;
   const precisaOpcoes = novoAberto || !!abrir;
-  const [evRes0, aConfirmar, metasRes, tarefasRes, membrosRes, procRes, feedsRes, tribRes, clientesRes] = await Promise.all([
+  const [evRes0, aConfirmar, autoRes, metasRes, tarefasRes, membrosRes, procRes, feedsRes, tribRes, clientesRes] = await Promise.all([
     eventsQuery(evCols),
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido"),
+    // Agendados automaticamente ainda não revisados (aviso com link para o Hoje). Sem a coluna (migração pendente): 0.
+    supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null),
     verPrazos
       ? (() => {
           let q = supabase.from("deadlines").select("id, title, data_fim, meta_interna, status, process_id")
@@ -219,7 +228,10 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       ? supabase.from("clients").select("id, name").eq("office_id", office.id).order("name").limit(2000)
       : Promise.resolve({ data: null }),
   ]);
-  const evRes = evRes0.error ? await eventsQuery(evCols.replace(", location", "")) : evRes0; // migração da Agenda ainda não aplicada
+  // Migrações pendentes: sem auto_agendado/revisado_em (prazo automático) e/ou sem location (Agenda), refaz sem elas.
+  let evRes = evRes0;
+  if (evRes.error && colunaAutoAusente(evRes.error)) evRes = await eventsQuery(evCols.replace(COLS_AUTO, ""));
+  if (evRes.error) evRes = await eventsQuery(evCols.replace(COLS_AUTO, "").replace(", location", ""));
 
   const allEvents = ((evRes.data ?? []) as unknown as EvRow[]);
   const events = allEvents.filter((e) => {
@@ -310,6 +322,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   ];
   const nomePeriodo = view === "mes" ? "Neste mês" : view === "semana" ? "Nesta semana" : view === "lista" ? "Nestes 30 dias" : "Neste dia";
   const totalAConfirmar = aConfirmar.count ?? 0;
+  const totalAutoRevisar = autoRes.error ? 0 : autoRes.count ?? 0;
 
   // ---------- Itens ----------
   const TOM: Record<string, string> = { danger: "text-danger", warn: "text-warn", ok: "text-brand-700", muted: "text-muted" };
@@ -318,8 +331,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     const feito = d?.status === "cumprido";
     return [tipo(e.kind).label, e.all_day ? null : brTime(e.starts_at), e.title, e.processes?.numero_mask, sit?.texto,
       d?.meta_interna && d.meta_interna !== d.data_fim && !feito ? `meta interna ${dmy(d.meta_interna)}` : null,
-      feito ? "cumprido" : null, e.provisional ? "a confirmar" : null, e.location ?? null].filter(Boolean).join(" · ");
+      feito ? "cumprido" : null, e.provisional ? "a confirmar" : null, autoRevisar(d) ? "agendado automaticamente, revisar no Hoje" : null,
+      e.location ?? null].filter(Boolean).join(" · ");
   };
+  // Selo discreto do automático não revisado (mesmo visual dos selos; não tracejado: o prazo já está confirmado).
+  // Dentro do item, que já é link para a ficha, vai como texto; o link para o Hoje fica no aviso do topo.
+  const SELO_AUTO = "badge border-line bg-sunken font-normal not-italic text-ink-2";
   const clsDe = (e: EvRow, sit: Situacao | null, detalhe: boolean) => {
     const feito = e.deadlines?.status === "cumprido";
     return `${feito ? FEITO_CLS : tipo(e.kind).cls} ${e.provisional ? "border-dashed border-2" : ""} ${!feito && !detalhe && sit?.tom === "danger" ? "ring-1 ring-danger/50" : ""}`;
@@ -335,6 +352,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
             {e.provisional && <span className="ml-1 font-normal italic">(a confirmar)</span>}
           </span>
         </span>
+        {detalhe && autoRevisar(d) && <span className={`${SELO_AUTO} mt-0.5 px-1 text-[0.6875rem]`}>Automático · revisar</span>}
         {detalhe && sit && (
           <span className="mt-0.5 block truncate text-caption tabular-nums">
             <span className={`${TOM[sit.tom]} font-semibold`}>{sit.texto}</span>
@@ -429,6 +447,15 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           <AlertTriangle size={16} aria-hidden className="shrink-0 text-warn" />
           <span className="min-w-0 flex-1"><strong className="font-semibold tabular-nums">{plural(totalAConfirmar, "prazo a confirmar", "prazos a confirmar")}</strong> no escritório. Enquanto não forem confirmados, aparecem tracejados.</span>
           <Link href="/app/hoje#h-confirmar" className="btn-ghost">Conferir</Link>
+        </div>
+      )}
+      {verPrazos && totalAutoRevisar > 0 && (
+        <div role="status" className="card mb-5 flex flex-wrap items-center gap-3 px-4 py-3 text-small text-ink">
+          <span className="badge border-line bg-sunken text-ink-2">Automático · revisar</span>
+          <span className="min-w-0 flex-1">
+            <strong className="font-semibold tabular-nums">{totalAutoRevisar === 1 ? "1 prazo agendado automaticamente espera" : `${totalAutoRevisar} prazos agendados automaticamente esperam`}</strong> revisão. Já estão na Agenda e com lembretes.
+          </span>
+          <Link href="/app/hoje#h-auto" className="btn-ghost">Revisar</Link>
         </div>
       )}
 
@@ -610,7 +637,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                           <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex min-h-11 items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                             <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-ui text-ink" title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
+                              <span className="block truncate text-ui text-ink" title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}{autoRevisar(e.deadlines) && <span className={`${SELO_AUTO} ml-1.5`}>Automático · revisar</span>}</span>
                               <span className="mt-0.5 block truncate text-caption tabular-nums text-muted">{[tipo(e.kind).label, e.all_day || e.kind === "prazo" ? "dia inteiro" : `${brTime(e.starts_at)}${e.ends_at ? `–${brTime(e.ends_at)}` : ""}`, e.processes?.numero_mask, e.location].filter(Boolean).join(" · ")}</span>
                             </span>
                             {sit && <span className={`shrink-0 text-caption font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
@@ -641,6 +668,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         {KINDS_FILTRO.map((k) => <span key={k} className="inline-flex items-center gap-1"><IconeTipo kind={k} />{tipo(k).label}</span>)}
         <span className="inline-flex items-center gap-1"><Flag size={12} aria-hidden />Meta interna</span>
         <span>Tracejado: a confirmar</span>
+        {totalAutoRevisar > 0 && <span><Link href="/app/hoje#h-auto" className="badge border-line bg-sunken text-ink-2 hover:bg-sheet hover:text-ink">Automático · revisar</Link> agendado sozinho, falta revisar</span>}
         <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block size-3 rounded-sm bg-warn-50 ring-1 ring-warn/40" />Feriado ou recesso</span>
         {(view === "semana" || view === "dia") && <span>Arraste um compromisso para remarcar (prazo não se arrasta)</span>}
       </p>

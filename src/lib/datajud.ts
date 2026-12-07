@@ -54,13 +54,14 @@ export type AndamentoNormalizado = {
 export const datajudDisponivel = () => !!process.env.DATAJUD_API_KEY?.trim();
 
 /** Índices existentes na API pública (STF e CNJ não estão). */
-const ALIAS_RE = /^(tj(ac|al|am|ap|ba|ce|df|dft|es|go|ma|mg|ms|mt|pa|pb|pe|pi|pr|rj|rn|ro|rr|rs|sc|se|sp|to)|trf[1-6]|trt([1-9]|1\d|2[0-4])|tre-(ac|al|am|ap|ba|ce|df|es|go|ma|mg|ms|mt|pa|pb|pe|pi|pr|rj|rn|ro|rr|rs|sc|se|sp|to)|tst|tse|stj|stm|tjm(mg|rs|sp))$/;
+const ALIAS_RE = /^(tj(ac|al|am|ap|ba|ce|df|dft|es|go|ma|mg|ms|mt|pa|pb|pe|pi|pr|rj|rn|ro|rr|rs|sc|se|sp|to)|trf[1-6]|trt([1-9]|1\d|2[0-4])|tre-(ac|al|am|ap|ba|ce|dft|es|go|ma|mg|ms|mt|pa|pb|pe|pi|pr|rj|rn|ro|rr|rs|sc|se|sp|to)|tst|tse|stj|stm|tjm(mg|rs|sp))$/;
 
-/** Alias do índice do tribunal (ex.: TJSP → tjsp, TRE-SP → tre-sp, TJDFT → tjdft). Null se não houver. */
+/** Alias do índice do tribunal (ex.: TJSP → tjsp, TRE-SP → tre-sp, TJDFT → tjdft, TRE-DF → tre-dft). Null se não houver. */
 export function datajudAlias(tribunal?: string | null, numero?: string | null): string | null {
   const norm = (s?: string | null) => {
     const t = (s ?? "").trim().toLowerCase().replace(/\s+/g, "");
-    const a = t === "tjdf" ? "tjdft" : t;
+    // No DataJud o Distrito Federal usa "dft": tjdft e tre-dft (lista oficial em datajud-wiki.cnj.jus.br/api-publica/endpoints).
+    const a = t === "tjdf" ? "tjdft" : t === "tre-df" ? "tre-dft" : t;
     return ALIAS_RE.test(a) ? a : null;
   };
   // Sigla gravada primeiro; se não servir, a deduzida do número CNJ (J.TR)

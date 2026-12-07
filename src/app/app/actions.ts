@@ -20,6 +20,7 @@ import { recusaPausarOab } from "@/lib/oab-permanencia-servidor";
 import { sendPush } from "@/lib/push";
 import { can, type Perm } from "@/lib/permissions";
 import { aplicarFluxoAoConfirmar } from "@/lib/fluxos-servidor";
+import { colunaAutoAusente, motivoDescarteValido, type MotivoDescarteAuto } from "@/lib/prazos-modo";
 
 type Fail = { ok: false; error: string; field?: string };
 type R = { ok: true } | Fail;
@@ -144,16 +145,24 @@ export async function markPublicationRead(id: string, semProvidencia = false): P
     .eq("id", id).eq("office_id", ctx.office.id).select("id");
   if (error) return fail("Não foi possível marcar.");
   if (!upd?.length) return fail("Publicação não encontrada.");
-  if (semProvidencia) {
-    const { data: discarded } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
-      .eq("publication_id", id).eq("office_id", ctx.office.id).eq("status", "sugerido").select("id");
-    const ids = (discarded ?? []).map((d) => d.id);
-    // prazo descartado não pode continuar na Agenda
-    if (ids.length) await ctx.supabase.from("events").delete().in("deadline_id", ids).eq("office_id", ctx.office.id);
-  }
+  if (semProvidencia) await descartarPendentesDaPublicacao(ctx, id);
   await logActivity(ctx.office.id, ctx.user.id, semProvidencia ? "publication.dismissed" : "publication.read", "publication", id);
   revalidatePath("/app", "layout");
   return { ok: true };
+}
+
+/**
+ * "Sem providência": descarta só os prazos "sugeridos" (a confirmar) da publicação e tira os eventos
+ * provisórios deles da Agenda. Prazo agendado automaticamente (confirmado, com lembretes) NÃO é tocado:
+ * ele só sai por descarte explícito com motivo (Descartar na tela Hoje, discardDeadlineAuto). Devolve os ids.
+ */
+async function descartarPendentesDaPublicacao(ctx: Ctx, publicationId: string): Promise<string[]> {
+  const { data: sug } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
+    .eq("publication_id", publicationId).eq("office_id", ctx.office.id).eq("status", "sugerido").select("id");
+  const ids = (sug ?? []).map((d) => String(d.id));
+  // prazo descartado não pode continuar na Agenda
+  if (ids.length) await ctx.supabase.from("events").delete().in("deadline_id", ids).eq("office_id", ctx.office.id);
+  return ids;
 }
 
 /** Cadastra o processo a partir da publicação (número, tribunal e órgão pré-preenchidos). Não sobrescreve processo existente. */
@@ -237,16 +246,64 @@ async function confirmCore(ctx: Ctx, id: string, assignedTo?: string): Promise<R
     .update({ status: "confirmado", confirmed_by: ctx.user.id, confirmed_at: new Date().toISOString(), assigned_to: who })
     .eq("id", id).eq("office_id", ctx.office.id).eq("status", "sugerido").select("id");
   if (!upd?.length) return fail("Este prazo já foi confirmado.");
-  await ctx.supabase.from("events").update({ provisional: false, assigned_to: who }).eq("deadline_id", id).eq("office_id", ctx.office.id);
+  await posConfirmacao(ctx, { id, publication_id: d.publication_id ? String(d.publication_id) : null }, { assignedTo: who, acao: "deadline.confirmed" });
+  return { ok: true };
+}
+
+/**
+ * O que acontece depois que um prazo passa a valer (Confirmar, ou Manter um agendado automaticamente):
+ * evento da Agenda deixa de ser provisório, a publicação fica "lida", etapa do onboarding, histórico
+ * e fluxo de trabalho do tipo do ato. Interna (não é server action).
+ */
+async function posConfirmacao(
+  ctx: Ctx,
+  d: { id: string; publication_id: string | null },
+  o: { assignedTo?: string; acao: string; meta?: Record<string, unknown> },
+) {
+  await ctx.supabase.from("events").update(o.assignedTo ? { provisional: false, assigned_to: o.assignedTo } : { provisional: false })
+    .eq("deadline_id", d.id).eq("office_id", ctx.office.id);
   // O prazo aparece no Board pela própria tabela deadlines (etapas); não se cria mais tarefa ligada a prazo
   // (o gatilho tasks_sem_duplicar_prazo da 20261206000005 descartaria a linha de qualquer forma).
   if (d.publication_id) await ctx.supabase.from("publications").update({ status: "lida", read_at: new Date().toISOString(), read_by: ctx.user.id }).eq("id", d.publication_id).eq("office_id", ctx.office.id);
   await setOnboardingStep(ctx.office.id, "primeiro_prazo");
-  await logActivity(ctx.office.id, ctx.user.id, "deadline.confirmed", "deadline", id);
+  await logActivity(ctx.office.id, ctx.user.id, o.acao, "deadline", d.id, o.meta);
   // Fluxo de trabalho do tipo do ato (Escritório › Fluxos de trabalho): cria as tarefas no Board.
   // Idempotente (uma execução por prazo) e nunca lança; sem modelo ligado, não faz nada.
-  await aplicarFluxoAoConfirmar(ctx.supabase, { officeId: ctx.office.id, deadlineId: id, userId: ctx.user.id });
+  await aplicarFluxoAoConfirmar(ctx.supabase, { officeId: ctx.office.id, deadlineId: d.id, userId: ctx.user.id });
   revalidatePath("/app", "layout");
+}
+
+/**
+ * "Manter" um prazo agendado automaticamente (modo automático, src/lib/prazos-modo.ts): marca como revisado
+ * (revisado_em/revisado_por; confirmed_by fica com quem manteve, se estava vazio) e roda a pós-confirmação.
+ * Idempotente: já mantido, ou não automático, devolve ok sem mudar nada. Não cadastra processo.
+ * Use pelo contrato em ./_actions/prazo-auto (manterPrazoAuto).
+ */
+export async function manterDeadlineAuto(id: string): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "prazo.confirmar"))) return fail("Sua função não confirma prazos.");
+  if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
+  const { data: d, error } = await ctx.supabase.from("deadlines")
+    .select("id, status, publication_id, confirmed_by, auto_agendado, revisado_em")
+    .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+  if (error) return fail(colunaAutoAusente(error) ? "Recurso ainda não disponível: atualização do banco pendente." : "Não foi possível ler o prazo.");
+  if (!d) return fail("Prazo não encontrado.");
+  const status = String(d.status);
+  if (status === "sugerido") return fail("Este prazo ainda está a confirmar. Use Confirmar.");
+  if (status !== "confirmado") return fail(naoConfirmavel(status));
+  if (!d.auto_agendado || d.revisado_em) return { ok: true };
+  const agora = new Date().toISOString();
+  const { data: upd, error: uErr } = await ctx.supabase.from("deadlines")
+    .update({ revisado_em: agora, revisado_por: ctx.user.id, confirmed_by: d.confirmed_by ? String(d.confirmed_by) : ctx.user.id })
+    .eq("id", id).eq("office_id", ctx.office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null).select("id");
+  if (uErr) return fail("Não foi possível manter o prazo.");
+  if (!upd?.length) {
+    // Outra pessoa agiu nesse meio-tempo: só é ok se ela também manteve; descartado não pode parecer mantido.
+    const { data: agoraD } = await ctx.supabase.from("deadlines").select("status, revisado_em").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
+    if (agoraD?.status === "confirmado" && agoraD.revisado_em) return { ok: true };
+    return fail("Este prazo foi descartado por outra pessoa. Atualize a página.");
+  }
+  await posConfirmacao(ctx, { id, publication_id: d.publication_id ? String(d.publication_id) : null }, { acao: "deadline.auto_mantido" });
   return { ok: true };
 }
 
@@ -273,13 +330,40 @@ export async function markDeadlineDone(id: string): Promise<R> {
  */
 export async function discardDeadline(id: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  return discardCore(ctx, id);
+}
+
+/**
+ * Descarte de um prazo agendado automaticamente, com o motivo (MOTIVOS_DESCARTE_AUTO) no histórico.
+ * Mesmas regras de permissão de discardDeadline, mas o update é condicional: só descarta se o prazo ainda
+ * for automático e não revisado (confirmado + auto_agendado + revisado_em nulo). Se outra pessoa já
+ * manteve ou descartou, devolve erro e não mexe em eventos nem tarefas.
+ * Use pelo contrato em ./_actions/prazo-auto (descartarPrazoAuto).
+ */
+export async function discardDeadlineAuto(id: string, motivo: MotivoDescarteAuto): Promise<R> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!motivoDescarteValido(motivo)) return fail("Escolha o motivo do descarte.", "motivo");
+  return discardCore(ctx, id, motivo);
+}
+
+const AUTO_JA_DECIDIDO = "Este prazo já foi mantido ou descartado por outra pessoa. Atualize a página.";
+
+async function discardCore(ctx: Ctx, id: string, motivoAuto?: MotivoDescarteAuto): Promise<R> {
   if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
   const { data: d } = await ctx.supabase.from("deadlines").select("id, status, publication_id, explanation").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
   if (!d) return fail("Prazo não encontrado.");
-  if (d.status === "descartado") return { ok: true };
+  if (!motivoAuto && d.status === "descartado") return { ok: true };
   if (!(await pode(ctx, "prazo.descartar"))) return fail(d.status === "sugerido" ? "Sua função não descarta prazo." : "Sua função não descarta prazo já confirmado.");
-  const { error } = await ctx.supabase.from("deadlines").update({ status: "descartado" }).eq("id", id).eq("office_id", ctx.office.id);
-  if (error) return fail("Não foi possível descartar.");
+  if (motivoAuto) {
+    // Descarte de automático: só se ainda estiver confirmado, automático e sem revisão (evita corrida com Manter).
+    const { data: upd, error } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
+      .eq("id", id).eq("office_id", ctx.office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null).select("id");
+    if (error) return fail(colunaAutoAusente(error) ? "Recurso ainda não disponível: atualização do banco pendente." : "Não foi possível descartar.");
+    if (!upd?.length) return fail(AUTO_JA_DECIDIDO);
+  } else {
+    const { error } = await ctx.supabase.from("deadlines").update({ status: "descartado" }).eq("id", id).eq("office_id", ctx.office.id);
+    if (error) return fail("Não foi possível descartar.");
+  }
   await ctx.supabase.from("events").delete().eq("deadline_id", id).eq("office_id", ctx.office.id);
   await ctx.supabase.from("tasks").delete().eq("deadline_id", id).eq("office_id", ctx.office.id).neq("col", "feito");
   // Era o único prazo em aberto da publicação: ela volta para a categoria de antes do prazo manual
@@ -296,7 +380,7 @@ export async function discardDeadline(id: string): Promise<R> {
       if (cErr && !missingColumn(cErr)) console.error("discardDeadline categoria", cErr.message);
     }
   }
-  await logActivity(ctx.office.id, ctx.user.id, "deadline.discarded", "deadline", id, { from: d.status });
+  await logActivity(ctx.office.id, ctx.user.id, "deadline.discarded", "deadline", id, { from: d.status, ...(motivoAuto ? { motivo: motivoAuto, auto: true } : {}) });
   revalidatePath("/app", "layout");
   return { ok: true };
 }

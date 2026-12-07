@@ -5,6 +5,7 @@ import { Upload } from "lucide-react";
 import { decodeBytes, parseCSV } from "@/lib/import/csv";
 import { FIELDS, KIND_LABEL, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, type ImportKind, type Mapping, type PreviewResult, type PreviewStatus } from "@/lib/import/schema";
 import { undoImport } from "../../_actions/escritorio";
+import { confirmar } from "@/components/app/confirmar";
 
 const STATUS_LABEL: Record<PreviewStatus, string> = { novo: "Entra", duplicado: "Já existe", erro: "Com erro" };
 const STATUS_CLS: Record<PreviewStatus, string> = {
@@ -121,8 +122,8 @@ export function ImportPanel() {
           <p className="font-semibold">Importação concluída: {done.created} {kind === "clientes" ? "cliente(s)" : "processo(s)"}{done.clientsCreated ? ` e ${done.clientsCreated} cliente(s) novo(s)` : ""}.</p>
           {done.skipped > 0 && <p className="text-muted">{done.skipped} linha(s) ficaram de fora (repetidas ou com erro).</p>}
           <div className="mt-2 flex flex-wrap items-center gap-2">
-            <button type="button" className="btn-ghost" disabled={pending} onClick={() => {
-              if (!window.confirm("Desfazer apaga tudo o que esta importação criou, inclusive o que foi editado depois. Continuar?")) return;
+            <button type="button" className="btn-ghost" disabled={pending} onClick={async () => {
+              if (!(await confirmar({ titulo: "Desfazer esta importação?", texto: "Tudo o que ela criou é apagado, inclusive o que foi editado depois.", ok: "Desfazer", perigo: true }))) return;
               start(async () => { const r = await undoImport(done.batchId); if (r.ok) { setUndoMsg(`Desfeito: ${r.apagados} item(ns) apagados.`); setDone(null); router.refresh(); } else setUndoMsg(r.error); });
             }}>Desfazer importação</button>
           </div>
@@ -208,8 +209,8 @@ export function UndoImportButton({ id }: { id: string }) {
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
-        onClick={() => {
-          if (!window.confirm("Desfazer apaga tudo o que esta importação criou, inclusive o que foi editado depois. Continuar?")) return;
+        onClick={async () => {
+          if (!(await confirmar({ titulo: "Desfazer esta importação?", texto: "Tudo o que ela criou é apagado, inclusive o que foi editado depois.", ok: "Desfazer", perigo: true }))) return;
           setErr(null); start(async () => { const r = await undoImport(id); if (r.ok) router.refresh(); else setErr(r.error); });
         }}>
         {pending ? "Desfazendo…" : "Desfazer"}

@@ -13,6 +13,7 @@ import {
 import { salvarFluxo, ligarFluxo, excluirFluxo, type FluxoInput } from "../../_actions/fluxos";
 import { abrirModal, Modal } from "./equipe-client";
 import { Switch } from "./acessos-ui";
+import { confirmar } from "@/components/app/confirmar";
 
 export type ModeloTela = ModeloFluxo & { sugerido: boolean; resumo?: string; usos: number };
 type Pessoa = { id: string; nome: string };
@@ -48,8 +49,8 @@ export function FluxosLista({ modelos, podeEditar, pessoas, colunas, hoje }: {
       router.refresh();
     });
   };
-  const excluir = (m: ModeloTela) => {
-    if (!m.id || !window.confirm(`Excluir o fluxo "${m.nome}"? As tarefas que ele já criou continuam no Board.`)) return;
+  const excluir = async (m: ModeloTela) => {
+    if (!m.id || !(await confirmar(`Excluir o fluxo "${m.nome}"? As tarefas que ele já criou continuam no Board.`))) return;
     setPendente(chave(m)); setMsg(null);
     start(async () => {
       const r = await excluirFluxo(m.id!);

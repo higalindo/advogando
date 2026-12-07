@@ -7,6 +7,7 @@ import { inflateNoNavegador, navegadorDescompacta, ZipError } from "@/lib/import
 import { KIND_LABEL, type ImportKind, type PreviewResult, type PreviewStatus } from "@/lib/import/schema";
 import { undoImport } from "../../_actions/escritorio";
 import { zipUmArquivo } from "./zip-store";
+import { confirmar } from "@/components/app/confirmar";
 
 /** Mesma cota de gravações por hora da rota /api/import para partes do Astrea. */
 const LIMITE_HORA = 60;
@@ -93,8 +94,8 @@ export function AstreaImport() {
       if (ok) router.refresh();
     });
   };
-  const desfazer = (k: string, batchId: string) => {
-    if (!window.confirm("Desfazer apaga tudo o que esta importação criou, inclusive o que foi editado depois. Continuar?")) return;
+  const desfazer = async (k: string, batchId: string) => {
+    if (!(await confirmar({ titulo: "Desfazer esta importação?", texto: "Tudo o que ela criou é apagado, inclusive o que foi editado depois.", ok: "Desfazer", perigo: true }))) return;
     start(async () => {
       const r = await undoImport(batchId);
       set(k, r.ok ? { desfeito: `Desfeito: ${r.apagados} item(ns) apagados.` } : { ...estado[k], err: r.error });

@@ -3,6 +3,7 @@ import { useId, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FileText, Trash2, Upload } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { confirmar } from "@/components/app/confirmar";
 import { deleteClientDocumentV2 } from "../../../_actions/clientes";
 import { DOC_ACEITA, DOC_BUCKET, DOC_COTA_BYTES, DOC_MAX_BYTES, tamanhoLegivel, tipoPelaExtensao } from "../regras";
 
@@ -98,8 +99,8 @@ export function DocumentosCliente({ clientId, docs, usado, podeEnviar, gerirOutr
               <span className="whitespace-nowrap text-caption text-muted"><span className="font-mono tabular-nums">{tamanhoLegivel(d.size_bytes)}</span> · <span className="font-mono tabular-nums">{dataBR(d.created_at)}</span></span>
               {((podeEnviar && d.created_by === userId) || gerirOutros) && (
                 <button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label={`Apagar ${d.name}`} disabled={pending}
-                  onClick={() => {
-                    if (!window.confirm(`Apagar "${d.name}"? O arquivo sai do sistema.`)) return;
+                  onClick={async () => {
+                    if (!(await confirmar(`Apagar "${d.name}"? O arquivo sai do sistema.`))) return;
                     start(async () => {
                       const r = await deleteClientDocumentV2(d.id).catch(() => ({ ok: false as const, error: "Falha de conexão. Tente de novo." }));
                       if (!r.ok) setErros([r.error]); else router.refresh();

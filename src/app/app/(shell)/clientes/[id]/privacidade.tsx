@@ -1,6 +1,7 @@
 "use client";
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { confirmar } from "@/components/app/confirmar";
 import { Download, ShieldAlert } from "lucide-react";
 import { anonymizeClientV2, setChannelBlockV2 } from "../../../_actions/clientes";
 import type { Bloqueios, CanalLgpd } from "../regras";
@@ -48,7 +49,7 @@ function LinhaCanal({ clientId, canal, rotulo, temDado, semDado, bloqueio, podeE
       {podeEditar && (bloqueio || temDado) && (
         <div className="mt-2">
           {bloqueio ? (
-            <button type="button" className="btn-link text-small" disabled={pending} onClick={() => { if (window.confirm(`Liberar de novo o contato por ${rotulo.toLowerCase()}? Faça isso só se o titular autorizou outra vez.`)) agir(false); }}>
+            <button type="button" className="btn-link text-small" disabled={pending} onClick={async () => { if (await confirmar(`Liberar de novo o contato por ${rotulo.toLowerCase()}? Faça isso só se o titular autorizou outra vez.`)) agir(false); }}>
               {pending ? "Salvando…" : "Liberar o canal"}
             </button>
           ) : abrir ? (
@@ -121,8 +122,8 @@ export function Privacidade({ clientId, nome, temTelefone, temEmail, bloqueios, 
             <span className="inline-flex max-w-md flex-col">
               <button type="button" className="btn-ghost border-danger/60 text-danger hover:bg-danger-50" disabled={bloqAnon || pending || indisponivel}
                 aria-describedby={bloqAnon ? `${uid}-anon` : undefined}
-                onClick={() => {
-                  if (!window.confirm(`Anonimizar ${nome}? Nome, documento, contato, qualificação, anotações e documentos são apagados. Não dá para desfazer.`)) return;
+                onClick={async () => {
+                  if (!(await confirmar({ titulo: `Anonimizar ${nome}?`, texto: "Nome, documento, contato, qualificação, anotações e documentos são apagados. Não dá para desfazer.", ok: "Anonimizar", perigo: true }))) return;
                   setErro(null);
                   start(async () => {
                     const r = await anonymizeClientV2(clientId).catch(() => ({ ok: false as const, error: "Falha de conexão. Tente de novo." }));

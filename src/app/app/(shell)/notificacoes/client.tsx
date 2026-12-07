@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Smartphone, Trash2, Send } from "lucide-react";
+import { confirmar } from "@/components/app/confirmar";
 import {
   saveNotificationPrefs, savePushDevice, removePushDevice, sendTestPush, markNotificationRead, type NotificationPrefs,
 } from "@/app/app/_actions/shell";
@@ -325,8 +326,8 @@ export function RemoveDevice({ id, label, endpoint }: { id: string; label: strin
   return (
     <span className="inline-flex flex-col items-end">
       <button type="button" className="btn-ghost px-2.5 py-1.5 text-small" disabled={pending} aria-label={`Remover ${label}`}
-        onClick={() => {
-          if (!window.confirm(`Parar de enviar avisos para ${label}?`)) return;
+        onClick={async () => {
+          if (!(await confirmar(`Parar de enviar avisos para ${label}?`))) return;
           start(async () => {
             const r = await removePushDevice(id);
             if (!r.ok) { setErr(r.error); return; }

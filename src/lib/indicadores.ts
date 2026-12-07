@@ -299,6 +299,25 @@ function agrupar<T>(xs: T[], chave: (x: T) => string): Map<string, T[]> {
 }
 
 /**
+ * Prazo confirmado, para o "tempo até confirmar". auto_agendado/revisado_em/revisado_por existem a partir da
+ * migração 20261217000100_1 (prazo agendado automaticamente); sem elas, tudo conta como confirmação humana.
+ */
+export type ConfirmadoParaIndicador = {
+  confirmed_by: string | null; confirmed_at: string; pub_created_at: string; tribunal: string | null;
+  auto_agendado?: boolean | null; revisado_em?: string | null; revisado_por?: string | null;
+};
+
+/**
+ * Quem confirmou e quando, contando só a confirmação de uma pessoa. Prazo agendado automaticamente nasce
+ * "confirmado" no instante da leitura, sem ninguém: não vale como confirmação instantânea. Enquanto ninguém
+ * revisou, fica de fora (null); revisado (Manter), conta a revisão (revisado_em, revisado_por).
+ */
+export function confirmacaoHumana(c: Pick<ConfirmadoParaIndicador, "confirmed_by" | "confirmed_at" | "auto_agendado" | "revisado_em" | "revisado_por">): { por: string | null; em: string } | null {
+  if (c.auto_agendado) return c.revisado_em ? { por: c.revisado_por ?? null, em: c.revisado_em } : null;
+  return c.confirmed_at ? { por: c.confirmed_by, em: c.confirmed_at } : null;
+}
+
+/**
  * Mesmo cálculo de public.indicadores_prazos, a partir das linhas já filtradas pelo escritório.
  * `pubsPeriodo`: publicações criadas no período; `pendentes`: todas com status "nova";
  * `prazos`: prazos com data fatal no período; `pubsDosPrazos`: chegada (created_at) das publicações dos prazos
@@ -309,7 +328,7 @@ export function calcularIndicadores(input: {
   pubsPeriodo: PubParaIndicador[];
   pendentes: Pick<PubParaIndicador, "created_at" | "oab_id" | "ativo">[];
   prazos: PrazoComOrigem[];
-  confirmados: { confirmed_by: string | null; confirmed_at: string; pub_created_at: string; tribunal: string | null }[];
+  confirmados: ConfirmadoParaIndicador[];
   aConfirmar: { assigned_to: string | null }[];
   oabs: OabParaIndicador[];
   pessoa?: string | null;
@@ -331,9 +350,11 @@ export function calcularIndicadores(input: {
     ...tempoDe((tTrib.get(t) ?? []).map((x) => x.h)),
   })).sort((a, b) => b.chegaram - a.chegaram || b.qtd - a.qtd);
 
-  // Confirmação
-  const conf = input.confirmados.filter((c) => !pessoa || c.confirmed_by === pessoa)
-    .map((c) => ({ por: c.confirmed_by, tribunal: c.tribunal ?? "", h: horasEntre(c.pub_created_at, c.confirmed_at) }))
+  // Confirmação (só a humana: agendado automaticamente conta pela revisão, e não conta enquanto ninguém revisou)
+  const conf = input.confirmados
+    .map((c) => ({ c, hum: confirmacaoHumana(c) }))
+    .filter((x): x is { c: (typeof input.confirmados)[number]; hum: { por: string | null; em: string } } => !!x.hum && (!pessoa || x.hum.por === pessoa))
+    .map(({ c, hum }) => ({ por: hum.por, tribunal: c.tribunal ?? "", h: horasEntre(c.pub_created_at, hum.em) }))
     .filter((c): c is { por: string | null; tribunal: string; h: number } => c.h != null);
 
   // Prazos

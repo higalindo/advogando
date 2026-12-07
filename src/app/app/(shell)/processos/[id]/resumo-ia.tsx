@@ -103,7 +103,7 @@ function PainelResumo({ aberto, secao, onFechar, resumo, rodape }: {
             <X size={18} strokeWidth={1.5} aria-hidden />
           </button>
         </header>
-        <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
+        <div className="relative min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-5 py-5">
           {bloco("resumo", "Em poucas palavras", <>
             {resumo.titulo && <p className="mb-1 max-w-[72ch] text-ui font-medium text-ink">{resumo.titulo}</p>}
             {resumo.linha && resumo.linha !== resumo.titulo && <p className="mb-3 max-w-[72ch] text-small text-ink-2">{resumo.linha}</p>}

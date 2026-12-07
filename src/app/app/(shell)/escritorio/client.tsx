@@ -16,6 +16,7 @@ import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/do
 import { updateMetaDias } from "../../actions";
 import { updateOfficeProfile, setOabOwner, updateAiSettings, updateProfilePrefs, buscarPublicacoesAgora, updateOfficeSettingsBlock } from "../../_actions/escritorio";
 import type { AiSettings, ProfilePrefs } from "./lib";
+import { confirmar } from "@/components/app/confirmar";
 
 /* ---------------- Foco inicial ---------------- */
 
@@ -279,7 +280,13 @@ export function Checkout({ currentPlan, currentCycle = "monthly", trial = null, 
     const api = cartao.api.current;
     if (!STRIPE_PK) { setErr(SEM_PAGAMENTO_MSG); return; }
     if (!api || !pronto) { setErr("Aguarde o formulário do cartão carregar."); return; }
-    if (excedentes > 0 && !window.confirm(`O plano ${PLANS[plan].name} monitora até ${limiteNovo} ${limiteNovo === 1 ? "OAB" : "OABs"} e hoje há ${ativas} ativas. Quando o plano passar a valer, ${excedentes === 1 ? "a OAB mais recente será pausada" : `as ${excedentes} OABs mais recentes serão pausadas`}. Continuar?`)) return;
+    if (excedentes > 0 && !(await confirmar({
+      titulo: "Continuar com este plano?",
+      texto: `O plano ${PLANS[plan].name} monitora até ${limiteNovo} ${limiteNovo === 1 ? "OAB" : "OABs"} e hoje há ${ativas} ativas. Quando o plano passar a valer, ${excedentes === 1 ? "a OAB mais recente será pausada" : `as ${excedentes} OABs mais recentes serão pausadas`}.`,
+      ok: "Continuar",
+    }))) return;
+    // Clique duplo: as duas chamadas recebem a mesma resposta; só a primeira segue.
+    if (trava.current) return;
     const testeAgora = comTeste && !opts.semTeste;
     const base = { plan, extraOabs, cycle, trial: testeAgora, document: docD };
     trava.current = true;
@@ -571,13 +578,13 @@ export function OabOwnerSelect({ oabId, value, people, disabled }: { oabId: stri
     <span className="inline-flex flex-col" data-dirty-ignore>
       <label className="sr-only" htmlFor={`own-${oabId}`}>Pessoa dona desta OAB</label>
       <select id={`own-${oabId}`} className="input py-1.5 sm:text-small" value={v} disabled={disabled || pending} aria-busy={pending}
-        onChange={(e) => {
-          const nv = e.target.value, old = v;
+        onChange={async (e) => {
+          const sel = e.target, nv = sel.value, old = v;
           const nome = people.find((p) => p.id === nv)?.name;
           const pergunta = nv
             ? `Passar esta OAB para ${nome ?? "essa pessoa"}? Os próximos prazos sugeridos dela nascem com essa pessoa como responsável.`
             : "Deixar esta OAB sem pessoa definida? Os próximos prazos sugeridos dela nascem sem responsável.";
-          if (!window.confirm(pergunta)) { e.target.value = old; return; }
+          if (!(await confirmar(pergunta))) { sel.value = old; return; }
           setV(nv); setErr(null); setOk(false);
           start(async () => {
             try {

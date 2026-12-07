@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodada, avisarAgora,
+  agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodada, avisarAgora, fraseAutoRevisar, LINK_AUTO_REVISAR,
   avisoFeriado, feriadoAteOFatal, entePublico, diaInteiroAvisa, proximaRodadaAgenda, avisoTarefa,
 } from "../src/lib/lembretes.ts";
 
@@ -123,4 +123,13 @@ test("feriado: dia listado como nacional e como do tribunal conta como nacional,
   assert.equal(avisoFeriado("2026-12-24", new Map([["TJPR", linhas]])), "Amanhã (25/12) é feriado nacional: não conta prazo");
   assert.equal(avisoFeriado("2026-12-24", new Map([["TJPR", [...linhas].reverse()]])), "Amanhã (25/12) é feriado nacional: não conta prazo");
   assert.equal(feriadoAteOFatal("2026-12-24", "2026-12-28", linhas, "TJPR"), "25/12 é feriado nacional");
+});
+
+test("resumo da manhã: frase dos prazos agendados automaticamente a revisar", () => {
+  assert.equal(fraseAutoRevisar(0), null);
+  assert.equal(fraseAutoRevisar(-3), null);
+  assert.equal(fraseAutoRevisar(Number.NaN), null);
+  assert.equal(fraseAutoRevisar(1), "1 prazo agendado automaticamente espera revisão");
+  assert.equal(fraseAutoRevisar(4), "4 prazos agendados automaticamente esperam revisão");
+  assert.equal(LINK_AUTO_REVISAR, "/app/hoje#h-auto");
 });

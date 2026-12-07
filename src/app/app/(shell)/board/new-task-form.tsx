@@ -188,7 +188,7 @@ function Janela({ userId, hoje, amanha, membros, processos, clientes, etiquetas,
           <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={fechar}><X size={16} aria-hidden /></button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor="nt-title" className="label">O que precisa ser feito</label>

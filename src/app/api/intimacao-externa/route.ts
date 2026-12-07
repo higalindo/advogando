@@ -23,7 +23,8 @@ const err = (error: string, status: number, field?: string) => NextResponse.json
  * ou da publicação, o sistema de origem e, se a pessoa quiser, o número do processo.
  * Quem pode: quem lança prazo ("prazo.lancar") e vê publicações. Limite: 20 por hora por pessoa e 100 por dia
  * no escritório (cada uma é uma leitura de IA, que entra no orçamento mensal).
- * Resposta: { ok, id, duplicada, ia, prazo, numero, processoCadastrado, audiencia } ou { ok:false, error, field? }.
+ * Resposta: { ok, id, duplicada, ia, prazo, numero, processoCadastrado, audiencia, auto } ou { ok:false, error, field? }.
+ * auto = prazo agendado automaticamente (escritório em "Agendar automaticamente" e quem colou confirma prazos).
  */
 export async function POST(req: Request) {
   try {

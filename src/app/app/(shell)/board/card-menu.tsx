@@ -8,6 +8,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
+import { confirmar } from "@/components/app/confirmar";
 
 type R = { ok: true } | { ok: false; error: string };
 export type ItemMenu =
@@ -66,8 +67,8 @@ export function CardMenu<K extends string>({ titulo, cols = [], current, mover, 
     else if (e.key === "Tab") fechar(false);
   };
 
-  const executar = (fn: () => Promise<R> | void, confirmar?: string) => {
-    if (confirmar && !window.confirm(confirmar)) return;
+  const executar = async (fn: () => Promise<R> | void, pergunta?: string) => {
+    if (pergunta && !(await confirmar(pergunta))) return;
     setErr(null);
     fechar();
     start(async () => {

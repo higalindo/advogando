@@ -41,7 +41,7 @@ export function statusPeloRegistro(r: { checadoEm?: string | null; erro?: string
 // Próxima tentativa
 // ---------------------------------------------------------------------
 
-/** Horário do cron de andamentos (vercel.json: "0 8 * * *", UTC = 5h em Brasília). */
+/** 1ª rodada do cron de andamentos (vercel.json: "0,20,40 8-10 * * *", UTC = 5h às 7h40 em Brasília). */
 export const ANDAMENTOS_HORA_UTC = 8;
 /** O rodízio não reconsulta o mesmo processo antes disso (ANDAMENTOS_INTERVALO_H em src/lib/sync.ts). */
 export const ANDAMENTOS_INTERVALO_H = 20;

@@ -14,7 +14,7 @@ export function Drawer({ dref, title, eyebrow, children, footer }: {
   const id = useId();
   return (
     <dialog ref={dref} aria-labelledby={id}
-      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-xl border-0 border-l border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[1px]">
+      className="fixed inset-y-0 left-auto right-0 m-0 h-dvh max-h-dvh w-full max-w-xl overflow-hidden border-0 border-l border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[1px]">
       <div className="flex h-full flex-col">
         <div className="flex items-start gap-3 border-b border-line px-6 py-5">
           <div className="min-w-0 flex-1">
@@ -24,7 +24,8 @@ export function Drawer({ dref, title, eyebrow, children, footer }: {
           <button type="button" className="-mr-2 grid size-10 shrink-0 place-items-center rounded-lg text-muted transition-quick hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
             onClick={() => dref.current?.close()} aria-label="Fechar"><X size={18} strokeWidth={1.5} aria-hidden /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        {/* relative: textos sr-only (absolute) ficam presos à área que rola, e não esticam o diálogo (rolagem sem fim). */}
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
         {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-sunken/50 px-6 py-4">{footer}</div>}
       </div>
     </dialog>

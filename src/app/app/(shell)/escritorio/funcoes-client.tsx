@@ -8,6 +8,7 @@ import { iniciarVisualizacao } from "../../_actions/visualizacao";
 import { Modal, abrirModal, type FuncaoOpt } from "./equipe-client";
 import { Drawer, PermSwitches, TagBadge } from "./acessos-ui";
 import { gruposDaTela } from "./catalogo";
+import { confirmar } from "@/components/app/confirmar";
 
 type Editavel = FuncaoOpt & { custom: boolean; overridesPreset: boolean; membros: number; padrao: Perm[] | null };
 
@@ -167,8 +168,8 @@ function FuncaoDrawer({ dref, f, todas, canEdit, navegar }: { dref: RefObject<HT
     const r = await saveFunction({ key: f.key, name, description: desc, perms: limpa(perms, f.base) });
     if (r.ok) { dref.current?.close(); router.refresh(); } else setMsg(r.error);
   });
-  const restaurar = () => {
-    if (!window.confirm(`Restaurar o padrão de "${f.name}"? Os ajustes feitos nesta função se perdem.`)) return;
+  const restaurar = async () => {
+    if (!(await confirmar(`Restaurar o padrão de "${f.name}"? Os ajustes feitos nesta função se perdem.`))) return;
     start(async () => { setMsg(null); const r = await deleteFunction(f.key); if (r.ok) { dref.current?.close(); router.refresh(); } else setMsg(r.error); });
   };
   const verApp = () => start(async () => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, useTransition, type ReactNode, type RefObj
 import { Plus } from "lucide-react";
 import { Carimbo } from "@/components/app/bits";
 import { confirmarDescarte } from "@/components/app/descartar";
+import { confirmar } from "@/components/app/confirmar";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -98,9 +99,9 @@ export function ActionButton({ action, children, className = "btn-ghost", confir
     <span className="inline-flex max-w-full flex-col">
       <button type="button" title={title} className={className} disabled={pending || disabled}
         aria-describedby={describedBy} aria-busy={pending || undefined}
-        onClick={() => {
+        onClick={async () => {
           if (disabled) return;
-          if (confirmMsg && !window.confirm(confirmMsg)) return;
+          if (confirmMsg && !(await confirmar(confirmMsg))) return;
           setErr(null);
           setDone(false);
           start(async () => {

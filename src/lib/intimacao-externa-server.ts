@@ -2,7 +2,8 @@ import "server-only";
 /**
  * Intimação colada ou enviada em PDF (item 2.1): lê com a IA (orçamento e limites de ai-guard), acha o
  * processo pelo número CNJ, calcula o prazo com o MESMO motor do DJEN e grava na caixa como publicação de
- * origem "externa", com o prazo "a confirmar". Falha da IA não perde a intimação: ela entra para leitura
+ * origem "externa", com o prazo "a confirmar" (ou já CONFIRMADO, se o escritório escolheu "Agendar automaticamente",
+ * o prazo não tem nenhuma dúvida e quem colou pode confirmar prazos: fica "a revisar" no Hoje). Falha da IA não perde a intimação: ela entra para leitura
  * humana ("Leia e decida") e a pessoa lança o prazo à mão no detalhe.
  *
  * Chamada pela rota /api/intimacao-externa, que já conferiu sessão, origem, permissão e limite de uso.
@@ -13,7 +14,8 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { analisarPublicacao, type AiPublicacao } from "@/lib/ai-publicacao";
 import { cortarNaPalavra } from "@/lib/ai-guard";
 import { categoriaPelaLeitura, ehJuizado, isParaQuem, regraDobro } from "@/lib/prazos";
-import { holidaysFor, membrosComPermissao } from "@/lib/sync";
+import { hojeBR, holidaysFor, membrosComPermissao } from "@/lib/sync";
+import { colunaAutoAusente, modoEfetivo, motivoNaoAuto } from "@/lib/prazos-modo";
 import { sendPush } from "@/lib/push";
 import { logActivity } from "@/lib/auth";
 import { sha256 } from "@/lib/security";
@@ -49,6 +51,8 @@ export type ResultadoIntimacao =
     numero: string | null;
     processoCadastrado: boolean;
     audiencia: boolean;
+    /** Prazo agendado automaticamente (já confirmado na Agenda, a revisar no Hoje). */
+    auto: boolean;
     /** Publicação do DJEN do mesmo processo perto da mesma data: pode ser o mesmo ato. */
     parecida?: { id: string; data: string } | null;
   }
@@ -56,6 +60,8 @@ export type ResultadoIntimacao =
 
 /** Hash de duplicidade (publications.hash). */
 export const hashDaIntimacao = (texto: string) => `${PREFIXO_HASH}${sha256(normalizarParaHash(texto)).slice(0, 48)}`;
+
+const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
 const colunaAusente = (e: { code?: string; message?: string } | null | undefined) =>
   !!e && (e.code === "42703" || e.code === "PGRST204" || /column .* does not exist|could not find .* column/i.test(e.message ?? ""));
@@ -66,7 +72,7 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
 
   // Já colada antes (mesmo texto): devolve a que existe
   const { data: existe } = await sb.from("publications").select("id").eq("office_id", i.officeId).eq("hash", hash).maybeSingle();
-  if (existe) return { ok: true, id: String(existe.id), duplicada: true, ia: "ok", prazo: null, numero: null, processoCadastrado: false, audiencia: false };
+  if (existe) return { ok: true, id: String(existe.id), duplicada: true, ia: "ok", prazo: null, numero: null, processoCadastrado: false, audiencia: false, auto: false };
 
   // ---------- Leitura pela IA (só sugere) ----------
   let ai: AiPublicacao | null = null;
@@ -152,7 +158,7 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
     if (ins.error?.code === "23505") {
       // Corrida: a mesma intimação foi gravada agora por outro clique
       const { data: ja } = await sb.from("publications").select("id").eq("office_id", i.officeId).eq("hash", hash).maybeSingle();
-      if (ja) return { ok: true, id: String(ja.id), duplicada: true, ia, prazo: null, numero: numero.mascara, processoCadastrado: !!processId, audiencia: false };
+      if (ja) return { ok: true, id: String(ja.id), duplicada: true, ia, prazo: null, numero: numero.mascara, processoCadastrado: !!processId, audiencia: false, auto: false };
     }
     console.error("[intimacao-externa] gravar publicação", ins.error?.code, ins.error?.message?.slice(0, 160));
     return { ok: false, error: "Não foi possível guardar a intimação. Tente de novo em instantes." };
@@ -161,13 +167,35 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
 
   // ---------- Prazo sugerido (a confirmar) ----------
   let prazo: { dataFim: string; incerto: boolean } | null = null;
+  let prazoAuto = false;
   if (vaiTerPrazo && ai?.prazo_dias) {
     const tituloPrazo = cortarNaPalavra(ai.providencia ?? ai.ato ?? "Prazo", 160);
     const avisos = [
       ...(parecida ? [avisoPossivelDuplicata("djen", parecida.data)] : []),
       ...(regra?.aviso ? [regra.aviso] : []), ...calc.avisos,
     ];
-    const { data: dl } = await sb.from("deadlines").insert({
+    // Modo automático (src/lib/prazos-modo.ts): só agenda sozinho o prazo sem nenhuma dúvida e quando quem colou
+    // pode confirmar prazos; o resto fica "sugerido", como sempre.
+    let auto = false;
+    if (i.podeConfirmar && modoEfetivo(obj(i.office).settings) === "automatico") {
+      let duplicata = !!parecida, processoEncerrado = false;
+      if (processId) {
+        const [{ data: proc }, { data: outros }] = await Promise.all([
+          sb.from("processes").select("status, etapa").eq("id", processId).eq("office_id", i.officeId).maybeSingle(),
+          sb.from("deadlines").select("id").eq("office_id", i.officeId).eq("process_id", processId)
+            .eq("data_fim", calc.dataFim).in("status", ["sugerido", "confirmado"]).limit(1),
+        ]);
+        const pr = proc as { status?: string | null; etapa?: string | null } | null;
+        processoEncerrado = pr?.status === "arquivado" || pr?.etapa === "encerrado";
+        duplicata ||= !!outros?.length;
+      }
+      auto = motivoNaoAuto({
+        exigeProvidencia: !!ai.exige_providencia, prazoDias: ai.prazo_dias, confianca: ai.prazo_confianca,
+        dataFim: calc.dataFim, hoje: hojeBR(), ativa: true, duplicata, avisoDobro: regra?.aviso ?? null,
+        avisos: calc.avisos, processoEncerrado,
+      }) === null;
+    }
+    const linhaPrazo: Record<string, unknown> = {
       office_id: i.officeId, publication_id: pubId, process_id: processId,
       title: tituloPrazo, prazo_dias: ai.prazo_dias, contagem: ai.contagem ?? "uteis",
       em_dobro: emDobro, data_inicio: calc.dataInicio, data_fim: calc.dataFim, meta_interna: calc.metaInterna,
@@ -179,14 +207,29 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
       },
       fundamento: ai.fundamento, status: "sugerido",
       ...(motivo ? { dobro_motivo: motivo } : {}),
-    }).select("id").single();
+    };
+    // Automático: já confirmado (entra nos lembretes) por quem colou, "a revisar" até Manter/Descartar no Hoje.
+    const dados = auto ? { ...linhaPrazo, status: "confirmado", auto_agendado: true, confirmed_by: i.userId, confirmed_at: agora } : linhaPrazo;
+    let insPrazo = await sb.from("deadlines").insert(dados).select("id").single();
+    if (auto && insPrazo.error && colunaAutoAusente(insPrazo.error)) {
+      // Migração 20261217000100_1 pendente: volta ao "sugerido" de sempre
+      auto = false;
+      insPrazo = await sb.from("deadlines").insert(linhaPrazo).select("id").single();
+    }
+    const dl = insPrazo.data;
     if (dl) {
       await sb.from("events").insert({
         office_id: i.officeId, title: `Prazo: ${tituloPrazo}`, kind: "prazo",
-        starts_at: `${calc.dataFim}T12:00:00-03:00`, all_day: true, provisional: true,
+        starts_at: `${calc.dataFim}T12:00:00-03:00`, all_day: true, provisional: !auto,
         deadline_id: dl.id, process_id: processId, created_by: i.userId,
       });
       prazo = { dataFim: calc.dataFim, incerto: false };
+      if (auto) {
+        prazoAuto = true;
+        await logActivity(i.officeId, i.userId, "deadline.auto_agendado", "deadline", String(dl.id), {
+          publication_id: pubId, data_fim: calc.dataFim, origem: "externa",
+        }).catch(() => undefined);
+      }
     } else {
       // Não gravou o prazo: fica para leitura humana
       await sb.from("publications").update({ categoria: "leia_decida" }).eq("id", pubId).eq("office_id", i.officeId);
@@ -215,12 +258,12 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
     }
   }
   await logActivity(i.officeId, i.userId, "publication.external", "publication", pubId, {
-    fonte: i.fonte, modo: i.modo, entrada: i.entrada, ia, prazo: !!prazo, processo: !!processId, audiencia, parecida: !!parecida,
+    fonte: i.fonte, modo: i.modo, entrada: i.entrada, ia, prazo: !!prazo, auto: prazoAuto, processo: !!processId, audiencia, parecida: !!parecida,
   }).catch(() => undefined);
 
   return {
     ok: true, id: pubId, duplicada: false, ia,
     prazo: prazo ?? (ai?.prazo_dias && ai.prazo_confianca === "baixa" ? { dataFim: "", incerto: true } : null),
-    numero: numero.mascara, processoCadastrado: !!processId, audiencia, parecida,
+    numero: numero.mascara, processoCadastrado: !!processId, audiencia, auto: prazoAuto, parecida,
   };
 }

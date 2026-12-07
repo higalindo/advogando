@@ -7,7 +7,7 @@ import { fromISO, toISO, type Holiday } from "@/lib/prazos";
 import {
   agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodadaAgenda, avisarAgora, JANELA_AGENDA_MS,
   avisoFeriado, feriadoAteOFatal, diaInteiroAvisa, avisoTarefa, HORA_DIA_INTEIRO, HORA_VESPERA_DIA_INTEIRO,
-  TAREFA_VENCIDA_DIAS, type TarefaAviso,
+  TAREFA_VENCIDA_DIAS, fraseAutoRevisar, type TarefaAviso,
 } from "@/lib/lembretes";
 import { enviarResumosEmail } from "./resumo-email";
 import { avisarControlePrazos } from "./controle-prazos";
@@ -32,6 +32,8 @@ export const dynamic = "force-dynamic";
  *  - fatal_tarde: o fatal é hoje e ainda não houve baixa (tarde)
  *  - vencido:     venceu há 1 a 5 dias e segue sem baixa
  * Quem recebe: responsável (assigned_to) → quem confirmou (confirmed_by) → sócios (owner/admin).
+ * Prazo agendado automaticamente (auto_agendado, confirmed_by nulo) entra igual: sem responsável, vai aos sócios.
+ * O resumo da manhã também conta os automáticos que esperam revisão ("N prazos agendados automaticamente esperam revisão").
  * De manhã, cada pessoa recebe UM resumo por escritório ("Hoje: N prazos, M a confirmar, K publicações novas"),
  * e não um push por prazo. profiles.reminders_enabled = false desliga resumo, meta e véspera;
  * o dia fatal e o vencido sem baixa continuam chegando.
@@ -458,14 +460,16 @@ async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
     }
 
     const officeIds = [...new Set(candidates.map((c) => c.officeId))];
-    const counts = new Map<string, { aConfirmar: number; novas: number }>();
+    const counts = new Map<string, { aConfirmar: number; novas: number; autoRevisar: number }>();
     for (const ids of chunks(officeIds, 10)) {
       await Promise.all(ids.map(async (o) => {
-        const [a, p] = await Promise.all([
+        const [a, p, au] = await Promise.all([
           sb.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "sugerido"),
           sb.from("publications").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "nova").eq("ativo", true),
+          // Agendados automaticamente sem revisão (sem a coluna auto_agendado, migração pendente: conta 0)
+          sb.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", o).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null),
         ]);
-        counts.set(o, { aConfirmar: a.count ?? 0, novas: p.count ?? 0 });
+        counts.set(o, { aConfirmar: a.count ?? 0, novas: p.count ?? 0, autoRevisar: au.error ? 0 : au.count ?? 0 });
       }));
     }
 
@@ -500,13 +504,13 @@ async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
       }
     } catch { /* sem a frase do feriado */ }
 
-    const wanted: { userId: string; officeId: string; items: Item[]; aConfirmar: number; novas: number; eventos: number }[] = [];
+    const wanted: { userId: string; officeId: string; items: Item[]; aConfirmar: number; novas: number; autoRevisar: number; eventos: number }[] = [];
     for (const c of candidates) {
       const items = dedupe(dueBy.get(`${c.userId}|${c.officeId}`)?.items ?? []);
-      const { aConfirmar, novas } = counts.get(c.officeId) ?? { aConfirmar: 0, novas: 0 };
+      const { aConfirmar, novas, autoRevisar } = counts.get(c.officeId) ?? { aConfirmar: 0, novas: 0, autoRevisar: 0 };
       const eventos = eventosHoje.get(`${c.userId}|${c.officeId}`) ?? 0;
-      if (!items.length && !eventos && (!diaUtil || (!aConfirmar && !novas))) continue; // fim de semana/feriado: só se houver prazo ou compromisso
-      wanted.push({ ...c, items, aConfirmar, novas, eventos });
+      if (!items.length && !eventos && (!diaUtil || (!aConfirmar && !novas && !autoRevisar))) continue; // fim de semana/feriado: só se houver prazo ou compromisso
+      wanted.push({ ...c, items, aConfirmar, novas, autoRevisar, eventos });
     }
 
     const sentDigest = new Set<string>();
@@ -525,6 +529,8 @@ async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
       const title = `Hoje: ${plural(hojeN, "prazo", "prazos")}, ${w.aConfirmar} a confirmar, ${plural(w.novas, "publicação nova", "publicações novas")}`;
       const extras: string[] = [];
       if (w.eventos) extras.push(`Agenda: ${plural(w.eventos, "compromisso", "compromissos")} hoje.`);
+      const auto = fraseAutoRevisar(w.autoRevisar);
+      if (auto) extras.push(`${auto} no Hoje.`);
       const feriado = feriadoDe.get(w.officeId);
       if (feriado) extras.push(`${feriado}.`);
       const base = w.items.length ? listBody(w.items, hoje) : extras.length ? "Nenhum prazo seu vence hoje." : "Nenhum prazo seu vence hoje. Toque para ver o dia.";

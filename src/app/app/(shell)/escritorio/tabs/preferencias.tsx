@@ -2,7 +2,9 @@ import Link from "next/link";
 import { MetaDiasForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";
-import type { EscCtx } from "./types";
+import { quando, type EscCtx } from "./types";
+import { ModoPrazosForm } from "../modo-prazos-client";
+import { modoEfetivo, modoPrazos, type PrazosPublicacaoConfig } from "@/lib/prazos-modo";
 import { AvisosEquipeEscritorio, AvisosEquipePessoal } from "./avisos-equipe";
 import { BoardColunas, ModelosChecklist, Etiquetas } from "../board-prefs-client";
 import { normalizeConfig, isLabelColor, type Label, type Template } from "../../board/board-config";
@@ -28,7 +30,19 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
   const boardCfg = normalizeConfig(cfgRes?.data?.config);
   const etiquetas: Label[] = ((labRes?.data ?? []) as { id: string; name: string; color: string; archived_at: string | null }[])
     .map((l) => ({ id: l.id, name: l.name, color: isLabelColor(l.color) ? l.color : "slate", archived: !!l.archived_at }));
-  const modelos: Template[] = ((modRes?.data ?? []) as { id: string; name: string; steps: unknown; keywords: unknown; archived_at: string | null }[])
+  // Modo dos prazos das publicações (offices.settings.prazos_publicacao, src/lib/prazos-modo.ts)
+  const cfgPrazos = (((office.settings ?? {}) as Record<string, unknown>).prazos_publicacao ?? {}) as PrazosPublicacaoConfig;
+  const modoAtual = modoEfetivo(office.settings);
+  const escolheuModo = modoPrazos(office.settings) !== null;
+  // Mesma regra da ação escolherModoPrazos: "confirmar" pede preferencias.editar; "automatico" também prazo.confirmar.
+  const podeModo = socio || canEdit;
+  const podeAuto = socio || (canEdit && perms.has("prazo.confirmar"));
+  const quemEscolheu = cfgPrazos.escolhido_por
+    ? await ctx.supabase.from("profiles").select("full_name, email").eq("id", cfgPrazos.escolhido_por).maybeSingle()
+        .then((r) => { const p = r.data as { full_name: string | null; email: string | null } | null; return p?.full_name || p?.email || null; }, () => null)
+    : null;
+  const quandoEscolheu = quando(cfgPrazos.escolhido_em);
+  const modelos: Template[] =((modRes?.data ?? []) as { id: string; name: string; steps: unknown; keywords: unknown; archived_at: string | null }[])
     .map((m) => ({ id: m.id, name: m.name, steps: Array.isArray(m.steps) ? m.steps.map(String) : [], keywords: Array.isArray(m.keywords) ? m.keywords.map(String) : [], archived: !!m.archived_at }));
 
   return (
@@ -45,6 +59,22 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
           {canEdit && socio
             ? <MetaDiasForm value={metaDias} />
             : <p className="mt-3 text-sm">Meta interna: <strong className="font-mono tabular-nums">{metaDias === 0 ? "no dia do vencimento" : `${metaDias} ${metaDias === 1 ? "dia útil" : "dias úteis"} antes`}</strong>.</p>}
+          <div className="mt-5 border-t border-line pt-4">
+            <h4 className="text-ui font-semibold text-ink">Prazos das publicações</h4>
+            {podeModo
+              ? <ModoPrazosForm value={modoAtual} escolhido={escolheuModo} podeAuto={podeAuto} />
+              : (
+                <>
+                  <p className="mt-2 text-sm">Modo atual: <strong>{!escolheuModo ? "Ainda não escolhido" : modoAtual === "automatico" ? "Agendar automaticamente" : "Eu confirmo cada prazo"}</strong>{escolheuModo ? "." : " (por enquanto, cada prazo é confirmado)."}</p>
+                  <p className="mt-1 text-sm text-muted">{modoAtual === "automatico"
+                    ? "Prazos com leitura segura já entram na Agenda com lembretes, marcados \"Automático · revisar\"; os incertos esperam confirmação."
+                    : "A IA lê e sugere; nada entra nos lembretes sem confirmação."}</p>
+                </>
+              )}
+            {escolheuModo && (quemEscolheu || quandoEscolheu) && (
+              <p className="mt-2 text-caption text-muted">Escolhido{quemEscolheu ? ` por ${quemEscolheu}` : ""}{quandoEscolheu ? ` em ${quandoEscolheu}` : ""}{cfgPrazos.adiado ? " (decisão adiada)" : ""}.</p>
+            )}
+          </div>
         </div>
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Resumo da manhã</h3>

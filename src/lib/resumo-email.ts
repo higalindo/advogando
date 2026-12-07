@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { DadosResumoEmail, SecaoResumoEmail } from "./email-templates.ts";
 import { defaultFunctionKey, funcaoPadrao, resolvePerms, type MemberRole } from "./permissions.ts";
+import { fraseAutoRevisar, LINK_AUTO_REVISAR } from "./lembretes.ts";
 
 /**
  * Regras puras do resumo da manhã por E-MAIL (sem banco): quem recebe, montagem do conteúdo e o link assinado de
@@ -62,6 +63,11 @@ export type EntradaResumo = {
   compromissos: CompromissoResumo[];
   /** Prazos sugeridos a confirmar, somados nos escritórios da pessoa. */
   aConfirmar: number;
+  /**
+   * Prazos agendados automaticamente ainda não revisados (confirmado + auto_agendado + revisado_em nulo), somados
+   * nos escritórios da pessoa. Sem a coluna (migração pendente) o cron manda 0.
+   */
+  autoRevisar?: number;
   /** Nome dos escritórios (só aparece quando a pessoa tem mais de um). */
   escritorios?: Record<string, string>;
 };
@@ -139,6 +145,13 @@ export function montarResumo(e: EntradaResumo): ResumoMontado {
     detalhe: p.resumo?.trim() ? curto(p.resumo, 320) : p.titulo?.trim() ? curto(p.titulo, 160) : p.tipo?.trim() ? curto(p.tipo, 80) : null,
     link: `${app}/app/publicacoes/${p.id}`,
   })));
+  // Agendados sozinhos pela leitura: já estão na Agenda e nos lembretes, mas alguém precisa Manter ou Descartar no Hoje.
+  const frAuto = fraseAutoRevisar(e.autoRevisar ?? 0);
+  if (frAuto) {
+    secoes.push({ titulo: "Agendados automaticamente", resto: 0, itens: [{
+      titulo: frAuto, detalhe: "Já estão na Agenda e com lembretes. Mantenha ou descarte na tela Hoje.", link: `${app}${LINK_AUTO_REVISAR}`,
+    }] });
+  }
 
   const contagem = { hoje: pz.hoje.length, amanha: pz.amanha.length, semana: pz.semana.length, compromissos: evHoje.length, publicacoes: pubs.length };
   const partes: string[] = [];

@@ -108,7 +108,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     return r.error ? 0 : r.count ?? 0;
   };
 
-  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procN, equipeN, offices, verFinanceiro, perms, ehAdmin] = await Promise.all([
+  const [novas, { count: sugeridos }, { data: notifs }, { count: naoLidas }, oabs, suporte, pushN, prazosConf, procN, equipeN, offices, verFinanceiro, perms, ehAdmin, autoN] = await Promise.all([
     novasQ,
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "sugerido"),
     supabase.from("notifications").select("id, title, body, link, read_at, created_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(12),
@@ -128,6 +128,8 @@ export default async function AppShell({ children }: { children: React.ReactNode
     finQ,
     permsQ,
     adminQ,
+    // Agendados automaticamente ainda não revisados (badge do Hoje). Sem a coluna auto_agendado (migração pendente), contar devolve 0.
+    contar(supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", oid).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null)),
   ]);
   const escondidas = verFinanceiro ? [] : ["/app/financeiro"];
   // "+ Novo" e Ctrl K sem o que a pessoa não pode criar. Sem permissões lidas (erro), não esconde nada.
@@ -184,7 +186,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     <div className="app-movimento flex min-h-dvh bg-canvas">
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
-      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": sugeridos ?? 0, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
+      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": (sugeridos ?? 0) + autoN, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
       {/* Na visualização como função, pb-16 reserva o lugar da faixa fixa do PreviewBanner dentro da altura da página
           (a coluna estica até a altura da linha, min-h-dvh): em tela curta não sobra rolagem além do fim. */}
       <div className={`flex min-w-0 flex-1 flex-col${ctx.preview ? " pb-16" : ""}`}>

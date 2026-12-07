@@ -2,7 +2,7 @@ import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Clock, Hourglass, ListTodo, RefreshCw, Smartphone } from "lucide-react";
-import { requireOffice } from "@/lib/auth";
+import { requireOffice, officeHasAccess } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { appUrl } from "@/lib/site";
@@ -24,9 +24,12 @@ import { CopiarLink } from "./copiar-link";
 import { QrCode } from "./qr";
 import { VisitaButton, HojeAoVivo } from "./hoje-client";
 import { LoteProvider, LoteBarra, SelecionarPrazo, type ItemLote } from "./confirmar-lote";
+import { EscolhaPrazos } from "./escolha-prazos";
+import { AutoRevisar, type ItemAuto } from "./auto-revisar";
+import { modoEfetivo, precisaEscolherModo, colunaAutoAusente } from "@/lib/prazos-modo";
 import { DobroDuvida } from "@/components/app/dobro-duvida";
 import { InstalarApp } from "@/components/app/instalar-app";
-import { DocumentoSelo, CaixaEntrada, Calendario, Escudo, Lupa } from "@/components/illustrations";
+import { DocumentoSelo, CaixaEntrada, Calendario, Lupa } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Hoje" };
 
@@ -49,15 +52,20 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const { bemvindo, abrir, rever } = await searchParams;
   // Escritório › Primeiros passos › "Rever as boas-vindas" navega para ?rever=boas-vindas
   const reverBoasVindas = (Array.isArray(rever) ? rever.includes("boas-vindas") : rever === "boas-vindas");
-  const { supabase, office, profile, role, user } = await requireOffice();
+  const { supabase, office, profile, role, user, preview } = await requireOffice();
   const socio = role === "owner" || role === "admin";
   // Botões seguem a permissão da pessoa (o servidor confere de novo na ação)
-  const [podeConfirmar, podeBaixar, verPubs] = await Promise.all([
+  const [podeConfirmar, podeBaixar, verPubs, podeDescartar, podePreferencias] = await Promise.all([
     can({ supabase, office, user }, "prazo.confirmar"),
     can({ supabase, office, user }, "prazo.baixar"),
     // pub.ver: sem a permissão, "Para ler e decidir" não busca nem mostra publicações
     can({ supabase, office, user }, "pub.ver"),
+    can({ supabase, office, user }, "prazo.descartar"),
+    can({ supabase, office, user }, "preferencias.editar"),
   ]);
+  // Modo dos prazos (offices.settings.prazos_publicacao). A pergunta do 1º acesso: veja mostrarEscolha, depois das consultas.
+  const officeSettings = (office as unknown as { settings?: unknown }).settings;
+  const automatico = modoEfetivo(officeSettings) === "automatico";
   const hoje = hojeBR();
   const amanha = addDiasISO(hoje, 1);
   const em7 = addDiasISO(hoje, 7);
@@ -67,7 +75,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const agoraISO = new Date().toISOString();
   const metaDias = (() => { const n = (office as unknown as { meta_dias?: number | null }).meta_dias; return typeof n === "number" ? n : 2; })();
 
-  const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisHojeAmanha, minhasTarefas, membrosRes, extras] = await Promise.all([
+  const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisHojeAmanha, minhasTarefas, membrosRes, extras, autoRes] = await Promise.all([
     supabase.from("deadlines")
       .select("id, title, data_inicio, data_fim, meta_interna, prazo_dias, contagem, em_dobro, conferido_tribunal, publication_id, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask, data_disponibilizacao, destinatarios, ai_json, oab_id, ai_title)")
       .eq("office_id", office.id).eq("status", "sugerido").order("data_fim", { ascending: true, nullsFirst: false }).limit(8),
@@ -129,7 +137,24 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       supabase.from("office_members").select("user_id", { count: "exact", head: true }).eq("office_id", office.id),
       supabase.from("office_invites").select("id", { count: "exact", head: true }).eq("office_id", office.id).is("accepted_at", null),
     ]),
+    // Agendados automaticamente ainda não revisados. Sem as colunas (migração 20261217000100_1) ou com erro, não há seção.
+    (async () => {
+      const r = await supabase.from("deadlines")
+        .select("id, title, data_fim, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask, data_disponibilizacao)", { count: "exact" })
+        .eq("office_id", office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null)
+        .order("data_fim", { ascending: true, nullsFirst: false }).limit(30);
+      if (r.error) {
+        if (!colunaAutoAusente(r.error)) console.error("[hoje] automáticos a revisar:", r.error.message);
+        return { data: [] as NonNullable<typeof r.data>, count: 0, colunaOk: !colunaAutoAusente(r.error) };
+      }
+      return { data: r.data ?? [], count: r.count ?? r.data?.length ?? 0, colunaOk: true };
+    })(),
   ]);
+
+  // A pergunta do 1º acesso só aparece para quem pode escolher, fora de "Ver como função", com o escritório
+  // fora do modo leitura (a ação recusa nos dois casos) e com a migração 20261217000100_1 aplicada.
+  const mostrarEscolha = precisaEscolherModo(officeSettings) && (socio || (podePreferencias && podeConfirmar))
+    && !preview && officeHasAccess(office) && autoRes.colunaOk;
 
   // Feriados de todos os tribunais envolvidos, numa consulta só (para "faltam N dias úteis")
   const tribunais: (string | null)[] = [];
@@ -181,6 +206,20 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       return { id: d.id, titulo: d.title, fim: dmy(d.data_fim), numero: proc?.numero_mask ?? pub?.numero_processo_mask ?? null, semProcesso: !d.process_id };
     }) : [];
 
+  // Agendados automaticamente · revisar
+  const itensAuto: ItemAuto[] = autoRes.data.map((d) => {
+    const pub = d.publications as unknown as PubJoin;
+    const proc = d.processes as unknown as ProcJoin;
+    return {
+      id: d.id, titulo: d.title, tribunal: pub?.tribunal ?? proc?.tribunal ?? null,
+      publicada: pub?.data_disponibilizacao ? dmy(pub.data_disponibilizacao) : null, fim: dmy(d.data_fim),
+      numero: d.process_id ? proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"
+        : pub?.numero_processo_mask ? `${pub.numero_processo_mask} · Processo não cadastrado` : null,
+      href: abrirHref("/app/hoje", `prazo:${d.id}`),
+    };
+  });
+  const totalAuto = Math.max(autoRes.count, itensAuto.length);
+
   // Para ler e decidir: só publicações novas sem prazo em andamento, com a idade da fila
   const comPrazo = new Set(((dlPubs.data ?? []) as { publication_id: string | null }[]).map((d) => d.publication_id).filter(Boolean) as string[]);
   const fila = ((novasRes.data ?? []) as PubNova[]).filter((p) => !comPrazo.has(p.id));
@@ -227,6 +266,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   // Visão rápida: ordem dos itens na página
   const lista = [...new Set([
     ...atencaoList.map((d) => `prazo:${d.id}`),
+    ...itensAuto.map((d) => `prazo:${d.id}`),
     ...(sugeridos.data ?? []).map((d) => `prazo:${d.id}`),
     ...paraLer.map((p) => `pub:${p.id}`),
     ...prox.map((d) => `prazo:${d.id}`),
@@ -245,6 +285,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
 
   return (
     <>
+      {/* Pergunta do 1º acesso: como os prazos das publicações entram na Agenda (./escolha-prazos.tsx) */}
+      {mostrarEscolha && <EscolhaPrazos />}
+
       {/* ---------- Cabeçalho (item 59): overline com a data, saudação em serifa, uma linha de status ---------- */}
       <header className="mb-8">
         <p className="eyebrow"><time dateTime={hoje}>{dataExtenso}</time></p>
@@ -281,7 +324,9 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             <ol className="mt-5 space-y-3 text-body text-ink-2">
               <li className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 text-brand-700" aria-hidden><RefreshCw size={13} strokeWidth={1.75} /></span><span>Buscamos suas publicações no DJEN pela OAB, todo dia útil, e resumimos cada uma.</span></li>
               <li className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 text-brand-700" aria-hidden><Hourglass size={13} strokeWidth={1.75} /></span><span>Quando há prazo, ele chega contado, com feriados e a conta explicada dia a dia.</span></li>
-              <li className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 text-brand-700" aria-hidden><CheckCircle2 size={13} strokeWidth={1.75} /></span><span>Você confere e confirma. Daí ele vai para a Agenda e o Board, com responsável e lembretes.</span></li>
+              <li className="flex gap-3"><span className="grid size-6 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 text-brand-700" aria-hidden><CheckCircle2 size={13} strokeWidth={1.75} /></span><span>{automatico
+                ? "Prazo de leitura segura já entra na Agenda e no Board, com lembretes, marcado para você revisar. Os incertos esperam sua confirmação."
+                : "Você confere e confirma. Daí ele vai para a Agenda e o Board, com responsável e lembretes."}</span></li>
             </ol>
             <div className="mt-6 flex flex-wrap items-center gap-2">
               <Link href={primeiroSugerido ? qv(`prazo:${primeiroSugerido.id}`) : "/app/publicacoes"} scroll={primeiroSugerido ? false : undefined} className="btn-primary">
@@ -367,12 +412,25 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             </section>
           )}
 
+          {/* ---------- Agendados automaticamente (modo "automatico"): já na Agenda, esperando Manter ou Descartar ---------- */}
+          {itensAuto.length > 0 && (
+            <section aria-labelledby="h-auto">
+              <SectionHeader id="h-auto" title="Agendados automaticamente" count={totalAuto}
+                voice="Já estão na Agenda e com lembretes. Mantenha ou descarte." />
+              <AutoRevisar itens={itensAuto} podeManter={socio || podeConfirmar} podeDescartar={socio || podeDescartar} />
+              {totalAuto > itensAuto.length && <p className="mt-3 text-small text-muted">Mostrando os {itensAuto.length} mais próximos de {totalAuto}. Revisados estes, os próximos aparecem aqui.</p>}
+            </section>
+          )}
+
+          {/* Sem nenhum sugerido, a seção some (os automáticos ficam na seção acima). */}
+          {sugeridos.data?.length ? (
           <section aria-labelledby="h-confirmar" data-tour="hoje-sugeridos">
             {/* Board: a coluna "A confirmar" traz também os prazos lançados à mão (Publicações só mostra os do DJEN) */}
             <SectionHeader id="h-confirmar" title="Confirmar os prazos sugeridos" count={totalSugeridos}
-              voice={totalSugeridos ? "Confira a contagem e confirme. Confirmado, o prazo vai para a Agenda com lembretes." : undefined}
+              voice={automatico
+                ? "Estes a IA não conseguiu agendar sozinha: confira e confirme. Confirmado, o prazo vai para a Agenda com lembretes."
+                : "Confira a contagem e confirme. Confirmado, o prazo vai para a Agenda com lembretes."}
               action={<Link href="/app/board?tab=prazos&meus=0" className="btn-link text-small">ver todos</Link>} />
-            {sugeridos.data?.length ? (
               <LoteProvider itens={itensLote}>
               <LoteBarra />
               <ul className="app-escada space-y-3">
@@ -453,16 +511,11 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 })}
               </ul>
               </LoteProvider>
-            ) : (
-              <Empty title="Nenhum prazo esperando confirmação" ilustracao={<Escudo size={112} />}
-                action={<Link href="/app/agenda?novo=prazo#novo" className="btn-ghost">Lançar um prazo à mão</Link>}>
-                Quando uma publicação trouxer prazo, ele chega aqui já contado para você conferir.
-              </Empty>
-            )}
-            {totalSugeridos > (sugeridos.data?.length ?? 0) && (
-              <p className="mt-3 text-small text-muted">Mostrando os {sugeridos.data?.length} mais próximos. <Link href="/app/board?tab=prazos&meus=0" className="btn-link">Ver os {totalSugeridos}</Link></p>
+            {totalSugeridos > sugeridos.data.length && (
+              <p className="mt-3 text-small text-muted">Mostrando os {sugeridos.data.length} mais próximos. <Link href="/app/board?tab=prazos&meus=0" className="btn-link">Ver os {totalSugeridos}</Link></p>
             )}
           </section>
+          ) : null}
 
           {/* ---------- Para ler e decidir (item 60) ---------- */}
           {verPubs && <section aria-labelledby="h-ler">

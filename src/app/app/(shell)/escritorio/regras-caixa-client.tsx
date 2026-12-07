@@ -15,6 +15,7 @@ import {
 import {
   alternarRegraCaixa, aplicarRegrasPendentes, excluirRegraCaixa, moverRegraCaixa, salvarRegraCaixa, testarRegraCaixa,
 } from "@/app/app/_actions/regras-caixa";
+import { confirmar } from "@/components/app/confirmar";
 
 export type Opcao = { id: string; label: string };
 
@@ -59,8 +60,8 @@ export function RegrasCaixa(props: Props) {
   const [pending, start] = useTransition();
   const tituloRef = useRef<HTMLHeadingElement>(null);
 
-  const aplicarPendentes = () => {
-    const ok = window.confirm(
+  const aplicarPendentes = async () => {
+    const ok = await confirmar(
       "Aplicar as regras ligadas às publicações que estão em \"Para ler\"?\n\n"
       + "• Só muda o que ainda não foi definido: quem já tem responsável escolhido por uma pessoa continua com ela.\n"
       + "• \"Sem providência\" não vale para publicação com prazo.\n"
@@ -249,8 +250,8 @@ function RegraItem({ regra, ordem, primeira, ultima, nomes, podeTestar, bloquead
           )}
           <button type="button" className="btn-ghost" disabled={pending || bloqueado} onClick={onEditar}><Pencil size={15} aria-hidden />Editar</button>
           <button type="button" className="btn-ghost px-2 text-danger" disabled={pending || bloqueado} aria-label={`Excluir a regra ${regra.nome}`} title="Excluir"
-            onClick={() => {
-              if (!window.confirm(`Excluir a regra "${regra.nome}"? O que ela já fez nas publicações continua registrado.`)) return;
+            onClick={async () => {
+              if (!(await confirmar(`Excluir a regra "${regra.nome}"? O que ela já fez nas publicações continua registrado.`))) return;
               rodar(() => excluirRegraCaixa(regra.id));
             }}>
             <Trash2 size={15} aria-hidden />

@@ -199,11 +199,15 @@ async function aplicar(sb: SB, officeId: string, pubIds: string[], regras: Regra
   return resumo;
 }
 
-/** Prazo "a confirmar" da publicação passa para o novo responsável (só se estava sem ninguém ou com quem era o padrão). */
+/** Prazo "a confirmar" (ou agendado automaticamente e não revisado) da publicação passa para o novo responsável (só se estava sem ninguém ou com quem era o padrão). */
 async function repassarPrazosSugeridos(sb: SB, officeId: string, pubId: string, novo: string, antigos: string[]) {
   try {
     const { data: dls } = await sb.from("deadlines").select("id, assigned_to").eq("office_id", officeId).eq("publication_id", pubId).eq("status", "sugerido");
-    const alvo = ((dls ?? []) as { id: string; assigned_to: string | null }[])
+    // Agendado automaticamente e ainda não revisado: também segue a regra (os lembretes vão para o novo responsável).
+    const auto = await sb.from("deadlines").select("id, assigned_to").eq("office_id", officeId).eq("publication_id", pubId)
+      .eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null);
+    const todos = [...(dls ?? []), ...(auto.error ? [] : auto.data ?? [])];
+    const alvo = (todos as { id: string; assigned_to: string | null }[])
       .filter((d) => !d.assigned_to || antigos.includes(d.assigned_to)).map((d) => d.id);
     if (!alvo.length) return;
     await sb.from("deadlines").update({ assigned_to: novo }).eq("office_id", officeId).in("id", alvo);

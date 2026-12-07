@@ -143,3 +143,32 @@ test("Possível duplicidade com o DJEN: janela de 7 dias e aviso com a data", ()
   assert.ok(avisoPossivelDuplicata("djen", "2026-03-02").includes("DJEN em 02/03/2026"));
   assert.ok(avisoPossivelDuplicata("externa", "2026-03-02").includes("já colada por alguém da equipe, com data informada em 02/03/2026"));
 });
+
+// ---------- Modo automático na intimação colada (mesma regra do sync: src/lib/prazos-modo.ts) ----------
+const { motivoNaoAuto, modoEfetivo } = await import("../src/lib/prazos-modo.ts");
+
+const entradaColada = (extra: Partial<Parameters<typeof motivoNaoAuto>[0]> = {}) => {
+  const calc = calcularPrazoExterno({ modo: "ciencia", dataInformada: "2026-03-02", dias: 15, contagem: "uteis", holidays: [] });
+  return {
+    exigeProvidencia: true, prazoDias: 15, confianca: "alta" as const, dataFim: calc.dataFim, hoje: "2026-03-02",
+    ativa: true, duplicata: false, avisoDobro: null, avisos: calc.avisos, processoEncerrado: false, ...extra,
+  };
+};
+
+test("Colada em modo automático: o aviso fixo da data informada não impede o agendamento", () => {
+  assert.equal(motivoNaoAuto(entradaColada()), null);
+});
+
+test("Colada em modo automático: duplicata com o DJEN, dobro duvidoso, confiança baixa ou processo encerrado ficam sugeridos", () => {
+  assert.equal(motivoNaoAuto(entradaColada({ duplicata: true })), "duplicata");
+  assert.equal(motivoNaoAuto(entradaColada({ avisoDobro: "Dobro afastado" })), "dobro");
+  assert.equal(motivoNaoAuto(entradaColada({ confianca: "baixa" })), "confianca");
+  assert.equal(motivoNaoAuto(entradaColada({ processoEncerrado: true })), "processo_encerrado");
+  assert.equal(motivoNaoAuto(entradaColada({ hoje: "2026-12-06" })), "vencido");
+});
+
+test("Modo do escritório lido de offices.settings: sem escolha vale confirmar", () => {
+  assert.equal(modoEfetivo({ prazos_publicacao: { modo: "automatico" } }), "automatico");
+  assert.equal(modoEfetivo({}), "confirmar");
+  assert.equal(modoEfetivo(null), "confirmar");
+});

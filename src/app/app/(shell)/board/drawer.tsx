@@ -57,7 +57,7 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
           </div>
           <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={close}><X size={16} aria-hidden /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
       </div>
     </div>
   );

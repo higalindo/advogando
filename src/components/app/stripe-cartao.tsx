@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { brl } from "@/lib/plans";
 import { migrarParaAnualAction } from "@/app/app/_actions/assinatura";
+import { confirmar } from "@/components/app/confirmar";
 
 /* ---------------- Tipos mínimos do Stripe.js (sem pacote npm) ---------------- */
 
@@ -214,7 +215,9 @@ export function TrocarParaAnual({ valorAnoCents, economiaCents, final }: { valor
 
   async function trocar() {
     if (trava.current) return;
-    if (!window.confirm(`Trocar para o plano anual e cobrar agora ${brl(valorAnoCents)} ${cartao}? O ano começa a contar no fim do mês já pago.`)) return;
+    if (!(await confirmar(`Trocar para o plano anual e cobrar agora ${brl(valorAnoCents)} ${cartao}? O ano começa a contar no fim do mês já pago.`))) return;
+    // Clique duplo: as duas chamadas recebem a mesma resposta do diálogo; a trava impede cobrar duas vezes.
+    if (trava.current) return;
     trava.current = true;
     setBusy(true);
     setMsg(null);

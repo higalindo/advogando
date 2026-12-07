@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wrench, Square } from "lucide-react";
 import { repararTextosLote } from "../actions-djen";
+import { confirmar } from "@/components/app/confirmar";
 
 /** Repara os textos antigos em lotes de 100, até acabar ou até o admin parar. */
 export function RepararTextos({ pendentes }: { pendentes: number }) {
@@ -11,9 +12,14 @@ export function RepararTextos({ pendentes }: { pendentes: number }) {
   const [msg, setMsg] = useState<{ tom: "ok" | "erro" | "info"; texto: string } | null>(null);
   const [total, setTotal] = useState({ verificadas: 0, pelo_original: 0, reparadas: 0, restantes: pendentes });
   const parar = useRef(false);
+  const emCurso = useRef(false);
 
   async function iniciar() {
-    if (!window.confirm(`Reparar ${pendentes} texto(s) antigo(s)? Roda em lotes de 100 e consulta o DJEN quando possível.`)) return;
+    if (emCurso.current) return;
+    if (!(await confirmar(`Reparar ${pendentes} texto(s) antigo(s)? Roda em lotes de 100 e consulta o DJEN quando possível.`))) return;
+    // Clique duplo: as duas chamadas recebem a mesma resposta do diálogo; só a primeira segue.
+    if (emCurso.current) return;
+    emCurso.current = true;
     parar.current = false;
     setRodando(true);
     setMsg({ tom: "info", texto: "Reparando…" });
@@ -45,6 +51,7 @@ export function RepararTextos({ pendentes }: { pendentes: number }) {
     } catch {
       setMsg({ tom: "erro", texto: "A conexão caiu no meio do lote. Tente de novo." });
     } finally {
+      emCurso.current = false;
       setRodando(false);
       router.refresh();
     }

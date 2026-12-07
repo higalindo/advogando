@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, Link2 } from "lucide-react";
 import { createCalendarFeedAction, revokeCalendarFeedAction } from "../../_actions/agenda";
+import { confirmar } from "@/components/app/confirmar";
 
 export type FeedInfo = { id: string; scope: "meus" | "escritorio"; createdAt: string; lastUsedAt: string | null; hint: string | null; mine: boolean; owner?: string | null };
 
@@ -20,9 +21,9 @@ export function IcsCard({ feeds, socio, disponivel, compacto = false }: { feeds:
   const router = useRouter();
   const lista = feeds.filter((f) => !revogados.has(f.id));
 
-  const gerar = (scope: "meus" | "escritorio") => {
+  const gerar = async (scope: "meus" | "escritorio") => {
     const existe = lista.some((f) => f.mine && f.scope === scope);
-    if (existe && !window.confirm("Gerar um link novo? O link atual deixa de funcionar nos calendários onde foi colado.")) return;
+    if (existe && !(await confirmar("Gerar um link novo? O link atual deixa de funcionar nos calendários onde foi colado."))) return;
     setErr(null); setAviso(null); setCopiado(false);
     start(async () => {
       try {
@@ -77,8 +78,8 @@ export function IcsCard({ feeds, socio, disponivel, compacto = false }: { feeds:
                 <p className="mt-0.5 text-caption tabular-nums text-muted">Criado em {quando(f.createdAt)} · {f.lastUsedAt ? `último acesso ${quando(f.lastUsedAt)}` : "ainda não usado"}</p>
               </div>
               <button type="button" className="btn-link text-small text-danger" disabled={pending}
-                onClick={() => {
-                  if (!window.confirm("Revogar este link? Os calendários que usam ele param de atualizar.")) return;
+                onClick={async () => {
+                  if (!(await confirmar("Revogar este link? Os calendários que usam ele param de atualizar."))) return;
                   setErr(null);
                   start(async () => {
                     try {

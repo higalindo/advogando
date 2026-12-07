@@ -19,6 +19,7 @@ import { confirmDeadline } from "../actions";
 import { createTaskV2 } from "./board";
 import { can, type Perm } from "@/lib/permissions";
 import { AREA_KEYS } from "@/app/app/(shell)/processos/dados";
+import { colunaAutoAusente } from "@/lib/prazos-modo";
 
 type Fail = { ok: false; error: string; field?: string };
 type R = { ok: true } | Fail;
@@ -95,6 +96,22 @@ async function linkProcess(ctx: Ctx, processId: string, numero: string) {
   }
 }
 
+/**
+ * Descarta só os prazos "sugeridos" (a confirmar) das publicações e tira os eventos provisórios deles
+ * da Agenda. Prazo agendado automaticamente (confirmado, com lembretes; src/lib/prazos-modo.ts) NÃO é
+ * tocado: ele só sai por descarte explícito com motivo (Descartar na tela Hoje). Mesma regra de
+ * descartarPendentesDaPublicacao em ../actions. Devolve os ids (para o Desfazer).
+ */
+async function descartarPendentes(ctx: Ctx, publicationIds: string[]): Promise<string[]> {
+  if (!publicationIds.length) return [];
+  const { data: sug } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
+    .eq("office_id", ctx.office.id).in("publication_id", publicationIds).eq("status", "sugerido").select("id");
+  const ids = (sug ?? []).map((d) => String(d.id));
+  // prazo descartado não pode continuar na Agenda
+  if (ids.length) await ctx.supabase.from("events").delete().in("deadline_id", ids).eq("office_id", ctx.office.id);
+  return ids;
+}
+
 /* ---------- Situação da publicação ---------- */
 
 export type PubStatus = "nova" | "lida" | "arquivada" | "descartada";
@@ -135,13 +152,7 @@ export async function marcarPublicacao(id: string, para: PubStatus, motivo?: str
     }
     if (error) return fail(para === "descartada" ? "Não foi possível descartar agora. Tente de novo mais tarde." : "Não foi possível marcar.");
     let prazosDescartados: string[] = [];
-    if (para === "arquivada" || para === "descartada") {
-      const { data: disc } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
-        .eq("publication_id", id).eq("office_id", ctx.office.id).eq("status", "sugerido").select("id");
-      prazosDescartados = (disc ?? []).map((d) => String(d.id));
-      // prazo descartado não pode continuar na Agenda
-      if (prazosDescartados.length) await ctx.supabase.from("events").delete().in("deadline_id", prazosDescartados).eq("office_id", ctx.office.id);
-    }
+    if (para === "arquivada" || para === "descartada") prazosDescartados = await descartarPendentes(ctx, [id]);
     await logActivity(ctx.office.id, ctx.user.id, LOG[para], "publication", id, { de: anterior, prazos_descartados: prazosDescartados.length, ...(razao ? { motivo: razao } : {}) });
     revalidatePath("/app", "layout");
     return { ok: true as const, anterior, prazosDescartados };
@@ -197,7 +208,22 @@ export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: 
       .update({ status: anterior, ...(lida ? {} : { read_at: null, read_by: null }) })
       .eq("id", id).eq("office_id", ctx.office.id).eq("status", atual).select("id");
     if (error || !upd?.length) return fail("Não foi possível desfazer.");
-    const ids = (Array.isArray(prazos) ? prazos : []).filter((p) => uuid.safeParse(p).success).slice(0, 20);
+    // A marcação só descarta "sugeridos", então o Desfazer só reabre como "sugerido" (com evento provisório).
+    // Prazo agendado automaticamente (auto_agendado = true) nunca é reaberto aqui: se foi descartado, foi pelo
+    // Descartar da tela Hoje, com motivo. Sem a coluna (migração 20261217000100_1 pendente), não há automáticos.
+    let ids = (Array.isArray(prazos) ? prazos : []).filter((p) => uuid.safeParse(p).success).slice(0, 20);
+    if (ids.length) {
+      const ra = await ctx.supabase.from("deadlines").select("id")
+        .in("id", ids).eq("office_id", ctx.office.id).eq("auto_agendado", true);
+      if (ra.error && !colunaAutoAusente(ra.error)) {
+        // Sem saber quais são automáticos, não reabre nenhum (a situação da publicação já voltou).
+        console.error("publicacoes.desfazerMarcacao", ra.error.message);
+        ids = [];
+      } else {
+        const autos = new Set((ra.error ? [] : ra.data ?? []).map((d) => String(d.id)));
+        ids = ids.filter((d) => !autos.has(d));
+      }
+    }
     if (ids.length) {
       const { data: reabertos } = await ctx.supabase.from("deadlines").update({ status: "sugerido" })
         .in("id", ids).eq("publication_id", id).eq("office_id", ctx.office.id).eq("status", "descartado")
@@ -424,11 +450,7 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus, mo
     const alteradas = (upd ?? []).map((r) => String(r.id));
     let prazosDescartados = 0;
     if ((para === "arquivada" || para === "descartada") && alteradas.length) {
-      const { data: disc } = await ctx.supabase.from("deadlines").update({ status: "descartado" })
-        .eq("office_id", ctx.office.id).in("publication_id", alteradas).eq("status", "sugerido").select("id");
-      const dls = (disc ?? []).map((d) => String(d.id));
-      prazosDescartados = dls.length;
-      if (dls.length) await ctx.supabase.from("events").delete().in("deadline_id", dls).eq("office_id", ctx.office.id);
+      prazosDescartados = (await descartarPendentes(ctx, alteradas)).length;
     }
     await logActivity(ctx.office.id, ctx.user.id, `${LOG[para]}.lote`, "publication", undefined, {
       para, pedidas: lista.length, alteradas: alteradas.length, prazos_descartados: prazosDescartados, ids: alteradas, ...(descartadasMantidas ? { descartadas_mantidas: descartadasMantidas } : {}), ...(razao ? { motivo: razao } : {}),

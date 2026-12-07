@@ -107,7 +107,7 @@ function Gaveta({ fechar, dados, gaveta }: { fechar: () => void; dados: Processo
           {ok && <Link href={`/app/processos/${ok.id}`} className="btn-ghost px-3 py-1.5 text-small"><ExternalLink size={14} aria-hidden />Abrir completo</Link>}
           <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar (Esc)" onClick={fechar}><X size={16} /></button>
         </div>
-        <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="relative min-h-0 flex-1 overflow-y-auto px-6 py-5">
           {!dados ? (
             <div className="animate-pulse space-y-3" aria-hidden>
               {[80, 65, 72, 50].map((w) => <div key={w} className="h-3 rounded-sm bg-sunken" style={{ width: `${w}%` }} />)}

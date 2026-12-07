@@ -182,3 +182,18 @@ test("publicações no e-mail só para quem tem pub.ver no escritório", () => {
   assert.equal(podeVerPublicacoes({ role: "member", funcaoPersonalizada: [], excecoes: [{ perm: "pub.ver", allowed: true }] }), true);
   assert.equal(podeVerPublicacoes({ role: null }), false);
 });
+
+test("agendados automaticamente a revisar: linha com link para o Hoje; sem eles (ou sem a coluna), nada muda", () => {
+  assert.equal(montarResumo(entrada({ autoRevisar: 0 })).vazio, true);
+  assert.equal(montarResumo(entrada({ autoRevisar: undefined })).vazio, true);
+  const r = montarResumo(entrada({ autoRevisar: 3 }));
+  assert.equal(r.vazio, false);
+  const s = r.dados.secoes.find((x) => x.titulo === "Agendados automaticamente");
+  assert.ok(s);
+  assert.equal(s.itens[0].titulo, "3 prazos agendados automaticamente esperam revisão");
+  assert.equal(s.itens[0].link, "https://app.advogando.io/app/hoje#h-auto");
+  assert.equal(montarResumo(entrada({ autoRevisar: 1 })).dados.secoes.at(-1)?.itens[0].titulo, "1 prazo agendado automaticamente espera revisão");
+  const email = emailResumoManha(r.dados);
+  assert.match(email.html, /3 prazos agendados automaticamente esperam revisão/);
+  assert.match(email.text, /hoje#h-auto/);
+});

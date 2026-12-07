@@ -665,6 +665,61 @@ export async function definirClienteDaParte(partyId: string, clientId?: string |
   return { ok: true, clientId: cid, criado };
 }
 
+/**
+ * "Quem é o seu cliente?" com várias partes de uma vez: cada parte escolhida é ligada ao cliente já cadastrado
+ * com o mesmo nome (clienteId) ou vira um cliente novo com o nome dela. O processo fica com o cliente da 1ª
+ * escolhida (se ainda não tinha cliente) e o polo dela.
+ */
+export async function definirClientesDasPartes(processId: string, escolhas: { parteId: string; clienteId: string | null }[]): Promise<{ ok: true; criados: number; ligados: number } | Fail> {
+  const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
+  if (!(await pode(ctx, "processo.editar"))) return NEGADO("editar processos");
+  if (!(await pode(ctx, "processo.cliente"))) return NEGADO("ligar ou trocar o cliente do processo");
+  const p = z.array(z.object({ parteId: z.string().uuid(), clienteId: z.string().uuid().nullable() })).min(1, "Escolha pelo menos uma parte.").max(20).safeParse(escolhas);
+  if (!p.success) return fail(p.error.issues[0]?.message ?? "Escolha as partes.");
+  if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
+  if (p.data.some((e) => !e.clienteId) && !(await pode(ctx, "cliente.editar"))) return NEGADO("cadastrar clientes");
+  const { data: proc } = await ctx.supabase.from("processes").select("id, client_id").eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
+  if (!proc) return fail("Processo não encontrado.");
+  const ids = [...new Set(p.data.map((e) => e.parteId))];
+  const { data: pts } = await ctx.supabase.from("process_parties").select("id, nome, polo, documento")
+    .eq("office_id", ctx.office.id).eq("process_id", processId).in("id", ids);
+  const partes = (pts ?? []) as { id: string; nome: string; polo: string; documento: string | null }[];
+  if (partes.length !== ids.length) return fail("Uma das partes não é deste processo. Atualize a página.");
+  for (const e of p.data) if (e.clienteId && !(await belongs(ctx, "clients", e.clienteId))) return fail("Cliente inválido.");
+
+  let principal: { cid: string; polo: string } | null = null;
+  let criados = 0, ligados = 0;
+  for (const id of ids) {
+    const e = p.data.find((x) => x.parteId === id)!;
+    const pt = partes.find((x) => x.id === id)!;
+    let cid = e.clienteId;
+    if (!cid) {
+      const doc = validarDocumento(pt.documento);
+      const ins = await ctx.supabase.from("clients").insert({
+        office_id: ctx.office.id, name: nomeExibicao(String(pt.nome)).slice(0, 160), document: doc.ok ? doc.valor : null, created_by: ctx.user.id,
+      }).select("id").single();
+      if (ins.error || !ins.data) {
+        return fail(ins.error?.code === "23505" ? `Já existe cliente com o CPF/CNPJ de ${nomeExibicao(pt.nome)}. Ligue pelo cadastro do cliente.` : "Não foi possível cadastrar o cliente.");
+      }
+      cid = String(ins.data.id);
+      criados++;
+      await logActivity(ctx.office.id, ctx.user.id, "client.created", "client", cid, { from: "process_party" });
+    } else ligados++;
+    const up = await ctx.supabase.from("process_parties").update({ client_id: cid }).eq("id", id).eq("office_id", ctx.office.id);
+    if (up.error) return fail("Não foi possível ligar o cliente à parte.");
+    principal ??= { cid, polo: pt.polo };
+  }
+  if (principal && !proc.client_id) {
+    const polo = principal.polo === "outro" ? null : principal.polo;
+    const upd = await ctx.supabase.from("processes").update({ client_id: principal.cid, ...(polo ? { polo } : {}) }).eq("id", processId).eq("office_id", ctx.office.id);
+    if (upd.error) return fail("Não foi possível ligar o cliente ao processo.");
+  }
+  await logActivity(ctx.office.id, ctx.user.id, "process.client_from_party", "process", processId, { criados, ligados, partes: ids.length });
+  revalidarProcesso(processId);
+  revalidatePath("/app/clientes");
+  return { ok: true, criados, ligados };
+}
+
 /* =====================================================================
  * Publicações do DJEN para um processo (cadastro em lote e ficha)
  * ===================================================================== */

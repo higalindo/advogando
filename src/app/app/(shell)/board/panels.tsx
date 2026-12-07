@@ -7,6 +7,7 @@ import {
 } from "../../_actions/board";
 import { AREAS, type EtapaPrazo, type EtapaProcesso } from "./board-config";
 import type { Opcao } from "./new-task-form";
+import { confirmar } from "@/components/app/confirmar";
 
 type R = { ok: true } | { ok: false; error: string };
 
@@ -284,9 +285,9 @@ export function StageSuggestions({ itens, iaLigada, lerAoAbrir = false }: { iten
 
   const pendentes = itens.filter((s) => !resolvidos.has(s.id));
   const resolver = (id: string) => setResolvidos((cur) => new Set(cur).add(id));
-  const aceitarTodas = () => {
+  const aceitarTodas = async () => {
     if (!pendentes.length) return;
-    if (!window.confirm(`Mover ${pendentes.length === 1 ? "o processo" : `os ${pendentes.length} processos`} para a etapa sugerida?`)) return;
+    if (!(await confirmar(`Mover ${pendentes.length === 1 ? "o processo" : `os ${pendentes.length} processos`} para a etapa sugerida?`))) return;
     const lote = pendentes.map((s) => ({ id: s.id, etapa: s.etapa }));
     todas.run(async () => {
       const r = await aceitarSugestoesEtapa(lote);

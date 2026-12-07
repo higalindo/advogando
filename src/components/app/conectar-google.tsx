@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleIcon, retornoPara } from "@/app/entrar/auth-ui";
 import { desconectarGoogle, iniciarVinculoGoogle } from "@/app/app/_actions/vinculo-google";
+import { confirmar } from "@/components/app/confirmar";
 
 /**
  * Formas de entrar › Google: conectar (linkIdentity, volta por /auth/callback com o selo do vínculo) ou desconectar.
@@ -37,8 +38,8 @@ export function ConectarGoogle({ conectado, emailGoogle, podeDesconectar }: { co
     });
   }
 
-  function desconectar() {
-    if (!window.confirm("Desconectar a conta do Google? Você continua entrando com e-mail e senha.")) return;
+  async function desconectar() {
+    if (!(await confirmar("Desconectar a conta do Google? Você continua entrando com e-mail e senha."))) return;
     setErro(null);
     start(async () => {
       const r = await desconectarGoogle();

@@ -20,6 +20,7 @@ import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
 import { consolidarPolo, inferirPoloRepresentado, normalizarNome, poloDeCodigo } from "@/lib/djen-regras";
 import { escritorioComCaptura, testeReservadoSemCartao } from "@/lib/djen-acesso";
 import { aplicarRegrasNaEntrada, aplicarRegrasAposLeitura } from "@/lib/regras-caixa-servidor";
+import { modoEfetivo, motivoNaoAuto, colunaAutoAusente } from "@/lib/prazos-modo";
 import { PREFIXO_HASH, avisoPossivelDuplicata, janelaDuplicidade, lerExterna } from "@/lib/intimacao-externa";
 
 type SB = ReturnType<typeof createAdminClient>;
@@ -912,28 +913,78 @@ async function intimacaoColadaParecida(sb: SB, officeId: string, numero: string 
   }
 }
 
+/** Reserva por vez na fila (lotes pequenos: se a função for encerrada no meio, no máximo isso fica preso em "processing"). */
+const AI_LOTE_RESERVA = AI_CONCORRENCIA * 4;
+
 export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   const sb = createAdminClient();
   // Orçamento de tempo: a função tem até 300 s; parar antes evita deixar publicações presas em "processing".
   const deadline = Date.now() + (opts?.budgetMs ?? 240_000);
   const presas = await retomarPresas(sb);
+  let processed = 0, vistas = 0;
+  // Lotes pequenos reservados um após o outro até o limite ou o fim do tempo. Sem a função do banco
+  // (migração pendente), uma passada só, no caminho antigo.
+  while (vistas < limit && Date.now() < deadline - 20_000) {
+    const r = await lerLoteIa(sb, Math.min(AI_LOTE_RESERVA, limit - vistas), deadline, presas);
+    processed += r.processed;
+    vistas += r.vistas;
+    if (!r.vistas || !r.reservadas || r.parar) break;
+  }
+  return { processed, retomadas: presas.ids.size };
+}
+
+async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids: Set<string>; colunaOk: boolean }) {
   let colunaProcessing = presas.colunaOk;
-  const { data: lidas } = await sb.from("publications")
-    .select("id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo, numero_processo_mask, ai_attempts, destinatarios")
-    .in("ai_status", ["pending", "error"]).lt("ai_attempts", AI_MAX_TENTATIVAS).eq("ativo", true)
-    .order("created_at", { ascending: true }).limit(limit + presas.ids.size);
-  const pending = (lidas ?? []).filter((p) => !presas.ids.has(p.id as string)).slice(0, limit);
-  if (!pending.length) return { processed: 0, retomadas: presas.ids.size };
+  const CAMPOS = "id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo, numero_processo_mask, ai_attempts, destinatarios";
+  // Reserva em lote no banco (migração 20261217000100_1): vários leitores em paralelo nunca pegam a mesma publicação
+  // e a fila alterna entre escritórios. As reservadas já estão em "processing" com ai_attempts + 1.
+  let reservadas = false;
+  let reservadasIds: string[] = [];
+  let lidas: Record<string, unknown>[] | null = null;
+  const rpc = await sb.rpc("reservar_publicacoes_ia", { p_limite: limit, p_tentativas: AI_MAX_TENTATIVAS });
+  if (!rpc.error) {
+    const ids = ((rpc.data ?? []) as unknown[]).map((x) => (typeof x === "string" ? x : (x as { id?: string; reservar_publicacoes_ia?: string })?.reservar_publicacoes_ia ?? (x as { id?: string })?.id)).filter(Boolean) as string[];
+    if (!ids.length) return { processed: 0, vistas: 0, reservadas: true, parar: false };
+    reservadasIds = ids;
+    const { data, error } = await sb.from("publications").select(CAMPOS).in("id", ids);
+    if (error) {
+      // Não conseguiu ler o que reservou: devolve tudo para a fila, sem gastar tentativa.
+      for (const id of ids) await sb.from("publications").update({ ai_status: "pending" }).eq("id", id).eq("ai_status", "processing");
+      return { processed: 0, vistas: 0, reservadas: true, parar: true };
+    }
+    // ai_attempts volta ao valor de antes da reserva, como no caminho antigo (o catch soma 1 para saber se é a última)
+    lidas = ((data ?? []) as Record<string, unknown>[]).map((p) => ({ ...p, ai_attempts: Math.max(0, Number(p.ai_attempts ?? 1) - 1) }));
+    reservadas = true;
+  } else {
+    // Função ainda não criada: caminho antigo (leitura + reserva condicional por publicação)
+    const r = await sb.from("publications").select(CAMPOS)
+      .in("ai_status", ["pending", "error"]).lt("ai_attempts", AI_MAX_TENTATIVAS).eq("ativo", true)
+      .order("created_at", { ascending: true }).limit(limit + presas.ids.size);
+    lidas = (r.data ?? []) as Record<string, unknown>[];
+  }
+  type Pub = {
+    id: string; office_id: string; texto: string | null; tribunal: string | null; tipo_comunicacao: string | null; tipo_documento: string | null;
+    classe: string | null; orgao: string | null; data_disponibilizacao: string; process_id: string | null; numero_processo: string | null;
+    numero_processo_mask: string | null; ai_attempts: number; destinatarios: unknown;
+  };
+  // Caminho antigo: as presas devolvidas nesta rodada ficam para a próxima (outra instância pode ainda estar lendo).
+  // Com a reserva do banco, tudo o que veio foi reservado agora e é lido aqui.
+  const pending = (reservadas ? (lidas as unknown as Pub[]) : (lidas as unknown as Pub[]).filter((p) => !presas.ids.has(p.id))).slice(0, limit);
+  if (!pending.length) return { processed: 0, vistas: 0, reservadas, parar: false };
 
   // Escritórios que desligaram a IA e meta interna (offices.meta_dias, padrão 2)
   const officeIds = [...new Set(pending.map((p) => p.office_id as string))];
-  type Off = { id: string; onboarding: unknown; meta_dias?: number | null };
+  type Off = { id: string; onboarding: unknown; meta_dias?: number | null; settings?: unknown };
   let offices: Off[] = [];
-  const r1 = await sb.from("offices").select("id, onboarding, meta_dias").in("id", officeIds);
+  const r1 = await sb.from("offices").select("id, onboarding, meta_dias, settings").in("id", officeIds);
   if (r1.error) {
     const r2 = await sb.from("offices").select("id, onboarding").in("id", officeIds); // coluna ainda não migrada
     offices = (r2.data ?? []) as Off[];
   } else offices = (r1.data ?? []) as Off[];
+  // Escritórios que escolheram "Agendar automaticamente" (offices.settings.prazos_publicacao; sem escolha = confirmar)
+  const modoAuto = new Set(offices.filter((o) => modoEfetivo(o.settings) === "automatico").map((o) => o.id));
+  const hoje = hojeBR();
+  let colunaAuto = true;
   const aiOff = new Set(offices.filter((o) => (o.onboarding as { ai_disabled?: boolean } | null)?.ai_disabled).map((o) => o.id));
   const metaDias = new Map(offices.map((o) => {
     const n = Number(o.meta_dias);
@@ -949,7 +1000,9 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
 
   let processed = 0;
   let parar = false;
-  const lerUma = async (p: (typeof pending)[number]) => {
+  const iniciadas = new Set<string>();
+  const feitasSemIA = new Set<string>();
+  const lerUma = async (p: Pub) => {
     // Data de publicação = 1º dia útil após a disponibilização (Lei 11.419/06, art. 4º, §3º)
     const holidays = await feriados(p.tribunal);
     const dataPublicacao = dataPublicacaoDJEN(String(p.data_disponibilizacao).slice(0, 10), holidays);
@@ -960,6 +1013,7 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
       texto: p.texto, dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10),
     });
     if (pre?.pularIA) {
+      feitasSemIA.add(p.id);
       const partes = (Array.isArray(p.destinatarios) ? p.destinatarios as { nome?: string }[] : [])
         .map((d) => (d?.nome ?? "").trim()).filter(Boolean).slice(0, 10);
       await sb.from("publications").update({
@@ -977,12 +1031,14 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
     }
 
     if (aiOff.has(p.office_id) || !p.texto) {
+      feitasSemIA.add(p.id);
       // Sem leitura automática: fica para o advogado ler e decidir
       await sb.from("publications").update({
         ai_status: "skipped", data_publicacao: dataPublicacao, categoria: pre?.categoria ?? "leia_decida",
       }).eq("id", p.id);
       return;
     }
+    if (!reservadas) {
     const marca = { ai_status: "processing", ai_attempts: p.ai_attempts + 1 };
     // Reserva condicional: outra rodada (cron, cadastro, busca inicial) que já pegou esta publicação ganha; esta pula.
     const reservar = (dados: Record<string, unknown>) => sb.from("publications").update(dados)
@@ -990,6 +1046,8 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
     let reserva = colunaProcessing ? await reservar({ ...marca, ai_processing_at: new Date().toISOString() }) : await reservar(marca);
     if (reserva.error && colunaProcessing) { colunaProcessing = false; reserva = await reservar(marca); }
     if (!reserva.error && !reserva.data?.length) return;
+    }
+    iniciadas.add(p.id);
     try {
       const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, officeId: p.office_id });
       // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
@@ -1021,7 +1079,29 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
         // A mesma intimação pode já ter sido colada (PJe, eproc…) com prazo: avisa para não confirmar duas vezes
         const colada = await intimacaoColadaParecida(sb, p.office_id, p.numero_processo, String(p.data_disponibilizacao).slice(0, 10));
         if (colada) avisos.unshift(avisoPossivelDuplicata("externa", colada));
-        const { data: dl } = await sb.from("deadlines").insert({
+        // Modo automático: só agenda sozinho o prazo sem nenhuma dúvida (src/lib/prazos-modo.ts); o resto fica "sugerido".
+        let auto = false;
+        if (colunaAuto && modoAuto.has(p.office_id)) {
+          let duplicata = !!colada, processoEncerrado = false;
+          if (p.process_id) {
+            const [{ data: proc }, { data: outros }] = await Promise.all([
+              sb.from("processes").select("status, etapa").eq("id", p.process_id).maybeSingle(),
+              sb.from("deadlines").select("id").eq("office_id", p.office_id).eq("process_id", p.process_id)
+                .eq("data_fim", calc.dataFim).in("status", ["sugerido", "confirmado"]).limit(1),
+            ]);
+            const pr = proc as { status?: string | null; etapa?: string | null } | null;
+            processoEncerrado = pr?.status === "arquivado" || pr?.etapa === "encerrado";
+            duplicata ||= !!outros?.length;
+          }
+          const porque = motivoNaoAuto({
+            exigeProvidencia: !!ai.exige_providencia, prazoDias: ai.prazo_dias, confianca: ai.prazo_confianca,
+            dataFim: calc.dataFim, hoje, ativa: !!aindaAtiva?.length, duplicata, avisoDobro: regra?.aviso ?? null,
+            avisos: calc.avisos, processoEncerrado,
+          });
+          auto = porque === null;
+        }
+        const agora = new Date().toISOString();
+        const linha = {
           office_id: p.office_id, publication_id: p.id, process_id: p.process_id,
           title: tituloPrazo, prazo_dias: ai.prazo_dias, contagem: ai.contagem ?? "uteis",
           em_dobro: emDobro, data_inicio: calc.dataInicio, data_fim: calc.dataFim, meta_interna: calc.metaInterna,
@@ -1035,13 +1115,28 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
           // Para quem corre fica gravado mesmo quando a regra afasta o dobro (Juizado, litisconsortes em autos eletrônicos);
           // sem motivo conhecido, o gatilho do banco grava "comum".
           ...(motivo ? { dobro_motivo: motivo } : {}),
-        }).select("id").single();
+        };
+        // Automático: já confirmado (entra nos lembretes), sem pessoa (confirmed_by nulo), "a revisar" até Manter/Descartar.
+        const dados: Record<string, unknown> = auto ? { ...linha, status: "confirmado", auto_agendado: true, confirmed_at: agora } : linha;
+        let ins = await sb.from("deadlines").insert(dados).select("id").single();
+        if (auto && ins.error && colunaAutoAusente(ins.error)) {
+          colunaAuto = false; // migração pendente: volta ao "sugerido" de sempre
+          auto = false;
+          ins = await sb.from("deadlines").insert(linha).select("id").single();
+        }
+        const dl = ins.data;
         if (dl) {
           await sb.from("events").insert({
             office_id: p.office_id, title: `Prazo: ${tituloPrazo}`, kind: "prazo",
-            starts_at: `${calc.dataFim}T12:00:00-03:00`, all_day: true, provisional: true,
+            starts_at: `${calc.dataFim}T12:00:00-03:00`, all_day: true, provisional: !auto,
             deadline_id: dl.id, process_id: p.process_id,
           });
+          if (auto) {
+            await sb.from("activity_log").insert({
+              office_id: p.office_id, user_id: null, action: "deadline.auto_agendado", entity: "deadline", entity_id: dl.id,
+              meta: { publication_id: p.id, data_fim: calc.dataFim },
+            }).then(() => null, () => null);
+          }
         } else {
           // Não conseguiu gravar o prazo: fica para leitura humana, não some da triagem
           await sb.from("publications").update({ categoria: "leia_decida" }).eq("id", p.id);
@@ -1061,13 +1156,30 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   const trabalhador = async () => {
     while (!parar && proxima < pending.length && Date.now() < deadline) {
       const p = pending[proxima++];
-      await lerUma(p).catch((e) => console.error("[ai-queue] falha inesperada", p.id, (e as Error).message));
+      await lerUma(p).catch(async (e) => {
+        console.error("[ai-queue] falha inesperada", p.id, (e as Error).message);
+        // Reservada: a tentativa já foi contada; marca erro (e "Leia e decida" na última) para não voltar em laço.
+        if (reservadas && !iniciadas.has(p.id)) {
+          iniciadas.add(p.id);
+          const ultima = Number(p.ai_attempts) + 1 >= AI_MAX_TENTATIVAS;
+          await sb.from("publications").update(ultima ? { ai_status: "error", categoria: "leia_decida" } : { ai_status: "error" }).eq("id", p.id).eq("ai_status", "processing");
+        }
+      });
     }
   };
   await Promise.all(Array.from({ length: Math.min(AI_CONCORRENCIA, pending.length) }, trabalhador));
+  // Reservadas que não couberam no tempo (ou orçamento atingido) voltam para a fila sem gastar tentativa.
+  if (reservadas) {
+    const tentativas = new Map(pending.map((p) => [p.id, p.ai_attempts] as const));
+    for (const id of reservadasIds) {
+      if (iniciadas.has(id) || feitasSemIA.has(id)) continue;
+      const volta = tentativas.has(id) ? { ai_status: "pending", ai_attempts: tentativas.get(id) } : { ai_status: "pending" };
+      await sb.from("publications").update(volta).eq("id", id).eq("ai_status", "processing");
+    }
+  }
   // Regras da caixa que dependem da leitura (categoria/ato) e devolução de "sem providência" que ganhou prazo. Nunca lança.
   await aplicarRegrasAposLeitura(sb, pending.map((p) => p.id as string));
-  return { processed, retomadas: presas.ids.size };
+  return { processed, vistas: pending.length, reservadas, parar };
 }
 
 /** Tribunais em que valem os feriados da Lei 5.010/66 (Justiça Federal e superiores da União). */

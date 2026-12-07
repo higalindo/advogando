@@ -27,6 +27,8 @@ export function DeadlineCard(p: {
   podeConferirAgora: boolean; openHref: string; publicacaoHref: string | null;
   /** "A confirmar": confirmar ali mesmo (quem tem prazo.confirmar). null = só o link para conferir. */
   confirmar?: "confirmar" | "cadastrar" | null;
+  /** Agendado automaticamente e ainda não revisado: selo discreto que leva ao Hoje (Manter ou Descartar). Não é provisório. */
+  autoRevisar?: boolean;
 }) {
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -49,6 +51,12 @@ export function DeadlineCard(p: {
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption">
         <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${p.etapa === "concluido" ? "border-line bg-sunken text-muted" : p.situacao.tom === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : p.situacao.tom === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>Fatal {dm(p.fatal)}</span>
         {mostraMeta && <span className="font-mono tabular-nums text-ink-2">meta {dm(p.meta)}</span>}
+        {p.autoRevisar && (
+          <Link href="/app/hoje#h-auto" className="badge border-line bg-sunken text-ink-2 hover:bg-sheet hover:text-ink"
+            title="Agendado automaticamente pela leitura da publicação. Revise na tela Hoje: mantenha ou descarte.">
+            Automático · revisar
+          </Link>
+        )}
       </p>
       {p.etapa !== "concluido" && <p className={`mt-1 text-caption ${TOM[p.situacao.tom]}`}>{p.situacao.texto}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-2 text-caption">

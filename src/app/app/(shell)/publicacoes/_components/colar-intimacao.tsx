@@ -19,7 +19,7 @@ function hojeBrasilia() {
 }
 
 type Resposta =
-  | { ok: true; id: string; duplicada: boolean; ia: "ok" | "desligada" | "falhou" | "orcamento"; prazo: { dataFim: string } | null; numero: string | null; processoCadastrado: boolean; audiencia: boolean; parecida?: { id: string; data: string } | null }
+  | { ok: true; id: string; duplicada: boolean; ia: "ok" | "desligada" | "falhou" | "orcamento"; prazo: { dataFim: string } | null; numero: string | null; processoCadastrado: boolean; audiencia: boolean; auto?: boolean; parecida?: { id: string; data: string } | null }
   | { ok: false; error: string; field?: string };
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
@@ -96,7 +96,8 @@ export function ColarIntimacaoDialogo({ onClose }: { onClose: () => void }) {
         mostrarToast({ texto: "Esta intimação já estava na caixa. Abrimos a que já existe." });
       } else {
         const partes = [
-          r.prazo ? `Prazo sugerido para ${dmy(r.prazo.dataFim)}` : "Sem prazo sugerido: confira e lance à mão se houver",
+          r.auto ? "Prazo agendado automaticamente na Agenda. Revise no Hoje"
+            : r.prazo ? `Prazo sugerido para ${dmy(r.prazo.dataFim)}` : "Sem prazo sugerido: confira e lance à mão se houver",
           r.ia === "falhou" || r.ia === "orcamento" ? "a leitura automática não funcionou agora, confira os dados" : null,
           r.ia === "desligada" ? "leitura por IA desligada no escritório" : null,
           r.numero && !r.processoCadastrado ? `o processo ${r.numero} não está cadastrado` : null,
