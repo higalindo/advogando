@@ -22,7 +22,7 @@ import {
 } from "@/lib/plans";
 
 export const runtime = "nodejs";
-// O início do teste busca as publicações dos últimos dias (backfill_days) em segundo plano (after).
+// O início do teste busca as publicações dos últimos 30 dias em segundo plano (after).
 export const maxDuration = 300;
 
 const schema = z.object({
@@ -350,7 +350,7 @@ async function finalizar(sb: SB, ctx: CheckoutCtx, data: z.infer<typeof schema>)
       plan, extra_oabs: extra, cycle, trial_ends_at: endsAt.toISOString(), first_charge_cents: amount, preauth: cardPreauthEnabled(), replaced: !startsNow,
     });
     if (startsNow) {
-      // Busca os últimos dias (backfill_days) das OABs do escritório (o teste começou agora).
+      // Busca os últimos 30 dias das OABs do escritório (o teste começou agora).
       const { data: oabs } = await sb.from("oabs").select("id").eq("office_id", officeId).eq("active", true).limit(10);
       after(async () => {
         const { syncDjen, processAiQueue } = await import("@/lib/sync");

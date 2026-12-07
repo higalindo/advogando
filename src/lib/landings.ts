@@ -20,7 +20,7 @@ export const LANDINGS: Landing[] = [
     title: "Software jurídico com IA para DJEN e prazos",
     description: "Software jurídico que lê suas publicações no DJEN, resume com IA e sugere o prazo com a conta explicada. Agenda, board e financeiro.",
     h1: "Software jurídico que lê o diário por você",
-    lead: "Cadastre sua OAB e, em poucos minutos, veja as publicações recentes resumidas, com o prazo contado e a conta à mostra.",
+    lead: "Cadastre sua OAB e, em poucos minutos, veja as publicações dos últimos 30 dias resumidas, com o prazo contado e a conta à mostra.",
     sections: [
       { h2: "O que um software jurídico precisa resolver primeiro", body: `Antes de relatórios e integrações, o escritório precisa de uma coisa: saber todo dia o que chegou e o que vence. O ${SITE.name} começa por aí.`, bullets: ["Captura automática no DJEN pela OAB", "Resumo de cada publicação", "Prazo sugerido com memória de cálculo", "Confirmação humana antes de virar definitivo"] },
       { h2: "Tudo no mesmo lugar", body: "Publicações, prazos, agenda da equipe, quadro de tarefas, processos, clientes e honorários. Sem planilha paralela." },
@@ -66,7 +66,7 @@ export const LANDINGS: Landing[] = [
     guides: ["djen-o-que-e-e-como-consultar-publicacoes", "resolucao-cnj-455-djen-e-domicilio-judicial-eletronico", "intimacao-pelo-portal-x-djen-qual-prevalece", "certidao-de-publicacao-do-djen"],
     faq: [
       { q: "Com que frequência vocês consultam o DJEN?", a: "Diariamente, pela sua OAB. Se precisar, você pode pedir uma busca manual em outro horário em Escritório › Captura › \"Buscar agora\" (1 por dia por escritório)." },
-      { q: "Pega publicações antigas?", a: "No primeiro acesso, trazemos as publicações recentes da sua OAB." },
+      { q: "Pega publicações antigas?", a: "No primeiro acesso, trazemos os últimos 30 dias." },
     ],
   },
   {

@@ -86,12 +86,12 @@ export function AiForm({ initial }: { initial: Ai }) {
 
 type Djen = { enabled?: boolean; backfill_days?: number; max_pages_per_oab?: number };
 export function DjenForm({ initial }: { initial: Djen }) {
-  const [v, setV] = useState({ enabled: initial.enabled ?? true, backfill_days: String(Math.min(10, initial.backfill_days ?? 10)), max_pages_per_oab: String(initial.max_pages_per_oab ?? 10) });
+  const [v, setV] = useState({ enabled: initial.enabled ?? true, backfill_days: String(Math.min(30, initial.backfill_days ?? 30)), max_pages_per_oab: String(initial.max_pages_per_oab ?? 10) });
   const { run, fail, Footer } = useSave();
   return (
     <form className="card space-y-4 p-5" noValidate onSubmit={(e) => {
       e.preventDefault();
-      const d = lerNumero(v.backfill_days, "Dias da primeira captura", 1, 10);
+      const d = lerNumero(v.backfill_days, "Dias da primeira captura", 1, 30);
       if (!d.ok) return fail(d.error);
       const p = lerNumero(v.max_pages_per_oab, "Máximo de páginas por OAB", 1, 50);
       if (!p.ok) return fail(p.error);
@@ -99,7 +99,7 @@ export function DjenForm({ initial }: { initial: Djen }) {
     }}>
       <h2 className="text-heading text-ink">Captura</h2>
       <label className="flex items-center gap-2 text-ui text-ink"><input type="checkbox" checked={v.enabled} onChange={(e) => setV({ ...v, enabled: e.target.checked })} />Captura ligada (desligue só em manutenção)</label>
-      <label className="block text-ui text-ink">Dias buscados na primeira captura de uma OAB<input type="number" inputMode="numeric" required min={1} max={10} step={1} className="input mt-1.5 w-28" value={v.backfill_days} onChange={(e) => setV({ ...v, backfill_days: e.target.value })} /><span className="hint block">De 1 a 10.</span></label>
+      <label className="block text-ui text-ink">Dias buscados na primeira captura de uma OAB<input type="number" inputMode="numeric" required min={1} max={30} step={1} className="input mt-1.5 w-28" value={v.backfill_days} onChange={(e) => setV({ ...v, backfill_days: e.target.value })} /><span className="hint block">De 1 a 30.</span></label>
       <label className="block text-ui text-ink">Máximo de páginas por OAB em cada busca (100 itens/página)<input type="number" inputMode="numeric" required min={1} max={50} step={1} className="input mt-1.5 w-28" value={v.max_pages_per_oab} onChange={(e) => setV({ ...v, max_pages_per_oab: e.target.value })} /><span className="hint block">De 1 a 50.</span></label>
       <p className="text-small text-muted">Horários (definidos no vercel.json): dias úteis às 9h (Brasília), com retomadas de quem falhou até as 20h; sem fim de semana. Para os usuários, os textos dizem só "diariamente".</p>
       <Footer />

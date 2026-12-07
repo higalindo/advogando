@@ -299,7 +299,7 @@ export async function POST(req: Request) {
       }
     });
 
-    // Busca inicial no DJEN (últimos dias, backfill_days, das OABs + resumos por IA), depois da resposta.
+    // Busca inicial no DJEN (últimos 30 dias das OABs + resumos por IA), depois da resposta.
     const { data: agora } = await sb.from("offices").select("status, trial_ends_at").eq("id", office.id).maybeSingle();
     if (agora && officeHasAccess(agora as { status: string; trial_ends_at: string | null })) {
       const { data: ativas } = await sb.from("oabs").select("id").eq("office_id", office.id).eq("active", true).limit(10);

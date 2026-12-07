@@ -89,7 +89,7 @@ export async function saveDjenSettings(input: { enabled: boolean; backfill_days:
   const { ctx, sb } = g;
   const p = z.object({
     enabled: z.boolean({ invalid_type_error: "Opção de captura inválida.", required_error: "Opção de captura inválida." }),
-    backfill_days: num("Dias da primeira captura", 1, 10),
+    backfill_days: num("Dias da primeira captura", 1, 30),
     max_pages_per_oab: num("Máximo de páginas por OAB", 1, 50),
   }).safeParse(input ?? {});
   if (!p.success) return fail(p.error.issues[0].message);

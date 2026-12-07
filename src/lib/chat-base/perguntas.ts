@@ -180,7 +180,7 @@ export const PERGUNTAS: ChatItem[] = [
     resposta: () =>
       "Do DJEN, o Diário de Justiça Eletrônico Nacional do CNJ, consultado pela sua OAB. " +
       "A consulta é feita diariamente. " +
-      "Ao cadastrar a OAB, trazemos também as publicações recentes.",
+      "Ao cadastrar a OAB, trazemos também as publicações dos últimos 30 dias.",
     destaque: 7,
     relacionadas: ["frequencia-captura", "quais-tribunais", "domicilio-judicial"],
   },
@@ -228,7 +228,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["antigas", "historico", "retroativo", "30 dias", "passado"],
     resposta: () =>
-      "Sim: ao cadastrar a OAB, trazemos as publicações recentes, já resumidas e com os prazos sugeridos. " +
+      "Sim: ao cadastrar a OAB, trazemos as publicações dos últimos 30 dias, já resumidas e com os prazos sugeridos. " +
       "Ao cadastrar um processo à mão, também buscamos as publicações dele dos últimos 30 dias. " +
       "Para montar a lista de processos, \"Trazer a carteira pela OAB\" olha os últimos 90 dias de publicações.",
     relacionadas: ["trazer-carteira-oab", "de-onde-vem-publicacoes", "quanto-tempo-comecar"],
@@ -1018,7 +1018,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["completo", "limitado", "tudo", "teste"],
     resposta: () =>
-      "Sim. Todos os recursos estão em todos os planos, e no teste também: captura real das suas publicações (com as mais recentes já no primeiro acesso), resumos, prazos, lembretes, agenda, Board, processos, clientes, financeiro e equipe ilimitada. " +
+      "Sim. Todos os recursos estão em todos os planos, e no teste também: captura real das suas publicações (com os últimos 30 dias), resumos, prazos, lembretes, agenda, Board, processos, clientes, financeiro e equipe ilimitada. " +
       "O limite é só o número de OABs do plano escolhido.",
     relacionadas: ["teste-gratis-como-funciona", "o-que-tem", "diferenca-planos"],
   },
