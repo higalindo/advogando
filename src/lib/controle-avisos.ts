@@ -3,7 +3,7 @@
  *
  *  1) Controle de prazos (offices.settings.controle_prazos): além do responsável, as pessoas escolhidas
  *     (padrão: sócios) recebem
- *       - no dia do vencimento, a partir de um horário (padrão 15h), os prazos fatais do dia ainda sem baixa;
+ *       - no dia do vencimento, a partir de um horário (padrão 14h), os prazos fatais do dia ainda sem baixa;
  *       - os prazos vencidos sem baixa, uma vez por prazo.
  *     Usado pelo cron /api/cron/lembretes (controle-prazos.ts) e por Escritório › Preferências.
  *
@@ -38,7 +38,8 @@ const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um :
  * (vercel.json: "0 16 * * *" e "0 17-23 * * *" em UTC = 13h a 20h de Brasília).
  */
 export const HORAS_CONTROLE = [13, 14, 15, 16, 17, 18] as const;
-export const HORA_CONTROLE_PADRAO = 15;
+/** Padrão de quem nunca gravou uma hora: 14h. Escritório que já gravou a sua (settings.controle_prazos.hora) mantém. */
+export const HORA_CONTROLE_PADRAO = 14;
 /** Os vencidos sem baixa saem a partir desta hora (mesma hora dos lembretes individuais da manhã). */
 export const HORA_VENCIDOS = 7;
 /** Até quantos dias depois do vencimento o aviso de vencido ainda sai (cobre rodadas perdidas). */
@@ -53,7 +54,7 @@ export type ControlePrazos = {
 
 export const CONTROLE_PADRAO: ControlePrazos = { ativo: true, pessoas: null, hora: HORA_CONTROLE_PADRAO };
 
-/** Lê offices.settings.controle_prazos, com padrão (ligado, sócios, 15h). */
+/** Lê offices.settings.controle_prazos, com padrão (ligado, sócios, 14h). */
 export function controlePrazosConfig(settings: unknown): ControlePrazos {
   const c = obj(obj(settings).controle_prazos);
   const hora = Number(c.hora);

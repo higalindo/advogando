@@ -1,7 +1,8 @@
 import Link from "@/components/link";
 import { MetaDiasForm, OfficeProfileForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
 import { readProfilePrefs } from "../lib";
-import { horaDoEscritorio } from "@/lib/lembretes";
+import { horaDoEscritorio, HORA_RESUMO_PADRAO } from "@/lib/lembretes";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { quando, type EscCtx } from "./types";
 import { ModoPrazosForm } from "../modo-prazos-client";
 import { modoEfetivo, modoPrazos, type PrazosPublicacaoConfig } from "@/lib/prazos-modo";
@@ -12,9 +13,9 @@ import { normalizeConfig, isLabelColor, type Label, type Template } from "../../
 export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
   const { office, perms, profile, role } = ctx;
   const canEdit = perms.has("preferencias.editar");
-  // offices.meta_dias (migração 20261205000002); padrão 2 enquanto a coluna não existir.
+  // offices.meta_dias (migração 20261205000002); META_DIAS_PADRAO enquanto a coluna não existir.
   const rawMeta = (office as unknown as { meta_dias?: number | null }).meta_dias;
-  const metaDias = typeof rawMeta === "number" && Number.isFinite(rawMeta) ? Math.max(0, Math.min(10, Math.trunc(rawMeta))) : 2;
+  const metaDias = typeof rawMeta === "number" && Number.isFinite(rawMeta) ? Math.max(0, Math.min(10, Math.trunc(rawMeta))) : META_DIAS_PADRAO;
   const prefs = readProfilePrefs(profile);
   const temPrefs = !!profile && "prefs" in (profile as object);
   const socio = role === "owner" || role === "admin";
@@ -88,7 +89,7 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
           <p className="mt-1 text-sm text-muted">Um aviso por pessoa com os prazos do dia, o que falta confirmar e as publicações novas.</p>
           {canEdit
             ? <ResumoHoraForm value={resumoHora} />
-            : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 10}h</strong> (Brasília).</p>}
+            : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? HORA_RESUMO_PADRAO}h</strong> (Brasília).</p>}
         </div>
         {/* Controle de prazos e processo parado (./avisos-equipe.tsx) */}
         <AvisosEquipeEscritorio ctx={ctx} />

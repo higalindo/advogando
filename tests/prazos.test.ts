@@ -5,6 +5,7 @@ import {
   calcularPrazoComDobro, regraDobro, isParaQuem, preClassificarPublicacao, categoriaPelaLeitura, isCategoriaPub,
   datasNoTexto, ehJuizado,
 } from "../src/lib/prazos.ts";
+import { META_DIAS_PADRAO } from "../src/lib/meta-interna.ts";
 
 const nacionais = [
   { day: "2026-11-20", name: "Consciência Negra" },
@@ -83,7 +84,8 @@ test("disponibilização na sexta antes de segunda feriado: publica na terça, c
 
 test("meta interna configurável (0 a 10 dias úteis)", () => {
   const base = { dataDisponibilizacao: "2026-11-04", dias: 15, contagem: "uteis" as const, holidays: nacionais };
-  assert.equal(calcularPrazo(base).metaInterna, "2026-11-25"); // padrão 2
+  assert.equal(calcularPrazo(base).metaInterna, "2026-11-25"); // motor sem meta informada: 2 (calculadora do site e demonstração)
+  assert.equal(calcularPrazo({ ...base, metaDiasUteis: META_DIAS_PADRAO }).metaInterna, "2026-11-26"); // padrão de escritório novo: 1 dia útil antes
   assert.equal(calcularPrazo({ ...base, metaDiasUteis: 0 }).metaInterna, "2026-11-27");
   assert.equal(calcularPrazo({ ...base, metaDiasUteis: 3 }).metaInterna, "2026-11-24");
   assert.equal(calcularPrazo({ ...base, metaDiasUteis: 99 }).metaInterna, calcularPrazo({ ...base, metaDiasUteis: 10 }).metaInterna);

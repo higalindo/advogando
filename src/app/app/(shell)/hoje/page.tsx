@@ -30,6 +30,7 @@ import { ItemLer } from "./marcar-lida";
 import { AnotarTarefa } from "./anotar-tarefa";
 import { Toaster } from "../publicacoes/_components/toast";
 import { modoEfetivo, precisaEscolherModo, colunaAutoAusente } from "@/lib/prazos-modo";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { DobroDuvida } from "@/components/app/dobro-duvida";
 import { InstalarApp } from "@/components/app/instalar-app";
 import { DocumentoSelo, CaixaEntrada, Calendario, Lupa } from "@/components/illustrations";
@@ -89,7 +90,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const fimSemana = addDiasISO(hoje, (7 - dowHoje) % 7); // domingo desta semana
   // "Próximos 7 dias": compromisso com hora que já passou (e já terminou) sai da lista; os de dia inteiro de hoje ficam.
   const agoraISO = new Date().toISOString();
-  const metaDias = (() => { const n = (office as unknown as { meta_dias?: number | null }).meta_dias; return typeof n === "number" ? n : 2; })();
+  const metaDias = (() => { const n = (office as unknown as { meta_dias?: number | null }).meta_dias; return typeof n === "number" ? n : META_DIAS_PADRAO; })();
 
   // Publicações novas, das mais antigas para as mais recentes (as canceladas no DJEN, ativo = false, não entram; sem a
   // coluna, cai na consulta antiga). Com `urg`, só as daquela urgência: usada quando a fila passa do limite.

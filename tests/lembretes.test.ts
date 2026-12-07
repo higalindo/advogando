@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   agendaPrefs, horaDoEscritorio, horaDoResumo, proximaRodada, avisarAgora, fraseAutoRevisar, LINK_AUTO_REVISAR,
   avisoFeriado, feriadoAteOFatal, entePublico, diaInteiroAvisa, proximaRodadaAgenda, avisoTarefa,
+  HORA_RESUMO_PADRAO, ehHoraResumoPadrao, ehRodada,
 } from "../src/lib/lembretes.ts";
 
 const brt = (iso: string) => Date.parse(`${iso}-03:00`);
@@ -57,11 +58,33 @@ test("hora do resumo: pessoa x escritório", () => {
   assert.equal(horaDoResumo({ digestHour: 6, prefs: {}, officeHour: 9 }), 6);
   assert.equal(horaDoResumo({ digestHour: 7, prefs: { resumo_hora_propria: true }, officeHour: 9 }), 7);
   assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: 9 }), 9);
-  assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: null }), 10);
-  assert.equal(horaDoResumo({ digestHour: null, prefs: {}, officeHour: null }), 10);
-  // padrão novo: 10h (1 h depois da busca diária no DJEN); o 7 antigo, nunca escolhido, também vira 10h
-  assert.equal(horaDoResumo({ digestHour: 7, prefs: {}, officeHour: null }), 10);
+  assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: null }), 9);
+  assert.equal(horaDoResumo({ digestHour: null, prefs: {}, officeHour: null }), 9);
+  // padrão novo: 9h (depois da busca diária no DJEN das 08:24/08:44); o 7 e o 10 antigos, nunca escolhidos, também viram 9h
+  assert.equal(horaDoResumo({ digestHour: 7, prefs: {}, officeHour: null }), 9);
+  assert.equal(horaDoResumo({ digestHour: 10, prefs: {}, officeHour: null }), 9);
   assert.equal(horaDoResumo({ digestHour: 10, prefs: {}, officeHour: 8 }), 8);
+});
+
+test("resumo da manhã: padrão 9h; 7h e 10h são horas de fábrica antigas; hora própria é respeitada", () => {
+  assert.equal(HORA_RESUMO_PADRAO, 9);
+  assert.ok(ehRodada(HORA_RESUMO_PADRAO, 0), "o cron de lembretes tem rodada às 9h de Brasília (12h UTC)");
+  for (const h of [7, 9, 10]) {
+    assert.equal(ehHoraResumoPadrao(h), true, `${h}h é hora de fábrica`);
+    // sem a marca de hora própria: não escolheu, recebe no padrão (ou na hora do escritório)
+    assert.equal(horaDoResumo({ digestHour: h, prefs: {}, officeHour: null }), 9);
+    assert.equal(horaDoResumo({ digestHour: h, prefs: null, officeHour: 11 }), 11);
+    // com a marca: a hora é da pessoa e fica
+    assert.equal(horaDoResumo({ digestHour: h, prefs: { resumo_hora_propria: true }, officeHour: null }), h);
+    assert.equal(horaDoResumo({ digestHour: h, prefs: { resumo_hora_propria: true }, officeHour: 6 }), h);
+  }
+  for (const h of [5, 6, 8, 11]) {
+    assert.equal(ehHoraResumoPadrao(h), false);
+    assert.equal(horaDoResumo({ digestHour: h, prefs: {}, officeHour: null }), h, "quem mudou a hora mantém a sua");
+  }
+  // escritório com hora gravada mantém a sua, inclusive 10h
+  assert.equal(horaDoResumo({ digestHour: 7, prefs: {}, officeHour: 10 }), 10);
+  assert.equal(horaDoResumo({ digestHour: 9, prefs: { resumo_hora_propria: false }, officeHour: 10 }), 10);
 });
 
 test("próxima rodada do cron", () => {

@@ -15,6 +15,7 @@ import {
 import { ATOS_RECURSO, avisoPrazoTabela } from "@/lib/prazos-legais";
 import { sendPush } from "@/lib/push";
 import { planOabLimit } from "@/lib/plans";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { resolvePerms, funcaoPadrao, defaultFunctionKey, type MemberRole, type Perm } from "@/lib/permissions";
 import { buscarProcessoDatajud, datajudDisponivel, normalizarAndamentos, resumoDatajud } from "@/lib/datajud";
 import { tribunalFromCNJ } from "@/lib/cnj";
@@ -996,7 +997,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
   const pending = (reservadas ? (lidas as unknown as Pub[]) : (lidas as unknown as Pub[]).filter((p) => !presas.ids.has(p.id))).slice(0, limit);
   if (!pending.length) return { processed: 0, vistas: 0, reservadas, parar: false };
 
-  // Escritórios que desligaram a IA e meta interna (offices.meta_dias, padrão 2)
+  // Escritórios que desligaram a IA e meta interna (offices.meta_dias; sem a coluna, META_DIAS_PADRAO)
   const officeIds = [...new Set(pending.map((p) => p.office_id as string))];
   type Off = { id: string; onboarding: unknown; meta_dias?: number | null; settings?: unknown };
   let offices: Off[] = [];
@@ -1012,7 +1013,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
   const aiOff = new Set(offices.filter((o) => (o.onboarding as { ai_disabled?: boolean } | null)?.ai_disabled).map((o) => o.id));
   const metaDias = new Map(offices.map((o) => {
     const n = Number(o.meta_dias);
-    return [o.id, Number.isFinite(n) && o.meta_dias != null ? Math.max(0, Math.min(10, Math.trunc(n))) : 2] as const;
+    return [o.id, Number.isFinite(n) && o.meta_dias != null ? Math.max(0, Math.min(10, Math.trunc(n))) : META_DIAS_PADRAO] as const;
   }));
 
   const feriadosCache = new Map<string, Holiday[]>();
@@ -1101,7 +1102,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
         const calc = calcularPrazo({
           dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10), dias: ai.prazo_dias,
           contagem: ai.contagem ?? "uteis", emDobro, holidays, reuPreso: !!ai.reu_preso,
-          metaDiasUteis: metaDias.get(p.office_id) ?? 2,
+          metaDiasUteis: metaDias.get(p.office_id) ?? META_DIAS_PADRAO,
         });
         // Triagem da primeira captura: prazo que já chegou vencido vai direto para "Lidas". Sem prazo sugerido, sem
         // agenda (nem no modo automático), sem tarefa e sem aviso. A data fatal fica em ai_json.triagem para a tela

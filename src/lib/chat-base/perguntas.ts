@@ -442,7 +442,7 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["meta", "interno", "folga", "antecedencia"],
     resposta: () =>
       "É uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga. " +
-      "Por padrão fica 2 dias úteis antes, e o(a) sócio(a) muda o número em Escritório › Preferências › Prazos (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
+      "Por padrão fica 1 dia útil antes, e o(a) sócio(a) muda o número em Escritório › Preferências › Prazos (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
       "A meta interna também gera lembrete.",
     relacionadas: ["lembretes-prazo", "como-prazo-e-calculado", "fluxos-trabalho"],
   },
@@ -532,7 +532,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["socio", "controle", "equipe", "supervisionar", "sem baixa"],
     resposta: () =>
-      "Sim. Além do responsável, as pessoas escolhidas (por padrão, os sócios) recebem no dia do vencimento, a partir de um horário (padrão 15h), os prazos fatais do dia ainda sem baixa. " +
+      "Sim. Além do responsável, as pessoas escolhidas (por padrão, os sócios) recebem no dia do vencimento, a partir de um horário (padrão 14h), os prazos fatais do dia ainda sem baixa. " +
       "Também recebem os prazos que venceram sem baixa. Isso se configura em Escritório › Preferências. " +
       "O Board e os Indicadores mostram quem está cuidando de quê.",
     relacionadas: ["lembretes-prazo", "indicadores", "board-tarefas"],

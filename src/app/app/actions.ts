@@ -8,6 +8,7 @@ import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { calcularPrazo, fromISO, toISO, isRecesso, type Holiday } from "@/lib/prazos";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { holidaysFor, hojeBR, syncDjen, syncProcessoPorNumero } from "@/lib/sync";
 import { validarOab } from "@/lib/oab";
 import { decidirInclusaoOab, reservarTesteOab, liberarTesteOab, OAB_CORRIDA_MSG } from "@/lib/teste-oab";
@@ -48,10 +49,10 @@ async function pode(ctx: Ctx, perm: Perm) {
 }
 const SEM_PERMISSAO = "Sua função não permite isso. Peça a um(a) sócio(a).";
 
-/** Meta interna do escritório em dias úteis (offices.meta_dias; padrão 2). */
+/** Meta interna do escritório em dias úteis (offices.meta_dias; sem a coluna, META_DIAS_PADRAO). */
 function metaDias(ctx: Ctx) {
   const n = ctx.office.meta_dias;
-  return Number.isInteger(n) && n >= 0 && n <= 10 ? n : 2;
+  return Number.isInteger(n) && n >= 0 && n <= 10 ? n : META_DIAS_PADRAO;
 }
 
 /** Data ISO (yyyy-mm-dd) que existe no calendário. */

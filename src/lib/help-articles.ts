@@ -79,7 +79,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "Publicações e prazos",
     summary: "Uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga.",
     body: [
-      "Por padrão, a meta fica 2 dias úteis antes do vencimento.",
+      "Por padrão, a meta fica 1 dia útil antes do vencimento.",
       "O sócio muda o número em Escritório › Preferências › Prazos (de 0 a 10 dias úteis). Prazos em aberto são recalculados.",
     ],
     keywords: ["meta", "folga", "antecedencia", "revisao"],

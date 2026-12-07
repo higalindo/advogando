@@ -11,6 +11,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
 import { calcularPrazo, ehJuizado, fromISO, regraDobro, toISO } from "@/lib/prazos";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { holidaysFor } from "@/lib/sync";
 import { maskCNJ } from "@/lib/cnj";
 import { setOnboardingStep } from "@/lib/onboarding";
@@ -47,7 +48,7 @@ const SEM_VER = "Sua função não permite ver publicações. Peça acesso a um(
 
 function metaDias(ctx: Ctx) {
   const n = (ctx.office as unknown as { meta_dias?: number | null }).meta_dias;
-  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 10 ? n : 2;
+  return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= 10 ? n : META_DIAS_PADRAO;
 }
 
 /** redirect()/notFound() do Next lançam erros com digest "NEXT_...": não podem ser engolidos. */

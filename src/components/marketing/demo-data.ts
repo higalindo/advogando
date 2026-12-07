@@ -4,7 +4,7 @@
  * de fato, da intimação publicada no DJEN.
  * Conta conferida: disponibilizada sex 27/11/2026 → publicação seg 30/11 → dia 1 ter 01/12
  * → 14 dias úteis até sex 18/12 → suspensão do art. 220 (20/12 a 20/01) → dia 15 = qui 21/01/2027.
- * Meta interna: 2 dias úteis antes do fatal, pulando a suspensão = qui 17/12.
+ * Meta interna: 1 dia útil antes do fatal (o padrão de todo escritório novo), pulando a suspensão = sex 18/12.
  */
 export const DEMO = {
   tribunal: "TJSP",
@@ -22,7 +22,7 @@ export const DEMO = {
   providenciaCurta: "preparar a réplica.",
   ato: "Réplica",
   fatal: "21/01/2027",
-  meta: "17/12/2026",
+  meta: "18/12/2026",
   conta: [
     { k: "Disponibilização no DJEN", v: "27/11 (sex)" },
     { k: "Publicação (1º dia útil seguinte)", v: "30/11 (seg)" },

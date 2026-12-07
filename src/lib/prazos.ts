@@ -28,7 +28,7 @@ export type PrazoInput = {
   holidays: Holiday[];          // nacionais + do tribunal
   aplicarRecesso?: boolean;     // padrão: true
   reuPreso?: boolean;           // penal: réu preso / Maria da Penha / urgente → corre no recesso (CPP 798-A)
-  metaDiasUteis?: number;       // margem interna antes do fatal (padrão 2)
+  metaDiasUteis?: number;       // margem interna antes do fatal; sem valor, 2 (só calculadora do site e demonstração; o painel passa a meta do escritório, ver src/lib/meta-interna.ts)
 };
 
 export type PrazoStep = { date: string; label: string; detail?: string; kind: "marco" | "pulado" | "contado" | "vencimento" };

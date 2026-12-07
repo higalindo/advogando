@@ -11,6 +11,7 @@ import { z } from "zod";
 import { requireOffice, logActivity, officeHasAccess } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { fromISO, toISO, type Holiday } from "@/lib/prazos";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 import { holidaysFor } from "@/lib/sync";
 import { setOnboardingStep } from "@/lib/onboarding";
 import { sendPush } from "@/lib/push";
@@ -52,7 +53,7 @@ async function semPermissao(ctx: Ctx, perm: Perm, oQue: string): Promise<Fail | 
 
 function metaDias(ctx: Ctx) {
   const n = (ctx.office as unknown as { meta_dias?: number | null }).meta_dias;
-  return typeof n === "number" && n >= 0 && n <= 10 ? n : 2;
+  return typeof n === "number" && n >= 0 && n <= 10 ? n : META_DIAS_PADRAO;
 }
 
 async function belongs(ctx: Ctx, table: "processes" | "events" | "deadlines" | "calendar_feeds" | "clients", id: string) {

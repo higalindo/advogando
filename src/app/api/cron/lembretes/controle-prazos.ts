@@ -13,7 +13,7 @@ import {
  * Controle de prazos (feature 1.2), chamado pelo cron de lembretes (route.ts) em toda rodada de hora cheia.
  * Regras puras em src/lib/controle-avisos.ts; configuração em Escritório › Preferências (offices.settings.controle_prazos).
  *
- *  - Prazo confirmado e sem baixa com o fatal HOJE: a partir do horário do escritório (padrão 15h), as pessoas do
+ *  - Prazo confirmado e sem baixa com o fatal HOJE: a partir do horário do escritório (padrão 14h), as pessoas do
  *    controle (padrão: sócios) recebem a lista dos fatais do dia. Uma vez por prazo, pessoa e dia.
  *  - Prazo VENCIDO sem baixa (1 a 5 dias): a partir das 7h, uma vez por prazo e pessoa.
  *  - Quem já recebe o lembrete do próprio prazo (o responsável) fica de fora.

@@ -8,6 +8,7 @@ import { funcaoPadrao } from "@/lib/permissions";
 import { PREVIEW_COOKIE, verifyPreview, previewClient, type PreviewPayload } from "@/lib/preview";
 import { isPlatformAdmin } from "@/lib/admin-plataforma";
 import { etapaDoEscritorio } from "@/lib/cadastro-etapas-servidor";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
 
 export type Ctx = Awaited<ReturnType<typeof requireUser>>;
 
@@ -32,7 +33,7 @@ export type Office = {
   onboarding: Record<string, unknown>;
   created_by: string | null;
   created_at: string;
-  /** 20261205000002_app.sql: meta interna em dias úteis antes do fatal (0 a 10; padrão 2). */
+  /** 20261205000002_app.sql: meta interna em dias úteis antes do fatal (0 a 10; escritório novo nasce com META_DIAS_PADRAO = 1). */
   meta_dias: number;
   /** Configurações estruturadas do escritório (migração da rodada de Escritório). */
   settings?: Record<string, unknown> | null;
@@ -99,13 +100,13 @@ export async function requireOffice(opts: { cadastro?: boolean } = {}) {
   if (!(opts.cadastro && membership.role === "owner")) {
     if ((await etapaDoEscritorio(raw, membership.role)) !== "concluido") redirect("/app/onboarding");
   }
-  // meta_dias pode faltar se a migração 20261205000002 ainda não rodou: cai no padrão (2).
+  // meta_dias pode faltar se a migração 20261205000002 ainda não rodou: cai no padrão (META_DIAS_PADRAO).
   const meta = Number(raw.meta_dias);
   const office: Office = {
     ...raw,
     plan: normalizePlan(raw.plan),
     onboarding: raw.onboarding ?? {},
-    meta_dias: Number.isInteger(meta) && meta >= 0 && meta <= 10 ? meta : 2,
+    meta_dias: Number.isInteger(meta) && meta >= 0 && meta <= 10 ? meta : META_DIAS_PADRAO,
   };
   // Teste com cartão que acabou e o cron ainda não passou: vira assinatura ativa agora (sem perder o acesso
   // entre o fim do teste e a confirmação da 1ª cobrança). Ver settleEndedTrials em src/lib/cobranca.ts.

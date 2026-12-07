@@ -14,6 +14,11 @@ import { comTravaCobranca, TRAVA_OCUPADA_MSG } from "@/lib/trava-cobranca";
 import { trialKeys } from "@/lib/oab";
 import { PLAN_CODES, allowsExtraOabs, parsePlan, type PlanCode } from "@/lib/plans";
 import { etapaDoEscritorio, gravarOnboarding, type OfficeCadastro } from "@/lib/cadastro-etapas-servidor";
+import { META_DIAS_PADRAO } from "@/lib/meta-interna";
+
+/** Postgres/PostgREST: coluna inexistente (migração ainda não aplicada). Mesma regra de src/app/app/actions.ts. */
+const colunaAusente = (e: { code?: string; message?: string } | null | undefined) =>
+  !!e && (e.code === "42703" || e.code === "PGRST204" || /column .* does not exist|could not find .* column/i.test(e.message ?? ""));
 
 export type RespostaPlano = { ok: true } | { ok: false; error: string; entrar?: boolean };
 
@@ -97,14 +102,18 @@ export async function escolherPlanoAction(input: z.input<typeof schema>): Promis
 
       // Rascunho: teste RESERVADO (trialing, sem trial_ends_at, sem acesso) até o cartão; sem teste: "expired" até
       // a assinatura ser paga na etapa do cartão. Nome provisório; os dados reais vêm na etapa do escritório.
-      const { data: office, error } = await sb.from("offices").insert({
+      const rascunho = {
         name: "Meu escritório", city: null, works_alone: plan === "autonomo",
         plan, extra_oabs: extra,
         status: trialEligible ? "trialing" : "expired",
         trial_ends_at: null,
         created_by: user.id,
         onboarding: { etapa: "cartao", ciclo: cycle, plano_em: new Date().toISOString() },
-      }).select("id").single();
+      };
+      // Escritório novo nasce com a meta interna padrão (1 dia útil antes do vencimento). Sem a coluna
+      // offices.meta_dias (migração 20261205000002 pendente), cria sem o campo.
+      let { data: office, error } = await sb.from("offices").insert({ ...rascunho, meta_dias: META_DIAS_PADRAO }).select("id").single();
+      if (error && colunaAusente(error)) ({ data: office, error } = await sb.from("offices").insert(rascunho).select("id").single());
       if (error || !office) throw new Error(`office: ${error?.message ?? "sem linha"}`);
       officeId = office.id as string;
       const { error: memErr } = await sb.from("office_members").insert({ office_id: officeId, user_id: user.id, role: "owner" });

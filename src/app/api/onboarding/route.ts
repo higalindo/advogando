@@ -13,6 +13,7 @@ import { ACEITE_VERSAO, filtrarUtm, telefoneOk } from "@/lib/cadastro";
 import { conferirOabsDoCadastro, limiteOabsDoPlano, type OabNormalizada } from "@/lib/cadastro-etapas";
 import { etapaDoEscritorio, marcarConcluido, type OfficeCadastro } from "@/lib/cadastro-etapas-servidor";
 import { validarCidadeIbge } from "@/lib/ibge";
+import { META_DIAS_PADRAO, META_DIAS_PADRAO_ANTIGO } from "@/lib/meta-interna";
 import { enviarBoasVindasUmaVez, lerEmailVerificado, origemDosLinks } from "@/lib/conta-avisos";
 
 export const runtime = "nodejs";
@@ -249,6 +250,10 @@ export async function POST(req: Request) {
     const officeName = d.officeName.replace(/\s+/g, " ").trim();
     const { error: upErr } = await sb.from("offices").update({ name: officeName, city: `${cidade.cidade}/${cidade.uf}` }).eq("id", office.id);
     if (upErr) throw new Error(`office: ${upErr.message}`);
+    // Rascunho criado antes do padrão novo da meta interna (nasceu com o default antigo da coluna, sem escolha de
+    // ninguém): todo escritório novo conclui o cadastro com o padrão atual. Só troca o valor antigo de fábrica; sem a
+    // coluna (migração pendente) ou com falha, segue sem travar o cadastro.
+    await sb.from("offices").update({ meta_dias: META_DIAS_PADRAO }).eq("id", office.id).eq("meta_dias", META_DIAS_PADRAO_ANTIGO).then(() => null, () => null);
     const steps = ((office.onboarding ?? {}) as { steps?: Record<string, boolean> }).steps ?? {};
     await marcarConcluido(office.id, { steps: { ...steps, oab: true }, cidade_confirmada: cidade.confirmada }, sb);
 

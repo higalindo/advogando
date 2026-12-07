@@ -13,6 +13,7 @@ import { useCartaoStripe, CartaoStripe, concluirAutenticacao, postJson, STRIPE_P
 import { CidadeUf } from "@/components/cidade-uf";
 import { separarCidadeUf } from "@/lib/municipios";
 import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/doc";
+import { HORA_RESUMO_PADRAO } from "@/lib/lembretes";
 import { updateMetaDias } from "../../actions";
 import { updateOfficeProfile, setOabOwner, updateAiSettings, updateProfilePrefs, buscarPublicacoesAgora, updateOfficeSettingsBlock } from "../../_actions/escritorio";
 import type { AiSettings, ProfilePrefs } from "./lib";
@@ -155,7 +156,7 @@ const metaTexto = (n: number) => (n === 0 ? "o dia do vencimento" : `${n} ${n ==
  * Vale para quem segue o horário do escritório em Avisos; lido pelo cron /api/cron/lembretes (horaDoResumo).
  */
 export function ResumoHoraForm({ value }: { value: number | null }) {
-  const [h, setH] = useState<number>(value ?? 10);
+  const [h, setH] = useState<number>(value ?? HORA_RESUMO_PADRAO);
   const [base, setBase] = useState<number | null>(value);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -182,12 +183,12 @@ export function ResumoHoraForm({ value }: { value: number | null }) {
       </select>
       <p id="resumo-hora-hint" className="hint">
         Horário de Brasília. Vale para quem segue o horário do escritório em Avisos; quem escolheu um horário próprio mantém o seu.
-        {base == null ? " Sem escolha, o resumo sai às 10h, depois da busca diária das publicações." : ""}
+        {base == null ? ` Sem escolha, o resumo sai às ${HORA_RESUMO_PADRAO}h, depois da busca diária das publicações.` : ""}
       </p>
       {mudou && <OQueMuda itens={[`O resumo da manhã passa a sair às ${h}h para quem segue o escritório.`]} />}
       <div className="flex items-center gap-3">
         <button className="btn-primary" disabled={pending || !mudou}>{pending ? "Salvando…" : "Salvar"}</button>
-        {mudou && !pending && <button type="button" className="btn-link" onClick={() => { setH(base ?? 10); setMsg(null); }}>Desfazer</button>}
+        {mudou && !pending && <button type="button" className="btn-link" onClick={() => { setH(base ?? HORA_RESUMO_PADRAO); setMsg(null); }}>Desfazer</button>}
         {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
       </div>
     </form>

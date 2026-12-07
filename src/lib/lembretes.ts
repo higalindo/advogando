@@ -74,12 +74,22 @@ export const avisaSuporte = (prefs: unknown) => obj(prefs).notify_support !== fa
 
 /* ---------- Hora do resumo da manhã ---------- */
 
-/** Padrão do resumo da manhã: 10h de Brasília, 1 h depois da busca diária no DJEN (9h), já com as publicações do dia. */
-export const HORA_RESUMO_PADRAO = 10;
-/** Padrão antigo (default da coluna profiles.digest_hour): quem está nele não escolheu hora e segue o padrão atual. */
+/**
+ * Padrão do resumo da manhã: 9h de Brasília, depois da busca diária no DJEN (08:24, com repescagem às 08:44;
+ * src/lib/djen-agenda.ts), já com as publicações do dia.
+ */
+export const HORA_RESUMO_PADRAO = 9;
+/** Padrão antigo (default da coluna profiles.digest_hour até dez/2026): quem está nele não escolheu hora e segue o padrão atual. */
 export const HORA_RESUMO_LEGADA = 7;
-/** Hora "de fábrica" (nunca escolhida pela pessoa): a antiga (7h) ou a atual (10h). */
-export const ehHoraResumoPadrao = (h: unknown) => h === HORA_RESUMO_PADRAO || h === HORA_RESUMO_LEGADA;
+/** Padrões de fábrica antigos: 7h (default da coluna) e 10h (padrão até dez/2026). Sem a marca de hora própria, valem como "não escolheu". */
+export const HORAS_RESUMO_LEGADAS: readonly number[] = [HORA_RESUMO_LEGADA, 10];
+/**
+ * Hora "de fábrica" (nunca escolhida pela pessoa): a atual (9h) ou uma das antigas (7h e 10h).
+ * Quem escolheu uma dessas de propósito tem prefs.resumo_hora_propria = true e não passa por aqui (horaDoResumo).
+ * Quem já tinha escolhido 9h antes de ela virar padrão (digest_hour = 9 sem a marca) ganha a marca na migração
+ * 20261220000200_1_resumo_9h_hora_propria.sql, que também troca o default da coluna para 9.
+ */
+export const ehHoraResumoPadrao = (h: unknown) => h === HORA_RESUMO_PADRAO || (typeof h === "number" && HORAS_RESUMO_LEGADAS.includes(h));
 const horaValida = (h: unknown): h is number => typeof h === "number" && Number.isInteger(h) && h >= 5 && h <= 11;
 
 /** offices.settings.avisos.resumo_hora (gravado na tela Escritório), ou null. */
@@ -91,9 +101,9 @@ export function horaDoEscritorio(settings: unknown): number | null {
 /**
  * Hora do resumo de uma pessoa num escritório.
  *  - prefs.resumo_hora_propria = true  → a hora escolhida pela pessoa (profiles.digest_hour);
- *  - prefs.resumo_hora_propria = false → a hora do escritório (se houver), senão o padrão (10h);
- *  - sem a marca (contas antigas): quem já mudou a hora (fora de 7h/10h) mantém a sua; quem está no padrão segue o
- *    escritório e, sem hora do escritório, recebe às 10h.
+ *  - prefs.resumo_hora_propria = false → a hora do escritório (se houver), senão o padrão (9h);
+ *  - sem a marca (contas antigas): quem já mudou a hora (fora de 7h/9h/10h) mantém a sua; quem está numa hora de
+ *    fábrica segue o escritório e, sem hora do escritório, recebe às 9h.
  */
 export function horaDoResumo({ digestHour, prefs, officeHour }: { digestHour: unknown; prefs: unknown; officeHour: number | null }): number {
   const pessoal = horaValida(Number(digestHour)) ? Number(digestHour) : null;

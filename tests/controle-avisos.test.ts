@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   controlePrazosConfig, avisoControle, referenciaDoAviso, destinatariosControle, canaisDoAviso, mensagemControle, prefsAvisosEquipe,
   processoParadoConfig, ultimaAtividade, diasParado, estaParado, destinatariosParado, segundaDaSemana, silenciarAte, silenciado,
-  linkParados, mensagemParados, paradoDoLink, CONTROLE_PADRAO, type ItemControle,
+  linkParados, mensagemParados, paradoDoLink, CONTROLE_PADRAO, HORA_CONTROLE_PADRAO, HORAS_CONTROLE, type ItemControle,
 } from "../src/lib/controle-avisos.ts";
 
 const A = "11111111-1111-4111-8111-111111111111";
@@ -12,10 +12,14 @@ const C = "33333333-3333-4333-8333-333333333333";
 
 /* ---------------- Controle de prazos ---------------- */
 
-test("controlePrazosConfig: padrão ligado, sócios, 15h; valores inválidos voltam ao padrão", () => {
-  assert.deepEqual(controlePrazosConfig(null), { ativo: true, pessoas: null, hora: 15 });
+test("controlePrazosConfig: padrão ligado, sócios, 14h; valores inválidos voltam ao padrão", () => {
+  assert.equal(HORA_CONTROLE_PADRAO, 14);
+  assert.ok((HORAS_CONTROLE as readonly number[]).includes(HORA_CONTROLE_PADRAO), "o padrão é uma das opções da tela");
+  assert.deepEqual(controlePrazosConfig(null), { ativo: true, pessoas: null, hora: 14 });
+  assert.deepEqual(controlePrazosConfig({ controle_prazos: { ativo: true } }), { ativo: true, pessoas: null, hora: 14 }, "sem hora gravada: 14h");
+  assert.equal(controlePrazosConfig({ controle_prazos: { hora: 15 } }).hora, 15, "quem já gravou 15h mantém");
   assert.deepEqual(controlePrazosConfig({ controle_prazos: { ativo: false, hora: 17, pessoas: [A, "x", A, 3] } }), { ativo: false, pessoas: [A], hora: 17 });
-  assert.equal(controlePrazosConfig({ controle_prazos: { hora: 22 } }).hora, 15);
+  assert.equal(controlePrazosConfig({ controle_prazos: { hora: 22 } }).hora, 14);
   assert.equal(controlePrazosConfig({ controle_prazos: { hora: "16" } }).hora, 16);
   assert.equal(controlePrazosConfig({ controle_prazos: { pessoas: "todos" } }).pessoas, null);
 });
@@ -23,8 +27,10 @@ test("controlePrazosConfig: padrão ligado, sócios, 15h; valores inválidos vol
 test("avisoControle: fatal do dia só a partir do horário; vencido de 1 a 5 dias, a partir das 7h", () => {
   const cfg = CONTROLE_PADRAO;
   const hoje = "2026-12-07";
-  assert.equal(avisoControle(hoje, hoje, 14, cfg), null);
+  assert.equal(avisoControle(hoje, hoje, 13, cfg), null);
+  assert.equal(avisoControle(hoje, hoje, 14, cfg), "fatal_tarde", "padrão: a partir das 14h");
   assert.equal(avisoControle(hoje, hoje, 15, cfg), "fatal_tarde");
+  assert.equal(avisoControle(hoje, hoje, 14, { ...cfg, hora: 15 }), null, "escritório que gravou 15h só recebe às 15h");
   assert.equal(avisoControle(hoje, hoje, 20, cfg), "fatal_tarde");
   assert.equal(avisoControle(hoje, hoje, 9, cfg, "tarde"), "fatal_tarde", "rodada manual da tarde ignora o horário");
   assert.equal(avisoControle(hoje, hoje, 9, cfg, "manha"), null, "manual da manhã não manda o fatal");

@@ -105,12 +105,13 @@ export function PrefsForm({ initial, completo, extraInicial = EXTRA_PADRAO, extr
         if (!r.ok) { setMsg({ ok: false, text: r.error }); return; }
         setV(base);
         setSaved(base);
-        // Hora escolhida à mão com o escritório tendo hora própria: grava também a escolha (segue ou não o escritório).
-        if ((dirtyX || (horaEscritorio !== null && horaMudou)) && extraDisponivel) {
+        // Hora escolhida à mão: grava também a escolha (hora própria ou a do escritório). Sem essa marca, 7h, 9h e 10h
+        // contam como hora de fábrica (ehHoraResumoPadrao) e o resumo sairia no padrão, não na hora escolhida.
+        if ((dirtyX || horaMudou) && extraDisponivel) {
           const r2 = await saveLembretesPrefs({
             lembrete_agenda: x.lembrete_agenda, lembrete_agenda_min: x.lembrete_agenda_min,
             lembrete_dia_inteiro: x.lembrete_dia_inteiro_modo !== "nao",
-            segue_escritorio: horaEscritorio !== null ? x.segue_escritorio : null,
+            segue_escritorio: horaEscritorio !== null ? x.segue_escritorio : horaMudou ? false : null,
           });
           if (!r2.ok) { setMsg({ ok: false, text: r2.error }); return; }
           if (dirtyNovos) {

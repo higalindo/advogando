@@ -185,7 +185,7 @@ export function FlowDemo() {
               <div className="sx-entra dashed-pending rounded-lg bg-warn-50 p-5">
                 <p className="text-overline text-warn">Prazo sugerido · a confirmar</p>
                 <p className="sx-pop mt-1 origin-left text-display tabular-nums text-ink" style={{ animationDelay: "150ms" }}>{DEMO.fatal}</p>
-                <p className="mt-1 text-small text-ink-2">Meta interna <span className="mono">{DEMO.meta}</span> (2 dias úteis antes; você pode mudar)</p>
+                <p className="mt-1 text-small text-ink-2">Meta interna <span className="mono">{DEMO.meta}</span> (1 dia útil antes; você pode mudar)</p>
                 <table className="mt-4 w-full text-small">
                   <caption className="sr-only">Memória de cálculo do prazo</caption>
                   <tbody>
