@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/server";
 import { assinarECobrarAgora, abandonarTentativa } from "@/lib/cobrar-agora";
@@ -84,7 +85,7 @@ async function assinaturaDoTeste(sb: SB, officeId: string): Promise<SubTeste | n
 const temCartao = (s: SubTeste | null): s is SubTeste & { stripe_subscription_id: string; stripe_customer_id: string; stripe_payment_method_id: string } =>
   !!s?.stripe_subscription_id && !!s.stripe_customer_id && !!s.stripe_payment_method_id;
 
-const nomeOab = (uf: string, numero: string) => `OAB/${uf.toUpperCase()} ${numero}`;
+const nomeOab = (uf: string, numero: string) => rotuloOab(uf, numero);
 
 /** Texto do cadastro (ainda sem escritório): a assinatura começa sem teste, com a cobrança na hora. */
 export function avisoCadastroOabTestada(uf: string, numero: string, plan: PlanCode, extra: number, cycle: BillingCycle = "monthly") {
@@ -130,7 +131,9 @@ export type ResultadoCobranca =
   | { ok: true; modo: "cobrado"; mensagem: string }      // pago: o escritório já está ativo
   | { ok: true; modo: "processando"; mensagem: string }  // pagamento em processamento (o aviso da Stripe ativa)
   | { ok: true; modo: "assinar"; mensagem: string }      // teste sem cartão: a assinatura (sem teste) é feita em Plano
-  | { ok: false; error: string };                         // nada foi cobrado e nada mudou: não incluir a OAB
+  // nada foi cobrado e nada mudou: não incluir a OAB. motivo "action" (o banco pediu 3DS) ou "declined" (recusado):
+  // a pessoa pode assinar pelo formulário do cartão na tela (o 3DS acontece lá; ver /api/onboarding).
+  | { ok: false; error: string; motivo?: "action" | "declined" };
 
 /**
  * Cobra a assinatura (mensal ou anual, como escolhida no teste) agora, no cartão do teste, e encerra o teste quando o pagamento é confirmado.
@@ -184,10 +187,10 @@ async function encerrarTesteECobrar(sb: SB, officeId: string): Promise<Resultado
       if ((await abandonarTentativa(sb, r.subId, (s?.stripe_subscription_id as string | null) ?? null)) === "paga") {
         return { ok: true, modo: "cobrado", mensagem: `OAB incluída. O teste terminou e ${oQue} de ${brl(amount)} foi cobrada no cartão${final}.` };
       }
-      return { ok: false, error: `O banco pediu uma confirmação extra do cartão${final}. Nada foi cobrado e a OAB não foi incluída. Para assinar já, vá em Escritório › Plano, abra "Trocar cartão ou plano" e use "Assinar agora, sem teste (cobrança hoje)": o banco confirma o cartão na própria tela. Depois inclua a OAB.` };
+      return { ok: false, motivo: "action", error: `O banco pediu uma confirmação extra do cartão${final}. Nada foi cobrado e a OAB não foi incluída. Para assinar já, vá em Escritório › Plano, abra "Trocar cartão ou plano" e use "Assinar agora, sem teste (cobrança hoje)": o banco confirma o cartão na própria tela. Depois inclua a OAB.` };
     }
     case "declined":
-      return { ok: false, error: `O cartão${final} foi recusado. Nada foi cobrado, a OAB não foi incluída e o teste continua. Troque o cartão em Escritório › Plano e tente de novo.` };
+      return { ok: false, motivo: "declined", error: `O cartão${final} foi recusado. Nada foi cobrado, a OAB não foi incluída e o teste continua. Troque o cartão em Escritório › Plano e tente de novo.` };
     case "busy":
       return { ok: false, error: "Já existe um pagamento com cartão em processamento. Aguarde alguns minutos e tente de novo." };
     default:

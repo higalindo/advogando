@@ -56,6 +56,10 @@ async function ensureOffice({ name, city, plan, status, ownerId, members, oab })
       onboarding: { steps: { oab: true } },
     }).select("id").single(), "office");
   }
+  // Cadastro concluído (src/lib/cadastro-etapas.ts): o registro "office.created" do servidor faz o escritório de teste
+  // contar como cadastro antigo concluído, sem passar pelas etapas plano/cartão/escritório.
+  const { data: criado } = await sb.from("activity_log").select("id").eq("office_id", off.id).eq("action", "office.created").limit(1);
+  if (!criado?.length) await sb.from("activity_log").insert({ office_id: off.id, user_id: ownerId, action: "office.created", entity: "office", entity_id: off.id, meta: { seed: true } });
   for (const [uid, role] of members) await sb.from("office_members").upsert({ office_id: off.id, user_id: uid, role }, { onConflict: "office_id,user_id" });
   let { data: o } = await sb.from("oabs").select("id").eq("office_id", off.id).eq("number", oab.number).maybeSingle();
   if (!o) o = must(await sb.from("oabs").insert({ office_id: off.id, uf: oab.uf, number: oab.number, holder_name: oab.holder, verified: false, verified_source: "teste", first_backfill_done: true, last_synced_at: new Date().toISOString() }).select("id").single(), "oab");

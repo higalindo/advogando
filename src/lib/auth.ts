@@ -7,6 +7,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { funcaoPadrao } from "@/lib/permissions";
 import { PREVIEW_COOKIE, verifyPreview, previewClient, type PreviewPayload } from "@/lib/preview";
 import { isPlatformAdmin } from "@/lib/admin-plataforma";
+import { etapaDoEscritorio } from "@/lib/cadastro-etapas-servidor";
 
 export type Ctx = Awaited<ReturnType<typeof requireUser>>;
 
@@ -48,27 +49,56 @@ export async function requireUser() {
   return { supabase, user, profile };
 }
 
-/** Usuário + escritório atual. Sem escritório → onboarding. */
-export async function requireOffice() {
-  const ctx = await requireUser();
-  // Escritório escolhido no menu da conta (cookie "adv_office", gravado por switchOffice).
-  // Sem cookie, ou se a pessoa não participa mais daquele escritório, vale o primeiro vínculo.
+/**
+ * Vínculo atual da pessoa: o escritório escolhido no menu da conta (cookie "adv_office", gravado por switchOffice);
+ * sem cookie, ou se a pessoa não participa mais daquele escritório, o primeiro vínculo. Null sem escritório.
+ * Mesma escolha em requireOffice e no cadastro (/app/onboarding), para os dois nunca discordarem (sem laço).
+ */
+export async function vinculoAtual(supabase: Ctx["supabase"], userId: string): Promise<{ role: string; offices: unknown } | null> {
   let membership: { role: string; offices: unknown } | null = null;
   let pref: string | undefined;
   try { pref = (await cookies()).get("adv_office")?.value; } catch { pref = undefined; }
   if (pref && /^[0-9a-f-]{36}$/i.test(pref)) {
-    const { data } = await ctx.supabase
-      .from("office_members").select("role, offices(*)").eq("user_id", ctx.user.id).eq("office_id", pref).maybeSingle();
+    const { data } = await supabase
+      .from("office_members").select("role, offices(*)").eq("user_id", userId).eq("office_id", pref).maybeSingle();
     if (data?.offices) membership = data as { role: string; offices: unknown };
   }
   if (!membership) {
-    const { data } = await ctx.supabase
-      .from("office_members").select("role, offices(*)").eq("user_id", ctx.user.id)
-      .order("created_at", { ascending: true }).limit(1).maybeSingle();
-    membership = (data as { role: string; offices: unknown } | null) ?? null;
+    // Sem cookie: o primeiro vínculo, preferindo escritório que não está no meio do cadastro em etapas (ex.: quem
+    // começou o próprio cadastro e depois aceitou o convite de um colega entra no escritório do colega). É só
+    // preferência: o escritório escolhido passa pela regra do cadastro em requireOffice do mesmo jeito.
+    const { data } = await supabase
+      .from("office_members").select("role, offices(*)").eq("user_id", userId)
+      .order("created_at", { ascending: true }).limit(20);
+    const lista = ((data ?? []) as { role: string; offices: unknown }[]).filter((m) => !!m.offices);
+    membership = lista.find((m) => !emCadastro(m.offices)) ?? lista[0] ?? null;
   }
+  return membership?.offices ? membership : null;
+}
+
+/** Escritório no meio do cadastro em etapas (pelo JSON gravado; só serve de preferência, nunca de permissão). */
+function emCadastro(office: unknown): boolean {
+  const etapa = ((office as { onboarding?: Record<string, unknown> | null } | null)?.onboarding ?? {}).etapa;
+  return etapa === "cartao" || etapa === "escritorio";
+}
+
+/**
+ * Usuário + escritório atual. Sem escritório → cadastro (/app/onboarding).
+ * Titular com o cadastro em etapas incompleto (plano, cartão ou dados do escritório) também volta para o cadastro,
+ * na etapa onde parou: nenhuma tela nem ação do app funciona antes de concluir. Sócios e membros de escritório já
+ * concluído nunca ficam presos; num escritório cujo titular ainda não concluiu, também vão para /app/onboarding
+ * (tela "escritório em configuração", com a troca para outro escritório). `cadastro: true` só para as rotas que o
+ * próprio cadastro usa (cartão: /api/checkout/*; cancelar o teste) e só vale para o titular.
+ */
+export async function requireOffice(opts: { cadastro?: boolean } = {}) {
+  const ctx = await requireUser();
+  const membership = await vinculoAtual(ctx.supabase, ctx.user.id);
   if (!membership?.offices) redirect("/app/onboarding");
   const raw = membership.offices as unknown as Omit<Office, "meta_dias" | "onboarding"> & { meta_dias?: number | null; onboarding?: Record<string, unknown> | null };
+  // O titular com `cadastro` passa (rotas do cartão); sócios e membros nunca: só entram em escritório já concluído.
+  if (!(opts.cadastro && membership.role === "owner")) {
+    if ((await etapaDoEscritorio(raw, membership.role)) !== "concluido") redirect("/app/onboarding");
+  }
   // meta_dias pode faltar se a migração 20261205000002 ainda não rodou: cai no padrão (2).
   const meta = Number(raw.meta_dias);
   const office: Office = {

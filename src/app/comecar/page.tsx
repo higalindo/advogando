@@ -15,14 +15,14 @@ export const metadata: Metadata = pageMeta({
 });
 
 // As datas de exemplo ("se cadastrar o cartão hoje") dependem do dia do acesso.
-// O teste começa quando o cartão é cadastrado no app (Escritório › Plano), não no cadastro.
+// O teste começa quando o cartão é cadastrado (etapa 2 do cadastro), não na criação da conta.
 export const dynamic = "force-dynamic";
 
 export default function ComecarPage() {
   const { lastDay, chargeDay } = trialDates(trialEndsAtFrom());
   const timeline = [
-    { t: "Hoje", d: "Você cria a conta com o Google ou com e-mail e senha. Depois informa o escritório, a cidade e a OAB. Nada é cobrado agora." },
-    { t: "Logo depois", d: "Você cadastra o cartão no app e os 7 dias grátis começam nessa hora." },
+    { t: "Hoje", d: "Você cria a conta com o Google ou com e-mail e senha e escolhe o plano para testar." },
+    { t: "Logo depois", d: "Você cadastra o cartão (nada é cobrado hoje) e os 7 dias grátis começam nessa hora. Por último, informa o escritório, a cidade e a OAB." },
     { t: "Em poucos minutos", d: "Buscamos no DJEN as publicações da sua OAB dos últimos 30 dias." },
     { t: "Todo dia útil", d: "Publicações lidas, resumidas e com prazo sugerido, de hora em hora." },
     { t: "7º dia depois do cartão", d: `Último dia do teste (cartão cadastrado hoje: ${ddmm(lastDay)}). Se não quiser continuar, cancele em 1 clique em Escritório › Plano.` },

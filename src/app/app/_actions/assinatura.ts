@@ -60,8 +60,9 @@ const PAGAMENTO_CONFIRMADO = "Um pagamento deste escritório acabou de ser confi
 const tentativaRecente = (subs: SubRow[], now = Date.now()) =>
   subs.some((s) => (s.status === "pending" || s.status === "future") && now - Date.parse(s.created_at) < 3 * 60_000);
 
-async function sociosCtx() {
-  const ctx = await requireOffice();
+/** `cadastro`: só o titular, durante o cadastro em etapas (cancelar o teste antes de concluir; ver requireOffice). */
+async function sociosCtx(opts: { cadastro?: boolean } = {}) {
+  const ctx = await requireOffice(opts);
   if (ctx.preview) return { error: PREVIEW_BLOCKED_MSG } as const;
   if ((ctx.role !== "owner" && ctx.role !== "admin") || !(await can(ctx, "plano.gerenciar"))) {
     return { error: "Só sócios que gerenciam o plano podem fazer isso." } as const;
@@ -84,8 +85,22 @@ function capturar(e: unknown, onde: string, msg: string): R {
  *  - com pagamento pendente e sem período vigente: modo leitura agora.
  */
 export async function cancelarAssinaturaAction(motivo?: string): Promise<R> {
+  return cancelarCom(motivo, false);
+}
+
+/**
+ * Cancelar o teste durante o cadastro em etapas (o cartão já foi cadastrado, mas o painel ainda não abre): mesma
+ * regra de cancelarAssinaturaAction, só para o titular. Sem isto, quem desiste na etapa do escritório não teria
+ * como evitar a cobrança no fim do teste.
+ */
+export async function cancelarTesteDoCadastroAction(motivo?: string): Promise<R> {
+  return cancelarCom(motivo, true);
+}
+
+async function cancelarCom(motivo: string | undefined, cadastro: boolean): Promise<R> {
   try {
-    const g = await sociosCtx();
+    const g = await sociosCtx({ cadastro });
+    if (cadastro && g.ctx && g.ctx.role !== "owner") return fail("Só o titular pode cancelar o teste durante o cadastro.");
     if ("error" in g) return fail(g.error!);
     const { ctx } = g;
     const reason = (MOTIVOS_CANCELAMENTO as readonly string[]).includes(String(motivo)) ? String(motivo) : null;

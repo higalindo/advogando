@@ -8,6 +8,7 @@ import { isUserBlocked, sha256 } from "@/lib/security";
 import { logActivity } from "@/lib/auth";
 import { funcoesDoEscritorio, resolvePerms, type CustomRoleRow } from "@/lib/permissions";
 import { ACEITE_VERSAO } from "@/lib/cadastro";
+import { escritorioPronto, type OfficeCadastro } from "@/lib/cadastro-etapas-servidor";
 
 export const metadata: Metadata = { title: "Convite", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -45,6 +46,11 @@ export default async function Convite({ params, searchParams }: { params: Promis
   if (new Date(inv.expires_at) < new Date()) return <Msg title="Convite expirado" text="Convites valem 7 dias. Peça a quem convidou você para reenviar." />;
   if ((user.email ?? "").toLowerCase() !== inv.email.toLowerCase()) {
     return <Msg title="E-mail diferente" text="Este convite foi enviado para outro e-mail. Saia e entre com o e-mail convidado para aceitar." />;
+  }
+  // Escritório cujo titular ainda não concluiu o cadastro em etapas: ninguém entra antes (o convite continua valendo).
+  const { data: escritorio } = await admin.from("offices").select("id, status, trial_ends_at, created_at, onboarding").eq("id", inv.office_id).maybeSingle();
+  if (!escritorio || !(await escritorioPronto(escritorio as OfficeCadastro, admin))) {
+    return <Msg title="Escritório em configuração" text={`${officeName} ainda está terminando o cadastro. Peça a quem convidou você para concluir e abra este link de novo.`} />;
   }
 
   // Aceite dos termos no perfil (data e versão). Sem a migração 20261213000100_1 (coluna ausente), não bloqueia.

@@ -28,9 +28,14 @@ export async function POST(req: Request) {
   const { data: auth } = await (await createClient()).auth.getUser().catch(() => ({ data: { user: null } }));
   if (auth.user) {
     chave = `user:${auth.user.id}`;
-    const { data: vinculo, error } = await createAdminClient().from("office_members").select("office_id").eq("user_id", auth.user.id).limit(1);
+    const { data: vinculo, error } = await createAdminClient().from("office_members").select("office_id, offices(onboarding)").eq("user_id", auth.user.id).limit(5);
     if (error) return NextResponse.json({ error: "Não foi possível conferir agora. Tente de novo em instantes." }, { status: 503 });
-    cadastro = !vinculo?.length;
+    // Cadastro: sem escritório, ou com o cadastro em etapas ainda aberto (a OAB é pedida na última etapa).
+    const etapaAberta = (v: { offices?: unknown }) => {
+      const e = ((v.offices as { onboarding?: { etapa?: unknown } } | null)?.onboarding ?? {}).etapa;
+      return typeof e === "string" && e !== "concluido";
+    };
+    cadastro = !vinculo?.length || (vinculo as { offices?: unknown }[]).every(etapaAberta);
   }
   if (!chave) return NextResponse.json({ error: "Entre na sua conta para conferir a OAB." }, { status: 401 });
 

@@ -24,8 +24,8 @@ const RESEND_SECONDS = 60;
 /**
  * Criar conta: conta do Google OU e-mail + senha. Aceite dos termos obrigatório nos dois.
  * O e-mail não precisa ser confirmado para seguir (Confirm email desligado no Supabase): a pessoa digita o e-mail duas
- * vezes, o signUp já devolve a sessão e ela vai direto ao primeiro acesso (/app/onboarding), que pede nome, celular,
- * escritório, cidade, OAB e plano. A posse do e-mail é verificada depois, sem bloquear (link enviado por e-mail).
+ * vezes, o signUp já devolve a sessão e ela vai direto ao cadastro em etapas (/app/onboarding): plano, cartão e
+ * escritório (nome, cidade, OABs). A posse do e-mail é verificada depois, sem bloquear (link enviado por e-mail).
  * Sem sessão na volta (Confirm email ainda ligado, ou e-mail que já tem conta), a mensagem é neutra.
  * O cadastro por e-mail e o reenvio do link vão por server actions (./actions.ts e ../entrar/auth-actions.ts), que
  * repetem as regras, conferem o captcha ALTCHA e os limites e gravam a sessão nos cookies. O Google segue no navegador.
@@ -63,9 +63,12 @@ export function CriarConta() {
   const erroCampo = (c: Campo) => erro?.field === c ? <p id={erroId(c)} className="mt-1 text-small text-danger">{erro.text}</p> : null;
 
   useEffect(() => {
-    // Destino depois da conta: convite (?next=/convite/...) ou o primeiro acesso, levando o plano escolhido no site.
+    // Destino depois da conta: convite (?next=/convite/...) ou o cadastro em etapas, levando o plano (e o ciclo
+    // anual) escolhidos no site: a etapa do plano já abre com eles marcados.
     const plano = parsePlan(sp.get("plano"));
-    const padrao = plano ? `${DESTINO_CADASTRO}?plano=${plano}` : DESTINO_CADASTRO;
+    const anual = sp.get("ciclo") === "anual" || sp.get("ciclo") === "annual";
+    const qs = new URLSearchParams({ ...(plano ? { plano } : {}), ...(anual ? { ciclo: "anual" } : {}) }).toString();
+    const padrao = qs ? `${DESTINO_CADASTRO}?${qs}` : DESTINO_CADASTRO;
     setDestino(safeNext(sp.get("next"), window.location.origin, padrao));
     // Origem da visita (campanha e indicação): fica neste navegador e vai junto no primeiro acesso.
     const daUrl = filtrarUtm(sp.entries());
@@ -187,7 +190,7 @@ export function CriarConta() {
   return (
     <div>
       <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem]">Crie sua conta</h1>
-      <p className="mt-3 text-body text-ink-2">Use a conta do Google ou e-mail e senha. Depois você informa o escritório e a OAB, e os 7 dias grátis começam quando cadastrar o cartão.</p>
+      <p className="mt-3 text-body text-ink-2">Use a conta do Google ou e-mail e senha. Depois você escolhe o plano, cadastra o cartão (nada é cobrado hoje) e informa o escritório e a OAB.</p>
 
       {erro && <p role="alert" className="mt-5 rounded-lg border border-danger/25 bg-danger-50 px-4 py-3 text-small text-danger">{erro.text}</p>}
 

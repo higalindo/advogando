@@ -35,10 +35,12 @@ export const planoSchema = {
 /**
  * Origem, sessão, modo de visualização, permissão (sócio que gerencia o plano) e Stripe configurada.
  * Devolve o contexto ou a resposta de erro.
+ * Também serve à etapa do cartão do cadastro (/app/onboarding): por isso abre o escritório mesmo com o cadastro
+ * incompleto (requireOffice com `cadastro`). O resto do app continua barrado até o cadastro terminar.
  */
 export async function abrirCheckout(): Promise<{ ctx: CheckoutCtx } | { res: NextResponse }> {
   if (!(await sameOrigin())) return { res: json({ error: "Origem inválida." }, 403) };
-  const ctx = await requireOffice();
+  const ctx = await requireOffice({ cadastro: true });
   if (ctx.preview) return { res: json({ error: PREVIEW_BLOCKED_MSG }, 403) };
   if ((ctx.role !== "owner" && ctx.role !== "admin") || !(await can(ctx, "plano.gerenciar"))) {
     return { res: json({ error: "Só sócios que gerenciam o plano podem assinar ou trocar de plano." }, 403) };
