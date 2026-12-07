@@ -103,7 +103,8 @@ export function Calculadora() {
         {r ? (
           <>
             <p className="overline-rule text-overline text-brand-700">Prazo fatal</p>
-            <p className="mt-3 font-display text-[3rem] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink sm:text-[3.5rem]">{fmtBR(r.dataFim).split(" ")[0]}</p>
+            {/* A data "pousa" de novo a cada conta nova (mesma entrada do painel do cadastro). */}
+            <p key={fmtBR(r.dataFim)} className="sx-entra mt-3 font-display text-[3rem] leading-none font-semibold tracking-[-0.02em] tabular-nums text-ink sm:text-[3.5rem]">{fmtBR(r.dataFim).split(" ")[0]}</p>
             <p className="mt-2 text-small text-ink-2"><span className="mono">{fmtBR(r.dataFim)}</span> · meta interna sugerida <span className="mono">{fmtBR(r.metaInterna)}</span></p>
             {calc?.gerados && (
               <p className="mt-4 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink-2">

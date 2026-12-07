@@ -80,19 +80,19 @@ export function PageIntro({
   );
 }
 
-/** Ícone de linha (lucide, traço 1.75) num quadrado suave. Sempre decorativo. */
+/** Ícone de linha (lucide, traço 1.75) num quadrado suave. Sempre decorativo. Dentro de um .cartao-vivo, gira de leve no hover. */
 export function IconTile({ icon: Icon, tone = "brand" }: { icon: LucideIcon; tone?: "brand" | "ink" }) {
   return (
-    <span aria-hidden className={`grid size-10 shrink-0 place-items-center rounded-[10px] border ${tone === "brand" ? "border-brand-100 bg-brand-50 text-brand-700" : "border-line bg-sunken text-ink"}`}>
+    <span aria-hidden className={`icone-vivo grid size-10 shrink-0 place-items-center rounded-[10px] border ${tone === "brand" ? "border-brand-100 bg-brand-50 text-brand-700" : "border-line bg-sunken text-ink"}`}>
       <Icon className="size-[18px]" strokeWidth={1.6} />
     </span>
   );
 }
 
-/** Lista numerada "01 · 02 · 03" com divisórias finas (recursos, passos). */
+/** Lista numerada "01 · 02 · 03" com divisórias finas (recursos, passos). Os itens entram em escada ao rolar. */
 export function NumberedList({ items, className = "" }: { items: { t: string; d: React.ReactNode }[]; className?: string }) {
   return (
-    <ol className={`divide-y divide-line border-y border-line ${className}`}>
+    <ol className={`revela-grupo divide-y divide-line border-y border-line ${className}`}>
       {items.map((it, i) => (
         <li key={it.t} className="grid grid-cols-[2.25rem_1fr] gap-x-3 py-5">
           <span aria-hidden className="mono pt-0.5 text-small font-medium text-brand-700">{String(i + 1).padStart(2, "0")}</span>
@@ -134,15 +134,16 @@ export function Breadcrumb({ items }: { items: { href?: string; label: string }[
 /**
  * Faixa de chamada final (mesma em todas as páginas): bloco navy de cantos largos, título serifado
  * centralizado, uma linha e um único botão (claro sobre o navy).
+ * Ao aparecer: o bloco sobe, título/linha/botão entram em escada e o botão pulsa de leve (3 vezes).
  */
 export function CtaBand({ id, title, lead, note }: { id?: string; title: string; lead?: string; note?: string }) {
   return (
-    <div className="relative isolate overflow-hidden rounded-[20px] bg-panel px-6 py-16 text-center text-white sm:px-12 sm:py-20">
+    <div className="revela-tela relative isolate overflow-hidden rounded-[20px] bg-panel px-6 py-16 text-center text-white sm:px-12 sm:py-20">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(40rem_20rem_at_50%_-20%,rgb(14_159_142/0.22),transparent_70%)]" />
-      <h2 id={id} className="mx-auto max-w-2xl font-display text-[2rem] leading-[1.08] font-semibold tracking-[-0.025em] text-balance text-white sm:text-[2.75rem]">{title}</h2>
-      {lead && <p className="mx-auto mt-5 max-w-lg text-[1.0625rem] leading-7 text-white/75">{lead}</p>}
-      <div className="mt-9 flex flex-col items-center gap-3">
-        <Link href="/comecar" className="btn bg-on-primary px-6 py-3 text-[0.9375rem] text-ink hover:bg-white focus-visible:outline-white">Testar 7 dias grátis</Link>
+      <h2 id={id} className="sx-entra rv-espera mx-auto max-w-2xl font-display text-[2rem] leading-[1.08] font-semibold tracking-[-0.025em] text-balance text-white sm:text-[2.75rem]">{title}</h2>
+      {lead && <p className="sx-entra rv-espera mx-auto mt-5 max-w-lg text-[1.0625rem] leading-7 text-white/75" style={{ animationDelay: "120ms" }}>{lead}</p>}
+      <div className="sx-entra rv-espera mt-9 flex flex-col items-center gap-3" style={{ animationDelay: "240ms" }}>
+        <Link href="/comecar" className="sx-convite rv-espera btn bg-on-primary px-6 py-3 text-[0.9375rem] text-ink hover:bg-white focus-visible:outline-white" style={{ animationDelay: "1.1s" }}>Testar 7 dias grátis</Link>
         {note && <p className="text-caption text-white/60">{note}</p>}
       </div>
     </div>

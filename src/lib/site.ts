@@ -3,13 +3,13 @@ export const SITE = {
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://advogando.io").replace(/\/$/, ""),
   tagline: "Publicações do DJEN lidas. Prazos contados. Você decide.",
   description:
-    "Software jurídico com IA que busca suas publicações no DJEN pela OAB, resume cada intimação e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro. 7 dias grátis; a primeira cobrança é só no 8º dia.",
+    "Software jurídico com IA que busca suas publicações no DJEN pela OAB, resume cada intimação e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro.",
   email: "contato@advogando.io",
   locale: "pt_BR",
-  /** Identificação legal. Preencha via variáveis de ambiente; sem elas o site não mostra colchetes vazios. */
+  /** Identificação legal (as variáveis de ambiente, se existirem, têm prioridade). */
   legal: {
-    razaoSocial: process.env.NEXT_PUBLIC_LEGAL_NAME ?? "",
-    cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ ?? "",
+    razaoSocial: process.env.NEXT_PUBLIC_LEGAL_NAME || "NEW GLANCE PROVEDOR DE CONTEUDO TECNOLOGICO LTDA",
+    cnpj: process.env.NEXT_PUBLIC_LEGAL_CNPJ || "38.063.102/0001-29",
     foro: process.env.NEXT_PUBLIC_LEGAL_FORO ?? "",
     dpoNome: process.env.NEXT_PUBLIC_DPO_NAME ?? "",
     dpoEmail: process.env.NEXT_PUBLIC_DPO_EMAIL ?? "contato@advogando.io",

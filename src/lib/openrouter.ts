@@ -69,6 +69,8 @@ export async function aiChat(opts: AiCallOptions) {
       max_tokens: opts.maxTokens ?? 900,
       temperature: opts.temperature ?? 0.2,
       usage: { include: true },
+      // Só provedores que não guardam nem treinam com o conteúdo (o que a política de privacidade promete).
+      provider: { data_collection: "deny" },
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
     signal: AbortSignal.timeout(60_000),

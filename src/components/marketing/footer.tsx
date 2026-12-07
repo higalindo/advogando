@@ -2,13 +2,14 @@ import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { SITE, legalIdentity } from "@/lib/site";
 import { LANDINGS } from "@/lib/landings";
+import { PreferenciasCookies } from "@/components/tracking";
 
-const linkCls = "rounded-sm text-ink-2 hover:text-ink hover:underline underline-offset-4";
+const linkCls = "rounded-sm text-ink-2 decoration-brand transition-colors duration-200 hover:text-ink hover:underline underline-offset-4";
 
 export function MarketingFooter() {
   return (
     <footer className="mt-28 border-t border-line bg-canvas">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="revela-grupo mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-3 lg:grid-cols-5">
         <div className="space-y-4 sm:col-span-3 lg:col-span-2">
           <Logo />
           <p className="max-w-xs font-serif text-[1.0625rem] leading-[1.5rem] italic text-brand-700">{SITE.tagline}</p>
@@ -43,6 +44,7 @@ export function MarketingFooter() {
           <ul className="space-y-2.5 text-small">
             <li><Link className={linkCls} href="/termos">Termos de uso</Link></li>
             <li><Link className={linkCls} href="/privacidade">Política de privacidade</Link></li>
+            <li><PreferenciasCookies className={`${linkCls} cursor-pointer text-left`} /></li>
             <li><a className={`${linkCls} break-all`} href={`mailto:${SITE.email}`}>{SITE.email}</a></li>
           </ul>
         </nav>
@@ -51,10 +53,9 @@ export function MarketingFooter() {
         <div className="mx-auto max-w-6xl space-y-1 px-4 pb-24 pt-6 text-caption text-muted sm:pb-6">
           <p>
             O {SITE.name} é um software de apoio à gestão de escritórios de advocacia e não presta serviço jurídico.
-            Resumos e prazos sugeridos devem ser conferidos pelo advogado responsável.
           </p>
           <p>
-            © {new Date().getFullYear()} {legalIdentity()}. Pagamentos processados pela Stripe ·Cancele quando quiser, sem multa.
+            © {new Date().getFullYear()} {legalIdentity()}. Pagamentos processados pela Stripe · Cancele quando quiser, sem multa.
           </p>
         </div>
       </div>

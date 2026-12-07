@@ -581,42 +581,119 @@ html.dense main .text-sm { line-height: 1.3rem; }
 /* Tabela larga em post do blog: rola dentro dela mesma, sem rolagem lateral na página. */
 .prose-adv table { display: block; max-width: 100%; overflow-x: auto; }
 
-/* Site: cartão animado do hero e avisos do celular */
-@keyframes hero-demo-barra { from { width: 0; } to { width: 100%; } }
-.hero-demo-barra { width: 0; animation: hero-demo-barra linear forwards; }
-@keyframes hero-demo-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-.hero-demo-entra { animation: hero-demo-entra .45s ease-out both; }
-@keyframes phone-alert-entra { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
-.phone-alert-entra { animation: phone-alert-entra .55s cubic-bezier(.2,.8,.2,1) both; }
-@media (prefers-reduced-motion: reduce) {
-  .hero-demo-barra { animation: none; width: 100%; }
-  .hero-demo-entra, .phone-alert-entra { animation: none; opacity: 1; transform: none; }
+/*
+ * ============================================================================================
+ * Movimento do site público — o mesmo vocabulário do painel do cadastro (painel-cadastro.tsx):
+ *   entra (sobe e aparece) · barra (progresso da etapa) · radar (anel que se expande) · carimbo (selo que bate)
+ *   · cai (aviso que desce na lista) · pisca (cursor) · linha (traço que se desenha) · pop · marca (marca-texto).
+ * Curva "settle" e 200–700ms. Só transform/opacity (sem layout shift). Repetições limitadas (< 5 s, WCAG 2.2.2).
+ * Com prefers-reduced-motion nada se mexe e tudo fica visível (regra global acima + bloco no fim desta seção).
+ * Não altera a paleta: as cores vêm dos tokens.
+ * ============================================================================================
+ */
+@keyframes sx-entra { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes sx-entra-tela { from { opacity: 0; transform: translateY(20px) scale(0.975); } to { opacity: 1; transform: none; } }
+@keyframes sx-barra { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes sx-radar { from { transform: scale(0.6); opacity: 0.7; } to { transform: scale(2.2); opacity: 0; } }
+@keyframes sx-cai { from { opacity: 0; transform: translateY(-24px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes sx-pisca { 50% { opacity: 0; } }
+@keyframes sx-linha { from { transform: scaleX(0); opacity: 0.3; } to { transform: scaleX(1); opacity: 1; } }
+@keyframes sx-pop { 0% { opacity: 0; transform: scale(0.6); } 70% { opacity: 1; transform: scale(1.08); } 100% { opacity: 1; transform: none; } }
+@keyframes sx-marca { from { background-size: 0% 100%; } to { background-size: 100% 100%; } }
+@keyframes sx-convite {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-brand) 45%, transparent); }
+  100% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--color-brand) 0%, transparent); }
 }
 
-/* Site: elementos entram suavemente ao rolar a página (CSS puro, sem JS; navegador sem suporte mostra tudo parado). */
-@keyframes site-revela { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
-@keyframes site-revela-escala { from { opacity: 0; transform: translateY(18px) scale(.97); } to { opacity: 1; transform: none; } }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    .revela { animation: site-revela linear both; animation-timeline: view(); animation-range: entry 0% entry 55%; }
-    .revela-tela { animation: site-revela-escala linear both; animation-timeline: view(); animation-range: entry 0% entry 70%; }
-    .revela-grupo > * { animation: site-revela linear both; animation-timeline: view(); animation-range: entry 5% entry 60%; }
-    .revela-grupo > :nth-child(2) { animation-range: entry 12% entry 70%; }
-    .revela-grupo > :nth-child(3) { animation-range: entry 19% entry 80%; }
-    .revela-grupo > :nth-child(n+4) { animation-range: entry 26% entry 90%; }
-  }
+/* Efeitos avulsos (rodam quando o elemento aparece no DOM; dentro de um bloco .revela* use também .rv-espera). */
+.sx-entra { animation: sx-entra 0.5s var(--ease-settle) both; }
+.sx-entra-tela { animation: sx-entra-tela 0.6s var(--ease-settle) both; }
+.sx-cai { animation: sx-cai 0.6s var(--ease-stamp) both; }
+.sx-pop { animation: sx-pop 0.45s var(--ease-stamp) both; }
+.sx-carimbo { animation: carimbo 0.52s var(--ease-stamp) both; }
+.sx-linha { animation: sx-linha 0.9s var(--ease-settle) both; transform-origin: left; }
+.sx-barra { animation: sx-barra linear both; transform-origin: left; }
+.sx-pausa { animation-play-state: paused; }
+.sx-radar { animation: sx-radar 1.6s ease-out 3; }
+.sx-pisca { animation: sx-pisca 1s steps(1) 5; }
+.sx-convite { animation: sx-convite 1.4s ease-out 3; }
+.sx-cursor::after {
+  content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px;
+  background: currentColor; animation: sx-pisca 1s steps(1) 4;
 }
-/* Cartões do site que reagem ao mouse. */
-.cartao-vivo { transition: translate .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s ease, border-color .35s ease; }
+/* Marca-texto que "passa" no trecho do prazo (mark.hl-prazo). */
+mark.sx-marca {
+  background-color: transparent;
+  background-image: linear-gradient(var(--hl-prazo), var(--hl-prazo));
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+  animation: sx-marca 0.8s var(--ease-settle) both;
+}
+
+/*
+ * Revelar ao rolar (RevelaAoRolar, montado no layout do site).
+ *   .revela       bloco que sobe e aparece
+ *   .revela-tela  "tela" do produto: sobe com leve escala
+ *   .revela-grupo os filhos entram em escada (--rv-i, definido pelo script, até 8 degraus de 80 ms)
+ *   .rv-espera    efeito interno (sx-*) que só começa quando o bloco em volta aparece
+ * Sem JS nada fica escondido: só ocultamos depois que o script marca <html data-revela>, e ele já marca como
+ * vistos (data-rv="ja", sem animar) os blocos que estão na tela naquele instante. O estado fica em data-*,
+ * que o React não regrava ao renderizar de novo.
+ */
+/* :not(:focus-within): o que recebe foco de teclado nunca fica invisível (WCAG 2.4.7 / 2.4.11).
+   As regras de reduzir movimento e de impressão no fim desta seção repetem o mesmo seletor (mesma especificidade). */
+html[data-revela] :is(.revela, .revela-tela):not([data-rv="on"], [data-rv="ja"]):not(:focus-within),
+html[data-revela] .revela-grupo:not([data-rv="on"], [data-rv="ja"]) > :not(:focus-within) { opacity: 0; }
+html[data-revela] .revela[data-rv="on"] { animation: sx-entra 0.6s var(--ease-settle) both; }
+html[data-revela] .revela-tela[data-rv="on"] { animation: sx-entra-tela 0.7s var(--ease-settle) both; }
+html[data-revela] .revela-grupo[data-rv="on"] > * {
+  animation: sx-entra 0.55s var(--ease-settle) both;
+  animation-delay: calc(var(--rv-i, 0) * 80ms);
+}
+/* Sem nome de animação enquanto o bloco não aparece: ao aparecer, o efeito recomeça do zero. */
+html[data-revela] :is(.revela, .revela-tela, .revela-grupo):not([data-rv="on"], [data-rv="ja"]) .rv-espera { animation-name: none; }
+/* O traço curto do overline se desenha quando o bloco aparece. */
+html[data-revela] [data-rv="on"] .overline-rule::before { animation: sx-barra 0.7s var(--ease-settle) 0.15s both; transform-origin: left; }
+
+/* Cartões do site que reagem ao mouse (translate/rotate/scale individuais: não brigam com as animações de transform). */
+.cartao-vivo { transition: translate 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease, border-color 0.35s ease; }
+.icone-vivo { transition: rotate 0.35s var(--ease-stamp), scale 0.35s var(--ease-stamp); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .cartao-vivo:hover { translate: 0 -3px; box-shadow: var(--shadow-raised); border-color: var(--color-line-strong); }
+  .cartao-vivo:hover .icone-vivo { rotate: -6deg; scale: 1.08; }
 }
+
 /* Número em destaque com leve brilho da marca passando (faixa de números do site). */
 @keyframes site-brilho { 0%, 70% { background-position: 120% 0; } 100% { background-position: -20% 0; } }
 @media (prefers-reduced-motion: no-preference) {
   .numero-brilho {
     background: linear-gradient(100deg, var(--color-ink) 40%, var(--color-brand-600) 50%, var(--color-ink) 60%) 120% 0 / 250% 100%;
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: site-brilho 6s ease-in-out 3;
+    animation: site-brilho 2.4s ease-in-out 2; /* ~4,8 s no total (WCAG 2.2.2: até 5 s) */
   }
+}
+
+/* Acordeão (FaqList): a resposta sobe suave ao abrir; onde o navegador anima a altura do <details>, ele também desliza. */
+.faq-item[open] > .faq-resposta { animation: assenta 0.32s var(--ease-settle) both; }
+@supports (interpolate-size: allow-keywords) {
+  .faq-item { interpolate-size: allow-keywords; }
+  .faq-item::details-content {
+    block-size: 0;
+    overflow-y: clip;
+    transition: block-size 0.32s var(--ease-settle), content-visibility 0.32s allow-discrete;
+  }
+  .faq-item[open]::details-content { block-size: auto; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-revela] :is(.revela, .revela-tela):not([data-rv="on"], [data-rv="ja"]):not(:focus-within),
+  html[data-revela] .revela-grupo:not([data-rv="on"], [data-rv="ja"]) > :not(:focus-within) { opacity: 1; }
+  .sx-cursor::after, .overline-rule::before { animation: none !important; }
+  /* A regra global (*) não alcança pseudo-elementos: o acordeão não desliza com "reduzir movimento". */
+  .faq-item::details-content { transition: none !important; }
+  mark.sx-marca { background-size: 100% 100%; }
+}
+@media print {
+  html[data-revela] :is(.revela, .revela-tela):not([data-rv="on"], [data-rv="ja"]):not(:focus-within),
+  html[data-revela] .revela-grupo:not([data-rv="on"], [data-rv="ja"]) > :not(:focus-within) { opacity: 1; }
 }

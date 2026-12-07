@@ -32,15 +32,15 @@ export default function FaqPage() {
         <a href="#cobranca" className="btn-ghost py-2">Cobrança <span className="mono text-muted">{FAQ_COBRANCA.length}</span></a>
       </nav>
       <section aria-labelledby="produto" className="mt-20 grid scroll-mt-24 gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-        <h2 id="produto" className="scroll-mt-24 font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Produto</h2>
+        <h2 id="produto" className="revela scroll-mt-24 font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Produto</h2>
         <FaqList items={FAQ} withSchema={false} />
       </section>
       <section aria-labelledby="cobranca" className="mt-20 grid gap-6 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-        <h2 id="cobranca" className="scroll-mt-24 font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Cobrança</h2>
+        <h2 id="cobranca" className="revela scroll-mt-24 font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Cobrança</h2>
         <FaqList items={FAQ_COBRANCA} withSchema={false} />
       </section>
       <JsonLd data={[faqLd(all), breadcrumbLd([{ name: "Perguntas frequentes", path: "/perguntas-frequentes" }])]} />
-      <section aria-labelledby="guias" className="mt-20 rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-8">
+      <section aria-labelledby="guias" className="revela-tela mt-20 rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-8">
         <h2 id="guias" className="text-title-2 text-ink">Dúvidas sobre prazos e DJEN?</h2>
         <p className="mt-2 text-small text-ink-2">Os guias do blog explicam as regras com exemplos: <Link href="/blog/como-contar-prazo-processual-em-dias-uteis" className="font-medium text-brand-700 underline underline-offset-4">contagem em dias úteis</Link>, <Link href="/blog/intimacao-pelo-portal-x-djen-qual-prevalece" className="font-medium text-brand-700 underline underline-offset-4">intimação pelo portal x DJEN</Link> e <Link href="/blog/prazos-recursais-no-cpc-tabela" className="font-medium text-brand-700 underline underline-offset-4">prazos recursais no CPC</Link>. Para uma conta rápida, use a <Link href="/calculadora-de-prazo-processual" className="font-medium text-brand-700 underline underline-offset-4">calculadora de prazo</Link>.</p>
       </section>

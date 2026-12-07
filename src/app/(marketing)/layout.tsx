@@ -1,6 +1,7 @@
 import { MarketingHeader } from "@/components/marketing/header";
 import { MarketingFooter } from "@/components/marketing/footer";
 import { ChatWidget } from "@/components/marketing/chat-widget";
+import { RevelaAoRolar } from "@/components/marketing/revela-ao-rolar";
 import { JsonLd } from "@/components/json-ld";
 import { organizationLd, websiteLd } from "@/lib/seo";
 import { Tracking } from "@/components/tracking";
@@ -42,6 +43,7 @@ export default async function MarketingLayout({ children }: { children: React.Re
       <main id="conteudo" tabIndex={-1} className="overflow-x-clip outline-none">{children}</main>
       <MarketingFooter />
       <ChatWidget />
+      <RevelaAoRolar />
       <Tracking metaPixelId={tracking?.meta_pixel_id} googleTagId={tracking?.google_tag_id} adsConversion={tracking?.google_ads_conversion} />
     </div>
   );

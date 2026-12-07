@@ -13,7 +13,7 @@ import { pageMeta, cheapestPlan, softwareApplicationLd, breadcrumbLd } from "@/l
 export const metadata: Metadata = pageMeta({
   title: "Planos e preços",
   // ≤ 155 caracteres (snippet do Google)
-  description: `Planos do ${SITE.name} a partir de ${brl(cheapestPlan().priceCents)}/mês, com usuários ilimitados e sem fidelidade. 7 dias grátis com cartão; a 1ª cobrança é só no 8º dia.`,
+  description: `Planos do ${SITE.name} a partir de ${brl(cheapestPlan().priceCents)}/mês, com usuários ilimitados e sem fidelidade.`,
   path: "/planos",
 });
 
@@ -31,17 +31,17 @@ export default function PlanosPage() {
         lead="Todos os recursos em todos os planos. Só muda quantas OABs acompanhamos no DJEN."
         className="max-w-3xl"
       />
-      <div className="mt-16"><Pricing headingLevel={2} /></div>
+      <div className="revela-tela mt-16"><Pricing headingLevel={2} /></div>
 
       <section aria-labelledby="qual-plano" className="mt-28">
-        <SectionHeader id="qual-plano" eyebrow="Para escolher" title="Qual plano escolher?" voice="Conte as OABs." />
-        <ul className="mt-10 grid gap-4 md:grid-cols-3">
+        <SectionHeader id="qual-plano" className="revela" eyebrow="Para escolher" title="Qual plano escolher?" voice="Conte as OABs." />
+        <ul className="revela-grupo mt-10 grid gap-4 md:grid-cols-3">
           {[
             { icon: User, t: "Advoga sozinho", d: `O plano ${PLANS.autonomo.name} acompanha a sua OAB. Se o estagiário ou a secretária usam o sistema, eles entram sem custo.` },
             { icon: Users, t: "Tem sócios ou associados", d: `Some as OABs que precisam de captura. Até 3, plano ${PLANS.escritorio.name}; até 5, plano ${PLANS.equipe.name}.` },
             { icon: Building2, t: "Mais de 5 OABs", d: `O plano ${PLANS.banca.name} inclui 10 OABs e aceita OABs extras, cobradas à parte.` },
           ].map((x) => (
-            <li key={x.t} className="rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-7">
+            <li key={x.t} className="cartao-vivo rounded-[14px] border border-line bg-sheet p-6 shadow-sheet sm:p-7">
               <IconTile icon={x.icon} />
               <h3 className="mt-5 font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">{x.t}</h3>
               <p className="mt-1.5 text-small text-ink-2">{x.d}</p>
@@ -52,16 +52,17 @@ export default function PlanosPage() {
 
       <section aria-labelledby="comparativo" className="mt-28 hidden md:block">
         <SectionHeader
+          className="revela"
           id="comparativo"
           eyebrow="Linha a linha"
           title="Comparativo dos planos"
           lead="Todos os recursos estão em todos os planos. A diferença é o número de OABs monitoradas."
         />
-        <div className="mt-10"><PricingTable /></div>
+        <div className="revela-tela mt-10"><PricingTable /></div>
       </section>
 
       <section aria-labelledby="duvidas-cobranca" className="mt-28 grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-        <div>
+        <div className="revela">
           <SectionHeader id="duvidas-cobranca" eyebrow="Cobrança" title="Dúvidas sobre cobrança" />
           <p className="mt-4 text-small text-ink-2">Outras dúvidas? Veja as <Link href="/perguntas-frequentes" className="font-semibold text-brand-700 underline underline-offset-4">perguntas frequentes</Link> ou escreva para <a href={`mailto:${SITE.email}`} className="break-all font-semibold text-brand-700 underline underline-offset-4">{SITE.email}</a>.</p>
         </div>

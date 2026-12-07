@@ -54,7 +54,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
       <section aria-label="Detalhes" className="border-y border-line bg-sheet">
         <div className="mx-auto max-w-6xl divide-y divide-line px-4">
           {l.sections.map((s, i) => (
-            <div key={s.h2} className="grid gap-6 py-16 lg:grid-cols-[1fr_1.4fr] lg:gap-20 lg:py-20">
+            <div key={s.h2} className="revela grid gap-6 py-16 lg:grid-cols-[1fr_1.4fr] lg:gap-20 lg:py-20">
               <div className="flex gap-4">
                 <span aria-hidden className="mono pt-2.5 text-small font-medium text-brand-700">{String(i + 1).padStart(2, "0")}</span>
                 <h2 className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">{s.h2}</h2>
@@ -62,7 +62,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
               <div>
                 <p className="max-w-[62ch] text-[1.0625rem] leading-7 text-ink-2">{s.body}</p>
                 {s.bullets && (
-                  <ul className="mt-6 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                  <ul className="revela-grupo mt-6 grid gap-x-6 gap-y-3 sm:grid-cols-2">
                     {s.bullets.map((b) => (
                       <li key={b} className="flex items-start gap-2.5 text-small text-ink">
                         <Check className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />{b}
@@ -77,19 +77,19 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
       </section>
 
       <div className="mx-auto max-w-4xl px-4 py-24 lg:py-32">
-        <InboxScreen />
+        <div className="revela-tela"><InboxScreen /></div>
         <Exemplo className="mt-4 text-right" />
       </div>
 
       <section aria-labelledby="planos-landing" className="border-y border-line bg-sheet">
         <div className="mx-auto max-w-6xl px-4 py-24 lg:py-32">
-          <SectionHeader id="planos-landing" size="lg" aside eyebrow="Planos" title="Pague pelo número de OABs." voice="A equipe entra sem custo." lead="Todos os recursos em todos os planos. Só muda quantas OABs acompanhamos no DJEN." />
-          <div className="mt-16"><Pricing /></div>
+          <SectionHeader id="planos-landing" size="lg" aside className="revela" eyebrow="Planos" title="Pague pelo número de OABs." voice="A equipe entra sem custo." lead="Todos os recursos em todos os planos. Só muda quantas OABs acompanhamos no DJEN." />
+          <div className="revela-tela mt-16"><Pricing /></div>
         </div>
       </section>
 
       <section className="mx-auto grid max-w-6xl gap-12 px-4 py-24 lg:grid-cols-[1fr_1.6fr] lg:gap-20 lg:py-32">
-        <SectionHeader eyebrow="Dúvidas" title="Perguntas frequentes" />
+        <SectionHeader className="revela" eyebrow="Dúvidas" title="Perguntas frequentes" />
         <FaqList items={l.faq} />
       </section>
 
@@ -97,7 +97,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
         {guides.length > 0 && (
           <nav aria-labelledby="guias-relacionados">
             <h2 id="guias-relacionados" className="text-title-2 text-ink">Guias relacionados</h2>
-            <ul className="mt-5 grid gap-3 md:grid-cols-2">
+            <ul className="revela-grupo mt-5 grid gap-3 md:grid-cols-2">
               {guides.map((p) => (
                 <li key={p.slug}>
                   <Link href={`/blog/${p.slug}`} className="group flex h-full flex-col rounded-[14px] border border-line bg-sheet p-6 shadow-sheet transition-settle hover:-translate-y-0.5 hover:shadow-raised">
@@ -112,11 +112,11 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
         )}
         <nav aria-labelledby="veja-tambem">
           <h2 id="veja-tambem" className="text-title-2 text-ink">Veja também</h2>
-          <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="revela-grupo mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {[...others.map((o) => ({ href: `/${o.slug}`, label: o.navLabel })), { href: "/calculadora-de-prazo-processual", label: "Calculadora de prazo grátis" }, { href: "/seguranca", label: "Segurança e LGPD" }].map((o) => (
               <li key={o.href}>
-                <Link href={o.href} className="card group flex items-center justify-between gap-3 p-4 text-ui text-ink transition-colors hover:border-line-strong/60">
-                  {o.label}<ArrowRight className="size-4 shrink-0 text-muted group-hover:text-brand-700" aria-hidden />
+                <Link href={o.href} className="card cartao-vivo group flex items-center justify-between gap-3 p-4 text-ui text-ink">
+                  {o.label}<ArrowRight className="size-4 shrink-0 text-muted transition-[color,translate] duration-300 group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden />
                 </Link>
               </li>
             ))}

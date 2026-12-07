@@ -90,7 +90,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <strong className="font-semibold text-ink">Aviso:</strong> este texto é informativo e não é aconselhamento jurídico. Leis, resoluções e entendimentos dos tribunais mudam; confira a norma vigente, o calendário do tribunal e o texto da intimação antes de agir.
       </p>
 
-      <div className="mt-10 flex flex-col items-start gap-5 rounded-[20px] border border-line bg-sheet p-7 shadow-landing sm:flex-row sm:items-center sm:justify-between sm:p-8">
+      <div className="revela-tela mt-10 flex flex-col items-start gap-5 rounded-[20px] border border-line bg-sheet p-7 shadow-landing sm:flex-row sm:items-center sm:justify-between sm:p-8">
         <div>
           <p className="font-display text-[1.375rem] leading-7 font-semibold text-ink">Quer essa conta feita sozinha, <em className="font-serif font-medium italic text-brand-700">todo dia?</em></p>
           <p className="mt-1 text-small text-ink-2">O {SITE.name} lê suas publicações do DJEN e mostra o prazo contado. Ou confira agora na <Link href="/calculadora-de-prazo-processual" className="font-medium text-brand-700 underline underline-offset-4">calculadora de prazo grátis</Link>.</p>
@@ -115,7 +115,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         </section>
       )}
 
-      <section aria-labelledby="sobre-autor" className="mt-10 flex gap-4 rounded-[14px] border border-line bg-sheet p-5 shadow-sheet sm:p-6">
+      <section aria-labelledby="sobre-autor" className="revela mt-10 flex gap-4 rounded-[14px] border border-line bg-sheet p-5 shadow-sheet sm:p-6">
         <span aria-hidden className="grid size-11 shrink-0 place-items-center rounded-full bg-brand font-display text-[1.125rem] font-semibold text-on-brand">{SITE.name.charAt(0).toUpperCase()}</span>
         <div>
           <h2 id="sobre-autor" className="text-ui font-semibold text-ink"><Link href={`/blog/autor/${p.author.slug}`} rel="author" className="hover:underline underline-offset-4">{p.author.name}</Link></h2>
@@ -124,7 +124,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       </section>
 
       {related.length > 0 && (
-        <nav aria-labelledby="leia-tambem" className="mt-12 border-t border-line pt-8">
+        <nav aria-labelledby="leia-tambem" className="revela mt-12 border-t border-line pt-8">
           <h2 id="leia-tambem" className="text-title-2 text-ink">Leia também</h2>
           <ul className="mt-4 divide-y divide-line">
             {related.map((r) => (

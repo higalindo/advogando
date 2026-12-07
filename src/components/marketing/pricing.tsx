@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
 import {
@@ -12,33 +12,90 @@ const plans = Object.values(PLANS);
 /** Valor anual de 1 OAB extra (10 mensalidades). */
 const EXTRA_OAB_ANUAL_CENTS = planTotalCents(EXTRA_OAB_PLAN, 1, "annual") - planTotalCents(EXTRA_OAB_PLAN, 0, "annual");
 
-/** Seletor Mensal/Anual. Começa no mensal (mesmo HTML no servidor e no navegador). */
+// useLayoutEffect só no navegador (no servidor vira useEffect, sem aviso).
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/**
+ * Seletor Mensal/Anual. Começa no mensal (mesmo HTML no servidor e no navegador).
+ * Depois de medir os botões, um "trilho" escuro desliza até a opção escolhida; antes disso (HTML do servidor,
+ * sem JS) o botão ativo tem o próprio fundo.
+ */
 function CicloSeletor({ ciclo, onChange }: { ciclo: BillingCycle; onChange: (c: BillingCycle) => void }) {
   const opcoes: { c: BillingCycle; label: string }[] = [
     { c: "monthly", label: "Mensal" },
     { c: "annual", label: "Anual" },
   ];
+  const botoes = useRef<Record<string, HTMLButtonElement | null>>({});
+  const [trilho, setTrilho] = useState<{ x: number; w: number } | null>(null);
+
+  useIsoLayoutEffect(() => {
+    const medir = () => {
+      const b = botoes.current[ciclo];
+      if (b) setTrilho({ x: b.offsetLeft, w: b.offsetWidth });
+    };
+    medir();
+    if (!("ResizeObserver" in window)) return;
+    const ro = new ResizeObserver(medir);
+    Object.values(botoes.current).forEach((b) => b && ro.observe(b));
+    return () => ro.disconnect();
+  }, [ciclo]);
+
   return (
     <div className="mb-8 flex flex-col items-center gap-2">
-      <div role="group" aria-label="Forma de cobrança" className="inline-flex rounded-full border border-line bg-sheet p-1 shadow-sheet">
+      <div role="group" aria-label="Forma de cobrança" className="relative inline-flex rounded-full border border-line bg-sheet p-1 shadow-sheet">
+        {trilho && (
+          <span
+            aria-hidden
+            className="absolute inset-y-1 left-0 rounded-full bg-ink transition-[translate,width] duration-300 ease-[cubic-bezier(0.2,0.8,0.2,1)]"
+            style={{ translate: `${trilho.x}px 0`, width: trilho.w }}
+          />
+        )}
         {opcoes.map((o) => (
           <button
             key={o.c}
+            ref={(el) => { botoes.current[o.c] = el; }}
             type="button"
             aria-pressed={ciclo === o.c}
             onClick={() => onChange(o.c)}
-            className={`rounded-full px-5 py-1.5 text-small font-semibold transition-colors ${ciclo === o.c ? "bg-ink text-on-primary" : "text-ink-2 hover:text-ink"}`}
+            className={`relative rounded-full px-5 py-1.5 text-small font-semibold transition-colors duration-300 ${ciclo === o.c ? `text-on-primary ${trilho ? "" : "bg-ink"}` : "text-ink-2 hover:text-ink"}`}
           >
             {o.label}
             {o.c === "annual" && <span className={`ml-2 rounded-full px-2 py-0.5 text-caption font-normal ${ciclo === o.c ? "bg-sheet/20" : "bg-brand-50 text-brand-700"}`}>{ANNUAL_FREE_MONTHS} meses grátis</span>}
           </button>
         ))}
       </div>
-      <p className="text-caption text-muted" aria-live="polite">
+      <p key={ciclo} className="sx-entra text-caption text-muted" aria-live="polite">
         {ciclo === "annual" ? "12 meses pelo preço de 10, cobrados de uma vez no cartão." : "Cobrado todo mês no cartão. Sem fidelidade."}
       </p>
     </div>
   );
+}
+
+/**
+ * Valor em reais que "rola" do valor anterior ao novo ao trocar Mensal/Anual (~450 ms).
+ * Começa já no valor certo (servidor e primeira pintura); com "reduzir movimento" troca direto.
+ */
+function ValorAnimado({ cents }: { cents: number }) {
+  const [mostrado, setMostrado] = useState(cents);
+  const atual = useRef(cents);
+  useEffect(() => {
+    const de = atual.current;
+    if (de === cents) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { atual.current = cents; setMostrado(cents); return; }
+    const t0 = performance.now();
+    let raf = 0;
+    const passo = (t: number) => {
+      const p = Math.min(1, (t - t0) / 450);
+      const v = Math.round(de + (cents - de) * (1 - Math.pow(1 - p, 3)));
+      atual.current = v;
+      setMostrado(v);
+      if (p < 1) raf = requestAnimationFrame(passo);
+    };
+    raf = requestAnimationFrame(passo);
+    return () => cancelAnimationFrame(raf);
+  }, [cents]);
+  // Arredonda para reais inteiros durante a rolagem (sem centavos piscando); o valor final é o exato.
+  return <>{brl(mostrado === cents ? cents : Math.round(mostrado / 100) * 100)}</>;
 }
 
 export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
@@ -52,16 +109,16 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
         {plans.map((p) => {
           const total = planTotalCents(p.code, 0, ciclo);
           return (
-            <li key={p.code} className={`relative flex flex-col rounded-[14px] border bg-sheet p-6 ${p.recommended ? "border-ink shadow-landing lg:-translate-y-2" : "border-line shadow-sheet"}`}>
-              {p.recommended && <span className="absolute -top-3 left-6 rounded-full bg-ink px-2.5 py-0.5 text-caption text-on-primary">Mais escolhido</span>}
+            <li key={p.code} className={`cartao-vivo relative flex flex-col rounded-[14px] border bg-sheet p-6 ${p.recommended ? "border-ink shadow-landing lg:-mt-2 lg:mb-2" : "border-line shadow-sheet"}`}>
+              {p.recommended && <span className="sx-carimbo rv-espera absolute -top-3 left-6 rounded-full bg-ink px-2.5 py-0.5 text-caption text-on-primary" style={{ animationDelay: "650ms" }}>Mais escolhido</span>}
               <H className="font-display text-[1.375rem] leading-7 font-semibold text-ink">{p.name}</H>
               <p className="mt-1 min-h-10 text-small text-muted">{p.tagline}</p>
 
               <p className="mt-5 flex items-baseline gap-1">
-                <span className="font-display text-[2.25rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">{brl(total)}</span>
+                <span className="font-display text-[2.25rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink"><ValorAnimado cents={total} /></span>
                 <span className="text-small text-muted">{cycleSuffix(ciclo)}</span>
               </p>
-              <p className="mt-1.5 min-h-5 text-caption text-muted">
+              <p key={ciclo} className="sx-entra mt-1.5 min-h-5 text-caption text-muted">
                 {anual
                   ? <>Equivale a {brl(Math.round(total / 12))}/mês · <span className="text-brand-700">{ANNUAL_FREE_MONTHS} meses grátis</span></>
                   : <>ou {brl(planTotalCents(p.code, 0, "annual"))}/ano no plano anual</>}
@@ -101,7 +158,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
       </ul>
       <div className="mt-8 rounded-[14px] border border-line bg-canvas p-6 sm:p-8">
         <p className="text-overline text-muted">Incluso em todos os planos</p>
-        <ul className="mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="revela-grupo mt-4 grid gap-x-8 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
           {PLAN_FEATURES.map((f) => (
             <li key={f} className="flex items-start gap-2.5 text-small text-ink-2"><Check className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />{f}</li>
           ))}
@@ -135,7 +192,7 @@ export function PricingTable() {
             ))}
           </tr>
         </thead>
-        <tbody>
+        <tbody className="revela-grupo">
           {rows.map((r, ri) => (
             <tr key={r.label} className={`border-line hover:bg-sunken/60 ${ri === 0 ? "" : "border-t"}`}>
               <th scope="row" className="px-4 py-3 text-left font-normal text-ink-2">{r.label}</th>

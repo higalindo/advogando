@@ -10,7 +10,7 @@ import { PainelCadastro } from "@/components/marketing/painel-cadastro";
 export const metadata: Metadata = pageMeta({
   title: "Criar conta",
   // ≤ 155 caracteres (snippet do Google)
-  description: `Crie sua conta no ${SITE.name} com o Google ou com e-mail e senha. 7 dias grátis com cartão; a 1ª cobrança é só no 8º dia.`,
+  description: `Crie sua conta no ${SITE.name} com o Google ou com e-mail e senha.`,
   path: "/comecar",
 });
 

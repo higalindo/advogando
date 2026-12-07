@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { HeroDemo } from "@/components/marketing/hero-demo";
 import { PhoneAlerts } from "@/components/marketing/phone-alerts";
+import { Contador } from "@/components/marketing/contador";
 import { FlowDemo } from "@/components/marketing/flow-demo";
 import { Pricing } from "@/components/marketing/pricing";
 import { FaqList } from "@/components/marketing/faq-list";
@@ -21,7 +22,7 @@ import { cheapestPlan, pageMeta, softwareApplicationLd, webPageLd } from "@/lib/
 import { getAllPosts } from "@/lib/blog";
 
 const HOME_TITLE = `${SITE.name}: software jurídico com IA para DJEN e prazos`;
-const HOME_DESCRIPTION = "Software jurídico que busca suas publicações no DJEN pela OAB, resume com IA e sugere o prazo com a conta explicada. 7 dias grátis; 1ª cobrança no 8º dia.";
+const HOME_DESCRIPTION = "Software jurídico que busca suas publicações no DJEN pela OAB, resume com IA e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro.";
 const base = pageMeta({ title: HOME_TITLE, description: HOME_DESCRIPTION, path: "/" });
 export const metadata: Metadata = {
   ...base,
@@ -93,7 +94,7 @@ export default function Home() {
   /** Fatos objetivos do serviço, em números (cada um aparece só aqui com esse destaque). */
   const FATOS = [
     { v: "6h–20h", d: "DJEN consultado de hora em hora, nos dias úteis" },
-    { v: "30 dias", d: "de publicações já no primeiro acesso" },
+    { v: "30 dias", conta: 30, resto: " dias", d: "de publicações já no primeiro acesso" },
     { v: preco(entrada.priceCents), sufixo: "/mês", d: `no plano ${entrada.name}, para 1 OAB` },
     { v: "Ilimitados", d: "usuários em todos os planos" },
   ];
@@ -120,7 +121,7 @@ export default function Home() {
                 Ver funcionando <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </a>
             </div>
-            <p className="mt-5 text-small text-muted">7 dias grátis. Depois, a partir de {preco(cheapestPlan().priceCents)}/mês. Cancele quando quiser.</p>
+            <p className="mt-5 text-small text-muted">7 dias grátis. Depois, <Link href="#planos" className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">a partir de {preco(cheapestPlan().priceCents)}/mês</Link>. Cancele quando quiser.</p>
           </div>
           <div className="min-w-0"><HeroDemo /></div>
         </section>
@@ -132,7 +133,7 @@ export default function Home() {
           {FATOS.map((f) => (
             <div key={f.v} className="flex min-w-0 flex-col gap-2 rounded-[14px] border border-line bg-canvas p-4 sm:p-6">
               <dt className="flex flex-wrap items-baseline gap-x-1 font-display text-[1.625rem] leading-none font-semibold tracking-[-0.02em] text-ink tabular-nums sm:text-[2.125rem]">
-                <span className="numero-brilho">{f.v}</span>{f.sufixo && <span className="font-sans text-small font-normal tracking-normal text-muted">{f.sufixo}</span>}
+                <span className="numero-brilho">{f.conta ? <><Contador valor={f.conta} />{f.resto}</> : f.v}</span>{f.sufixo && <span className="font-sans text-small font-normal tracking-normal text-muted">{f.sufixo}</span>}
               </dt>
               <dd className="text-small text-muted">{f.d}</dd>
             </div>
@@ -228,11 +229,13 @@ export default function Home() {
             <p className="mt-6 max-w-lg text-[1.0625rem] leading-7 text-white/75">
               Cada publicação nova vira notificação no celular, com as partes e a frase mais importante do resumo. Toda manhã, por volta das 7h, chega o resumo do dia.
             </p>
-            <ol className="mt-10 grid gap-3 sm:grid-cols-2">
+            <ol className="revela-grupo mt-10 grid gap-3 sm:grid-cols-2">
               {LEMBRETES.map((l, i) => (
                 <li key={l.t} className="rounded-[14px] border border-white/12 bg-white/[0.05] p-4">
                   <p className={`flex items-center gap-2 text-ui font-semibold ${i === 3 ? "text-[#ffb4a8]" : "text-white"}`}>
-                    <span aria-hidden className={`size-2 rounded-full ${i === 3 ? "bg-[#ff8a78]" : "bg-panel-accent"}`} />{l.t}
+                    <span aria-hidden className={`relative size-2 rounded-full ${i === 3 ? "bg-[#ff8a78] text-[#ff8a78]" : "bg-panel-accent text-panel-accent"}`}>
+                      <span className="sx-radar rv-espera absolute inset-0 rounded-full border border-current" style={{ animationDelay: `${500 + i * 220}ms` }} />
+                    </span>{l.t}
                   </p>
                   <p className="mt-1.5 text-small text-white/70">{l.d}</p>
                 </li>
@@ -287,7 +290,7 @@ export default function Home() {
                   <span><span className="font-medium text-ink-2 md:sr-only">Manual: </span>{r.manual}</span>
                 </p>
                 <p className="flex gap-2.5 rounded-[10px] bg-brand-50 p-3 text-small text-ink md:rounded-none md:px-6 md:py-5 md:text-[0.875rem]">
-                  <Check className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />
+                  <Check className="sx-pop rv-espera mt-0.5 size-4 shrink-0 text-brand-700" style={{ animationDelay: "380ms" }} aria-hidden />
                   <span><span className="font-semibold text-brand-700 md:sr-only">Com o {SITE.name}: </span>{r.nosso}</span>
                 </p>
               </li>
@@ -304,8 +307,12 @@ export default function Home() {
             {STEPS.map((s, i) => (
               <li key={s.t} className="relative">
                 <div className="flex items-center gap-3">
-                  <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full bg-ink font-display text-[1rem] font-semibold text-on-primary tabular-nums">{i + 1}</span>
-                  {i < STEPS.length - 1 && <span aria-hidden className="hidden h-px flex-1 bg-[repeating-linear-gradient(90deg,var(--color-line-strong)_0_3px,transparent_3px_8px)] opacity-50 md:block" />}
+                  <span aria-hidden className="sx-pop rv-espera grid size-10 shrink-0 place-items-center rounded-full bg-ink font-display text-[1rem] font-semibold text-on-primary tabular-nums" style={{ animationDelay: `${150 + i * 80}ms` }}>{i + 1}</span>
+                  {i < STEPS.length - 1 && (
+                    <span aria-hidden className="hidden flex-1 opacity-50 md:block">
+                      <span className="sx-linha rv-espera block h-px bg-[repeating-linear-gradient(90deg,var(--color-line-strong)_0_3px,transparent_3px_8px)]" style={{ animationDelay: `${450 + i * 80}ms` }} />
+                    </span>
+                  )}
                 </div>
                 <h3 className="mt-5 font-display text-[1.1875rem] leading-[1.625rem] text-ink">{s.t}</h3>
                 <p className="mt-2 text-small text-ink-2">{s.d}</p>
@@ -393,7 +400,7 @@ export default function Home() {
       )}
 
       {/* CTA final */}
-      <section aria-labelledby="cta-titulo" className="revela mx-auto max-w-6xl px-4">
+      <section aria-labelledby="cta-titulo" className="mx-auto max-w-6xl px-4">
         <CtaBand
           id="cta-titulo"
           title="Comece o dia sabendo o que chegou e o que vence."

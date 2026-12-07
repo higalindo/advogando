@@ -76,7 +76,8 @@ const INBOX: {
 const URG = { alta: ["Urgente", "border-danger/30 bg-danger-50 text-danger"], media: ["Atenção", "border-warn/40 bg-warn-50 text-warn"] } as const;
 const TOM = { danger: "font-semibold text-danger", warn: "font-semibold text-warn", ok: "text-brand-700" } as const;
 
-/** Caixa de publicações (aba "Para ler"). */
+/** Caixa de publicações (aba "Para ler"). As publicações caem na lista uma a uma e as novas pulsam quando a tela
+ *  aparece (CSS: .rv-espera dentro de um .revela-tela; fora dele, tocam ao carregar). */
 export function InboxScreen() {
   return (
     <ScreenFrame path="Publicações › Para ler" active="Publicações" label="Tela da caixa de publicações do Advogando, com quatro publicações fictícias">
@@ -93,14 +94,18 @@ export function InboxScreen() {
         </div>
         <ul className="card divide-y divide-line overflow-hidden">
           {INBOX.map((p, idx) => (
-            <li key={p.cnj} className={`flex gap-3 border-l-4 px-3 py-3 sm:px-4 sm:py-3.5 ${idx === 0 ? "border-l-brand bg-brand-50" : "border-l-transparent"}`}>
+            <li key={p.cnj} className={`sx-cai rv-espera flex gap-3 border-l-4 px-3 py-3 sm:px-4 sm:py-3.5 ${idx === 0 ? "border-l-brand bg-brand-50" : "border-l-transparent"}`} style={{ animationDelay: `${300 + idx * 160}ms` }}>
               <div className="w-10 shrink-0 text-center sm:w-12">
                 <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums ${p.nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{p.data}</p>
                 <p className="hidden text-caption leading-tight text-muted sm:block">disponib.</p>
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {p.nova && <span className="size-2 rounded-full bg-brand" role="img" aria-label="Não lida" />}
+                  {p.nova && (
+                    <span className="relative size-2 rounded-full bg-brand" role="img" aria-label="Não lida">
+                      <span aria-hidden className="sx-radar rv-espera absolute inset-0 rounded-full border border-brand" style={{ animationDelay: `${900 + idx * 160}ms` }} />
+                    </span>
+                  )}
                   {p.urg && <span className={`badge ${URG[p.urg][1]}`}>{URG[p.urg][0]}</span>}
                   <span className={`badge ${p.cat.cls}`}>{p.cat.label}</span>
                 </div>

@@ -1,6 +1,6 @@
 "use client";
 import Script from "next/script";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 declare global {
@@ -11,6 +11,18 @@ const KEY = "adv-consent";
 
 /** Evento (e atributo data-cookie-banner no <body>) que avisa quando o banner de cookies aparece ou some. */
 export const COOKIE_BANNER_EVENT = "adv-cookie-banner";
+
+/** Evento que apaga a escolha de cookies e reabre o aviso. */
+const COOKIE_PREFS_EVENT = "adv-cookie-prefs";
+
+/** Botão "Preferências de cookies": reabre o aviso para o visitante mudar a escolha a qualquer momento. */
+export function PreferenciasCookies({ className, children = "Preferências de cookies" }: { className?: string; children?: ReactNode }) {
+  return (
+    <button type="button" className={className} onClick={() => window.dispatchEvent(new Event(COOKIE_PREFS_EVENT))}>
+      {children}
+    </button>
+  );
+}
 
 /** Dispara evento nos dois pixels (quando houver consentimento). */
 export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout" | "StartTrial" | "Purchase" | "Contact", params: Record<string, unknown> = {}) {
@@ -40,6 +52,16 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
     try { setConsent((localStorage.getItem(KEY) as "granted" | "denied" | null) ?? null); } catch { setConsent("denied"); }
     if (adsConversion && /^AW-\d+\/[\w-]+$/.test(adsConversion)) window.__advAdsConversion = adsConversion;
   }, [adsConversion]);
+
+  // Link "Preferências de cookies" (rodapé e política): apaga a escolha e reabre o aviso (art. 8º, §5º, da LGPD).
+  useEffect(() => {
+    const reabrir = () => {
+      try { localStorage.removeItem(KEY); } catch { /* ok */ }
+      setConsent(null);
+    };
+    window.addEventListener(COOKIE_PREFS_EVENT, reabrir);
+    return () => window.removeEventListener(COOKIE_PREFS_EVENT, reabrir);
+  }, []);
 
   // Visitante que já decidiu em outra visita: reaplica a escolha no Consent Mode (o padrão é "denied").
   // O script inline também lê o localStorage; isto cobre o caso de o gtag já existir quando o efeito roda.
@@ -74,6 +96,8 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
     try { localStorage.setItem(KEY, v); } catch { /* ok */ }
     setConsent(v);
     window.gtag?.("consent", "update", { ad_storage: v, analytics_storage: v, ad_user_data: v, ad_personalization: v });
+    // Quem revoga depois de ter aceitado: o pixel já carregado para de usar cookies.
+    window.fbq?.("consent", v === "granted" ? "grant" : "revoke");
   };
 
   const hasAny = !!(metaPixelId || googleTagId);

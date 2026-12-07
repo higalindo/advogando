@@ -85,10 +85,22 @@ const PASSO = 260;
 export function PrazoContagem() {
   const [ref, naTela] = useNaTela<HTMLDivElement>();
   const semMov = useSemMovimento();
-  const [n, setN] = useState(0);
-  const [parado, setParado] = useState(false);
   const total = DIAS.length;
+  // O HTML do servidor já traz a conta pronta (sem JS e para buscadores); ao hidratar, volta ao zero para contar na tela.
+  const [n, setN] = useState(total);
+  const [parado, setParado] = useState(false);
   const fim = semMov ? total : n;
+
+  // Depois de montado, os dias que aparecem ganham sx-pop (o HTML do servidor não anima no carregamento).
+  const [montado, setMontado] = useState(false);
+
+  useEffect(() => {
+    setMontado(true);
+    // Como o Contador: se o exemplo já está na tela ao hidratar, a conta pronta fica (não some para recomeçar).
+    const r = ref.current?.getBoundingClientRect();
+    if (r && r.top < window.innerHeight && r.bottom > 0) return;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setN(0);
+  }, [ref]);
 
   // Uma passada só: para no estado final em vez de recomeçar.
   useEffect(() => {
@@ -120,6 +132,10 @@ export function PrazoContagem() {
           </p>
           <p className="text-right text-caption text-muted">dias úteis<br />a partir de 01/12</p>
         </div>
+        {/* Barra de progresso da contagem (mesma linguagem das etapas do painel do cadastro) */}
+        <span aria-hidden className="mt-3 block h-1 overflow-hidden rounded-full bg-sunken">
+          <span className="block h-full origin-left rounded-full bg-brand transition-transform duration-300 ease-out" style={{ transform: `scaleX(${contados / 15})` }} />
+        </span>
         <ol className="mt-5 flex flex-wrap gap-1.5" aria-label="Dias de dezembro e janeiro">
           {DIAS.map((x, i) => {
             const vis = i < fim;
@@ -133,19 +149,19 @@ export function PrazoContagem() {
             }
             if (x.tipo === "fatal") {
               return (
-                <li key={x.d} className={`${base} px-2.5 font-semibold ${vis ? "border-brand bg-brand text-on-brand stamp-in" : "border-dashed border-line text-transparent"}`}>
+                <li key={x.d} className={`${base} px-2.5 font-semibold ${vis ? `border-brand bg-brand text-on-brand ${montado ? "stamp-in" : ""}` : "border-dashed border-line text-transparent"}`}>
                   <span className="sr-only">Dia 15, data fatal: </span>{x.d}
                 </li>
               );
             }
             return (
-              <li key={x.d} className={`${base} w-8 ${x.tipo === "fds" ? (vis ? "border-transparent bg-sunken text-muted line-through" : "border-transparent text-muted") : vis ? "border-brand-100 bg-brand-50 text-brand-700" : "border-line text-muted"}`}>
+              <li key={x.d} className={`${base} w-8 ${x.tipo === "fds" ? (vis ? "border-transparent bg-sunken text-muted line-through" : "border-transparent text-muted") : vis ? `${montado ? "sx-pop " : ""}border-brand-100 bg-brand-50 text-brand-700` : "border-line text-muted"}`}>
                 {x.tipo === "fds" && <span className="sr-only">Fim de semana, não conta: </span>}{x.d}
               </li>
             );
           })}
         </ol>
-        <p className="mt-4 flex min-h-5 items-center gap-1.5 text-small text-ink-2">
+        <p key={pronto ? "pronto" : "contando"} className={`mt-4 flex min-h-5 items-center gap-1.5 text-small text-ink-2 ${pronto ? "sx-entra" : ""}`}>
           {pronto
             ? <><Check className="size-4 text-brand-700" aria-hidden /> Data fatal <span className="mono font-semibold text-ink">{DEMO.fatal}</span> · meta interna <span className="mono">{DEMO.meta.slice(0, 5)}</span></>
             : <span className="text-muted">Fins de semana e a suspensão de fim de ano ficam fora da conta.</span>}
@@ -171,23 +187,28 @@ const TIPO = {
   tarefa: "border-tag-stone-line bg-tag-stone text-tag-stone-ink",
 } as const;
 
+/** Os compromissos entram em escada quando o exemplo aparece (CSS: .rv-espera dentro do .revela-tela da página). */
 export function AgendaSemana() {
-  const [ref, naTela] = useNaTela<HTMLDivElement>();
   return (
     <Moldura icone={<CalendarDays className="size-3.5" aria-hidden />} rotulo="Agenda · semana" label="Exemplo de semana na Agenda, com prazos confirmados e sugeridos fictícios">
-      <div ref={ref} className="grid grid-cols-1 gap-2 sm:grid-cols-5 sm:gap-1.5">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-5 sm:gap-1.5">
         {SEMANA.map((d, di) => (
           <div key={d.dia} className="flex min-w-0 items-start gap-3 border-b border-line pb-2 last:border-b-0 sm:block sm:border-b-0 sm:pb-0">
             <p className="flex w-14 shrink-0 items-baseline gap-1 pt-1 text-caption uppercase text-muted sm:w-auto sm:border-b sm:border-line sm:pb-1.5 sm:pt-0">
               {d.dia} <span className={`font-display text-[1rem] normal-case ${d.n === "13" ? "text-brand-700" : "text-ink"}`}>{d.n}</span>
+              {d.n === "13" && (
+                <span aria-hidden className="relative ml-0.5 inline-block size-1.5 self-center rounded-full bg-brand">
+                  <span className="sx-radar rv-espera absolute inset-0 rounded-full border border-brand" style={{ animationDelay: "900ms" }} />
+                </span>
+              )}
             </p>
             <ul className="flex min-w-0 flex-1 flex-wrap gap-1.5 sm:mt-2 sm:block sm:space-y-1.5">
               {d.itens.length === 0 && <li className="pt-1 text-caption text-muted sm:hidden">livre</li>}
               {d.itens.map((it, ii) => (
                 <li
                   key={it.t}
-                  className={`rounded-md border px-1.5 py-1 text-[0.6875rem] leading-tight ${TIPO[it.tipo]} ${naTela ? "animate-assenta" : "opacity-0"}`}
-                  style={naTela ? { animationDelay: `${(di * 2 + ii) * 90}ms` } : undefined}
+                  className={`rounded-md border px-1.5 py-1 text-[0.6875rem] leading-tight ${TIPO[it.tipo]} sx-entra rv-espera`}
+                  style={{ animationDelay: `${250 + (di * 2 + ii) * 90}ms` }}
                 >
                   {it.h && <span className="block font-mono tabular-nums opacity-80">{it.h}</span>}
                   <span className="block font-medium [overflow-wrap:anywhere]">{it.tipo === "sugerido" ? "A confirmar · " : ""}{it.t}</span>
@@ -248,7 +269,12 @@ export function QuadroMini() {
             <p className="truncate px-1 pb-1.5 text-[0.6875rem] font-semibold uppercase tracking-[0.08em] text-muted">{c}</p>
             <ul className="space-y-1.5">
               {ci === atual && (
-                <li key={`m-${atual}`} className={`rounded-md border border-brand-100 bg-sheet p-1.5 shadow-raised ${semMov ? "" : "animate-assenta"}`}>
+                <li key={`m-${atual}`} className={`relative rounded-md border border-brand-100 bg-sheet p-1.5 shadow-raised ${semMov ? "" : "sx-cai"}`}>
+                  {ci === ultima && (
+                    <span aria-hidden className="sx-carimbo absolute -right-1.5 -top-2 grid size-5 place-items-center rounded-full border-2 border-brand bg-sheet text-brand-700" style={{ animationDelay: "450ms" }}>
+                      <Check className="size-3" strokeWidth={2.75} />
+                    </span>
+                  )}
                   <p className="truncate text-[0.75rem] leading-tight font-semibold text-ink">{DEMO.ato}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-1 text-[0.625rem] text-ink-2">
                     <span className="min-w-0 truncate whitespace-nowrap font-mono tabular-nums">{ci === 3 ? "feito" : "fatal 21/01"}</span>

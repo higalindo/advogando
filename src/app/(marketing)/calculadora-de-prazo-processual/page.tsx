@@ -68,10 +68,10 @@ export default function CalculadoraPage() {
       <p className="mt-4 max-w-3xl text-caption text-muted">Ferramenta de apoio. Confira sempre o calendário do tribunal e o texto da intimação. Quer entender cada regra? Leia o guia <Link href="/blog/como-contar-prazo-processual-em-dias-uteis" className="font-semibold text-brand-700 underline underline-offset-4">como contar prazo processual em dias úteis</Link>.</p>
 
       <section aria-labelledby="como-usar" className="mt-28">
-        <SectionHeader id="como-usar" eyebrow="Passo a passo" title="Como calcular o prazo" voice="em quatro passos." />
-        <ol className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <SectionHeader id="como-usar" className="revela" eyebrow="Passo a passo" title="Como calcular o prazo" voice="em quatro passos." />
+        <ol className="revela-grupo mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {PASSOS.map((p, i) => (
-            <li key={p.t} id={`passo-${i + 1}`} className="rounded-[14px] border border-line bg-sheet p-6 shadow-sheet">
+            <li key={p.t} id={`passo-${i + 1}`} className="cartao-vivo rounded-[14px] border border-line bg-sheet p-6 shadow-sheet">
               <span aria-hidden className="mono text-small font-medium text-brand-700">{String(i + 1).padStart(2, "0")}</span>
               <h3 className="mt-3 font-display text-[1.1875rem] leading-[1.625rem] font-semibold text-ink">{p.t}</h3>
               <p className="mt-1.5 text-small text-ink-2">{p.d}</p>
@@ -81,17 +81,17 @@ export default function CalculadoraPage() {
       </section>
 
       <section aria-labelledby="faq-calc" className="mt-28 grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-20">
-        <SectionHeader id="faq-calc" eyebrow="Como funciona" title="Perguntas sobre a calculadora" />
+        <SectionHeader id="faq-calc" className="revela" eyebrow="Como funciona" title="Perguntas sobre a calculadora" />
         <FaqList items={FAQ} />
       </section>
 
       <nav aria-labelledby="guias-prazo" className="mt-28">
-        <h2 id="guias-prazo" className="font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Guias para conferir a conta</h2>
-        <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 id="guias-prazo" className="revela font-display text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.25rem]">Guias para conferir a conta</h2>
+        <ul className="revela-grupo mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {GUIAS.map((g) => (
             <li key={g.href}>
-              <Link href={g.href} className="card group flex h-full items-center justify-between gap-3 p-4 text-ui text-ink transition-colors hover:border-line-strong/60">
-                {g.t}<ArrowRight className="size-4 shrink-0 text-muted group-hover:text-brand-700" aria-hidden />
+              <Link href={g.href} className="card cartao-vivo group flex h-full items-center justify-between gap-3 p-4 text-ui text-ink">
+                {g.t}<ArrowRight className="size-4 shrink-0 text-muted transition-[color,translate] duration-300 group-hover:translate-x-0.5 group-hover:text-brand-700" aria-hidden />
               </Link>
             </li>
           ))}

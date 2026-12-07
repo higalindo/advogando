@@ -7,7 +7,7 @@ import { PLANS, PLAN_FEATURES } from "@/lib/plans";
  * porque uma página que define o próprio openGraph pode deixar de herdar a imagem do layout raiz.
  */
 export const OG_IMAGE = {
-  url: abs("/opengraph-image"),
+  url: abs("/opengraph-image?v=2"), // v= muda quando a arte muda: WhatsApp e redes guardam a imagem antiga em cache
   width: 1200,
   height: 630,
   alt: `${SITE.name}: publicações do DJEN resumidas e prazos contados`,
@@ -72,7 +72,7 @@ export const SOFTWARE_ID = abs("/#software");
 export function organizationLd() {
   return {
     "@context": "https://schema.org", "@type": "Organization", "@id": ORG_ID,
-    name: SITE.legal.razaoSocial || SITE.name, alternateName: SITE.name, url: SITE.url,
+    name: SITE.name, ...(SITE.legal.razaoSocial ? { legalName: SITE.legal.razaoSocial } : {}), url: SITE.url,
     logo: { "@type": "ImageObject", url: abs("/icon-512.png"), width: 512, height: 512 },
     image: OG_IMAGE.url, email: SITE.email, description: SITE.description,
     ...(SITE.legal.cnpj ? { taxID: SITE.legal.cnpj } : {}),
