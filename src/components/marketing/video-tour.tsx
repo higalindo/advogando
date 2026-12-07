@@ -17,7 +17,7 @@ const DURACAO = 221;
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
 /**
- * Vídeo da landing com os capítulos embaixo: clicar num capítulo pula para ele, e a barra segmentada mostra
+ * Vídeo da landing com os capítulos embaixo (só a partir de md; no celular fica só o vídeo): clicar num capítulo pula para ele, e a barra segmentada mostra
  * onde o vídeo está. As legendas já vêm gravadas na imagem; a faixa de legendas serve a leitores de tela e tradutores.
  */
 export function VideoTour() {
@@ -65,7 +65,7 @@ export function VideoTour() {
       </div>
 
       {/* Linha do tempo por capítulo */}
-      <div className="mt-4 flex gap-1" aria-hidden>
+      <div className="mt-4 hidden gap-1 md:flex" aria-hidden>
         {CAPITULOS.map((c, i) => {
           const fim = fimDe(i);
           const p = Math.min(1, Math.max(0, (t - c.ini) / (fim - c.ini)));
@@ -79,8 +79,8 @@ export function VideoTour() {
         })}
       </div>
 
-      <nav aria-label="Capítulos do vídeo" className="mt-4">
-        <ol className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <nav aria-label="Capítulos do vídeo" className="mt-4 hidden md:block">
+        <ol className="grid grid-cols-4 gap-2">
           {CAPITULOS.map((c, i) => {
             const ativo = i === atual;
             return (
