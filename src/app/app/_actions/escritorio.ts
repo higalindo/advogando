@@ -660,7 +660,7 @@ export async function setOabActive(oabId: string, active: boolean): Promise<R> {
   return { ok: true };
 }
 
-/** "Buscar agora" com a permissão "captura.buscar" (todas as funções padrão têm). O limite de 4/h fica em syncOabNowAction. */
+/** "Buscar agora" com a permissão "captura.buscar" (todas as funções padrão têm). O limite de 1 por dia fica em syncOabNowAction. */
 export async function buscarPublicacoesAgora(oabId?: string): Promise<{ ok: true; novas: number } | Fail> {
   const ctx = await requireOffice();
   if (ctx.preview) return fail(PREVIEW_BLOCKED_MSG);

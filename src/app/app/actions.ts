@@ -749,7 +749,8 @@ export async function toggleOab(id: string, active: boolean): Promise<R> {
 
 /**
  * "Buscar agora": consulta o DJEN na hora para uma OAB (ou todas as ativas do escritório).
- * Limite de 4 buscas por hora por escritório; a busca automática segue normal.
+ * Limite de 1 busca manual por dia (dia de Brasília) por escritório/assinatura, contando "Buscar agora" e "Buscar esta".
+ * Se o DJEN falhar, a busca do dia é devolvida. A busca automática segue normal.
  */
 export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; novas: number } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
@@ -764,9 +765,11 @@ export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; nova
     const { count } = await ctx.supabase.from("oabs").select("id", { count: "exact", head: true }).eq("office_id", ctx.office.id).eq("active", true);
     if (!count) return fail("Nenhuma OAB ativa para buscar.");
   }
-  const { data: allowed, error: rlErr } = await admin.rpc("hit_rate_limit", { p_bucket: `djen-manual:${ctx.office.id}`, p_max: 4, p_window_seconds: 3600 });
+  // Chave com a data de Brasília: libera à meia-noite. A janela de 25h só garante que a chave de ontem não conte.
+  const bucket = `djen-manual-dia:${ctx.office.id}:${hojeBR()}`;
+  const { data: allowed, error: rlErr } = await admin.rpc("hit_rate_limit", { p_bucket: bucket, p_max: 1, p_window_seconds: 90_000 });
   if (rlErr) return fail("Não foi possível iniciar a busca agora. Tente de novo em instantes.");
-  if (allowed !== true) return fail("Limite de 4 buscas por hora atingido. A busca automática continua funcionando.");
+  if (allowed !== true) return fail("A busca manual de hoje já foi usada (1 por dia no escritório). Amanhã ela libera de novo, e a busca automática continua de hora em hora.");
 
   let novas = 0;
   try {
@@ -775,7 +778,9 @@ export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; nova
     novas = typeof created === "number" ? created : 0;
   } catch (e) {
     console.error("syncOabNowAction", (e as Error).message);
-    return fail("O DJEN não respondeu agora. Tente de novo mais tarde.");
+    // Falha do DJEN não gasta a busca do dia.
+    await admin.from("rate_limits").delete().eq("bucket", bucket).then(() => {}, () => {});
+    return fail("O DJEN não respondeu agora. A busca de hoje não foi gasta: tente de novo mais tarde.");
   }
   let mark = admin.from("oabs").update({ last_manual_sync_at: new Date().toISOString() }).eq("office_id", ctx.office.id).eq("active", true);
   if (one) mark = mark.eq("id", one);

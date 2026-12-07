@@ -143,7 +143,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "equipe.gerenciar", label: "Mudar função, ajustar acessos e revogar", tags: ["irreversivel"] },
       { key: "funcoes.editar", label: "Criar e editar funções" },
       { key: "oab.gerenciar", label: "Incluir, pausar e atribuir OABs" },
-      { key: "captura.buscar", label: "Buscar publicações agora", desc: "Todas as funções padrão têm. Limite de 4 buscas por hora no escritório." },
+      { key: "captura.buscar", label: "Buscar publicações agora", desc: "Todas as funções padrão têm. Limite de 1 busca manual por dia no escritório." },
       { key: "ia.configurar", label: "Ligar e desligar a IA" },
       { key: "preferencias.editar", label: "Alterar preferências do escritório" },
       { key: "plano.ver", label: "Ver plano e pagamentos", tags: ["valores"] },

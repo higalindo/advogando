@@ -28,7 +28,7 @@ const GATILHO: Record<string, string> = { cron: "automática", manual: "manual",
 export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
   const { supabase, office, perms } = ctx;
   const canManage = perms.has("oab.gerenciar");
-  // item 15: qualquer função padrão busca (limite de 4/h no escritório); o escritório pode tirar de uma função
+  // item 15: qualquer função padrão busca (limite de 1 por dia no escritório); o escritório pode tirar de uma função
   const canBuscar = perms.has("captura.buscar");
   const [oabsRes, membersRes] = await Promise.all([
     supabase.from("oabs").select("*").eq("office_id", office.id).order("created_at"),
@@ -45,6 +45,8 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
   const limit = planOabLimit(office.plan, office.extra_oabs);
   const activeCount = oabs.filter((o) => o.active).length;
   const ultimaManual = oabs.map((o) => o.last_manual_sync_at).filter((x): x is string => !!x).sort().pop() ?? null;
+  // 1 busca manual por dia no escritório (dia de Brasília): usada hoje → botões desligados até amanhã.
+  const manualUsadaHoje = !!ultimaManual && new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ultimaManual)) === hojeBR();
   const prox = proximaConferencia();
 
   // Volume em 30 dias por OAB (item 103). Ordem de preferência:
@@ -115,9 +117,9 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink">Buscar publicações agora</p>
-              <p className="text-small text-muted">Consulta o DJEN na hora para todas as OABs ativas. Qualquer pessoa da equipe pode usar; até 4 buscas por hora no escritório.{ultimaManual ? ` Última busca manual: ${quando(ultimaManual)}.` : ""}</p>
+              <p className="text-small text-muted">Consulta o DJEN na hora para todas as OABs ativas. {manualUsadaHoje ? `A busca manual de hoje já foi usada (${quando(ultimaManual)}). Libera de novo amanhã; a busca automática continua de hora em hora.` : `Qualquer pessoa da equipe pode usar; 1 busca manual por dia no escritório.${ultimaManual ? ` Última: ${quando(ultimaManual)}.` : ""}`}</p>
             </div>
-            <SyncNowButton label="Buscar agora" />
+            {manualUsadaHoje ? <span className="btn-ghost cursor-not-allowed text-muted" aria-disabled="true">Usada hoje</span> : <SyncNowButton label="Buscar agora" />}
           </div>
         )}
 
@@ -157,7 +159,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                   <div className="flex flex-col items-end gap-2">
                     {canManage && o.owner_id !== undefined && <OabOwnerSelect oabId={o.id} value={o.owner_id ?? null} people={people} />}
                     <div className="flex flex-wrap items-start gap-2">
-                      {o.active && canBuscar && <SyncNowButton oabId={o.id} label="Buscar esta" small />}
+                      {o.active && canBuscar && !manualUsadaHoje && <SyncNowButton oabId={o.id} label="Buscar esta" small />}
                       {canManage && (() => {
                         // Regra de 1 mês: antes disso a OAB ativa não pode ser pausada (o servidor também confere).
                         const lib = podeRemoverOab(o);

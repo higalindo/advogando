@@ -44,7 +44,7 @@ export function FocoInicial({ id }: { id: string }) {
 
 /* ---------------- Captura ---------------- */
 
-// Uma busca por vez na tela: enquanto "Buscar agora" roda, os "Buscar esta" ficam desligados (cada clique gasta 1 das 4 buscas/hora).
+// Uma busca por vez na tela: enquanto "Buscar agora" roda, os "Buscar esta" ficam desligados (cada clique gasta a busca manual do dia).
 const SYNC_EVENT = "advogando:busca-djen";
 let buscasAtivas = 0;
 function avisarBusca(delta: number) {
