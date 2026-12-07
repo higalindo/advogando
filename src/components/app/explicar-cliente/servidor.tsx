@@ -81,7 +81,7 @@ export async function HistoricoExplicacoes({ ctx, processId, clientId, limite = 
                   <span className="line-clamp-2 group-open:hidden">{primeira}</span>
                   <span className="hidden text-ui text-ink group-open:inline">Texto enviado</span>
                 </summary>
-                <p className="mt-1 whitespace-pre-wrap text-small text-ink">{l.texto_final}</p>
+                <p className="mt-1 whitespace-pre-wrap text-small text-ink [overflow-wrap:anywhere]">{l.texto_final}</p>
               </details>
             </li>
           );

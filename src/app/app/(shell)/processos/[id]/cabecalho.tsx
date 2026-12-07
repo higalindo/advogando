@@ -21,7 +21,7 @@ function useFora(aberto: boolean, fechar: () => void) {
   return ref;
 }
 
-const POP = "absolute right-0 z-30 mt-2 w-[min(92vw,320px)] rounded-[14px] border border-line bg-sheet p-4 text-left shadow-overlay";
+const POP = "absolute right-0 z-30 mt-2 w-[min(92vw,320px)] max-sm:fixed max-sm:inset-x-4 max-sm:w-auto rounded-[14px] border border-line bg-sheet p-4 text-left shadow-overlay";
 
 /** Copia o número do processo. */
 export function CopiarNumero({ numero }: { numero: string }) {
@@ -150,7 +150,7 @@ export function MenuProcesso({ id, numero, dados, origem, clients, membros, user
         <MoreHorizontal size={16} aria-hidden />
       </button>
       {aberto && (
-        <div role="menu" className="absolute right-0 z-30 mt-2 w-56 rounded-[14px] border border-line bg-sheet p-1.5 shadow-overlay">
+        <div role="menu" className="absolute right-0 z-30 mt-2 w-56 max-sm:fixed max-sm:inset-x-4 max-sm:w-auto rounded-[14px] border border-line bg-sheet p-1.5 shadow-overlay">
           <button role="menuitem" type="button" className={item} disabled={!podeEditar} onClick={() => { setAberto(false); setEditar(true); }}><Pencil size={14} aria-hidden />Editar dados</button>
           <button role="menuitem" type="button" className={item} onClick={exportar}><FileDown size={14} aria-hidden />Exportar PDF</button>
           {podeExcluir && <button role="menuitem" type="button" className={`${item} text-danger`} disabled={pending} onClick={() => void excluir()}><Trash2 size={14} aria-hidden />Excluir processo</button>}

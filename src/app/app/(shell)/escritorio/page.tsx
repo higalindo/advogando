@@ -3,7 +3,7 @@ import Link from "next/link";
 import { requireOffice } from "@/lib/auth";
 import { permsFor, funcaoPadrao, defaultFunctionKey, type Perm } from "@/lib/permissions";
 import { PageHeader } from "@/components/app/bits";
-import { EscritorioTabs, OfficeHeaderEdit } from "./client";
+import { EscritorioTabs } from "./client";
 import { EquipeTab } from "./tabs/equipe";
 import { FuncoesTab } from "./tabs/funcoes";
 import { PlanoTab } from "./tabs/plano";
@@ -88,9 +88,7 @@ export default async function Escritorio({ searchParams }: { searchParams: Promi
 
   return (
     <>
-      <PageHeader title="Escritório" sub={sub}>
-        {perms.has("preferencias.editar") && <OfficeHeaderEdit name={office.name} city={office.city ?? ""} />}
-      </PageHeader>
+      <PageHeader title="Escritório" sub={sub} />
       <EscritorioTabs current={atual} tabs={visiveis.map((p) => [p.key, p.label, hrefAba(p.key)] as [string, string, string])} />
       {atual === "equipe" && (
         <>

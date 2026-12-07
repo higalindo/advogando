@@ -53,7 +53,7 @@ export function VerificarEmailAviso({ userId, email, variante = "faixa" }: { use
   if (variante === "cartao") {
     return (
       <div className="rounded-lg border border-line bg-sunken px-4 py-3 text-small text-ink-2">
-        <p><strong className="text-ink">Confirme seu e-mail.</strong> Não bloqueia nada, mas ajuda a proteger a conta. O link chega em {email}. {botao}</p>
+        <p className="[overflow-wrap:anywhere]"><strong className="text-ink">Confirme seu e-mail.</strong> Não bloqueia nada, mas ajuda a proteger a conta. O link chega em {email}. {botao}</p>
         <p role="status" className={`mt-1 empty:hidden ${msg?.tipo === "erro" ? "text-danger" : "text-brand-700"}`}>{msg?.texto ?? ""}</p>
       </div>
     );
@@ -61,7 +61,7 @@ export function VerificarEmailAviso({ userId, email, variante = "faixa" }: { use
 
   return (
     <div className="flex items-center justify-center gap-3 border-b border-line bg-sunken px-4 py-2 text-small text-ink-2">
-      <p className="min-w-0">
+      <p className="min-w-0 [overflow-wrap:anywhere]">
         <strong className="text-ink">Confirme seu e-mail</strong> ({email}) para proteger a conta. {botao}
         <span role="status" className={`ml-2 empty:hidden ${msg?.tipo === "erro" ? "text-danger" : "text-brand-700"}`}>{msg?.texto ?? ""}</span>
       </p>

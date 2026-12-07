@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Download, Info, TriangleAlert } from "lucide-react";
+import { AlarmClock, CalendarRange, CheckCircle2, Download, Inbox, Info, Timer, TriangleAlert, Hourglass } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { PageHeader, SectionHeader } from "@/components/app/bits";
@@ -50,27 +50,33 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
 
   const cabecalho = (
     <PageHeader title="Indicadores" overline={equipe ? "Toda a equipe" : "Seus números"}
-      sub="Onde está o risco de perder prazo: quanto tempo as publicações esperam, como os prazos são cumpridos e o que está parado na caixa.">
-      {d && (
-        <a href={csvHref} className="btn-ghost inline-flex items-center gap-1.5" download>
-          <Download size={15} aria-hidden />Exportar CSV
-        </a>
-      )}
-    </PageHeader>
+      sub="Onde está o risco de perder prazo: quanto tempo as publicações esperam, como os prazos são cumpridos e o que está parado na caixa." />
   );
 
   const filtros = (
-    <div className="mb-6 flex flex-wrap items-center gap-3">
-      <nav aria-label="Período" className={segTrilho} data-abas="pilula">
-        {PERIODOS.map((n) => <SegLink key={n} href={href({ dias: n })} atual={n === dias}>{n} dias</SegLink>)}
-      </nav>
-      {podeEquipe && (
-        <nav aria-label="De quem" className={segTrilho} data-abas="pilula">
-          <SegLink href={href({ quem: "equipe" })} atual={equipe}>Toda a equipe</SegLink>
-          <SegLink href={href({ quem: "eu" })} atual={!equipe}>Só eu</SegLink>
+    <div className="-mt-4 mb-6 space-y-2.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <nav aria-label="Período" className={segTrilho} data-abas="pilula">
+          {PERIODOS.map((n) => <SegLink key={n} href={href({ dias: n })} atual={n === dias}>{n} dias</SegLink>)}
         </nav>
+        {podeEquipe && (
+          <nav aria-label="De quem" className={segTrilho} data-abas="pilula">
+            <SegLink href={href({ quem: "equipe" })} atual={equipe}>Equipe</SegLink>
+            <SegLink href={href({ quem: "eu" })} atual={!equipe}>Só eu</SegLink>
+          </nav>
+        )}
+        {d && (
+          <a href={csvHref} className="btn-ghost ml-auto min-h-11 px-3" download title="Exportar CSV" aria-label="Exportar CSV">
+            <Download size={16} aria-hidden /><span className="max-sm:sr-only">Exportar CSV</span>
+          </a>
+        )}
+      </div>
+      {d && (
+        <p className="flex items-center gap-1.5 text-small text-muted">
+          <CalendarRange size={14} aria-hidden className="shrink-0" />
+          De <span className="font-mono tabular-nums">{dmy(d.desde)}</span> a <span className="font-mono tabular-nums">{dmy(d.ate)}</span>
+        </p>
       )}
-      {d && <p className="text-small text-muted">De <span className="font-mono tabular-nums">{dmy(d.desde)}</span> a <span className="font-mono tabular-nums">{dmy(d.ate)}</span></p>}
     </div>
   );
 
@@ -120,21 +126,21 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         </p>
       )}
 
-      <dl className="app-escada mb-8 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-5">
-        <Kpi titulo="Até a triagem" valor={duracaoLegivel(d.triagem.mediana_h)}
+      <dl className="app-escada mb-8 grid grid-cols-2 gap-2.5 sm:gap-3 lg:grid-cols-5">
+        <Kpi titulo="Até a triagem" icone={<Timer size={15} />} valor={duracaoLegivel(d.triagem.mediana_h)}
           detalhe={d.triagem.qtd ? <>Mediana de {d.triagem.qtd} publicaç{d.triagem.qtd === 1 ? "ão" : "ões"} · média {duracaoLegivel(d.triagem.media_h)}</> : "Nenhuma triagem no período"} />
-        <Kpi titulo="Até confirmar o prazo" valor={duracaoLegivel(d.confirmacao.mediana_h)}
+        <Kpi titulo="Até confirmar o prazo" icone={<Hourglass size={15} />} valor={duracaoLegivel(d.confirmacao.mediana_h)}
           detalhe={<>{d.confirmacao.qtd ? <>Mediana de {d.confirmacao.qtd} · média {duracaoLegivel(d.confirmacao.media_h)}</> : "Nenhum prazo confirmado"}{d.aConfirmar ? <> · {d.aConfirmar} a confirmar</> : null}</>} />
-        <Kpi titulo="Cumpridos com folga" valor={encerrados ? <NumeroQueConta valor={pctFolga} sufixo="%" /> : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
+        <Kpi titulo="Cumpridos com folga" icone={<CheckCircle2 size={15} />} valor={encerrados ? <NumeroQueConta valor={pctFolga} sufixo="%" /> : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
           detalhe={encerrados ? <>{d.prazos.folga} de {encerrados} prazos encerrados</> : "Nenhum prazo encerrado"} />
-        <Kpi titulo="Vencidos sem baixa" valor={d.prazos.vencido} tom={d.prazos.vencido ? "alerta" : "normal"}
+        <Kpi titulo="Vencidos sem baixa" icone={<AlarmClock size={15} />} valor={d.prazos.vencido} tom={d.prazos.vencido ? "alerta" : "normal"}
           detalhe={d.prazos.nao_confirmado ? <>e {d.prazos.nao_confirmado} venceram sem confirmar</> : "Confirmados com data passada e sem baixa"} />
-        <Kpi titulo="Caixa para ler" valor={<NumeroQueConta valor={d.caixa.total} />} tom={d.caixa.mais7 ? "alerta" : "normal"}
+        <Kpi titulo="Caixa para ler" icone={<Inbox size={15} />} className="col-span-2 lg:col-span-1" valor={<NumeroQueConta valor={d.caixa.total} />} tom={d.caixa.mais7 ? "alerta" : "normal"}
           detalhe={idadeMaisAntiga != null ? <>A mais antiga chegou há {idadeMaisAntiga === 0 ? "menos de 1 dia" : `${idadeMaisAntiga} dia${idadeMaisAntiga === 1 ? "" : "s"}`}</> : "Nada esperando leitura"} />
       </dl>
 
       <div className="app-escada grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-        <section aria-labelledby="ind-prazos" className="card p-5">
+        <section aria-labelledby="ind-prazos" className="card p-4 sm:p-5">
           <SectionHeader id="ind-prazos" title="Prazos do período" voice="Prazos com data fatal no período, pela data da baixa." />
           <BarraPrazos faixas={d.prazos} rotulo="Prazos do período por faixa de cumprimento" />
           {(d.prazos.vencido > 0 || d.prazos.nao_confirmado > 0) && (
@@ -142,7 +148,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
           )}
         </section>
 
-        <section aria-labelledby="ind-caixa" className="card p-5">
+        <section aria-labelledby="ind-caixa" className="card p-4 sm:p-5">
           <SectionHeader id="ind-caixa" title="Caixa para ler, por idade" count={d.caixa.total}
             voice="Publicações ainda sem triagem, de qualquer data." />
           <BarrasIdade caixa={d.caixa} />
@@ -150,7 +156,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         </section>
       </div>
 
-      <section aria-labelledby="ind-serie" className="card mt-6 p-5">
+      <section aria-labelledby="ind-serie" className="card mt-6 p-4 sm:p-5">
         <SectionHeader id="ind-serie" title="Chegadas e triagens por dia" count={d.chegaram} />
         <SerieDiaria serie={d.serie} />
       </section>
@@ -255,7 +261,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         ) : <p className="text-small text-muted">{equipe ? "Nenhuma publicação chegou no período." : "Nenhuma publicação das OABs que você acompanha chegou no período."}</p>}
       </section>
 
-      <details className="card mt-8 p-5 text-small text-ink-2">
+      <details className="card mt-8 p-4 sm:p-5 text-small text-ink-2">
         <summary className="cursor-pointer text-ui text-ink">Como calculamos</summary>
         <ul className="mt-3 list-disc space-y-1.5 pl-5">
           <li><strong className="font-semibold text-ink">Chegada</strong>: quando a publicação entrou no Advogando.</li>

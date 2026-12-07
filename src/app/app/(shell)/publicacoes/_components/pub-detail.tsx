@@ -251,7 +251,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   ].filter(Boolean).join(". ") + ".";
 
   return (
-    <article className="@container space-y-6" aria-labelledby="pub-titulo" data-pub-detalhe data-categoria={typeof p.categoria === "string" ? p.categoria : ""} data-status={status}>
+    <article className="@container space-y-6 [overflow-wrap:anywhere]" aria-labelledby="pub-titulo" data-pub-detalhe data-categoria={typeof p.categoria === "string" ? p.categoria : ""} data-status={status}>
       <Link href={`/app/publicacoes${suf}`} className={`btn-link inline-flex items-center gap-1 ${embutido ? "hidden" : "xl:hidden"}`}><ArrowLeft size={14} aria-hidden />Publicações</Link>
 
       {cancelada && (
@@ -314,7 +314,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               )}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
             {podeTriar && !cancelada && status === "nova" && <StatusButton id={id} para="lida" className="btn-ghost" proximoHref={proximoHref} title="Atalho: A">Marcar como lida</StatusButton>}
             {podeTriar && !cancelada && (status === "nova" || status === "lida") && (
               <StatusButton id={id} para="arquivada" className="btn-primary" proximoHref={proximoHref} domId="pub-arquivar" title="Atalho: A"
@@ -355,7 +355,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
 
       <div className="grid gap-5 @4xl:grid-cols-[1fr_340px] @4xl:items-start">
         {/* Coluna do processo e dos prazos: vem primeiro em telas estreitas */}
-        <aside className="space-y-4 @4xl:order-2" aria-label="Processo e prazos">
+        <aside className="min-w-0 space-y-4 @4xl:order-2" aria-label="Processo e prazos">
           {/* Providência sugerida: o que fazer com esta publicação. Da leitura da IA; sem IA, a orientação da categoria. */}
           {(() => {
             const daIA = p.ai_status === "done" && typeof p.ai_providencia === "string" && p.ai_providencia.trim() ? p.ai_providencia.trim() : null;

@@ -81,7 +81,7 @@ export async function PassosTab({ ctx }: { ctx: EscCtx }) {
                   <p className="text-small text-muted">{p.estado === "aguardando" ? motivoAguardando(p.key) : p.detalhe}</p>
                 </div>
                 {p.estado === "a_fazer" && (
-                  <div className="flex shrink-0 flex-wrap justify-end gap-2">
+                  <div className="flex max-w-full shrink-0 flex-wrap justify-end gap-2">
                     {p.acao === "instalar" ? <InstalarBotao label={p.cta} />
                       : <Link href={p.key === "equipe" ? "/app/escritorio?convidar=1" : p.href} className="btn-ghost px-3 py-1 text-small">{p.cta}</Link>}
                     {p.extra && <Link href={p.extra.href} className="btn-link px-1 py-1 text-small">{p.extra.label}</Link>}

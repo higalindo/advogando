@@ -272,6 +272,8 @@ html.dark .force-light {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    /* rede de segurança no celular: URL/e-mail sem espaço quebra em vez de alargar a página (sem mexer no min-content) */
+    overflow-wrap: break-word;
   }
 
   /* Títulos na serifa (Fraunces): peso 600, tracking levemente fechado, tamanho óptico automático. */

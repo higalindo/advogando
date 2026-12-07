@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   PLANS, brl, planTotalCents, planOabLimit, EXTRA_OAB_CENTS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm,
   annualSavingsCents, cycleName, cycleSuffix, ANNUAL_FREE_MONTHS, ANNUAL_MONTHS_CHARGED, subscriptionStartDate,
@@ -512,52 +512,42 @@ export function EscritorioTabs({ tabs, current }: { tabs: [string, string, strin
   );
 }
 
-/* ---------------- Cabeçalho: corrigir nome e cidade ---------------- */
+/* ---------------- Preferências: dados do escritório (nome e cidade) ---------------- */
 
-export function OfficeHeaderEdit({ name, city }: { name: string; city: string }) {
-  const dlg = useRef<HTMLDialogElement>(null);
+export function OfficeProfileForm({ name, city }: { name: string; city: string }) {
   const router = useRouter();
+  const [base, setBase] = useState({ name, city });
   const [n, setN] = useState(name);
   const [c, setC] = useState(city);
-  const [err, setErr] = useState<{ text: string; field?: string } | null>(null);
+  const [versao, setVersao] = useState(0);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; field?: string } | null>(null);
   const [pending, start] = useTransition();
-  const changed = n.trim() !== name || c.trim() !== city;
-  const [aberturas, setAberturas] = useState(0);
-  const open = () => { setN(name); setC(city); setErr(null); setAberturas((x) => x + 1); dlg.current?.showModal(); };
+  const changed = n.trim() !== base.name || c.trim() !== base.city;
+  const inicial = separarCidadeUf(base.city);
   return (
-    <>
-      <button type="button" className="btn-ghost" onClick={open}><Pencil size={15} aria-hidden /> Corrigir nome e cidade</button>
-      <dialog ref={dlg} aria-labelledby="dlg-office-t" className="m-auto w-[min(92vw,440px)] rounded-[14px] border border-line bg-sheet p-0 text-ink shadow-overlay backdrop:bg-scrim backdrop:backdrop-blur-[2px]">
-        <form className="space-y-4 p-6" onSubmit={(e) => {
-          e.preventDefault();
-          setErr(null);
-          start(async () => {
-            const r = await updateOfficeProfile({ name: n, city: c });
-            if (r.ok) { dlg.current?.close(); router.refresh(); } else setErr({ text: r.error, field: r.field });
-          });
-        }}>
-          <div>
-            <h2 id="dlg-office-t" className="text-title-3 text-ink">Corrigir nome e cidade</h2>
-            <p className="mt-0.5 font-voice text-[1.0625rem] leading-6">O nome aparece no topo desta página, nos convites e nos relatórios.</p>
-          </div>
-          <div>
-            <label className="label" htmlFor="of-nome">Nome do escritório</label>
-            <input id="of-nome" className="input" value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={120}
-              aria-invalid={err?.field === "name"} aria-describedby={err?.field === "name" ? "of-err" : undefined} autoFocus />
-          </div>
-          <div>
-            <CidadeUf key={aberturas} id="of-cidade" defaultCidade={separarCidadeUf(city).cidade} defaultUf={separarCidadeUf(city).uf}
-              hint="Deixe em branco para não mostrar cidade."
-              onChange={(v) => setC(v.confirmado ? `${v.cidade}/${v.uf}` : v.cidade)} />
-          </div>
-          {err && <p id="of-err" role="alert" className="text-sm text-danger">{err.text}</p>}
-          <div className="-mx-6 -mb-6 flex justify-end gap-2 rounded-b-[14px] border-t border-line bg-sunken/50 px-6 py-4">
-            <button type="button" className="btn-ghost" onClick={() => dlg.current?.close()}>Cancelar</button>
-            <button className="btn-primary" disabled={pending || !changed || n.trim().length < 2}>{pending ? "Salvando…" : "Salvar dados do escritório"}</button>
-          </div>
-        </form>
-      </dialog>
-    </>
+    <form className="mt-3 space-y-4" onSubmit={(e) => {
+      e.preventDefault();
+      setMsg(null);
+      start(async () => {
+        const r = await updateOfficeProfile({ name: n, city: c });
+        if (r.ok) { setBase({ name: n.trim(), city: c.trim() }); setMsg({ ok: true, text: "Salvo." }); router.refresh(); }
+        else setMsg({ ok: false, text: r.error, field: r.field });
+      });
+    }}>
+      <div>
+        <label className="label" htmlFor="of-nome">Nome do escritório</label>
+        <input id="of-nome" className="input" value={n} onChange={(e) => setN(e.target.value)} required minLength={2} maxLength={120}
+          aria-invalid={msg?.field === "name"} aria-describedby={msg?.field === "name" ? "of-msg" : undefined} />
+      </div>
+      <CidadeUf key={versao} id="of-cidade" defaultCidade={inicial.cidade} defaultUf={inicial.uf}
+        hint="Deixe em branco para não mostrar cidade."
+        onChange={(v) => setC(v.confirmado ? `${v.cidade}/${v.uf}` : v.cidade)} />
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn-primary" disabled={pending || !changed || n.trim().length < 2}>{pending ? "Salvando…" : "Salvar"}</button>
+        {changed && !pending && <button type="button" className="btn-link" onClick={() => { setN(base.name); setC(base.city); setMsg(null); setVersao((x) => x + 1); }}>Desfazer</button>}
+        {msg && <span id="of-msg" role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
+      </div>
+    </form>
   );
 }
 

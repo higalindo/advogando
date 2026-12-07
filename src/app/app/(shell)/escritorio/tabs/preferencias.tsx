@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MetaDiasForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
+import { MetaDiasForm, OfficeProfileForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";
 import { quando, type EscCtx } from "./types";
@@ -51,6 +51,13 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
         <div>
           <h2 id="h-esc" className="text-overline text-ink-2">Do escritório{canEdit ? "" : " (só leitura)"}</h2>
           <p className="mt-1 font-voice text-[1.0625rem] leading-6">Vale para toda a equipe.</p>
+        </div>
+        <div className="card p-5">
+          <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Dados do escritório</h3>
+          <p className="mt-1 text-sm text-muted">O nome aparece no topo desta página, nos convites e nos relatórios.</p>
+          {canEdit
+            ? <OfficeProfileForm name={office.name} city={office.city ?? ""} />
+            : <p className="mt-3 text-sm"><strong>{office.name}</strong>{office.city ? ` · ${office.city}` : ""}</p>}
         </div>
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Prazos</h3>

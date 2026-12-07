@@ -19,13 +19,21 @@ export const COR_FAIXA: Record<FaixaPrazo, string> = {
 };
 
 /** Cartão de número grande. */
-export function Kpi({ titulo, valor, detalhe, tom = "normal" }: { titulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "normal" | "alerta" | "bom" }) {
+export function Kpi({ titulo, valor, detalhe, tom = "normal", icone, className = "" }: {
+  titulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "normal" | "alerta" | "bom"; icone?: ReactNode; className?: string;
+}) {
   const cor = tom === "alerta" ? "text-danger" : tom === "bom" ? "text-brand-700" : "text-ink";
+  const faixa = tom === "alerta" ? "bg-danger" : tom === "bom" ? "bg-brand" : "bg-line-strong/40";
+  const fundoIcone = tom === "alerta" ? "bg-danger-50 text-danger" : tom === "bom" ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-2";
   return (
-    <div className="card min-w-0 p-4">
-      <dt className="text-overline text-muted">{titulo}</dt>
-      <dd className={`mt-1.5 text-title-2 tabular-nums ${cor}`}>{valor}</dd>
-      {detalhe ? <dd className="mt-1 text-small text-ink-2">{detalhe}</dd> : null}
+    <div className={`card relative min-w-0 overflow-hidden p-3.5 sm:p-4 ${className}`}>
+      <span aria-hidden className={`absolute inset-x-0 top-0 h-1 ${faixa}`} />
+      <dt className="flex items-start justify-between gap-2 text-[0.6875rem] font-semibold uppercase leading-4 tracking-wide text-muted sm:text-overline">
+        <span className="min-w-0">{titulo}</span>
+        {icone ? <span aria-hidden className={`grid size-7 shrink-0 place-items-center rounded-lg ${fundoIcone}`}>{icone}</span> : null}
+      </dt>
+      <dd className={`mt-1.5 text-[1.375rem] font-semibold leading-7 tabular-nums sm:text-title-2 ${cor}`}>{valor}</dd>
+      {detalhe ? <dd className="mt-1 text-caption text-ink-2 sm:text-small">{detalhe}</dd> : null}
     </div>
   );
 }

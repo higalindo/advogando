@@ -451,7 +451,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
         <div className="flex flex-wrap items-start gap-4 xl:flex-nowrap">
           <div className="min-w-0 flex-1">
             {/* Linha 1: título */}
-            <h1 className={`text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem] ${titulo ? "" : "mono"}`}>{titulo ?? numero}</h1>
+            <h1 className={`text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem] ${titulo ? "" : "mono max-sm:text-[1.125rem] [overflow-wrap:anywhere]"}`}>{titulo ?? numero}</h1>
             {/* Linha 2: número CNJ, tribunal, copiar e consulta pública */}
             <div className="mt-2 flex flex-wrap items-center gap-2">
               {titulo && <span className="mono text-data text-ink-2">{numero}</span>}

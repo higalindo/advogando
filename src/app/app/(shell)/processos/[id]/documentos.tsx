@@ -78,7 +78,7 @@ export function DocumentosDoProcesso({ processId, docs, usados, podeEditar, indi
         <p className="mt-1 font-voice text-[1.0625rem] leading-6">Petições, procurações e provas deste processo, num lugar só.</p>
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-6">
+      <div className="grid grid-cols-1 items-start gap-4 [&>*]:min-w-0 lg:grid-cols-[340px_minmax(0,1fr)] lg:gap-6">
         <div className="space-y-3">
           {podeEditar && (
             <div
@@ -95,8 +95,8 @@ export function DocumentosDoProcesso({ processId, docs, usados, podeEditar, indi
                 onChange={(e) => { const fs = [...(e.target.files ?? [])]; e.target.value = ""; if (fs.length) void enviar(fs); }} />
             </div>
           )}
-          <p role="status" className="text-small text-brand empty:hidden">{enviando ? `Enviando ${enviando}…` : pending ? "Atualizando…" : ok ?? ""}</p>
-          {erro && <p role="alert" className="text-small text-danger">{erro}</p>}
+          <p role="status" className="text-small text-brand empty:hidden [overflow-wrap:anywhere]">{enviando ? `Enviando ${enviando}…` : pending ? "Atualizando…" : ok ?? ""}</p>
+          {erro && <p role="alert" className="text-small text-danger [overflow-wrap:anywhere]">{erro}</p>}
           <div className="card space-y-2 px-4 py-3.5">
             <p className="eyebrow">Armazenamento</p>
             <p className="text-caption text-muted"><span className="font-mono tabular-nums text-ink">{tamanho(usados)}</span> de 5,0 GB usados pelo escritório</p>

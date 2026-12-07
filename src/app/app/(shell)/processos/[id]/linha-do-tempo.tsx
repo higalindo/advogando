@@ -340,7 +340,7 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
                           </span>
                           <span className="pt-1 text-caption leading-tight text-ink-2"><span className="text-data">{data}</span></span>
                         </div>
-                        <div className={`card px-4 py-3 ${x.tipo === "nota" ? "border-brand-100 bg-brand-50/40" : ""}`}>
+                        <div className={`card px-4 py-3 [overflow-wrap:anywhere] ${x.tipo === "nota" ? "border-brand-100 bg-brand-50/40" : ""}`}>
                           <div className="flex flex-wrap items-center gap-2 text-caption">
                             <span className="inline-flex items-center gap-1.5 text-muted">
                               <Icone size={13} aria-hidden className="lg:hidden" />
