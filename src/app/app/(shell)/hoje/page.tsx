@@ -426,7 +426,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                             : <span>{numero ?? "sem processo"}</span>}
                           <span> · fatal {dmy(d.data_fim)}</span>
                           {d.meta_interna && d.meta_interna !== d.data_fim ? <span> · meta {dm(d.meta_interna)}</span> : null}
-                          <span className="font-sans"> · {d.assigned_to ? (d.assigned_to === user.id ? "com você" : nomes.get(d.assigned_to) ?? "—") : "sem responsável"}</span>
+                          {socio || d.assigned_to === user.id ? <span className="font-sans"> · {d.assigned_to ? (d.assigned_to === user.id ? "com você" : nomes.get(d.assigned_to) ?? "—") : "sem responsável"}</span> : null}
                         </p>
                       </div>
                       {podeBaixar && (
