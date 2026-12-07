@@ -74,7 +74,12 @@ export const avisaSuporte = (prefs: unknown) => obj(prefs).notify_support !== fa
 
 /* ---------- Hora do resumo da manhã ---------- */
 
-export const HORA_RESUMO_PADRAO = 7;
+/** Padrão do resumo da manhã: 10h de Brasília, 1 h depois da busca diária no DJEN (9h), já com as publicações do dia. */
+export const HORA_RESUMO_PADRAO = 10;
+/** Padrão antigo (default da coluna profiles.digest_hour): quem está nele não escolheu hora e segue o padrão atual. */
+export const HORA_RESUMO_LEGADA = 7;
+/** Hora "de fábrica" (nunca escolhida pela pessoa): a antiga (7h) ou a atual (10h). */
+export const ehHoraResumoPadrao = (h: unknown) => h === HORA_RESUMO_PADRAO || h === HORA_RESUMO_LEGADA;
 const horaValida = (h: unknown): h is number => typeof h === "number" && Number.isInteger(h) && h >= 5 && h <= 11;
 
 /** offices.settings.avisos.resumo_hora (gravado na tela Escritório), ou null. */
@@ -86,15 +91,16 @@ export function horaDoEscritorio(settings: unknown): number | null {
 /**
  * Hora do resumo de uma pessoa num escritório.
  *  - prefs.resumo_hora_propria = true  → a hora escolhida pela pessoa (profiles.digest_hour);
- *  - prefs.resumo_hora_propria = false → a hora do escritório (se houver), senão a da pessoa;
- *  - sem a marca (contas antigas): quem já mudou a hora (≠ 7h) mantém a sua; quem está no padrão segue o escritório.
+ *  - prefs.resumo_hora_propria = false → a hora do escritório (se houver), senão o padrão (10h);
+ *  - sem a marca (contas antigas): quem já mudou a hora (fora de 7h/10h) mantém a sua; quem está no padrão segue o
+ *    escritório e, sem hora do escritório, recebe às 10h.
  */
 export function horaDoResumo({ digestHour, prefs, officeHour }: { digestHour: unknown; prefs: unknown; officeHour: number | null }): number {
-  const pessoal = horaValida(Number(digestHour)) ? Number(digestHour) : HORA_RESUMO_PADRAO;
+  const pessoal = horaValida(Number(digestHour)) ? Number(digestHour) : null;
   const propria = obj(prefs).resumo_hora_propria;
-  if (propria === true) return pessoal;
-  if (propria === false) return officeHour ?? pessoal;
-  return pessoal !== HORA_RESUMO_PADRAO ? pessoal : officeHour ?? pessoal;
+  if (propria === true) return pessoal ?? HORA_RESUMO_PADRAO;
+  if (propria === false) return officeHour ?? HORA_RESUMO_PADRAO;
+  return pessoal !== null && !ehHoraResumoPadrao(pessoal) ? pessoal : officeHour ?? HORA_RESUMO_PADRAO;
 }
 
 /* ---------- Janela dos avisos de compromisso ---------- */

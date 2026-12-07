@@ -78,16 +78,11 @@ export function ScreenTip({ seen }: { seen: string[] }) {
   const dismissRef = useRef(dismiss);
   dismissRef.current = dismiss;
 
-  // Enquanto a dica aparece: espaço extra no fim da página (para rolar o que ficaria atrás dela)
-  // e Esc fecha (se não houver diálogo ou menu aberto, que têm o próprio Esc).
+  // Enquanto a dica aparece, Esc fecha (se não houver diálogo ou menu aberto, que têm o próprio Esc).
+  // Sem espaço extra no fim da página: a dica flutua no canto e a página mantém o tamanho real (antes um
+  // padding-bottom no body deixava rolar além do fim em telas curtas).
   useEffect(() => {
     if (!visible) return;
-    const el = boxRef.current;
-    const antes = document.body.style.paddingBottom;
-    const ajustar = () => { if (el) document.body.style.paddingBottom = `${Math.ceil(el.getBoundingClientRect().height) + 24}px`; };
-    ajustar();
-    const ro = typeof ResizeObserver !== "undefined" && el ? new ResizeObserver(ajustar) : null;
-    if (ro && el) ro.observe(el);
     // Fase de captura: confere antes que o menu/diálogo trate o próprio Esc e feche.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
@@ -100,8 +95,6 @@ export function ScreenTip({ seen }: { seen: string[] }) {
     };
     window.addEventListener("keydown", onKey, true);
     return () => {
-      ro?.disconnect();
-      document.body.style.paddingBottom = antes;
       window.removeEventListener("keydown", onKey, true);
     };
   }, [visible]);

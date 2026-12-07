@@ -44,7 +44,7 @@ export default async function AdminIa({ searchParams }: { searchParams: Promise<
   return (
     <>
       <div className="flex flex-wrap items-end gap-3"><H1 desc="Chamadas ao OpenRouter no mês escolhido, por recurso, modelo e escritório.">Consumo de IA</H1>
-        <form className="mb-6 ml-auto flex gap-2"><input type="month" name="m" min="2020-01" max={`${now.getUTCFullYear() + 1}-12`} defaultValue={month} className="input w-44" aria-label="Mês" /><button className="btn-ghost">Ver</button></form>
+        <form className="mb-6 ml-auto flex gap-2"><input type="month" name="m" min="2020-01" max={`${now.getUTCFullYear() + 1}-12`} defaultValue={month} className="input w-auto min-w-[13.5rem]" aria-label="Mês" /><button className="btn-ghost">Ver</button></form>
       </div>
       <LoadError show={incompleto || settingsErr || nomesErr} />
       {mesInvalido && <p role="alert" className="mb-4 rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Mês inválido. Mostrando o mês atual.</p>}

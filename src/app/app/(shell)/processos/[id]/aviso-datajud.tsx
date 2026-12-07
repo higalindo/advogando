@@ -21,7 +21,9 @@ export function AvisoDatajudCard({ aviso, compacto = false }: { aviso: AvisoData
         <div className="min-w-0 space-y-1">
           <h3 id="aviso-datajud-t" className="text-ui font-semibold text-ink">{aviso.titulo}</h3>
           <p className="text-ink-2"><span className="font-medium text-ink">Motivo provável: </span>{aviso.motivo}</p>
-          {!compacto && <p className="text-ink-2">{aviso.dica}</p>}
+          {!compacto
+            ? <p className="text-ink-2">{aviso.dica}</p>
+            : <p className="text-ink-2">{/DJEN/.test(aviso.dica) ? aviso.dica : "As publicações do DJEN continuam chegando normalmente."}</p>}
           <p className="text-caption text-muted">
             {aviso.ultimaEm ? <>Última tentativa em <span className="font-mono tabular-nums">{dataHora(aviso.ultimaEm)}</span>. </> : "Ainda não consultamos este processo. "}
             {aviso.proximaEm

@@ -87,8 +87,8 @@ function ReceberBody({ e, hoje, regra, close }: { e: TituloAtrasado; hoje: strin
         </label>
         <label className="text-sm">Data do pagamento<input name="paid_on" type="date" max={hoje} value={paidOn} onChange={(ev) => setPaidOn(ev.target.value)} required className="input mt-1" /></label>
 
-        <fieldset className="sm:col-span-2 rounded-[14px] border border-line bg-sunken p-4">
-          <legend className="px-1 text-sm font-medium text-ink">Multa e juros por atraso</legend>
+        <fieldset className="sm:col-span-2 rounded-[14px] border border-line bg-sunken p-4 [&>legend+*]:clear-both">
+          <legend className="float-left w-full text-sm font-medium text-ink mb-2">Multa e juros por atraso</legend>
           <div className="mb-3 flex flex-wrap gap-4 text-sm">
             <label className="inline-flex items-center gap-2"><input type="radio" name="_modo" checked={modo !== "dispensados"} onChange={() => setModo("sugeridos")} />Cobrar</label>
             <label className="inline-flex items-center gap-2"><input type="radio" name="_modo" checked={modo === "dispensados"} onChange={() => setModo("dispensados")} />Dispensar</label>
@@ -211,8 +211,8 @@ export function PadroesFinanceirosForm({ encargos, divisao, membros }: { encargo
           </label>
         </div>
       </fieldset>
-      <fieldset className="border-t border-line pt-5">
-        <legend className="text-heading text-ink">Divisão de honorários padrão</legend>
+      <fieldset className="border-t border-line pt-5 [&>legend+*]:clear-both">
+        <legend className="float-left w-full text-heading text-ink mb-2">Divisão de honorários padrão</legend>
         <div className="mt-2">
           <DivisaoEditor inicial={divisao} membros={membros}
             legenda="Vale para os recebimentos de honorários a partir de hoje (reembolsos de despesa ficam de fora). Contratos podem ter divisão própria." />
@@ -257,8 +257,8 @@ function ContratoConfigBody({ c, padrao, divisaoPadraoTexto, membros }: { c: Con
       </fieldset>
 
       {c.kind !== "exito" && (
-        <fieldset className="border-t border-line pt-4">
-          <legend className="text-sm font-semibold text-ink">Reajuste anual</legend>
+        <fieldset className="border-t border-line pt-4 [&>legend+*]:clear-both">
+          <legend className="float-left w-full text-sm font-semibold text-ink mb-2">Reajuste anual</legend>
           <p className="hint mt-1">No mês do aniversário, calculamos o reajuste das parcelas futuras em aberto (índice acumulado em 12 meses) e você confirma com um clique. Parcelas pagas nunca mudam.</p>
           <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
             <label className="text-sm">Índice
@@ -282,8 +282,8 @@ function ContratoConfigBody({ c, padrao, divisaoPadraoTexto, membros }: { c: Con
         </fieldset>
       )}
 
-      <fieldset className="border-t border-line pt-4">
-        <legend className="text-sm font-semibold text-ink">Divisão de honorários</legend>
+      <fieldset className="border-t border-line pt-4 [&>legend+*]:clear-both">
+        <legend className="float-left w-full text-sm font-semibold text-ink mb-2">Divisão de honorários</legend>
         <div className="mt-2 flex flex-wrap gap-4 text-sm">
           <label className="inline-flex items-center gap-2"><input type="radio" name="split_mode" value="padrao" checked={modo === "padrao"} onChange={() => setModo("padrao")} />Padrão do escritório</label>
           <label className="inline-flex items-center gap-2"><input type="radio" name="split_mode" value="proprio" checked={modo === "proprio"} onChange={() => setModo("proprio")} />Própria deste contrato</label>

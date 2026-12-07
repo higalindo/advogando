@@ -48,8 +48,8 @@ export function SettingsForm({ s, officeName, officeCity, temColunasNovas }: { s
   return (
     <FinForm action={saveFinSettingsAction} reset={false} okText="Configurações salvas." submitLabel="Salvar configurações" className="space-y-6">
       <input type="hidden" name="regua_v2" value="1" />
-      <fieldset className="card grid min-w-0 gap-3 p-5 sm:grid-cols-6 [&>*]:min-w-0">
-        <legend className="px-1 text-heading text-ink">Chave Pix</legend>
+      <div className="card p-5"><fieldset className="grid min-w-0 gap-3 sm:grid-cols-6 [&>*]:min-w-0">
+        <legend className="mb-3 text-heading text-ink">Chave Pix</legend>
         <p className="hint sm:col-span-6">A mensagem de cobrança leva o Pix copia e cola com o valor de cada título. O dinheiro cai direto na sua conta; o Advogando não intermedeia. Sem chave, a mensagem vai sem o código.</p>
         <label className="text-sm sm:col-span-2">Tipo da chave
           <select name="pix_key_type" className="input mt-1" value={type} onChange={(e) => setType(e.target.value)}>
@@ -80,10 +80,10 @@ export function SettingsForm({ s, officeName, officeCity, temColunasNovas }: { s
             <p className="hint mt-1">Antes de enviar a clientes, faça um teste: lance um título de R$ 1,00 e pague o Pix dele pelo seu banco.</p>
           </div>
         )}
-      </fieldset>
+      </fieldset></div>
 
-      <fieldset className="card grid min-w-0 gap-3 p-5 [&>*]:min-w-0">
-        <legend className="px-1 text-heading text-ink">Mensagem de cobrança</legend>
+      <div className="card p-5"><fieldset className="grid min-w-0 gap-3 [&>*]:min-w-0">
+        <legend className="mb-3 text-heading text-ink">Mensagem de cobrança</legend>
         <label className="text-sm">Assinatura da mensagem (linha de fecho, até 120)
           <input name="charge_signature" maxLength={120} className="input mt-1" value={assinatura} onChange={(e) => setAssinatura(e.target.value)}
             placeholder={`${officeName} · (00) 00000-0000`} disabled={!temColunasNovas} aria-describedby="assin-hint" />
@@ -106,20 +106,20 @@ export function SettingsForm({ s, officeName, officeCity, temColunasNovas }: { s
           )}
           <pre className="mt-1 max-w-full whitespace-pre-wrap break-words rounded bg-sunken p-3 font-sans text-sm [overflow-wrap:anywhere]">{preview}</pre>
         </div>
-      </fieldset>
+      </fieldset></div>
 
-      <fieldset className="card grid min-w-0 gap-3 p-5 sm:grid-cols-2 [&>*]:min-w-0">
-        <legend className="px-1 text-heading text-ink">Recibo</legend>
+      <div className="card p-5"><fieldset className="grid min-w-0 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+        <legend className="mb-3 text-heading text-ink">Recibo</legend>
         <label className="text-sm sm:col-span-2">Cabeçalho do recibo (nome, CNPJ/OAB, endereço, contato)
           <textarea name="receipt_header" maxLength={500} defaultValue={s.receipt_header ?? ""} className="input mt-1 min-h-20 font-sans" placeholder={`${officeName}\nOAB/UF 000.000 · CNPJ 00.000.000/0001-00\nRua…, nº … · Cidade/UF · (00) 00000-0000`} />
         </label>
         <label className="text-sm sm:col-span-2">Assinatura do recibo
           <input name="receipt_signature" maxLength={200} defaultValue={s.receipt_signature ?? ""} className="input mt-1" placeholder={`${officeName} · OAB/UF 000.000`} />
         </label>
-      </fieldset>
+      </fieldset></div>
 
-      <fieldset className="card min-w-0 p-5">
-        <legend className="px-1 text-heading text-ink">Avisos no app</legend>
+      <div className="card p-5"><fieldset className="min-w-0">
+        <legend className="mb-3 text-heading text-ink">Avisos no app</legend>
         <p className="hint">Um aviso por dia, por volta das 7h30, no sino (e no celular, se ativou), para quem cuida de cada parte: cobranças para quem lança ou recebe, repasses para quem registra pagamentos. Nada é enviado ao cliente.</p>
         <label className="mt-3 inline-flex items-center gap-2 text-sm">
           <input type="checkbox" name="reminders_enabled" checked={lembretes} onChange={(e) => setLembretes(e.target.checked)} />Enviar os avisos diários
@@ -155,7 +155,7 @@ export function SettingsForm({ s, officeName, officeCity, temColunasNovas }: { s
             </label>
           </div>
         </details>
-      </fieldset>
+      </fieldset></div>
     </FinForm>
   );
 }

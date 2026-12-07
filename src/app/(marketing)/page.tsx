@@ -227,7 +227,7 @@ export default function Home() {
           <div className="revela min-w-0">
             <SectionHeader id="celular-titulo" tone="dark" size="lg" eyebrow="Avisos e lembretes" title="Saiu no DJEN?" voice="O aviso chega antes do café." />
             <p className="mt-6 max-w-lg text-[1.0625rem] leading-7 text-white/75">
-              Cada publicação nova vira notificação no celular, com as partes e a frase mais importante do resumo. Toda manhã, por volta das 7h, chega o resumo do dia.
+              Cada publicação nova vira notificação no celular, com as partes e a frase mais importante do resumo. Toda manhã, depois da busca diária das publicações, chega o resumo do dia.
             </p>
             <ol className="revela-grupo mt-10 grid gap-3 sm:grid-cols-2">
               {LEMBRETES.map((l, i) => (

@@ -57,7 +57,9 @@ export function InformarValor({ id, cents, podeEditar }: { id: string; cents: nu
   const [pending, start] = useTransition();
   const ref = useFora(aberto, () => setAberto(false));
   const rotulo = cents != null ? formatValorBR(cents) : null;
-  if (!podeEditar) return rotulo ? <span>Valor da causa <span className="mono text-ink">{rotulo}</span></span> : null;
+  if (!podeEditar) return rotulo
+    ? <span>Valor da causa <span className="mono text-ink">{rotulo}</span></span>
+    : <span className="text-muted">Valor da causa: não informado</span>;
   return (
     <div ref={ref} className="relative inline-block">
       <button type="button" className="inline-flex items-center gap-1 rounded-md px-1 text-ink-2 hover:bg-sunken hover:text-ink" aria-expanded={aberto}

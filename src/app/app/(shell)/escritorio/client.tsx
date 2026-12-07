@@ -154,7 +154,7 @@ const metaTexto = (n: number) => (n === 0 ? "o dia do vencimento" : `${n} ${n ==
  * Vale para quem segue o horário do escritório em Avisos; lido pelo cron /api/cron/lembretes (horaDoResumo).
  */
 export function ResumoHoraForm({ value }: { value: number | null }) {
-  const [h, setH] = useState<number>(value ?? 7);
+  const [h, setH] = useState<number>(value ?? 10);
   const [base, setBase] = useState<number | null>(value);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -181,12 +181,12 @@ export function ResumoHoraForm({ value }: { value: number | null }) {
       </select>
       <p id="resumo-hora-hint" className="hint">
         Horário de Brasília. Vale para quem segue o horário do escritório em Avisos; quem escolheu um horário próprio mantém o seu.
-        {base == null ? " Sem escolha, o resumo sai às 7h." : ""}
+        {base == null ? " Sem escolha, o resumo sai às 10h, depois da busca diária das publicações." : ""}
       </p>
       {mudou && <OQueMuda itens={[`O resumo da manhã passa a sair às ${h}h para quem segue o escritório.`]} />}
       <div className="flex items-center gap-3">
         <button className="btn-primary" disabled={pending || !mudou}>{pending ? "Salvando…" : "Salvar"}</button>
-        {mudou && !pending && <button type="button" className="btn-link" onClick={() => { setH(base ?? 7); setMsg(null); }}>Desfazer</button>}
+        {mudou && !pending && <button type="button" className="btn-link" onClick={() => { setH(base ?? 10); setMsg(null); }}>Desfazer</button>}
         {msg && <span role={msg.ok ? "status" : "alert"} className={`text-sm ${msg.ok ? "text-brand" : "text-danger"}`}>{msg.text}</span>}
       </div>
     </form>
@@ -408,7 +408,7 @@ export function Checkout({ currentPlan, currentCycle = "monthly", trial = null, 
           : `Cobrado todo mês. No anual: ${brl(anual)}/ano, ${ANNUAL_FREE_MONTHS} meses grátis.`}</p>
       </fieldset>
 
-      <fieldset className="card space-y-4 p-5">
+      <div className="card p-5"><fieldset className="space-y-4">
         <legend className="sr-only">Cartão de crédito</legend>
         <p id="ck-cartao-t" className="text-heading text-ink">Cartão de crédito</p>
         <CartaoStripe cartao={cartao} rotuloId="ck-cartao-t" />
@@ -459,7 +459,7 @@ export function Checkout({ currentPlan, currentCycle = "monthly", trial = null, 
           {busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : diaInicio ? "Cadastrar cartão" : `Assinar por ${brl(total)}${cycleSuffix(cycle)}`}
         </button>
         <p className="text-center text-small text-muted">Sem fidelidade. Cancele quando quiser. O cartão é guardado pela Stripe, não por nós.</p>
-      </fieldset>
+      </fieldset></div>
     </form>
   );
 }

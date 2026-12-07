@@ -5,7 +5,7 @@ import { PageHeader, Empty, SectionHeader, relTime } from "@/components/app/bits
 import { Sino, Celular } from "@/components/illustrations";
 import { ActionButton } from "@/components/app/action";
 import { markAllNotificationsRead, clearReadNotifications } from "@/app/app/_actions/shell";
-import { agendaPrefs, avisaSuporte, horaDoEscritorio } from "@/lib/lembretes";
+import { agendaPrefs, avisaSuporte, ehHoraResumoPadrao, horaDoEscritorio, HORA_RESUMO_PADRAO } from "@/lib/lembretes";
 import { CheckCheck } from "lucide-react";
 import { InstalarPainel } from "@/components/app/instalar-painel";
 import { InstalarApp } from "@/components/app/instalar-app";
@@ -67,7 +67,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
     const initial = {
       reminders_enabled: p.reminders_enabled !== false,
       digest_enabled: p.digest_enabled !== false,
-      digest_hour: typeof p.digest_hour === "number" && p.digest_hour >= 5 && p.digest_hour <= 11 ? p.digest_hour : 7,
+      digest_hour: typeof p.digest_hour === "number" && p.digest_hour >= 5 && p.digest_hour <= 11 && !(ehHoraResumoPadrao(p.digest_hour) && (p.prefs as Record<string, unknown> | null)?.resumo_hora_propria !== true) ? p.digest_hour : HORA_RESUMO_PADRAO,
       notify_publications: p.notify_publications !== false,
       notify_tasks: p.notify_tasks !== false,
     };
@@ -77,7 +77,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
     const horaEscritorio = horaDoEscritorio(ctx.office.settings);
     const propria = (p.prefs && typeof p.prefs === "object" ? (p.prefs as Record<string, unknown>).resumo_hora_propria : undefined);
     // Segue o escritório? mesma regra do cron (horaDoResumo): sem a marca, quem está no padrão segue o escritório.
-    const segueEscritorio = horaEscritorio !== null && (propria === false || (propria === undefined && initial.digest_hour === 7));
+    const segueEscritorio = horaEscritorio !== null && (propria === false || (propria === undefined && ehHoraResumoPadrao(initial.digest_hour)));
     const extra: ExtraPrefs = { ...ag, segue_escritorio: segueEscritorio, notify_support: avisaSuporte(p.prefs) };
     const d1 = await supabase.from("push_subscriptions").select("id, created_at, endpoint, device_label, last_seen_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
     const d2 = d1.error ? await supabase.from("push_subscriptions").select("id, created_at, endpoint").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20) : null;

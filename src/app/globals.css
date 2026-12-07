@@ -812,6 +812,10 @@ tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
    Só depois que o script mede a aba atual (data-abas-pronto) o indicador aparece e a aba atual perde o fundo/borda
    próprios; sem JS, as abas ficam exatamente como eram. data-abas-pronto="fixo" = primeira medida, sem deslizar. */
 [data-abas] { position: relative; }
+/* Barra de abas que rola na horizontal: as abas descem 1px (-mb-px) e, com overflow-x:auto, o navegador criava uma
+   rolagem vertical fantasma (setinhas ▲▼ no Windows). Só rola de lado, sem barra visível (arrastar/roda/teclado). */
+[data-abas].overflow-x-auto { overflow-y: hidden; scrollbar-width: none; }
+[data-abas].overflow-x-auto::-webkit-scrollbar { display: none; }
 [data-abas][data-abas-pronto]::after {
   content: "";
   position: absolute;

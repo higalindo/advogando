@@ -346,8 +346,8 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       {!aMao ? (
         <button type="button" className="btn-link justify-self-start text-sm" onClick={() => setAMao(true)}>Preencher à mão (parte autora e parte ré)</button>
       ) : (
-        <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
-          <legend className="flex items-center gap-2 px-1 text-overline text-ink-2">Preenchido à mão <span className="badge rounded-md border-line bg-sheet font-normal normal-case tracking-normal text-muted">à mão</span></legend>
+        <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3 [&>legend+*]:clear-both">
+          <legend className="float-left w-full flex items-center gap-2  text-overline text-ink-2 mb-2">Preenchido à mão <span className="badge rounded-md border-line bg-sheet font-normal normal-case tracking-normal text-muted">à mão</span></legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-sm font-medium text-ink" htmlFor="np-autora">Parte autora
               <input id="np-autora" className="input mt-1" maxLength={200} value={autora} onChange={(e) => setAutora(e.target.value)} autoComplete="off" />
@@ -425,8 +425,8 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       </details>
 
       {/* ---------- Partes ---------- */}
-      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
-        <legend className="px-1 text-overline text-ink-2">Partes</legend>
+      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3 [&>legend+*]:clear-both">
+        <legend className="float-left w-full text-overline text-ink-2 mb-2">Partes</legend>
         {partes.length ? (
           <ul className="mt-1 divide-y divide-line text-sm">
             {partes.map((p, i) => (
@@ -465,8 +465,8 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       </fieldset>
 
       {/* ---------- Cliente ---------- */}
-      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3">
-        <legend className="px-1 text-overline text-ink-2">Quem é o seu cliente?</legend>
+      <fieldset className="rounded-[14px] border border-line bg-canvas/50 px-4 py-3 [&>legend+*]:clear-both">
+        <legend className="float-left w-full text-overline text-ink-2 mb-2">Quem é o seu cliente?</legend>
         <div className="mb-3 inline-flex flex-wrap gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="radiogroup" aria-label="Lado do seu cliente">
           {([["ativo", "A parte autora"], ["passivo", "A parte ré"]] as const).map(([k, l]) => (
             <label key={k} className={`cursor-pointer rounded-full px-3.5 py-1.5 ${polo === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>

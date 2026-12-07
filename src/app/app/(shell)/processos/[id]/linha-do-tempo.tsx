@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { MessageCircle, StickyNote, Trash2 } from "lucide-react";
+import {
+  CalendarDays, ExternalLink, FileCheck, FileText, Gavel, History, Hourglass, ListChecks, Mail, MessageCircle, Sparkles, StickyNote, Trash2,
+} from "lucide-react";
 import { anotarProcesso, apagarAnotacao } from "../../../_actions/processos";
 import { Modal, useConfirmacao } from "../modal";
 import { AJUDA_MOVIMENTO, ROTULO_MOVIMENTO, contarPorTipo, type TipoMovimento } from "@/lib/movimentos";
@@ -32,6 +34,18 @@ export type ItemLinha = {
   apagavel?: boolean;
   /** Andamento: tipo da movimentação (despacho, decisão, sentença…), por regras da TPU (src/lib/movimentos.ts). */
   mov?: TipoMovimento;
+  /** Publicação: origem (ex.: "DJEN", "PJe"). */
+  fonte?: string;
+  /** Publicação: tipo do ato (Despacho, Decisão, Sentença, Intimação…). */
+  ato?: string | null;
+  /** Publicação: situação na caixa (ex.: "Aberta na caixa", "Lida", "Prazo lançado"). */
+  situacao?: { rotulo: string; tom: "brand" | "muted" | "warn" | "success" } | null;
+  /** Publicação: resumo da IA. */
+  resumoPub?: string | null;
+  /** Publicação: cabeçalho do órgão + trecho do texto original (já cortado no servidor). */
+  trecho?: { orgao?: string | null; texto: string } | null;
+  /** Link interno da publicação (/app/publicacoes/{id}): mostra "Abrir publicação". */
+  abrirHref?: string | null;
 };
 
 /** whatsapp/email: false quando o titular bloqueou o canal (aba Privacidade) ou pediu "não contatar" (canalLiberado). */
@@ -59,6 +73,47 @@ const TOM: Record<NonNullable<ItemLinha["selos"]>[number]["tom"], string> = {
   info: "border-info/30 bg-info-50 text-info",
   muted: "border-line bg-sunken text-muted",
 };
+const TOM_SITUACAO: Record<NonNullable<ItemLinha["situacao"]>["tom"], string> = {
+  brand: TOM.brand,
+  muted: TOM.muted,
+  warn: TOM.warn,
+  success: "border-success/40 bg-success-50 text-success-700",
+};
+const ICONE: Record<TipoItem, ComponentType<{ size?: number; "aria-hidden"?: boolean; className?: string }>> = {
+  publicacao: Mail, andamento: Gavel, prazo: Hourglass, evento: CalendarDays, tarefa: ListChecks, nota: StickyNote, registro: History,
+};
+
+/** Texto recolhido em 3 linhas, com botão para abrir/fechar quando for longo. */
+function Recolhivel({ texto, limite, mais, menos, className, children }: {
+  texto: string; limite: number; mais: string; menos: string; className?: string; children?: ReactNode;
+}) {
+  const id = useId();
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [aberto, setAberto] = useState(false);
+  // Começa pelo tamanho do texto (render do servidor); no navegador mede se o corte em 3 linhas escondeu algo
+  // (no celular, textos curtos também passam de 3 linhas).
+  const [cortado, setCortado] = useState(texto.length > limite);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || aberto) return;
+    const medir = () => setCortado(el.scrollHeight > el.clientHeight + 1);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [aberto, texto]);
+  const longo = aberto || cortado;
+  return (
+    <>
+      <p ref={ref} id={id} className={`${className ?? ""} ${aberto ? "" : "line-clamp-3"} whitespace-pre-line`}>{children}{texto}</p>
+      {longo && (
+        <button type="button" className="btn-link mt-0.5 text-caption" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto((a) => !a)}>
+          {aberto ? menos : mais}
+        </button>
+      )}
+    </>
+  );
+}
 
 const fmt = (iso: string, comHora?: boolean) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso.split("-").reverse().join("/");
@@ -102,7 +157,7 @@ function AvisarCliente({ item, contato, numero, onFechar }: { item: ItemLinha | 
   if (item && base !== item.id) {
     setBase(item.id);
     const primeiro = contato?.nome.split(/\s+/)[0] ?? "";
-    setTexto(`Olá${primeiro ? `, ${primeiro}` : ""}. Saiu uma novidade no seu processo ${numero}: ${item.titulo}${item.detalhe ? ` — ${item.detalhe}` : ""}. Qualquer dúvida, estou à disposição.`);
+    setTexto(`Olá${primeiro ? `, ${primeiro}` : ""}. Saiu uma novidade no seu processo ${numero}: ${item.titulo}${(item.detalhe || item.resumoPub) ? ` — ${item.detalhe || item.resumoPub}` : ""}. Qualquer dúvida, estou à disposição.`);
   }
   const fone = contato?.telefone && contato.whatsapp ? whats(contato.telefone) : null;
   const email = contato?.emailLiberado ? contato.email : null;
@@ -149,7 +204,7 @@ function Anotar({ processId }: { processId: string }) {
     return <button type="button" className="btn-ghost inline-flex items-center gap-1.5" onClick={() => setAberto(true)}><StickyNote size={14} aria-hidden />Anotar</button>;
   }
   return (
-    <form className="card w-full space-y-2 p-4" onSubmit={(e) => {
+    <form className="card w-full basis-full space-y-2 p-4" onSubmit={(e) => {
       e.preventDefault(); setErro(null);
       start(async () => {
         const r = await anotarProcesso(processId, texto);
@@ -178,9 +233,12 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
 }) {
   const router = useRouter();
   const presentes = useMemo(() => TIPOS.filter(([t]) => itens.some((i) => i.tipo === t)), [itens]);
-  const [ativos, setAtivos] = useState<Set<TipoItem>>(() => new Set(TIPOS.map(([t]) => t)));
+  // Filtro por tipo: null = tudo
+  const [filtroEscolhido, setFiltro] = useState<TipoItem | null>(null);
+  // Se o tipo escolhido sumiu (ex.: apagou a última anotação), volta para "Tudo".
+  const filtro = filtroEscolhido && presentes.some(([t]) => t === filtroEscolhido) ? filtroEscolhido : null;
   const [principal, setPrincipal] = useState(false);
-  // Filtro por tipo de movimentação (só andamentos): null = todos
+  // Filtro por tipo de movimentação (só com Andamentos ativo): null = todos
   const [tipoMov, setTipoMov] = useState<TipoMovimento | null>(null);
   const porTipoMov = useMemo(() => contarPorTipo(itens.filter((i) => i.tipo === "andamento" && i.mov).map((i) => i.mov!)), [itens]);
   const [limite, setLimite] = useState(PASSO);
@@ -189,22 +247,23 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
   const [, start] = useTransition();
   const { perguntar, dialogo } = useConfirmacao();
   const ordenados = useMemo(() => [...itens].sort((a, b) => ordem(b.quando) - ordem(a.quando)), [itens]);
-  const visiveis = ordenados.filter((i) => (tipoMov ? i.tipo === "andamento" && i.mov === tipoMov : ativos.has(i.tipo)) && (!principal || i.principal !== false));
+  const movAtivo = filtro === "andamento" ? tipoMov : null;
+  const visiveis = ordenados.filter((i) =>
+    (!filtro || i.tipo === filtro) && (!movAtivo || i.mov === movAtivo) && (!principal || i.principal !== false));
   const contagem = (t: TipoItem) => itens.filter((i) => i.tipo === t).length;
-  const tudo = ativos.size === TIPOS.length;
-  const soPubs = ativos.size === 1 && ativos.has("publicacao");
+  const idBase = useId();
 
-  const alternar = (t: TipoItem) => {
+  const escolher = (t: TipoItem | null) => {
+    setFiltro((f) => (t && f === t ? null : t));
+    setTipoMov(null);
     setLimite(PASSO);
-    setAtivos((a) => {
-      const n = new Set(a);
-      if (n.has(t)) n.delete(t); else n.add(t);
-      return n;
-    });
   };
-  const chip = (on: boolean) => `inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? "border-line bg-sheet text-ink shadow-sheet" : "border-dashed border-line bg-transparent text-muted hover:bg-sheet/60 hover:text-ink"}`;
+  const chip = (on: boolean) => `inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${on ? "border-line bg-sheet text-ink shadow-sheet" : "border-dashed border-line bg-transparent text-muted hover:bg-sheet/60 hover:text-ink"}`;
+  const num = (n: number) => <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{n}</span>;
 
   const pagina = visiveis.slice(0, limite);
+  const porMes = new Map<string, number>();
+  for (const x of visiveis) { const m = mes(x.quando); porMes.set(m, (porMes.get(m) ?? 0) + 1); }
   const grupos: { mes: string; itens: ItemLinha[] }[] = [];
   for (const x of pagina) {
     const m = mes(x.quando);
@@ -214,47 +273,36 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
-        <div role="group" aria-label="Atalhos" className="flex flex-wrap gap-1.5">
-          <button type="button" aria-pressed={tudo && !tipoMov} className={chip(tudo && !tipoMov)} onClick={() => { setAtivos(new Set(TIPOS.map(([t]) => t))); setTipoMov(null); setLimite(PASSO); }}>
-            Tudo <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{itens.length}</span>
-          </button>
-          {contagem("publicacao") > 0 && (
-            <button type="button" aria-pressed={soPubs && !tipoMov} className={chip(soPubs && !tipoMov)} onClick={() => { setAtivos(new Set(["publicacao"])); setTipoMov(null); setLimite(PASSO); }}>
-              Publicações <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{contagem("publicacao")}</span>
+        {itens.length > 0 && (
+          <div role="group" aria-label="Filtrar a linha do tempo" className="flex flex-wrap items-center gap-1.5">
+            <button type="button" aria-pressed={!filtro} className={chip(!filtro)} onClick={() => escolher(null)}>
+              Tudo {num(itens.length)}
             </button>
-          )}
-        </div>
-        <label className="ml-2 inline-flex cursor-pointer items-center gap-2 text-small text-ink-2">
-          <input type="checkbox" className="size-4 accent-[var(--color-brand)]" checked={principal} onChange={(e) => { setPrincipal(e.target.checked); setLimite(PASSO); }} />
-          Só o principal
-        </label>
-        {processId && podeAnotar && <span className="ml-auto"><Anotar processId={processId} /></span>}
-      </div>
-      {presentes.length > 1 && (
-        <details className="mb-4">
-          <summary className="cursor-pointer text-small text-muted">Filtrar por tipo</summary>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="Mostrar na linha do tempo">
-            {presentes.map(([t, label]) => {
-              const on = ativos.has(t);
-              return (
-                <button key={t} type="button" aria-pressed={on && !tipoMov} onClick={() => { setTipoMov(null); alternar(t); }} className={chip(on && !tipoMov)}>
-                  <span aria-hidden className={`inline-block size-2 rounded-full ${COR[t]} ${on ? "" : "opacity-40"}`} />{label}
-                  <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{contagem(t)}</span>
-                </button>
-              );
-            })}
+            {presentes.map(([t, label]) => (
+              <button key={t} type="button" aria-pressed={filtro === t} className={chip(filtro === t)} onClick={() => escolher(t)}>
+                <span aria-hidden className={`inline-block size-2 rounded-full ${COR[t]}`} />{label} {num(contagem(t))}
+              </button>
+            ))}
           </div>
-        </details>
-      )}
-      {porTipoMov.length > 1 && (
+        )}
+        <button type="button" role="switch" aria-checked={principal} className="ml-auto inline-flex min-h-9 items-center gap-2 rounded-full px-1 py-1 text-small text-ink-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          onClick={() => { setPrincipal((p) => !p); setLimite(PASSO); }} title="Esconde histórico, tarefas feitas e andamentos menores">
+          <span aria-hidden className={`relative inline-block h-5 w-9 rounded-full transition-quick ${principal ? "bg-ink" : "bg-line-strong/40"}`}>
+            <span className={`absolute top-0.5 size-4 rounded-full bg-sheet shadow-sheet transition-quick ${principal ? "left-[1.125rem]" : "left-0.5"}`} />
+          </span>
+          Só o principal
+        </button>
+        {processId && podeAnotar && <Anotar processId={processId} />}
+      </div>
+      {filtro === "andamento" && porTipoMov.length > 1 && (
         <div className="mb-4">
-          <p id="filtro-mov-t" className="mb-1.5 text-small text-muted">Andamentos do tribunal por tipo</p>
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby="filtro-mov-t">
+          <p id={`${idBase}-mov`} className="mb-1.5 text-small text-muted">Andamentos do tribunal por tipo</p>
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-labelledby={`${idBase}-mov`}>
             <button type="button" aria-pressed={!tipoMov} className={chip(!tipoMov)} onClick={() => { setTipoMov(null); setLimite(PASSO); }}>Todos</button>
             {porTipoMov.map(({ tipo, n }) => (
               <button key={tipo} type="button" aria-pressed={tipoMov === tipo} title={AJUDA_MOVIMENTO[tipo]} className={chip(tipoMov === tipo)}
                 onClick={() => { setTipoMov(tipoMov === tipo ? null : tipo); setLimite(PASSO); }}>
-                {ROTULO_MOVIMENTO[tipo]} <span className="font-mono text-[0.6875rem] tabular-nums text-muted">{n}</span>
+                {ROTULO_MOVIMENTO[tipo]} {num(n)}
               </button>
             ))}
           </div>
@@ -264,54 +312,101 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
       {erro && <p role="alert" className="mb-2 text-small text-danger">{erro}</p>}
       {visiveis.length ? (
         <div className="space-y-5">
-          {grupos.map((g) => (
-            <section key={g.mes} aria-label={g.mes}>
-              <h3 className="mb-2 text-overline text-muted">{g.mes}</h3>
-              <ol className="relative space-y-2.5 border-l border-line pl-5">
-                {g.itens.map((x) => (
-                  <li key={`${x.tipo}-${x.id}`} className="relative">
-                    <span aria-hidden className={`absolute -left-[26.5px] top-4 size-3 rounded-full border-2 border-canvas ${COR[x.tipo]}`} />
-                    <div className={`card px-4 py-3 ${x.tipo === "nota" ? "border-brand-100 bg-brand-50/40" : ""}`}>
-                      <div className="flex flex-wrap items-center gap-2 text-caption">
-                        <span className="text-data text-ink-2">{fmt(x.quando, x.comHora)}</span>
-                        <span className="text-overline text-muted">{ROTULO[x.tipo]}</span>
-                        {x.autor && <span className="text-muted">por {x.autor}</span>}
-                        {x.mov && (
-                          <span className={`badge rounded-md ${TOM_MOV[x.mov]}`} title={AJUDA_MOVIMENTO[x.mov]}>
-                            <span className="sr-only">Tipo: </span>{ROTULO_MOVIMENTO[x.mov]}
+          {grupos.map((g, gi) => {
+            const idMes = `${idBase}-m${gi}`;
+            const qtd = porMes.get(g.mes) ?? g.itens.length;
+            return (
+              <section key={g.mes} aria-labelledby={idMes}>
+                <div className="mb-2 flex items-center gap-3">
+                  <h3 id={idMes} className="text-overline text-muted">{g.mes}</h3>
+                  <span aria-hidden className="flex-1 border-t border-line" />
+                  <span className="text-caption tabular-nums text-muted">{qtd} {qtd === 1 ? "item" : "itens"}</span>
+                </div>
+                <ol className="relative space-y-2.5 border-l border-line pl-5 lg:border-l-0 lg:pl-0">
+                  {g.itens.map((x, xi) => {
+                    const Icone = ICONE[x.tipo];
+                    const abrir = x.abrirHref ?? (x.tipo === "publicacao" ? x.href ?? null : null);
+                    const data = fmt(x.quando, x.comHora);
+                    const meta = [x.fonte, ROTULO[x.tipo]].filter(Boolean).join(" · ");
+                    return (
+                      <li key={`${x.tipo}-${x.id}`} className="relative lg:grid lg:grid-cols-[110px_minmax(0,1fr)] lg:gap-4">
+                        {/* Celular: bolinha na linha vertical, como antes */}
+                        <span aria-hidden className={`absolute -left-[26.5px] top-4 size-3 rounded-full border-2 border-canvas lg:hidden ${COR[x.tipo]}`} />
+                        {/* lg: coluna da esquerda com ícone e data */}
+                        <div className="relative hidden lg:flex lg:items-start lg:gap-2 lg:pt-3">
+                          {xi < g.itens.length - 1 && <span aria-hidden className="absolute bottom-[-0.625rem] left-[13.5px] top-10 w-px bg-line" />}
+                          <span aria-hidden className={`relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sheet ${COR[x.tipo]}`}>
+                            <Icone size={14} aria-hidden />
                           </span>
-                        )}
-                        {x.selos?.map((s) => <span key={s.texto} className={`badge rounded-md ${TOM[s.tom]}`}>{s.texto}</span>)}
-                        {x.tipo === "nota" && x.apagavel && (
-                          <button type="button" className="ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-danger" aria-label="Apagar anotação"
-                            onClick={async () => {
-                              if (!(await perguntar({ titulo: "Apagar esta anotação?", confirmar: "Apagar", perigo: true }))) return;
-                              setErro(null);
-                              start(async () => { const r = await apagarAnotacao(x.id); if (!r.ok) setErro(r.error); else router.refresh(); });
-                            }}>
-                            <Trash2 size={13} aria-hidden />
-                          </button>
-                        )}
-                      </div>
-                      {x.href
-                        ? <Link href={x.href} className={`mt-1 block text-ui font-semibold hover:underline ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</Link>
-                        : <p className={`mt-1 text-ui ${x.tipo === "nota" ? "whitespace-pre-line font-normal" : "font-semibold"} ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</p>}
-                      {x.detalhe && <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{x.detalhe}</p>}
-                      {(x.links?.length || x.avisar) && (
-                        <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small">
-                          {x.href && x.tipo === "publicacao" && <Link href={x.href} className="btn-link">Abrir publicação</Link>}
-                          {x.avisar && <button type="button" className="btn-link inline-flex items-center gap-1" onClick={() => setAvisar(x)}><MessageCircle size={12} aria-hidden />Avisar o cliente</button>}
-                          {x.links?.map((l) => l.externo
-                            ? <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-link">{l.rotulo}</a>
-                            : <a key={l.href} href={l.href} className="btn-link">{l.rotulo}</a>)}
-                        </p>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </section>
-          ))}
+                          <span className="pt-1 text-caption leading-tight text-ink-2"><span className="text-data">{data}</span></span>
+                        </div>
+                        <div className={`card px-4 py-3 ${x.tipo === "nota" ? "border-brand-100 bg-brand-50/40" : ""}`}>
+                          <div className="flex flex-wrap items-center gap-2 text-caption">
+                            <span className="inline-flex items-center gap-1.5 text-muted">
+                              <Icone size={13} aria-hidden className="lg:hidden" />
+                              <span className="text-overline">{meta}</span>
+                              <span className="lg:hidden" aria-hidden>·</span>
+                              <span className="text-data text-ink-2 lg:hidden">{data}</span>
+                            </span>
+                            {x.autor && <span className="text-muted">por {x.autor}</span>}
+                            {x.situacao && (
+                              <span className={`badge rounded-md ${TOM_SITUACAO[x.situacao.tom]}`}><span className="sr-only">Situação: </span>{x.situacao.rotulo}</span>
+                            )}
+                            {x.ato && <span className="badge rounded-md border-line bg-sunken text-ink-2"><span className="sr-only">Ato: </span>{x.ato}</span>}
+                            {x.mov && (
+                              <span className={`badge rounded-md ${TOM_MOV[x.mov]}`} title={AJUDA_MOVIMENTO[x.mov]}>
+                                <span className="sr-only">Tipo: </span>{ROTULO_MOVIMENTO[x.mov]}
+                              </span>
+                            )}
+                            {x.selos?.map((s) => <span key={s.texto} className={`badge rounded-md ${TOM[s.tom]}`}>{s.texto}</span>)}
+                            {x.tipo === "nota" && x.apagavel && (
+                              <button type="button" className="ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-danger" aria-label="Apagar anotação"
+                                onClick={async () => {
+                                  if (!(await perguntar({ titulo: "Apagar esta anotação?", confirmar: "Apagar", perigo: true }))) return;
+                                  setErro(null);
+                                  start(async () => { const r = await apagarAnotacao(x.id); if (!r.ok) setErro(r.error); else router.refresh(); });
+                                }}>
+                                <Trash2 size={13} aria-hidden />
+                              </button>
+                            )}
+                          </div>
+                          {x.href
+                            ? <Link href={x.href} className={`mt-1 block text-ui font-semibold hover:underline ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</Link>
+                            : <p className={`mt-1 text-ui ${x.tipo === "nota" ? "whitespace-pre-line font-normal" : "font-semibold"} ${x.riscado ? "text-muted line-through" : "text-ink"}`}>{x.titulo}</p>}
+                          {x.detalhe && <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{x.detalhe}</p>}
+                          {x.resumoPub && (
+                            <div className="mt-2 flex gap-2 rounded-lg bg-brand-50 px-3 py-2">
+                              <Sparkles size={14} aria-hidden className="mt-0.5 shrink-0 text-brand-700" />
+                              <div className="min-w-0">
+                                <Recolhivel texto={x.resumoPub} limite={220} mais="ver mais" menos="ver menos" className="text-small text-ink-2">
+                                  <span className="font-semibold text-brand-700">Resumo da publicação: </span>
+                                </Recolhivel>
+                              </div>
+                            </div>
+                          )}
+                          {x.trecho?.texto && (
+                            <div className="mt-2 border-l-2 border-line pl-3">
+                              {x.trecho.orgao && <p className="text-caption font-semibold text-ink-2">{x.trecho.orgao}</p>}
+                              <Recolhivel texto={x.trecho.texto} limite={200} mais="expandir" menos="recolher" className="text-small text-muted" />
+                            </div>
+                          )}
+                          {(abrir || x.links?.length || x.avisar) && (
+                            <p className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-small">
+                              {abrir && <Link href={abrir} className="btn-link inline-flex items-center gap-1"><FileText size={12} aria-hidden />Abrir publicação</Link>}
+                              {x.avisar && <button type="button" className="btn-link inline-flex items-center gap-1" onClick={() => setAvisar(x)}><MessageCircle size={12} aria-hidden />Avisar o cliente</button>}
+                              {x.links?.map((l) => l.externo
+                                ? <a key={l.href} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-link inline-flex items-center gap-1"><ExternalLink size={12} aria-hidden />{l.rotulo}<span className="sr-only"> (abre em nova aba)</span></a>
+                                : <a key={l.href} href={l.href} className="btn-link inline-flex items-center gap-1"><FileCheck size={12} aria-hidden />{l.rotulo}</a>)}
+                            </p>
+                          )}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              </section>
+            );
+          })}
         </div>
       ) : (
         <p className="rounded-[14px] border border-dashed border-line px-5 py-6 font-voice text-[0.9375rem]">{itens.length ? "Nada com esses filtros." : "Nada registrado ainda. Publicações, andamentos, prazos, agenda e tarefas deste processo aparecem aqui."}</p>

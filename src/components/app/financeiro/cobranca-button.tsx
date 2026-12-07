@@ -109,8 +109,8 @@ function CobrancaBody({ entryId, phone, email, message, pix, subject, lastContac
       </div>
       {/* Sem Pix, o aviso acima já orienta (e respeita quem pode configurar) */}
       {pix && <PixDiretoAviso configurado compacto />}
-      <fieldset className="border-t border-line pt-3">
-        <legend className="eyebrow">Registrar contato</legend>
+      <fieldset className="border-t border-line pt-3 [&>legend+*]:clear-both">
+        <legend className="float-left w-full eyebrow mb-2">Registrar contato</legend>
         <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[10rem_minmax(0,1fr)_auto] [&>*]:min-w-0">
           <label className="sr-only" htmlFor={`canal-${entryId}`}>Canal</label>
           <select id={`canal-${entryId}`} className="input" value={canal} onChange={(e) => setCanal(e.target.value)}>

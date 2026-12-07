@@ -57,8 +57,11 @@ test("hora do resumo: pessoa x escritório", () => {
   assert.equal(horaDoResumo({ digestHour: 6, prefs: {}, officeHour: 9 }), 6);
   assert.equal(horaDoResumo({ digestHour: 7, prefs: { resumo_hora_propria: true }, officeHour: 9 }), 7);
   assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: 9 }), 9);
-  assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: null }), 6);
-  assert.equal(horaDoResumo({ digestHour: null, prefs: {}, officeHour: null }), 7);
+  assert.equal(horaDoResumo({ digestHour: 6, prefs: { resumo_hora_propria: false }, officeHour: null }), 10);
+  assert.equal(horaDoResumo({ digestHour: null, prefs: {}, officeHour: null }), 10);
+  // padrão novo: 10h (1 h depois da busca diária no DJEN); o 7 antigo, nunca escolhido, também vira 10h
+  assert.equal(horaDoResumo({ digestHour: 7, prefs: {}, officeHour: null }), 10);
+  assert.equal(horaDoResumo({ digestHour: 10, prefs: {}, officeHour: 8 }), 8);
 });
 
 test("próxima rodada do cron", () => {

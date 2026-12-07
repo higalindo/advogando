@@ -238,7 +238,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
         <form key={mes} action="/app/financeiro" className="ml-auto flex gap-2">
           <input type="hidden" name="tab" value="mes" />
           <label className="sr-only" htmlFor="fin-mes">Escolher mês</label>
-          <input id="fin-mes" type="month" name="mes" defaultValue={mes} className="input w-44" />
+          <input id="fin-mes" type="month" name="mes" defaultValue={mes} className="input w-auto min-w-[13.5rem]" />
           <button className="btn-ghost">Ver</button>
         </form>
       </div>

@@ -277,8 +277,8 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
             {errMsg("orgao")}
           </div>
 
-          <fieldset className="rounded-lg border border-line p-3 sm:col-span-2">
-            <legend className="px-1 text-ui text-ink">Cliente</legend>
+          <fieldset className="rounded-lg border border-line p-3 sm:col-span-2 [&>legend+*]:clear-both">
+            <legend className="float-left w-full text-ui text-ink mb-2">Cliente</legend>
             <div className="flex flex-wrap gap-3 text-sm" role="radiogroup" aria-label="Como informar o cliente">
               {([["depois", "Escolher depois"], ["buscar", "Já cadastrado"], ["novo", "Novo cliente"]] as const).map(([k, l]) => (
                 <label key={k} className="flex cursor-pointer items-center gap-1.5">

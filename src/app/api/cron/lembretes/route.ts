@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
  * Lembretes ativos de prazo confirmado (status 'confirmado', sem baixa).
  * Agenda (vercel.json, UTC = BRT+3):
  *  - 5h a 11h de Brasília, de hora em hora → "0 8-14 * * *" (manhã)
- *      · a cada hora: o resumo de quem escolheu essa hora (profiles.digest_hour, padrão 7; digest_enabled liga/desliga);
+ *      · a cada hora: o resumo de quem escolheu essa hora (profiles.digest_hour, padrão 10h = 1 h depois da busca diária do DJEN; digest_enabled liga/desliga);
  *      · às 7h: também os lembretes individuais (meta, véspera, fatal, vencido) de quem não recebe resumo.
  *  - 13h de Brasília → "0 16 * * *"  (tarde: reforço do dia fatal + o que a manhã não entregou)
  *  - 14h a 20h de Brasília, de hora em hora → "0 17-23 * * *" (só os avisos de compromisso da agenda)

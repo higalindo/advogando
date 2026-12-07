@@ -826,7 +826,38 @@ export type SugestaoIA = {
    * false: dedução da IA a partir do trecho (área e fase são categorias nossas, não texto da publicação).
    */
   literal: boolean;
+  /**
+   * Valor que está hoje na ficha, já formatado para leitura ("Na ficha: X → Sugerido: Y").
+   * null = campo vazio na ficha; ausente = não há ficha (processo ainda não cadastrado) ou cache antigo.
+   */
+  atual?: string | null;
 };
+
+/** Valores da ficha usados para comparar com as sugestões. */
+type FichaIA = { classe: string | null; area: string | null; fase: string | null; orgao: string | null; valor: number | null };
+
+/** Rótulo do valor atual do campo na ficha (null quando não informado; parte nova não tem valor atual). */
+function rotuloNaFicha(campo: CampoIA, f: FichaIA): string | null {
+  switch (campo) {
+    case "classe": return f.classe?.trim() || null;
+    case "orgao": return f.orgao?.trim() || null;
+    case "area": return f.area ? (AREAS.find(([k]) => k === f.area)?.[1] ?? f.area) : null;
+    case "fase": return f.fase ? (faseLabel(f.fase) ?? f.fase) : null;
+    case "valor_causa": return typeof f.valor === "number" ? formatValorBR(f.valor) : null;
+    default: return null;
+  }
+}
+
+/** Ficha a partir da linha de `processes` (classe, area, etapa, orgao, valor_causa_cents). */
+function fichaDoProcesso(p: Record<string, unknown>): FichaIA {
+  return {
+    classe: (p.classe as string | null) ?? null, area: (p.area as string | null) ?? null, fase: (p.etapa as string | null) ?? null,
+    orgao: (p.orgao as string | null) ?? null, valor: typeof p.valor_causa_cents === "number" ? p.valor_causa_cents : null,
+  };
+}
+
+/** Atualiza "Na ficha" de cada sugestão com o valor de agora (o cache pode ter sido gravado antes de uma edição). */
+const comValorDaFicha = (lista: SugestaoIA[], f: FichaIA): SugestaoIA[] => lista.map((s) => ({ ...s, atual: rotuloNaFicha(s.campo, f) }));
 
 type Fonte = { ref: string; id: string | null; data: string; texto: string; tribunal: string | null; classe: string | null; orgao: string | null };
 
@@ -891,10 +922,7 @@ export async function completarComIA(input: { processId?: string; numero?: strin
     const { data: proc } = await ctx.supabase.from("processes").select("id, classe, area, etapa, orgao, valor_causa_cents")
       .eq("id", input.processId).eq("office_id", ctx.office.id).maybeSingle();
     if (!proc) return fail("Processo não encontrado.");
-    Object.assign(atuais, {
-      classe: (proc.classe as string | null) ?? null, area: (proc.area as string | null) ?? null, fase: (proc.etapa as string | null) ?? null,
-      orgao: (proc.orgao as string | null) ?? null, valor: typeof proc.valor_causa_cents === "number" ? proc.valor_causa_cents : null,
-    });
+    Object.assign(atuais, fichaDoProcesso(proc));
     const [{ data: pubs }, { data: pts }] = await Promise.all([
       ctx.supabase.from("publications").select("id, data_disponibilizacao, texto, tribunal, classe, orgao, ativo")
         .eq("office_id", ctx.office.id).eq("process_id", input.processId).order("data_disponibilizacao", { ascending: false }).limit(10),
@@ -984,7 +1012,11 @@ Devolva o JSON:
     const deducao = campo === "area" || campo === "fase";
     const literal = !deducao && (campo === "valor_causa" ? valorNoTrecho(Number(valor), c.trecho) : nomeNoTrecho(valor, c.trecho));
     if (!deducao && !literal) return;
-    sugestoes.push({ campo, valor, rotulo, trecho: c.trecho, data: c.fonte.data, publicacaoId: c.fonte.id, literal, ...(extra ?? {}) });
+    sugestoes.push({
+      campo, valor, rotulo, trecho: c.trecho, data: c.fonte.data, publicacaoId: c.fonte.id, literal, ...(extra ?? {}),
+      // Só há "Na ficha" quando o processo já existe (no cadastro pelo número ainda não há ficha).
+      ...(input.processId ? { atual: rotuloNaFicha(campo, atuais) } : {}),
+    });
   };
 
   const str = (v: unknown, max: number) => (typeof v === "string" ? textoOuNull(v)?.slice(0, max) ?? null : null);
@@ -1496,11 +1528,12 @@ export async function sugestoesDoProcesso(processId: string, forcar = false): Pr
   const vazio = { ok: true as const, sugestoes: [] as SugestaoIA[], lidoEm: null };
   if (iaDesligada(ctx)) return vazio;
   if (!uuid.safeParse(processId).success) return fail("Processo não encontrado.");
-  const { data: proc, error } = await ctx.supabase.from("processes").select("id, ia_sugestoes, ia_sugestoes_em, ia_desligada")
+  const { data: proc, error } = await ctx.supabase.from("processes").select("id, ia_sugestoes, ia_sugestoes_em, ia_desligada, classe, area, etapa, orgao, valor_causa_cents")
     .eq("id", processId).eq("office_id", ctx.office.id).maybeSingle();
   if (error) return colunaAusente(error) ? vazio : fail("Não foi possível carregar as sugestões.");
   if (!proc || proc.ia_desligada) return vazio;
-  const guardadas = Array.isArray(proc.ia_sugestoes) ? (proc.ia_sugestoes as SugestaoIA[]) : null;
+  // "Na ficha: X" sempre com o valor de agora, mesmo nas sugestões guardadas antes de uma edição.
+  const guardadas = Array.isArray(proc.ia_sugestoes) ? comValorDaFicha(proc.ia_sugestoes as SugestaoIA[], fichaDoProcesso(proc)) : null;
   const em = (proc.ia_sugestoes_em as string | null) ?? null;
   const { data: ult } = await ctx.supabase.from("publications").select("created_at").eq("office_id", ctx.office.id).eq("process_id", processId)
     .order("created_at", { ascending: false }).limit(1).maybeSingle();

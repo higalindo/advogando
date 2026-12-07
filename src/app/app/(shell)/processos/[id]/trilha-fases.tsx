@@ -35,19 +35,22 @@ export function TrilhaFases({ id, fase, sugerida, podeEditar }: { id: string; fa
           </label>
         )}
       </div>
-      <ol className="grid grid-cols-6 gap-1.5" aria-label="Fases do processo">
-        {FASES.map(([k, l], i) => {
-          const feito = atual >= 0 && i < atual, agora = i === atual;
-          return (
-            <li key={k} aria-current={agora ? "step" : undefined} title={l}>
-              <span aria-hidden className={`block h-1.5 rounded-full ${agora ? "bg-brand" : feito ? "bg-brand/50" : "bg-sunken"}`} />
-              <span className={`mt-1.5 block truncate text-caption ${agora ? "font-semibold text-ink" : feito ? "text-ink-2" : "text-muted"}`}>
-                {FASE_CURTA[k] ?? l}{agora && <span className="sr-only"> (fase atual)</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
+      {/* Abaixo de lg a trilha rola na horizontal (cada passo tem largura mínima); de lg em diante, 6 colunas sem cortar o nome. */}
+      <div className="-mx-1 overflow-x-auto px-1 pb-1 lg:mx-0 lg:overflow-visible lg:px-0 lg:pb-0">
+        <ol className="flex gap-1.5 lg:grid lg:grid-cols-6" aria-label="Fases do processo">
+          {FASES.map(([k, l], i) => {
+            const feito = atual >= 0 && i < atual, agora = i === atual;
+            return (
+              <li key={k} aria-current={agora ? "step" : undefined} title={l} className="min-w-[7.5rem] flex-1 lg:min-w-0">
+                <span aria-hidden className={`block h-1.5 rounded-full ${agora ? "bg-brand" : feito ? "bg-brand/50" : "bg-sunken"}`} />
+                <span className={`mt-1.5 block text-caption ${agora ? "font-semibold text-ink" : feito ? "text-ink-2" : "text-muted"}`}>
+                  {FASE_CURTA[k] ?? l}{agora && <span className="sr-only"> (fase atual)</span>}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+      </div>
       {mostrarSugestao && (
         <div className="flex flex-wrap items-center gap-2 rounded-[12px] border border-brand-100 bg-brand-50 px-3.5 py-2.5 text-small text-ink">
           <Sparkles size={14} className="text-brand-700" aria-hidden />

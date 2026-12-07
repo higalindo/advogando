@@ -636,7 +636,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["resumo", "manha", "diario", "email"],
     resposta: () =>
-      "Toda manhã, por volta das 7h, chega um resumo do escritório com o que vence, o que falta confirmar e as publicações novas. " +
+      "Toda manhã, depois da busca diária das publicações, chega um resumo do escritório com o que vence, o que falta confirmar e as publicações novas. " +
       "Você escolhe o horário e liga ou desliga em Avisos › Preferências. " +
       "Ele chega no celular e no sino do app.",
     relacionadas: ["lembretes-prazo", "notificacoes-celular", "tela-hoje"],

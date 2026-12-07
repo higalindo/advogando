@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, CalendarPlus, ChevronDown } from "lucide-react";
+import { ArrowLeft, CalendarPlus, ChevronDown, ExternalLink, Landmark, Mail, Phone } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
@@ -29,7 +29,7 @@ import { datajudAlias, datajudDisponivel } from "@/lib/datajud";
 import { AvisoDatajudCard, ROTULO_STATUS_DATAJUD } from "./aviso-datajud";
 import type { ResumoIA } from "../../../_actions/processos";
 import { BotaoExplicarCliente, HistoricoExplicacoes } from "@/components/app/explicar-cliente/servidor";
-import { ehPublicacaoExterna, lerExterna, rotuloOrigemExterna } from "@/lib/intimacao-externa";
+import { ehPublicacaoExterna, lerExterna, rotuloOrigemExterna, rotuloFonte } from "@/lib/intimacao-externa";
 
 export const metadata: Metadata = { title: "Processo" };
 // "Buscar publicações" consulta o DJEN dentro da server action (até ~40 s).
@@ -39,10 +39,41 @@ type Pub = {
   id: string; ai_title: string | null; ai_summary: string | null; ai_urgencia: string | null; data_disponibilizacao: string; status: string;
   ativo?: boolean | null; meio?: string | null; motivo_cancelamento?: string | null; tipo_documento?: string | null; link?: string | null; created_at?: string | null;
   hash?: string | null; ai_json?: unknown;
+  tipo_comunicacao?: string | null; ai_ato?: string | null; orgao?: string | null; categoria?: string | null; texto?: string | null;
 };
 /** Data mostrada da publicação: na intimação colada, a data que a pessoa informou (ciência ou Diário). */
 const dataDaPub = (x: Pub) => (ehPublicacaoExterna(x) ? lerExterna(x.ai_json)?.data_informada : null) ?? x.data_disponibilizacao.slice(0, 10);
 type Parte = { id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string; papel?: string | null };
+
+/** Iniciais do nome (até 2 letras) para o avatar do responsável. */
+const iniciais = (nome: string) => {
+  const p = nome.trim().split(/\s+/).filter((x) => !/^(d[aeo]s?|e)$/i.test(x));
+  return ((p[0]?.[0] ?? "") + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() || "?";
+};
+
+/** Trecho do texto original da publicação: espaços normalizados e corte em ~420 caracteres (feito aqui, no servidor). */
+const TRECHO_MAX = 420;
+const cortarTrecho = (texto: string | null | undefined) => {
+  const t = (texto ?? "").replace(/\s+/g, " ").trim();
+  if (t.length <= TRECHO_MAX) return t;
+  const c = t.slice(0, TRECHO_MAX);
+  const esp = c.lastIndexOf(" ");
+  return `${(esp > TRECHO_MAX - 60 ? c.slice(0, esp) : c).trimEnd()}…`;
+};
+/** Só as publicações mais recentes levam o trecho, para a página não pesar. */
+const PUBS_COM_TRECHO = 60;
+
+/** Grau/instância em palavras (código do DataJud). */
+const GRAU_LABEL: Record<string, string> = {
+  G1: "1º grau", G2: "2º grau", JE: "Juizado especial", TR: "Turma recursal", SUP: "Tribunal superior",
+  TRU: "Turma regional de uniformização", TNU: "Turma nacional de uniformização",
+};
+
+/** ai_json.ato (texto livre da IA), quando houver. */
+const atoDoJson = (j: unknown) => {
+  const a = j && typeof j === "object" && !Array.isArray(j) ? (j as { ato?: unknown }).ato : null;
+  return typeof a === "string" && a.trim() ? a.trim() : null;
+};
 
 const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", suspenso: "Suspenso", arquivado: "Arquivado" };
 
@@ -116,17 +147,24 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       .then(() => null, () => null);
   }
 
-  const pubsQuery = (completo: boolean) => completo
-    ? supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at, hash, ai_json")
-      .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50)
-    : supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at, hash, ai_json")
-      .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50);
+  // Do mais completo ao mínimo: sem alguma coluna (migração pendente), tenta o nível seguinte.
+  // "texto" é o inteiro teor (só vira trecho cortado aqui no servidor); categoria vem de 20261206000003.
+  const PUB_COLS = [
+    "id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at, hash, ai_json, tipo_comunicacao, ai_ato, orgao, categoria, texto",
+    "id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at, hash, ai_json, tipo_comunicacao, ai_ato, orgao, texto",
+    "id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at, hash, ai_json",
+    "id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at, hash, ai_json",
+  ];
+  const pubsQuery = (nivel: number) => supabase.from("publications").select(PUB_COLS[nivel] as "*")
+    .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50);
+  // O texto integral só é lido na visão geral (trecho na linha do tempo).
+  const nivelPubs = aba === "geral" ? 0 : 2;
   const escopos = escoposFeriados(p.tribunal);
   const contagensP = Promise.all(escopos.map((s) =>
     supabase.from("holidays").select("day", { count: "exact", head: true }).eq("scope", s).then((r) => r.count ?? 0)));
   const hoje = hojeBR();
   const [pubsRes, { data: dlsRaw }, { data: clients }, contagens, partesRes, membros, { data: evsRaw }, tasksRes, notasRes, docsRes, criadoRes] = await Promise.all([
-    verPubs ? pubsQuery(true) : Promise.resolve({ data: [] as Pub[], error: null }),
+    verPubs ? pubsQuery(nivelPubs) : Promise.resolve({ data: [] as Pub[], error: null }),
     supabase.from("deadlines").select("id, title, data_fim, meta_interna, status, publication_id").eq("office_id", office.id).eq("process_id", id)
       .neq("status", "descartado").order("data_fim", { ascending: false }).limit(100),
     verClientes
@@ -148,7 +186,15 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
   const todasTarefas = (tasksRes.error ? [] : tasksRes.data ?? []) as { id: string; title: string; col: string; due_date: string | null; done_at: string | null; assigned_to: string | null }[];
   const tarefasAbertas = todasTarefas.filter((t) => t.col !== "feito" && !t.done_at);
 
-  const pubs = ((pubsRes.error ? (await pubsQuery(false)).data : pubsRes.data) ?? []) as Pub[];
+  let pubsData: unknown = pubsRes.data;
+  if (pubsRes.error) {
+    pubsData = null;
+    for (let n = nivelPubs + 1; n < PUB_COLS.length; n++) {
+      const r = await pubsQuery(n);
+      if (!r.error) { pubsData = r.data; break; }
+    }
+  }
+  const pubs = (pubsData ?? []) as Pub[];
   const comFeriados = escopos.filter((_, i) => (contagens[i] ?? 0) > 0);
   const cal = calendarioContagem(p.tribunal, comFeriados);
   const dls = ((dlsRaw ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null; status: string; publication_id: string | null }[]).filter((d) => d.status !== "cancelado");
@@ -168,6 +214,12 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
     id: x.id, nome: x.nome, polo: x.polo, documento: x.documento, client_id: x.client_id, origem: x.origem, papel: x.papel ?? null,
     igual: porNome.get(nomeNorm(x.nome)) ?? null,
   }));
+  // Resumo das partes na visão geral, por polo (mesmos rótulos da aba Partes; terceiros entram em "Outros").
+  const gruposPartes = [
+    { rotulo: "Polo ativo", lista: partes.filter((x) => x.polo === "ativo") },
+    { rotulo: "Polo passivo", lista: partes.filter((x) => x.polo === "passivo") },
+    { rotulo: "Outros", lista: partes.filter((x) => x.polo !== "ativo" && x.polo !== "passivo") },
+  ].filter((g) => g.lista.length > 0);
   // Canais bloqueados pelo titular (LGPD, aba Privacidade) e "não contatar": o aviso não oferece esse canal.
   // canais_bloqueados é de 20261210000600_1; sem a coluna, lê só preferred_channel.
   let lgpd: { canais_bloqueados?: unknown; preferred_channel?: string | null } = {};
@@ -218,6 +270,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
   const itens: ItemLinha[] = [];
   const avisosLinha: string[] = [];
   let ultimoAndamento: string | null = null;
+  let grauAtual: string | null = (typeof p.grau === "string" && p.grau.trim()) ? p.grau.trim() : null;
   if (aba === "geral") {
     const [movsRes, evsTodosRes, tasksTodasRes, logRes] = await Promise.all([
       supabase.from("process_movements").select("id, codigo, nome, descricao, data_hora, grau, orgao").eq("office_id", office.id).eq("process_id", id)
@@ -231,26 +284,44 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
     ]);
     const movs = (movsRes.error ? [] : movsRes.data ?? []) as { id: string; codigo: number | null; nome: string; descricao: string | null; data_hora: string; grau: string | null; orgao: string | null }[];
     ultimoAndamento = movs[0]?.data_hora ?? null;
-    for (const x of pubs) {
+    grauAtual ??= movs.find((m) => m.grau)?.grau ?? null;
+    // Publicações que já viraram prazo (a situação "Prazo lançado" tem prioridade sobre o status da caixa)
+    const comPrazo = new Set(dls.map((d) => d.publication_id).filter((v): v is string => !!v));
+    const SITUACAO_PUB: Record<string, NonNullable<ItemLinha["situacao"]>> = {
+      nova: { rotulo: "Aberta na caixa", tom: "brand" },
+      lida: { rotulo: "Lida", tom: "muted" },
+      arquivada: { rotulo: "Sem providência", tom: "muted" },
+      descartada: { rotulo: "Descartada", tom: "muted" },
+    };
+    pubs.forEach((x, i) => {
       const cancelada = x.ativo === false;
       const selos: NonNullable<ItemLinha["selos"]> = [];
       if (cancelada) selos.push({ texto: "Cancelada no DJEN", tom: "danger" });
-      else {
-        if (x.ai_urgencia === "alta") selos.push({ texto: "Urgente", tom: "danger" });
-        if (x.status === "nova") selos.push({ texto: "Nova", tom: "brand" });
-      }
+      else if (x.ai_urgencia === "alta") selos.push({ texto: "Urgente", tom: "danger" });
+      // "Nova" virou a situação "Aberta na caixa" (campo situacao), para não repetir.
       if (x.meio === "E") selos.push({ texto: "Edital", tom: "info" });
       // Intimação colada (PJe, eproc…): não tem certidão no DJEN e a data é a informada pela pessoa
       const externa = ehPublicacaoExterna(x);
-      if (externa) selos.push({ texto: rotuloOrigemExterna(lerExterna(x.ai_json)?.fonte), tom: "info" });
+      const infoExterna = externa ? lerExterna(x.ai_json) : null;
+      if (externa) selos.push({ texto: rotuloOrigemExterna(infoExterna?.fonte), tom: "info" });
       const links: NonNullable<ItemLinha["links"]> = externa ? [] : [{ rotulo: "Certidão do CNJ", href: `/api/publicacoes/${x.id}/certidao` }];
       if (x.link && /^https:\/\//i.test(x.link)) links.push({ rotulo: "Documento no tribunal", href: x.link, externo: true });
+      const resumoPub = x.ai_summary?.trim() || null;
+      const textoTrecho = i < PUBS_COM_TRECHO ? cortarTrecho(x.texto) : "";
       itens.push({
         id: x.id, tipo: "publicacao", quando: dataDaPub(x), titulo: x.ai_title ?? x.tipo_documento ?? "Publicação",
-        detalhe: cancelada && x.motivo_cancelamento ? `Motivo: ${x.motivo_cancelamento}` : x.ai_summary, href: `/app/publicacoes/${x.id}`, selos, riscado: cancelada,
+        // O resumo da IA vai em resumoPub; detalhe fica só para o motivo do cancelamento.
+        detalhe: cancelada && x.motivo_cancelamento ? `Motivo: ${x.motivo_cancelamento}` : null,
+        href: `/app/publicacoes/${x.id}`, selos, riscado: cancelada,
         links, avisar: !cancelada && verClientes,
+        fonte: externa ? rotuloFonte(infoExterna?.fonte ?? "outro") : "DJEN",
+        ato: x.ai_ato?.trim() || atoDoJson(x.ai_json) || x.tipo_comunicacao?.trim() || null,
+        situacao: comPrazo.has(x.id) ? { rotulo: "Prazo lançado", tom: "success" } : SITUACAO_PUB[x.status] ?? null,
+        resumoPub,
+        trecho: textoTrecho ? { orgao: x.orgao?.trim() || null, texto: textoTrecho } : null,
+        abrirHref: `/app/publicacoes/${x.id}`,
       });
-    }
+    });
     for (const m of movs) {
       const extra = m.descricao && m.descricao !== m.nome ? m.descricao : null;
       // Tipo pela TPU do CNJ (nome e código), sem IA: etiqueta e filtro na linha do tempo
@@ -376,30 +447,48 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
 
       <header className="card space-y-5 p-6 max-sm:p-5">
-        <div className="flex flex-wrap items-start gap-4">
+        <div className="flex flex-wrap items-start gap-4 xl:flex-nowrap">
           <div className="min-w-0 flex-1">
-            <p className="eyebrow">
-              {p.tribunal ? <span className="badge mr-1.5 rounded-md border-line bg-canvas font-mono tracking-normal text-ink-2">{p.tribunal}</span> : null}
-              {p.orgao ?? (!p.tribunal ? "Tribunal não informado" : "")}
-            </p>
-            <h1 className={`mt-2 text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem] ${titulo ? "" : "mono"}`}>{titulo ?? numero}</h1>
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
+            {/* Linha 1: título */}
+            <h1 className={`text-[1.625rem] leading-tight font-semibold tracking-[-0.01em] text-ink max-sm:text-[1.3rem] ${titulo ? "" : "mono"}`}>{titulo ?? numero}</h1>
+            {/* Linha 2: número CNJ, tribunal, copiar e consulta pública */}
+            <div className="mt-2 flex flex-wrap items-center gap-2">
               {titulo && <span className="mono text-data text-ink-2">{numero}</span>}
+              {p.tribunal
+                ? <span className="badge rounded-md border-line bg-canvas font-mono tracking-normal text-ink-2">{p.tribunal}</span>
+                : <span className="text-caption text-muted">Tribunal não informado</span>}
               <CopiarNumero numero={numero} />
-              {consulta && p.tribunal && <BuscarNoTribunal url={consulta} tribunal={String(p.tribunal)} numero={numero} />}
+              {consulta && p.tribunal
+                ? <BuscarNoTribunal url={consulta} tribunal={String(p.tribunal)} numero={numero} />
+                : <span className="text-caption text-muted">consulta pública não disponível</span>}
             </div>
+            {/* Linha 3: metadados */}
             <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-small text-ink-2">
+              {p.orgao && (
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Landmark size={14} strokeWidth={1.75} className="shrink-0 text-muted" aria-hidden />
+                  <span className="sr-only">Vara/órgão: </span>{p.orgao}
+                </span>
+              )}
               <span className={`badge rounded-md ${p.status === "arquivado" ? "border-line bg-sunken text-muted" : "border-brand-100 bg-brand-50 text-brand-700"}`}>{STATUS_LABEL[p.status] ?? p.status}</span>
               {area && <Etiqueta cor={corDaArea(p.area)}>{area}</Etiqueta>}
-              <span>Responsável: {responsavel ? <span className="text-ink">{responsavel.nome}</span> : <span className="text-muted">{p.responsible_id ? "fora da equipe" : "ninguém"}</span>}</span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="sr-only">Responsável: </span>
+                {responsavel ? (
+                  <>
+                    <span aria-hidden className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-[0.6875rem] font-semibold text-brand-700">{iniciais(responsavel.nome)}</span>
+                    <span className="text-ink" title="Responsável">{responsavel.nome}</span>
+                  </>
+                ) : <span className="text-muted">{p.responsible_id ? "Responsável fora da equipe" : "Sem responsável"}</span>}
+              </span>
               <InformarValor id={id} cents={dadosFicha.valor_causa_cents} podeEditar={podeEditar} />
+              <span>
+                <span className="text-muted">Cliente: </span>{cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
+                {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
+              </span>
             </div>
-            <p className="mt-2 text-small text-ink-2">
-              <span className="text-muted">Cliente: </span>{cliente ? (verClientes ? <Link href={`/app/clientes/${cliente.id}`} className="btn-link">{cliente.name}</Link> : <span className="text-muted">vinculado (sem acesso ao cadastro)</span>) : <span className="text-muted">não informado</span>}
-              {poloPalavra(p.polo) && <span className="text-muted"> ({poloPalavra(p.polo)})</span>}
-            </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 lg:flex-nowrap xl:shrink-0">
             {podeTarefa && <NovaTarefa {...tarefaProps} />}
             <Link href={lancarPrazo} className="btn-ghost inline-flex items-center gap-1.5"><CalendarPlus size={14} aria-hidden />Lançar prazo</Link>
             {/* "Explicar ao cliente" (5.1): IA sugere, a pessoa aprova; aparece com cliente.whatsapp */}
@@ -419,7 +508,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
         <TrilhaFases id={id} fase={(p.etapa as string | null) ?? null} sugerida={(p.etapa_sugerida as string | null | undefined) ?? null} podeEditar={podeEditar} />
       </header>
 
-      <nav aria-label="Seções do processo" data-abas="linha" className="-mb-2 flex gap-1 overflow-x-auto border-b border-line">
+      <nav aria-label="Seções do processo" data-abas="linha" className="flex gap-1 overflow-x-auto border-b border-line">
         {ABAS_DETALHE.map(([k, l]) => {
           const n = k === "prazos" ? pendentes.length + tarefasAbertas.length : k === "partes" ? partes.length : k === "documentos" ? docs.length : 0;
           return (
@@ -432,12 +521,12 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       </nav>
 
       {aba === "geral" && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] [&>*]:min-w-0">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_420px] [&>*]:min-w-0">
           <div className="space-y-6">
             <ResumoIACard processId={id} resumo={verPubs ? (p.resumo_ia as ResumoIA | null | undefined) ?? null : null} geradoEm={(p.resumo_ia_em as string | null | undefined) ?? null}
               conferidoEm={(p.resumo_conferido_em as string | null | undefined) ?? null} desligada={!!p.ia_desligada} iaEscritorio={iaEscritorio && verPubs}
               podeEditar={podeEditar} ultimaPub={pubs.reduce<string | null>((m, x) => (x.created_at && (!m || x.created_at > m) ? x.created_at : m), null)} temPubs={pubs.length > 0} />
-            {iaEscritorio && !p.ia_desligada && <SugestoesCard processId={id} podeEditar={podeEditar} />}
+            {iaEscritorio && verPubs && !p.ia_desligada && <SugestoesCard processId={id} podeEditar={podeEditar} />}
             <FichaAcoes processId={id} iaLigada={iaEscritorio && !p.ia_desligada} temPublicacoes={pubs.length > 0} />
             <section aria-labelledby="linha-titulo">
               <SectionHeader id="linha-titulo" title="Movimentações" count={itens.length || undefined}
@@ -494,8 +583,13 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
               <h2 id="trib-t" className="text-overline text-ink-2">Dados do tribunal</h2>
               <dl className="mt-3 space-y-2 text-small">
                 <div><dt className="text-muted">Tribunal</dt><dd className="font-mono text-ink">{p.tribunal ?? "—"}</dd></div>
-                <div><dt className="text-muted">Vara/órgão</dt><dd className="text-ink">{p.orgao ?? "—"}</dd></div>
                 <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "—"}</dd></div>
+                {grauAtual && <div><dt className="text-muted">Grau</dt><dd className="text-ink">{GRAU_LABEL[grauAtual.toUpperCase()] ?? grauAtual}</dd></div>}
+                <div><dt className="text-muted">Consulta pública</dt><dd className="text-ink">
+                  {consulta && p.tribunal
+                    ? <a href={consulta} target="_blank" rel="noopener noreferrer" className="btn-link inline-flex items-center gap-1">Abrir no site do tribunal<ExternalLink size={12} aria-hidden /><span className="sr-only"> (abre em outra aba)</span></a>
+                    : <span className="text-muted">não disponível para este tribunal</span>}
+                </dd></div>
                 <div><dt className="text-muted">DataJud</dt><dd className="text-ink">
                   {p.datajud_checked_at ? `Consultado em ${dmy(diaBR(String(p.datajud_checked_at)))}` : statusDj === "sem_indice" ? "Não consultado" : "Ainda não consultado"}
                   {statusDj && statusDj !== "ok" && <span className="block text-caption text-muted">{ROTULO_STATUS_DATAJUD[statusDj]}</span>}
@@ -505,22 +599,48 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
 
             <section className="card p-5" aria-labelledby="partes-mini-t">
               <h2 id="partes-mini-t" className="text-overline text-ink-2">Partes{partes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {partes.length}</span> : null}</h2>
-              <ul className="mt-3 space-y-1.5 text-small">
-                {partes.slice(0, 6).map((x) => (
-                  <li key={x.id} className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-ink">{nomeExibicao(x.nome)}</span>
-                    <span className="text-muted">· {papelLabel(x.papel) ?? papelLabel(papelDoPolo(x.polo))}</span>
-                    {x.client_id && x.client_id === clientId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">seu cliente</span>}
-                  </li>
-                ))}
-                {!partes.length && <li className="text-muted">Nenhuma parte registrada.</li>}
-              </ul>
+              {partes.length ? (
+                <div className="mt-3 space-y-3 text-small">
+                  {gruposPartes.map((g) => (
+                    <div key={g.rotulo}>
+                      <h3 className="text-caption font-medium text-muted">{g.rotulo}</h3>
+                      <ul className="mt-1 space-y-1">
+                        {g.lista.slice(0, 4).map((x) => (
+                          <li key={x.id} className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-ink">{nomeExibicao(x.nome)}</span>
+                            <span className="text-muted">· {papelLabel(x.papel) ?? papelLabel(papelDoPolo(x.polo))}</span>
+                            {x.client_id && x.client_id === clientId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">seu cliente</span>}
+                          </li>
+                        ))}
+                        {g.lista.length > 4 && <li className="text-caption text-muted">e mais {g.lista.length - 4}</li>}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              ) : <p className="mt-3 text-small text-muted">Nenhuma parte registrada.</p>}
               {contato && (
-                <p className="mt-3 border-t border-line pt-3 text-small text-ink-2">
-                  {contato.telefone || contato.email
-                    ? <>{contato.telefone && <span className="font-mono">{contato.telefone}</span>}{contato.telefone && contato.email ? " · " : ""}{contato.email}</>
-                    : <span className="text-warn-700">Sem telefone nem e-mail no cadastro do cliente. <Link href={`/app/clientes/${contato.id}`} className="btn-link">Completar</Link></span>}
-                </p>
+                <div className="mt-3 space-y-1.5 border-t border-line pt-3 text-small text-ink-2">
+                  {(contato.telefone || contato.email) && (
+                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {contato.telefone && (
+                        <a href={`tel:${contato.telefone.replace(/[^\d+]/g, "")}`} className="btn-link inline-flex items-center gap-1 font-mono">
+                          <Phone size={12} aria-hidden /><span className="sr-only">Ligar para </span>{contato.telefone}
+                        </a>
+                      )}
+                      {contato.email && (
+                        <a href={`mailto:${contato.email}`} className="btn-link inline-flex min-w-0 items-center gap-1 break-all">
+                          <Mail size={12} className="shrink-0" aria-hidden /><span className="sr-only">Escrever para </span>{contato.email}
+                        </a>
+                      )}
+                    </p>
+                  )}
+                  {(!contato.telefone || !contato.email) && (
+                    <p className="text-warn-700">
+                      {!contato.telefone && !contato.email ? "Sem telefone nem e-mail no cadastro do cliente." : !contato.telefone ? "Sem telefone no cadastro do cliente." : "Sem e-mail no cadastro do cliente."}{" "}
+                      <Link href={`/app/clientes/${contato.id}`} className="btn-link">Completar</Link>
+                    </p>
+                  )}
+                </div>
               )}
               <Link href={abaHref("partes")} className="btn-link mt-2 inline-block text-sm">Ver todas as partes</Link>
             </section>
@@ -529,7 +649,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       )}
 
       {aba === "prazos" && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
           <section className="card p-5" aria-labelledby="prazos-titulo">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="prazos-titulo" className="text-overline text-ink-2">Prazos{pendentes.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {pendentes.length} em aberto</span> : null}</h2>
@@ -561,7 +681,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
               {feitas ? "Esconder feitas" : "Mostrar feitas"}
             </Link>
           </section>
-          <section className="card p-5 lg:col-span-2" aria-labelledby="agenda-titulo">
+          <section className="card p-5 lg:col-span-2 xl:col-span-1" aria-labelledby="agenda-titulo">
             <h2 id="agenda-titulo" className="text-overline text-ink-2">Agenda{eventos.length ? <span className="font-mono font-medium tracking-normal text-muted"> · {eventos.length}</span> : null}</h2>
             {listaEventos}
             <Link href={`/app/agenda?v=lista&proc=${id}`} className="btn-link mt-2 inline-block text-sm">Ver a agenda deste processo</Link>
@@ -586,7 +706,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                 ["Contrato de honorários", `/app/financeiro/contratos?novo=1&processo=${id}`],
                 ["Valor a receber", `/app/financeiro?tab=receber&novo=1&processo=${id}`],
                 ["Despesa do processo", `/app/financeiro?tab=despesas&novo=1&processo=${id}`],
-                ["Levantamento (alvará)", `/app/financeiro?tab=levantamentos&novo=1&processo=${id}`],
+                ["Levantamento (alvará, RPV, precatório)", `/app/financeiro?tab=levantamentos&novo=1&processo=${id}`],
               ].map(([l, h]) => <Link key={h} role="menuitem" href={h} className="block rounded-md px-3 py-2 text-ui hover:bg-sunken">{l}</Link>)}
             </div>
           </details>

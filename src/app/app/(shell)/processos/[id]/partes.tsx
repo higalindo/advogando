@@ -7,6 +7,7 @@ import { POLOS, POLO_CURTO, PAPEIS, nomeExibicao, papelLabel, papelDoPolo, type 
 import { useConfirmacao } from "../modal";
 import { OrigemTag } from "../ia-sugestoes";
 import { MaskedInput } from "@/components/app/masked-input";
+import { docTipo, formatDoc } from "@/lib/doc";
 
 export type ParteFicha = {
   id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string;
@@ -14,10 +15,17 @@ export type ParteFicha = {
   papel?: string | null;
   /** Cliente já cadastrado com o mesmo nome (sugestão) */
   igual: { id: string; name: string } | null;
+  /** Advogados da parte, quando a fonte informa (opcional). */
+  advogados?: string[] | null;
 };
 
-const ORDEM: Polo[] = ["ativo", "passivo", "terceiro", "outro"];
-const TITULO: Record<Polo, string> = { ativo: "Polo ativo", passivo: "Polo passivo", terceiro: "Terceiros", outro: "Outros" };
+/** Colunas da grade em lg: polo ativo, polo passivo e, juntos, terceiros e outros. Só as que têm partes. */
+const COLUNAS: { chave: string; titulo: string; polos: Polo[] }[] = [
+  { chave: "ativo", titulo: "Polo ativo", polos: ["ativo"] },
+  { chave: "passivo", titulo: "Polo passivo", polos: ["passivo"] },
+  { chave: "outros", titulo: "Outros e terceiros", polos: ["terceiro", "outro"] },
+];
+const ROTULO_DOC: Record<string, string> = { cpf: "CPF", cnpj: "CNPJ" };
 
 /** Partes do processo por polo, com origem, "É meu cliente" (item 51) e inclusão/remoção (item 46). */
 export function PartesDoProcesso({ processId, partes, temCliente, clienteId, podeEditar = true, podeLigarCliente = true }: {
@@ -49,6 +57,7 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId, pod
   };
 
   const sugeridas = podeEditar && podeLigarCliente && !temCliente ? partes.filter((p) => p.polo === "ativo" || p.polo === "passivo") : [];
+  const colunas = COLUNAS.map((c) => ({ ...c, partes: partes.filter((p) => c.polos.includes(p.polo)) })).filter((c) => c.partes.length > 0);
 
   return (
     <section aria-labelledby="partes-titulo" className="space-y-3">
@@ -88,28 +97,53 @@ export function PartesDoProcesso({ processId, partes, temCliente, clienteId, pod
       )}
 
       {partes.length ? (
-        <div className="card divide-y divide-line">
-          {ORDEM.filter((k) => partes.some((p) => p.polo === k)).map((k) => (
-            <div key={k} className="px-5 py-4">
-              <h3 className="eyebrow">{TITULO[k]}</h3>
-              <ul className="mt-2 space-y-1 text-ui font-normal text-ink">
-                {partes.filter((p) => p.polo === k).map((p) => (
-                  <li key={p.id} className="flex min-h-9 flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1">{nomeExibicao(p.nome)} <span className="text-small text-muted">· {papelLabel(p.papel) ?? papelLabel(papelDoPolo(p.polo))}</span></span>
-                    {p.client_id && p.client_id === clienteId && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">Seu cliente</span>}
-                    <OrigemTag o={p.origem} />
-                    {temCliente && !p.client_id && p.igual && p.igual.id !== clienteId && (
-                      <span className="text-small text-muted">mesmo nome do cliente {p.igual.name}</span>
-                    )}
-                    {podeEditar && <button type="button" className="btn-link text-small" disabled={pending} aria-label={`Remover ${nomeExibicao(p.nome)}`}
-                      onClick={async () => { if (await perguntar({ titulo: `Remover ${nomeExibicao(p.nome)} das partes?`, confirmar: "Remover", perigo: true })) run(() => removeParteAction(p.id), "Parte removida."); }}>
-                      <X size={14} aria-hidden />
-                    </button>}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+        <div className={`grid gap-4 ${colunas.length >= 3 ? "lg:grid-cols-3" : colunas.length === 2 ? "lg:grid-cols-2" : ""}`}>
+          {colunas.map((col) => {
+            const tituloId = `partes-polo-${col.chave}`;
+            return (
+              <div key={col.chave} className="min-w-0" role="group" aria-labelledby={tituloId}>
+                <h3 id={tituloId} className="eyebrow">{col.titulo}<span className="font-mono tracking-normal text-muted"> · {col.partes.length}</span></h3>
+                <ul className="mt-2 space-y-2">
+                  {col.partes.map((p) => {
+                    const nome = nomeExibicao(p.nome);
+                    const ehCliente = !!p.client_id && p.client_id === clienteId;
+                    const advs = (p.advogados ?? []).filter(Boolean);
+                    return (
+                      <li key={p.id} className={`card px-4 py-3 ${ehCliente ? "border-brand-100" : ""}`}>
+                        <div className="flex items-start gap-2">
+                          <p className="min-w-0 text-ui font-medium text-ink [overflow-wrap:anywhere]">{nome}</p>
+                          {podeEditar && (
+                            <button type="button" className="-my-1 shrink-0 rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger disabled:opacity-50" disabled={pending} aria-label={`Remover ${nome}`} title="Remover das partes"
+                              onClick={async () => { if (await perguntar({ titulo: `Remover ${nome} das partes?`, confirmar: "Remover", perigo: true })) run(() => removeParteAction(p.id), "Parte removida."); }}>
+                              <X size={14} aria-hidden />
+                            </button>
+                          )}
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          <span className="text-small text-ink-2">{papelLabel(p.papel) ?? papelLabel(papelDoPolo(p.polo))}</span>
+                          {ehCliente && <span className="badge rounded-md border-brand-100 bg-brand-50 text-brand-700">Seu cliente</span>}
+                          <OrigemTag o={p.origem} />
+                        </div>
+                        {(p.documento || advs.length > 0) && (
+                          <dl className="mt-2 space-y-0.5 text-small">
+                            {p.documento && (
+                              <div className="flex gap-1.5"><dt className="text-muted">{ROTULO_DOC[docTipo(p.documento) ?? ""] ?? "Documento"}</dt><dd className="font-mono tabular-nums text-ink-2">{formatDoc(p.documento)}</dd></div>
+                            )}
+                            {advs.length > 0 && (
+                              <div className="flex gap-1.5"><dt className="shrink-0 text-muted">{advs.length === 1 ? "Advogado(a)" : "Advogados"}</dt><dd className="min-w-0 text-ink-2">{advs.join(", ")}</dd></div>
+                            )}
+                          </dl>
+                        )}
+                        {temCliente && !p.client_id && p.igual && p.igual.id !== clienteId && (
+                          <p className="mt-1.5 text-caption text-muted">Mesmo nome do cliente {p.igual.name}</p>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="rounded-[14px] border border-dashed border-line px-5 py-5 text-small text-muted">Nenhuma parte registrada.{podeEditar ? <> Use &quot;Consultar o DJEN&quot; ou inclua abaixo.</> : null}</p>
