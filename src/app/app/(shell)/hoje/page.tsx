@@ -17,7 +17,7 @@ import { ocultarOnboardingAction } from "../../_actions/agenda";
 import { setStepsHidden } from "../../_actions/shell";
 import { IconeTipo, tipo } from "../agenda/tipos";
 import { passosJuridicos, motivoAguardando } from "./passos";
-import { saudacaoBR, dataExtensoBR, cruzaRecesso, emojiFestivoBR } from "./tempo";
+import { saudacaoBR, dataExtensoBR, cruzaRecesso } from "./tempo";
 import { VerComoInstalar, VerTodosPassos } from "./passos-botoes";
 import { ocultarLeveComVoce } from "../../_actions/hoje-prefs";
 import { CopiarLink } from "./copiar-link";
@@ -291,7 +291,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       {/* ---------- Cabeçalho (item 59): overline com a data, saudação em serifa, uma linha de status ---------- */}
       <header className="mb-8">
         <p className="eyebrow"><time dateTime={hoje}>{dataExtenso}</time></p>
-        <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{saudacaoBR(agoraHoje)}{firstName ? `, ${firstName}` : ""}.{emojiFestivoBR(agoraHoje) ? <span aria-hidden className="ml-2">{emojiFestivoBR(agoraHoje)}</span> : null}</h1>
+        <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{saudacaoBR(agoraHoje)}{firstName ? `, ${firstName}` : ""}.<span aria-hidden className="ml-2">🎉</span></h1>
         <p className="mt-2 max-w-[65ch] text-body text-ink-2">
           {prazosSemana
             ? <><strong className="font-semibold tabular-nums text-ink">{prazosSemana}</strong> {prazosSemana === 1 ? "prazo vence" : "prazos vencem"} nesta semana. </>
