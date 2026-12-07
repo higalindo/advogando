@@ -162,7 +162,8 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
     await finish({});
     return { skipped: true as const };
   }
-  const backfillDias = Math.max(1, Math.min(365, Number(settings.backfill_days ?? 10) || 10));
+  // Teto de 10 dias na primeira captura: mais que isso enche a caixa de quem acabou de entrar com prazos já vencidos.
+  const backfillDias = Math.max(1, Math.min(10, Number(settings.backfill_days ?? 10) || 10));
 
   // OABs ativas (paginando: PostgREST devolve no máximo 1000 linhas)
   const oabs: OabRow[] = [];
