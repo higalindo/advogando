@@ -8,7 +8,7 @@ import {
 import { Contador } from "@/components/marketing/contador";
 import { HeroDemo } from "@/components/marketing/hero-demo";
 import { PhoneAlerts } from "@/components/marketing/phone-alerts";
-import { DemoSobDemanda } from "@/components/demo/demo-sob-demanda";
+import { VideoTour } from "@/components/marketing/video-tour";
 import { Pricing } from "@/components/marketing/pricing";
 import { FaqList } from "@/components/marketing/faq-list";
 import { InboxScreen } from "@/components/marketing/app-screens";
@@ -148,11 +148,15 @@ export default function Home() {
           aside
           className="revela"
           eyebrow="Veja funcionando"
-          title="Use o painel agora,"
-          voice="sem criar conta."
-          lead="Um escritório fictício para você clicar à vontade: abra uma publicação, confira a conta do prazo, confirme, veja a agenda, o board, os processos e o financeiro. No computador ou no celular."
+          title="Um dia com o Advogando,"
+          voice="do começo ao fim."
+          lead="Em menos de quatro minutos: a publicação chegando, o prazo contado, a agenda, o board, a ficha do processo, o celular, a extensão do Chrome e o financeiro. Telas reais, dados fictícios."
         />
-        <div className="revela-tela mt-14"><DemoSobDemanda /></div>
+        <div className="revela-tela mt-14"><VideoTour /></div>
+        <p className="revela mt-8 text-center text-[0.9375rem] text-ink-2">
+          Prefere clicar você mesmo?{" "}
+          <Link href="/demonstracao" className="font-medium text-brand-700 underline-offset-4 hover:underline">Abra a demonstração navegável, sem criar conta</Link>
+        </p>
       </section>
 
       {/* Publicações */}

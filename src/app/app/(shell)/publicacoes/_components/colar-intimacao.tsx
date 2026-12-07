@@ -173,7 +173,7 @@ export function ColarIntimacaoDialogo({ onClose, daExtensao = false }: { onClose
       tabIndex={aba === v ? 0 : -1}
       onClick={() => { setAba(v); setErro(null); }}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowLeft") { e.preventDefault(); const o = v === "texto" ? "pdf" : "texto"; setAba(o); document.getElementById(`${uid}-tab-${o}`)?.focus(); } }}
-      className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-small font-medium sm:min-h-9 ${aba === v ? "bg-panel text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}>
+      className={`flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg px-3 text-small font-medium sm:min-h-9 ${aba === v ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
       <Icone size={15} aria-hidden />{rotulo}
     </button>
   );
