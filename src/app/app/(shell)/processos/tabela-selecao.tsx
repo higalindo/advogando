@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { UserRoundCog, Milestone, X } from "lucide-react";
 import { trocarResponsavelLote, mudarFaseLote } from "../../_actions/processos";
 import { FASES } from "./dados";

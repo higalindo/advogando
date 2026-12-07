@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { BellRing } from "lucide-react";
 import { appUrl } from "@/lib/site";
 import { QrCode } from "@/app/app/(shell)/hoje/qr";

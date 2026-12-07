@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Copy, ExternalLink, FileDown, Info, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { updateProcess, excluirProcesso } from "../../../_actions/processos";
 import { maskValorInput, valorInput, formatValorBR } from "../dados";

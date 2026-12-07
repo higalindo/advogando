@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Eye } from "lucide-react";
 import { sairDaVisualizacao } from "@/app/app/_actions/visualizacao";
 

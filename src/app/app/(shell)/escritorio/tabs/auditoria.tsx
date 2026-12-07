@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Download } from "lucide-react";
 import { Empty } from "@/components/app/bits";
 import { Escudo, Lupa } from "@/components/illustrations";
@@ -60,7 +60,7 @@ export async function AuditoriaTab({ ctx, sp }: { ctx: EscCtx; sp: EscSearch }) 
 
   return (
     <div className="space-y-4">
-      <form method="get" action="/app/escritorio" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto_auto_auto] sm:items-end" aria-label="Filtrar a trilha">
+      <form method="get" action="/escritorio" className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto_auto_auto] sm:items-end" aria-label="Filtrar a trilha">
         <input type="hidden" name="aba" value="auditoria" />
         <div>
           <label className="label" htmlFor="au-quem">Quem</label>

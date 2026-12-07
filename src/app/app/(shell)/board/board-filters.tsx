@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { AREAS, TIPOS_TAREFA, areaLabel, isoValida, tipoLabel } from "./board-config";
 

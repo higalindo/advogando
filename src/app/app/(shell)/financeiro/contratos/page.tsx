@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
 import { DocumentoSelo } from "@/components/illustrations";

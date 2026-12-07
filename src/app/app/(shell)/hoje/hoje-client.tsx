@@ -2,7 +2,7 @@
 /**
  * Peças de cliente do Hoje: botão da visita guiada e atualização automática (Supabase Realtime).
  */
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { useEffect, useRef } from "react";
 import { Compass } from "lucide-react";
 import { startTour } from "@/lib/use-hotkeys";

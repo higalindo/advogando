@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { MessageCircle, TriangleAlert } from "lucide-react";
 import { Modal } from "./modal";
 

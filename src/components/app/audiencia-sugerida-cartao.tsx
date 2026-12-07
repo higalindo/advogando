@@ -5,8 +5,8 @@
  * data, hora, modalidade, link e local; só então o compromisso é criado (com os lembretes normais).
  */
 import { useId, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { CalendarCheck, CalendarClock, ExternalLink, LoaderCircle, MapPin, Undo2, Users, Video, X } from "lucide-react";
 import { Modal } from "@/app/app/(shell)/publicacoes/_components/modal";
 import { confirmarAudienciaSugeridaAction, descartarAudienciaSugeridaAction, restaurarAudienciaSugeridaAction } from "@/app/app/_actions/audiencias-sugeridas";

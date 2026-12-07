@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Sparkles } from "lucide-react";
 import { mudarFaseProcesso, decidirFaseSugerida } from "../../../_actions/processos";
 import { FASES, FASE_CURTA, faseLabel } from "../dados";

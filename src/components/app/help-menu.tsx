@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/link";
+import { usePainelPath } from "@/lib/nav-painel";
 import { useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { CircleHelp, BookOpen, Keyboard, Smartphone, LifeBuoy, Compass, ListChecks, Lightbulb, Megaphone, Scale, Shield } from "lucide-react";
 import { openShortcuts, openSteps, startTour, resetTips, useDismiss } from "@/lib/use-hotkeys";
@@ -9,7 +9,7 @@ import { useFitDetails } from "@/components/app/fit-panel";
 /** Menu "?" do cabeçalho: primeiros passos, visita, atalhos, suporte, dicas, novidades e documentos legais. */
 export function HelpMenu() {
   const ref = useRef<HTMLDetailsElement>(null);
-  const path = usePathname();
+  const path = usePainelPath();
   useDismiss(ref, path);
   const panelRef = useRef<HTMLDivElement>(null);
   useFitDetails(ref, panelRef);

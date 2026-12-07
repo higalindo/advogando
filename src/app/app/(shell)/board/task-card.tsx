@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState, useTransition } from "react";
 import { Archive, ListChecks, PanelRight, Repeat, Workflow } from "lucide-react";
 import { moveTaskV2, archiveTask } from "../../_actions/board";

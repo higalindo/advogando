@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { Smartphone, Trash2, Send } from "lucide-react";
 import { confirmar } from "@/components/app/confirmar";

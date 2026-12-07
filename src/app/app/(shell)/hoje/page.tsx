@@ -1,5 +1,5 @@
 import { rotuloOab } from "@/lib/oab-formato";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Clock, Hourglass, ListTodo, RefreshCw, Smartphone } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";

@@ -1,8 +1,8 @@
 "use client";
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Download, RotateCw } from "lucide-react";
 import { montarCarteira, continuarCarteira, descartarCarteira, importarCarteira, ignorarItensCarteira } from "../../../_actions/carteira";
 import { useConfirmacao } from "../modal";

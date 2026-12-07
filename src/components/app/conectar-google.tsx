@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleIcon, retornoPara } from "@/app/entrar/auth-ui";

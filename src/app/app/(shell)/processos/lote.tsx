@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import { extractCNJs, maskCNJ, tribunalFromCNJ } from "@/lib/cnj";
 import { previewLote, cadastrarLote, buscarPublicacoesProcesso, type LinhaLote } from "../../_actions/processos";

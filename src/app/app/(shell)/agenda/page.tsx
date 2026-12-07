@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import type { ReactNode } from "react";
@@ -522,7 +522,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
 
         <MenuBarra titulo="Responsável e processo" ativo={!!resp || !!proc} alinhar="right"
           botao={<><SlidersHorizontal size={16} aria-hidden /><span className="max-sm:sr-only">Mais filtros</span>{(resp || proc) ? <span className="badge border-ink/20 bg-sheet text-ink">{(resp ? 1 : 0) + (proc ? 1 : 0)}</span> : null}</>}>
-          <GetForm action="/app/agenda" className="grid w-72 max-w-[calc(100vw-2.5rem)] gap-3 p-1.5 text-small">
+          <GetForm action="/agenda" className="grid w-72 max-w-[calc(100vw-2.5rem)] gap-3 p-1.5 text-small">
             {view !== padrao && <input type="hidden" name="visao" value={view} />}
             <input type="hidden" name="data" value={ref} />
             {tipoSel.length > 0 && <input type="hidden" name="tipo" value={tipoSel.join(",")} />}

@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { CheckCheck, X } from "lucide-react";
 import { confirmarPrazosEmLote } from "@/app/app/_actions/hoje-lote";
 import { Carimbo } from "@/components/app/bits";

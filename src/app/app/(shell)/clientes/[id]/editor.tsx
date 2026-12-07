@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { useState, useTransition, type FocusEvent } from "react";
 import { validarDocumento, onlyDigits, maskCEP, maskCPF, isValidCPF } from "@/lib/doc";
 import { MaskedInput } from "@/components/app/masked-input";

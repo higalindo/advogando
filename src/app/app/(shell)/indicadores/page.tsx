@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { AlarmClock, CalendarRange, CheckCircle2, Download, Inbox, Info, Timer, TriangleAlert, Hourglass } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";

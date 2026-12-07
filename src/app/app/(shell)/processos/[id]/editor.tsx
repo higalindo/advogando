@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { updateProcess } from "../../../_actions/processos";
 import { AREAS, FASES, POLOS, STATUS, maskValorInput, valorInput } from "../dados";
 import { OrigemTag } from "../ia-sugestoes";

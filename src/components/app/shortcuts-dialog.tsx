@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter, usePainelPath } from "@/lib/nav-painel";
 import { X } from "lucide-react";
 import { useHotkeys, SHORTCUTS_EVENT, NEW_MENU_EVENT, type Hotkey } from "@/lib/use-hotkeys";
 
@@ -111,7 +111,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
   const [open, setOpen] = useState(false);
   const goTo = GO_TO.filter(([, href]) => !hidden.includes(href));
   const router = useRouter();
-  const path = usePathname();
+  const path = usePainelPath();
   const telaBase = nestaTela(path ?? "");
   // Com os atalhos de uma letra desligados, as telas só aceitam as teclas que não são letras:
   // somem J, K, C, L, T da visão rápida e J, K, A, U, C, / das Publicações.

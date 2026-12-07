@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import type { MouseEvent } from "react";
 import { FolderOpen, PanelRight, Sparkles } from "lucide-react";
 import { setProcessEtapa } from "../../_actions/board";

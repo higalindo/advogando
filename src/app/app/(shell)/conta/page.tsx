@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { KeyRound } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { PageHeader } from "@/components/app/bits";

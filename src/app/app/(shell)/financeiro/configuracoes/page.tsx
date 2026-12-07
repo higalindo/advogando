@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { PageHeader } from "@/components/app/bits";
 import { ActionButton } from "@/components/app/action";
 import { finBadges, finContext } from "@/components/app/financeiro/guard";

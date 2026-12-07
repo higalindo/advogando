@@ -2,7 +2,7 @@
 import { confirmarDescarte } from "@/components/app/descartar";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
-import Link from "next/link";
+import Link from "@/components/link";
 import { X, UserPlus, Search, Sparkles, FileSearch } from "lucide-react";
 import { searchClients } from "@/app/app/actions";
 import { cadastrarProcessoDaPublicacao } from "@/app/app/_actions/publicacoes";

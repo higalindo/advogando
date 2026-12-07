@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import Link from "@/components/link";
+import { usePainelPath } from "@/lib/nav-painel";
 import { useEffect, useRef, useState } from "react";
 import { Lightbulb, X } from "lucide-react";
 import { TIPS_RESET_EVENT, TOUR_EVENT } from "@/lib/use-hotkeys";
@@ -27,7 +27,7 @@ function readLocal(): string[] {
 }
 
 export function ScreenTip({ seen }: { seen: string[] }) {
-  const path = usePathname();
+  const path = usePainelPath();
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(seen));
   const [ready, setReady] = useState(false);
   const [tour, setTour] = useState(false);

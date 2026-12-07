@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { MetaDiasForm, OfficeProfileForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";

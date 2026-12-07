@@ -1,7 +1,7 @@
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import { rotuloOab } from "@/lib/oab-formato";
 import { isRito } from "@/lib/prazos-legais";
-import Link from "next/link";
+import Link from "@/components/link";
 import { CATEGORIAS } from "../_lib/categorias";
 import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";

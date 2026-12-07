@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Check } from "lucide-react";
 import { marcarPublicacao, desfazerMarcacao, definirLeitura, type PubStatus } from "@/app/app/_actions/publicacoes";
 import { mostrarToast } from "./toast";

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   PLANS, brl, planTotalCents, planOabLimit, EXTRA_OAB_CENTS, allowsExtraOabs, trialDates, trialEndsAtFrom, ddmm,

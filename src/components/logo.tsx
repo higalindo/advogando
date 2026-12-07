@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import { SITE } from "@/lib/site";
 

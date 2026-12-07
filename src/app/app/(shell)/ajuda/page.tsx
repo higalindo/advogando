@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { SITE, legalIdentity } from "@/lib/site";
 import { requireOffice } from "@/lib/auth";

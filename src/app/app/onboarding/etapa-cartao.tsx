@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { CalendarCheck, Loader2, Lock, ShieldCheck } from "lucide-react";
 import {
   PLANS, brl, planTotalCents, trialDates, trialEndsAtFrom, ddmm, cycleName, cycleSuffix, type PlanCode, type BillingCycle,

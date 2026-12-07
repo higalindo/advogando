@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Plus } from "lucide-react";
 import type { FinOption } from "@/app/app/_actions/financeiro";
 import { EntryForm } from "@/components/app/financeiro/entry-forms";

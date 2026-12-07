@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { AlertTriangle, ExternalLink, FileText, Scale } from "lucide-react";
 import { Lupa } from "@/components/illustrations";
 import { requireOffice } from "@/lib/auth";

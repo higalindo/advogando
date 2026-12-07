@@ -5,8 +5,9 @@
  * da tela ter visão rápida própria. Os dados vêm de processoRapido (_actions/paleta.ts), já filtrados
  * pelo escritório e pelas permissões. Esc fecha; Tab fica dentro da gaveta; "t" cria tarefa (atalhos ligados).
  */
-import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import Link from "@/components/link";
+import { useSearchParams } from "next/navigation";
+import { useRouter, usePainelPath } from "@/lib/nav-painel";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, Copy, ExternalLink, X } from "lucide-react";
 import { processoRapido, type ProcessoRapido } from "@/app/app/_actions/paleta";
@@ -26,7 +27,7 @@ export function processoDoAbrir(v: string | null | undefined): string | null {
 
 export function ProcessoDrawer() {
   const sp = useSearchParams();
-  const path = usePathname();
+  const path = usePainelPath();
   const router = useRouter();
   const abrir = sp.get("abrir");
   const id = processoDoAbrir(abrir);

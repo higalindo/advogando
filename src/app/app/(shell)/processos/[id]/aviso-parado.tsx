@@ -1,5 +1,5 @@
 import "server-only";
-import Link from "next/link";
+import Link from "@/components/link";
 import { createAdminClient } from "@/lib/supabase/server";
 import { can } from "@/lib/permissions";
 import { diasParado, processoEncerrado, processoParadoConfig, silenciado, linkParados } from "@/lib/controle-avisos";

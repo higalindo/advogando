@@ -7,8 +7,33 @@
 /** Rotas do painel e do login. Ficam no host do app (é lá que os cookies da sessão vivem). */
 export const ROTAS_APP = ["/app", "/admin", "/entrar", "/comecar", "/auth", "/convite"] as const;
 
+/**
+ * Telas do painel. O endereço público não leva o prefixo "/app" (app.advogando.io/hoje); por dentro as
+ * rotas continuam em src/app/app/ e o middleware reescreve /hoje → /app/hoje. Um teste confere esta lista
+ * com as pastas de src/app/app.
+ */
+export const SECOES_PAINEL = [
+  "hoje", "agenda", "publicacoes", "processos", "clientes", "board", "indicadores", "calculadora",
+  "financeiro", "escritorio", "notificacoes", "conta", "ajuda", "onboarding",
+] as const;
+
+const primeiroTrecho = (pathname: string) => pathname.split("/")[1] ?? "";
+const ehSecao = (trecho: string) => (SECOES_PAINEL as readonly string[]).includes(trecho);
+
+/** Endereço público → rota interna: "/hoje" → "/app/hoje". O que não é tela do painel volta igual. */
+export function caminhoInterno(pathname: string): string {
+  return ehSecao(primeiroTrecho(pathname)) ? "/app" + pathname : pathname;
+}
+
+/** Rota interna → endereço público: "/app/hoje?x=1" → "/hoje?x=1". "/app" puro e o resto voltam iguais. */
+export function caminhoPublico(href: string): string {
+  if (!href.startsWith("/app/")) return href;
+  const resto = href.slice(4);
+  return ehSecao(primeiroTrecho(resto.split(/[?#]/)[0])) ? resto : href;
+}
+
 export const ehRotaDoApp = (pathname: string) =>
-  ROTAS_APP.some((p) => pathname === p || pathname.startsWith(p + "/"));
+  ROTAS_APP.some((p) => pathname === p || pathname.startsWith(p + "/")) || ehSecao(primeiroTrecho(pathname));
 
 /**
  * Caminhos que o host do app também serve, além das rotas do painel: API (webhooks não seguem
@@ -67,6 +92,10 @@ export function decidirHost(host: string | null | undefined, pathname: string, s
 
   const umSoHost = siteHost === appHost;
 
+  // Atalho antigo do site: advogando.io/calculadora é a calculadora de prazo pública (no painel, /calculadora é a judicial).
+  if (!umSoHost && siteHost && siteOrigin && (h === siteHost || h === `www.${siteHost}`) && pathname === "/calculadora") {
+    return `${siteOrigin}/calculadora-de-prazo-processual${q}`;
+  }
   if (siteHost && h === `www.${siteHost}`) {
     if (!umSoHost && ehRotaDoApp(pathname)) return `${appOrigin}${pathname}${q}`;
     return `${siteOrigin}${pathname}${q}`;
@@ -85,6 +114,8 @@ export function decidirHost(host: string | null | undefined, pathname: string, s
  * navegador bloqueia (CSP), enchendo o console de erros e atrasando o clique. URL absoluta navega direto.
  */
 export function noApp(caminho: string): string {
+  // Em desenvolvimento o link fica no próprio localhost (o middleware não troca de host ali).
+  if (process.env.NODE_ENV !== "production") return caminho;
   const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
   return /^https?:\/\//.test(base) ? base + caminho : caminho;
 }

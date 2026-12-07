@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useSearchParams } from "next/navigation";
 import { Check, Circle, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";

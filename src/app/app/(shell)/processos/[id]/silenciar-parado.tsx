@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { silenciarProcessoParado } from "../../../_actions/controle-avisos";
 import { SILENCIAR_DIAS } from "@/lib/controle-avisos";
 

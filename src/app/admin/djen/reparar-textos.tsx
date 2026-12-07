@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Wrench, Square } from "lucide-react";
 import { repararTextosLote } from "../actions-djen";
 import { confirmar } from "@/components/app/confirmar";

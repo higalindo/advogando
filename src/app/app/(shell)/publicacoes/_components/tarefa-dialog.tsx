@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { FileText, Folder, Plus, User, X } from "lucide-react";
 import { criarTarefaDaPublicacao, opcoesTarefa, type OpcoesTarefa } from "@/app/app/_actions/publicacoes";
 import { TIPOS_TAREFA, RECORRENCIAS, LABEL_CLASS, MAX_LABELS_POR_TAREFA, MAX_APOIOS, isLabelColor } from "../../board/board-config";

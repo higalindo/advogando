@@ -1,6 +1,6 @@
 "use client";
 import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { CheckSquare, X } from "lucide-react";
 import { marcarPublicacoesEmLote, type PubStatus } from "@/app/app/_actions/publicacoes";
 import { mostrarToast } from "./toast";

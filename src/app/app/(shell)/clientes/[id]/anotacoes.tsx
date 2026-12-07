@@ -1,6 +1,6 @@
 "use client";
 import { useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Trash2 } from "lucide-react";
 import { relTime } from "@/components/app/bits";
 import { confirmar } from "@/components/app/confirmar";

@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Compass, Keyboard, Lightbulb, PartyPopper, RotateCcw, Smartphone } from "lucide-react";
 import { InstalarPainel } from "@/components/app/instalar-painel";
 import { Drawer } from "./acessos-ui";

@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { caminhoInterno } from "@/lib/dominio";
+import Link from "@/components/link";
+import { useRouter, usePainelPath } from "@/lib/nav-painel";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Sun, Newspaper, CalendarDays, KanbanSquare, FolderOpen, Users, Wallet, Building2, LifeBuoy, Search, Plus, Menu, X, Bell,
@@ -124,7 +125,7 @@ export function MobileNavButton() {
 const visivel = (href: string, hidden: readonly string[]) => !hidden.some((h) => href === h || href.startsWith(`${h}?`) || href.startsWith(`${h}/`));
 
 export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[] }) {
-  const path = usePathname();
+  const path = usePainelPath();
   const [open, setOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
   const [stepsView, setStepsView] = useState<StepsView>("lista");
@@ -331,7 +332,7 @@ function StepsDrawer({ steps, view, onView, onClose }: {
  * ====================================================================== */
 
 export function CaptureStrip({ falhas, atrasadas }: { falhas: string[]; atrasadas: number }) {
-  const path = usePathname();
+  const path = usePainelPath();
   // Hoje e Escritório já mostram o estado completo da captura.
   if (path.startsWith("/app/hoje") || path.startsWith("/app/escritorio")) return null;
   if (!falhas.length && !atrasadas) return null;
@@ -355,7 +356,7 @@ export type NotifItem = { id: string; title: string; body: string | null; link: 
 
 export function NotificationBell({ items, unread }: { items: NotifItem[]; unread: number }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const path = usePathname();
+  const path = usePainelPath();
   useDismiss(ref, path);
   const panelRef = useRef<HTMLDivElement>(null);
   useFitDetails(ref, panelRef);
@@ -427,7 +428,7 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
 /** Menu "+ Novo". Abre também pela tecla N (evento NEW_MENU_EVENT). */
 export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
   const ref = useRef<HTMLDetailsElement>(null);
-  const path = usePathname();
+  const path = usePainelPath();
   useDismiss(ref, path);
   const panelRef = useRef<HTMLDivElement>(null);
   useFitDetails(ref, panelRef);
@@ -557,7 +558,7 @@ function quickRef(c: Cmd | undefined): string | null {
  * na própria tela se ela tiver visão rápida (Hoje, Agenda), senão no Hoje.
  */
 function quickHref(ref: string): string {
-  const path = window.location.pathname;
+  const path = caminhoInterno(window.location.pathname);
   const temGaveta = ref.startsWith("processo") || path === "/app/hoje" || path === "/app/agenda";
   const sp = new URLSearchParams(temGaveta ? window.location.search : "");
   sp.delete("abrir");
@@ -664,7 +665,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
     if (ref) { router.push(quickHref(ref), { scroll: false }); return; }
     const [p, hash] = c.href.split("#");
     // Mesma página com âncora: troca só o hash (dispara hashchange e abre o artigo).
-    if (hash && p === window.location.pathname) window.location.hash = hash;
+    if (hash && p === caminhoInterno(window.location.pathname)) window.location.hash = hash;
     else router.push(c.href);
   };
 

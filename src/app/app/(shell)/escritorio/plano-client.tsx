@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { MOTIVOS_CANCELAMENTO, MAX_EXTRA_OABS, brl } from "@/lib/plans";
 import { carregarStripe, SEM_PAGAMENTO_MSG } from "@/components/app/stripe-cartao";
 import { cancelarAssinaturaAction, reativarAssinaturaAction } from "../../_actions/assinatura";

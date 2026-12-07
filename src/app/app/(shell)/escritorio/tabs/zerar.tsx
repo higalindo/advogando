@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ResetForm } from "../zerar-client";
 import { AREAS, AREA_TABLE, AREA_TABLES_EXTRA, type Area } from "../lib";

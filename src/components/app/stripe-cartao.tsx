@@ -7,7 +7,7 @@
  * Também tem a troca do mensal para o anual (Escritório › Plano), que pode pedir a autenticação do banco (3DS).
  */
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { brl } from "@/lib/plans";
 import { migrarParaAnualAction } from "@/app/app/_actions/assinatura";
 import { confirmar } from "@/components/app/confirmar";

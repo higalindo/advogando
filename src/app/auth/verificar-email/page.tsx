@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Logo } from "@/components/logo";
 import { mascararEmail } from "@/lib/verificacao-email";
 import { rateLimit } from "@/lib/security";

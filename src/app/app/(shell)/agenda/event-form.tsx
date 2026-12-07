@@ -1,7 +1,7 @@
 "use client";
 import { confirmarDescarte } from "@/components/app/descartar";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { saveEventAction } from "../../_actions/agenda";
 import { ClienteCombobox } from "../processos/cliente-combobox";

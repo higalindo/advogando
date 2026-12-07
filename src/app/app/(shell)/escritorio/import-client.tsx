@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Upload } from "lucide-react";
 import { decodeBytes, parseCSV } from "@/lib/import/csv";
 import { FIELDS, KIND_LABEL, MAX_IMPORT_BYTES, MAX_IMPORT_ROWS, type ImportKind, type Mapping, type PreviewResult, type PreviewStatus } from "@/lib/import/schema";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Escudo } from "@/components/illustrations";
 
 /** Tela de "sem acesso" para quem não tem a permissão de leitura (pub.ver, cliente.ver). */

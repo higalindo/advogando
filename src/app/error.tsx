@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Lupa } from "@/components/illustrations";
 
 /** Erro inesperado fora do site público e do app (que têm telas próprias). Fica fora do índice. */

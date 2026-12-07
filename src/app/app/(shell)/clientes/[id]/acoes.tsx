@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Download, Merge, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import { Carimbo } from "@/components/app/bits";
 import { Modal } from "../_components/modal";

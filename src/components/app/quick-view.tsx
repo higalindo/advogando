@@ -4,7 +4,7 @@
  * Navegação "N de M" pela lista da página (`lista`), Esc fecha, j/k (ou setas) passam de item; c/l/t no rodapé.
  * Componente de servidor: busca o item já filtrando pelo escritório.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { CalendarClock, ExternalLink, FileText, Link2, MapPin, Repeat, User } from "lucide-react";
 import { requireOffice } from "@/lib/auth";

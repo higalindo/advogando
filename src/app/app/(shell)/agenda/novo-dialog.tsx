@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { X } from "lucide-react";
 import type { Template } from "../board/board-config";
 import type { FeriadoDia } from "@/components/app/date-picker";

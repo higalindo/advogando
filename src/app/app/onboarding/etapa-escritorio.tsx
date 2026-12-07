@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import { UFS, trialDates, ddmm, type BillingCycle, type PlanCode } from "@/lib/plans";
 import { ACEITE_KEY, UTM_KEY, aceiteGuardadoValido, filtrarUtm, mascaraTelefone, separarOab, telefoneOk } from "@/lib/cadastro";

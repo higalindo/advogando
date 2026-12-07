@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft, Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
@@ -49,7 +49,7 @@ export default async function Composicao({ searchParams }: { searchParams: Promi
           <h2 id="comp-titulo" className="text-title-2 text-ink">Recebimentos com encargos</h2>
           <p className="mt-1 text-sm text-ink-2">Valor original (o que abate do título), multa e juros por atraso, desconto e o total que entrou.</p>
         </div>
-        <form key={`${de}|${ate}|${soEncargos}`} action="/app/financeiro/relatorios/composicao" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
+        <form key={`${de}|${ate}|${soEncargos}`} action="/financeiro/relatorios/composicao" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
           <label className="text-sm font-medium text-ink">De<input type="date" name="de" defaultValue={de} className="input mt-1" /></label>
           <label className="text-sm font-medium text-ink">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>
           <label className="inline-flex items-center gap-2 text-sm"><input type="checkbox" name="so" value="encargos" defaultChecked={soEncargos} />Só com multa, juros ou desconto</label>

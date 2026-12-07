@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Sparkles, X } from "lucide-react";
 import { manterPrazoAuto, manterPrazosAutoEmLote, descartarPrazoAuto, descartarPrazosAutoEmLote } from "@/app/app/_actions/prazo-auto";
 import { MOTIVOS_DESCARTE_AUTO, type MotivoDescarteAuto } from "@/lib/prazos-modo";

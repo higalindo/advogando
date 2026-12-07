@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { createClient } from "@/lib/supabase/client";
 
 const TABELAS = ["tasks", "deadlines", "processes"] as const;

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Search, X } from "lucide-react";
 
 /**
@@ -38,7 +39,7 @@ export function BuscaClientes({ q, filtro }: { q: string; filtro: string }) {
   }, [valor]);
 
   return (
-    <form className="card mb-3 flex flex-wrap items-center gap-2 p-3.5" action="/app/clientes" role="search" aria-busy={pending || undefined}
+    <form className="card mb-3 flex flex-wrap items-center gap-2 p-3.5" action="/clientes" role="search" aria-busy={pending || undefined}
       onSubmit={(e) => { e.preventDefault(); ir(valor); }}>
       <div className="relative w-96 max-w-full">
         <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

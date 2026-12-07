@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useId, useState, useTransition } from "react";
 import { linkDeadlineProcessAction } from "../../_actions/agenda";
 import { ProcessoCombobox } from "./processo-combobox";

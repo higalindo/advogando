@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { MoreHorizontal, MailOpen, ListPlus, MessageCircle, Trash2, RotateCcw } from "lucide-react";
 import type { PubStatus } from "@/app/app/_actions/publicacoes";
 import { marcarComDesfazer, leituraComDesfazer } from "./status-button";

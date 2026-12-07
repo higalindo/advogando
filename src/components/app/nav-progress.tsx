@@ -1,4 +1,5 @@
 "use client";
+import { caminhoInterno } from "@/lib/dominio";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
@@ -53,7 +54,7 @@ export function NavProgress() {
       const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
       if (!(a instanceof HTMLAnchorElement) || a.target === "_blank" || a.hasAttribute("download")) return;
       const url = new URL(a.href, location.href);
-      if (url.origin !== location.origin || !url.pathname.startsWith("/app")) return;
+      if (url.origin !== location.origin || !caminhoInterno(url.pathname).startsWith("/app")) return;
       if (url.pathname === location.pathname && url.search === location.search) return; // só âncora (#) ou a mesma tela
       // Rotas de download (route handlers): o navegador só baixa o arquivo, a URL não muda e a barra ficaria presa.
       // O `download` não vai nesses links porque, em caso de erro, as rotas de exportar voltam para a tela com

@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useId, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { FinDialog } from "@/components/app/financeiro/dialog";

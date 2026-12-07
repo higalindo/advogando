@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Copy, Mail, MessageCircle, RefreshCw, Sparkles, TriangleAlert, Info } from "lucide-react";
 import { Modal } from "@/app/app/(shell)/publicacoes/_components/modal";
 import { gerarExplicacao, aprovarExplicacao, registrarEnvio, type AlvoExplicacao } from "@/app/app/_actions/explicar-cliente";

@@ -1,6 +1,6 @@
 "use client";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { useId, useRef, useState, useTransition } from "react";
 import { Paperclip, Send, X } from "lucide-react";
 import { addTicketAttachments, createTicket, replyTicket, setTicketResolved } from "@/app/app/_actions/shell";

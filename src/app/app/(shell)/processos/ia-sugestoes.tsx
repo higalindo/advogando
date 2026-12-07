@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useId, useState, useTransition } from "react";
 import { Sparkles } from "lucide-react";
 import type { SugestaoIA, CampoIA } from "../../_actions/processos";

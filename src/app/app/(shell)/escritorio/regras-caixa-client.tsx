@@ -4,8 +4,8 @@
  * As regras e o casamento são de src/lib/regras-caixa.ts (puro); as ações, de _actions/regras-caixa.ts.
  */
 import { useEffect, useId, useMemo, useRef, useState, useTransition } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { useRouter } from "@/lib/nav-painel";
 import { ArrowDown, ArrowUp, FlaskConical, Pencil, Plus, Trash2, TriangleAlert, X, Wand2 } from "lucide-react";
 import {
   acoesVazias, condicoesVazias, dependeDaLeitura, rodaDepoisDaLeitura, descreverAcoes, descreverCondicoes, semCondicao,

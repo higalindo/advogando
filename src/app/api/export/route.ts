@@ -19,7 +19,7 @@ const erro = (msg: string, status: number) =>
   new NextResponse(
     `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Exportação · Advogando</title>` +
     `<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1rem;color:#1c1917;line-height:1.5}a{display:inline-block;margin-top:1rem;padding:.6rem 1rem;border-radius:.75rem;background:#1c1917;color:#fff;text-decoration:none}</style></head>` +
-    `<body><h1 style="font-size:1.25rem">Não foi possível exportar</h1><p>${escHtml(msg)}</p><a href="/app/escritorio?parte=exportar">Voltar para Exportar</a></body></html>`,
+    `<body><h1 style="font-size:1.25rem">Não foi possível exportar</h1><p>${escHtml(msg)}</p><a href="/escritorio?parte=exportar">Voltar para Exportar</a></body></html>`,
     { status, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } },
   );
 

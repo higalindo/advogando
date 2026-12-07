@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { isTypingTarget } from "@/lib/use-hotkeys";
 import { marcarComDesfazer, leituraComDesfazer } from "./status-button";
 import { mostrarToast } from "./toast";

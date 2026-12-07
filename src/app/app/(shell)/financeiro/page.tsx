@@ -1,6 +1,6 @@
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { redirect } from "next/navigation";
 import { ChevronLeft, ChevronRight, Paperclip, Trash2 } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
@@ -239,7 +239,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
         <Link href={`/app/financeiro?tab=mes&mes=${shiftMonth(mes, 1)}`} className="btn-ghost px-2" aria-label="Próximo mês"><ChevronRight size={16} aria-hidden /></Link>
         {mes !== mesAtual && <Link href="/app/financeiro?tab=mes" className="btn-link ml-2 text-sm">Ir para o mês atual</Link>}
         {/* key: campo não controlado; sem remontar, ficaria com o mês antigo ao navegar pelas setas */}
-        <form key={mes} action="/app/financeiro" className="ml-auto flex gap-2">
+        <form key={mes} action="/financeiro" className="ml-auto flex gap-2">
           <input type="hidden" name="tab" value="mes" />
           <label className="sr-only" htmlFor="fin-mes">Escolher mês</label>
           <input id="fin-mes" type="month" name="mes" defaultValue={mes} className="input w-auto min-w-[13.5rem]" />
@@ -471,7 +471,7 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
           {botaoNovo("btn-primary", novoAberto)}
         </div>
       )}
-      <form key={filtroKey} action="/app/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar lançamentos">
+      <form key={filtroKey} action="/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar lançamentos">
         <input type="hidden" name="tab" value={tabKey} />
         {contratoOpt && <input type="hidden" name="contrato" value={contratoOpt.id} />}
         <label className="text-sm font-medium text-ink sm:col-span-2">Situação
@@ -673,7 +673,7 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
             sub={resumo.despesas_nao_pagas_qtd ? `${resumo.despesas_nao_pagas_qtd} ${resumo.despesas_nao_pagas_qtd === 1 ? "despesa" : "despesas"}` : "Tudo pago"} />}
         </div>
       )}
-      <form key={[processoOpt?.id, clienteOpt?.id, categoria, de, ate, aReembolsar, naoPagas].join("|")} action="/app/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar despesas">
+      <form key={[processoOpt?.id, clienteOpt?.id, categoria, de, ate, aReembolsar, naoPagas].join("|")} action="/financeiro" className="card grid grid-cols-1 gap-3 p-4 sm:grid-cols-6 [&>*]:min-w-0" role="search" aria-label="Filtrar despesas">
         <input type="hidden" name="tab" value="despesas" />
         {aReembolsar && <input type="hidden" name="reembolsar" value="1" />}
         {naoPagas && <input type="hidden" name="naopagas" value="1" />}

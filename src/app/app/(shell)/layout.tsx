@@ -1,5 +1,5 @@
 import { numeroOab } from "@/lib/oab-formato";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ShieldCheck } from "lucide-react";

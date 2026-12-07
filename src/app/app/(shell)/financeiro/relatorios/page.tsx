@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ArrowLeft, Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
@@ -114,7 +114,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
             <p className="mt-1 text-sm text-ink-2">{RELATORIOS[tipo].desc}</p>
           </div>
           {/* key: as datas não são controladas; sem remontar, os atalhos mudariam o relatório mas não os campos */}
-          <form key={`${tipo}|${de}|${ate}`} action="/app/financeiro/relatorios" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
+          <form key={`${tipo}|${de}|${ate}`} action="/financeiro/relatorios" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
             <input type="hidden" name="relatorio" value={tipo} />
             <label className="text-sm font-medium text-ink">De<input type="date" name="de" defaultValue={de} className="input mt-1" /></label>
             <label className="text-sm font-medium text-ink">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>

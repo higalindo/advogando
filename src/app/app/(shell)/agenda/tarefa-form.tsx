@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Sparkles, X } from "lucide-react";
 import { createTaskV2 } from "../../_actions/board";
 import { TIPOS_TAREFA, RECORRENCIAS, LABEL_CLASS, MAX_LABELS_POR_TAREFA, MAX_APOIOS, sugerirModelo, type Template, type LabelColor } from "../board/board-config";

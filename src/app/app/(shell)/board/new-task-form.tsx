@@ -2,7 +2,8 @@
 import { confirmarDescarte } from "@/components/app/descartar";
 import { useCallback, useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { ChevronDown, ChevronRight, Plus, Sparkles, X } from "lucide-react";
 import { createTaskV2 } from "../../_actions/board";
 import {

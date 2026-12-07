@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Lock } from "lucide-react";
 import { brl, mesCurto } from "./money";
 

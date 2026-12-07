@@ -4,7 +4,7 @@
  * prévia ao vivo do vencimento, processo com busca, calendário com feriados e rascunho guardado no navegador.
  * (Substitui o antigo DeadlineForm de components/app, com os mesmos campos e a mesma ação.)
  */
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { CalendarCheck2, Loader2 } from "lucide-react";
 import { fmtBR } from "@/lib/prazos";

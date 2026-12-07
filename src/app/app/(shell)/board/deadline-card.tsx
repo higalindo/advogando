@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useState, useTransition } from "react";
 import { CheckCircle2, FileText, PanelRight } from "lucide-react";
 import { moveDeadlineEtapa, conferirPrazo } from "../../_actions/board";

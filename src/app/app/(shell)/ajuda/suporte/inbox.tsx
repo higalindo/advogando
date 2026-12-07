@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { ArrowLeft, MessageCircle, Plus } from "lucide-react";
 import { requireOffice } from "@/lib/auth";

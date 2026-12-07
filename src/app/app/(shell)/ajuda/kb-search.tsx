@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { searchArticles } from "@/lib/help-articles";

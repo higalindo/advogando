@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Search, X } from "lucide-react";
 
 /** O termo tem ao menos uma letra ou número? (o mesmo critério de lerFiltros em _lib/lista.ts) */
@@ -53,7 +53,7 @@ export function PubSearch({ inicial, params }: { inicial: string; params: Record
   return (
     <>
     {/* action/name/hidden: antes da hidratação, Enter faz a busca pelo envio normal do formulário (GET). */}
-    <form role="search" className="relative" action="/app/publicacoes" onSubmit={(e) => { e.preventDefault(); if (timer.current) clearTimeout(timer.current); aplicar(inputRef.current?.value ?? v); }}>
+    <form role="search" className="relative" action="/publicacoes" onSubmit={(e) => { e.preventDefault(); if (timer.current) clearTimeout(timer.current); aplicar(inputRef.current?.value ?? v); }}>
       {Object.entries(params).filter(([k]) => k !== "q" && k !== "p").map(([k, val]) => <input key={k} type="hidden" name={k} value={val} />)}
       <label htmlFor="pub-busca" className="sr-only">Buscar publicações</label>
       <Search size={15} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />

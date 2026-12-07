@@ -1,8 +1,8 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { CheckCircle2, MoreHorizontal, Sparkles, X } from "lucide-react";
 import {
   gerarResumoIA, marcarResumoConferido, alternarIAProcesso, sugestoesDoProcesso, descartarSugestaoIA, aplicarSugestoesIA,

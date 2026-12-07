@@ -1,6 +1,6 @@
 "use client";
 import { useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { ArrowUpDown, SlidersHorizontal } from "lucide-react";
 import { CATEGORIAS, CATEGORIA_ORDEM } from "../_lib/categorias";
 

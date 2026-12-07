@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
@@ -73,7 +73,7 @@ export default async function Divisao({ searchParams }: { searchParams: Promise<
           {ctx.canFinance && <Link href={`/app/financeiro/relatorios?de=${de}&ate=${ate}`} className="btn-link text-sm print:hidden">Todos os relatórios</Link>}
         </div>
 
-        <form key={`${de}|${ate}|${pessoa}|${ver}`} action="/app/financeiro/divisao" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
+        <form key={`${de}|${ate}|${pessoa}|${ver}`} action="/financeiro/divisao" className="card flex flex-wrap items-end gap-3 p-4 print:hidden">
           <label className="text-sm font-medium text-ink">De<input type="date" name="de" defaultValue={de} className="input mt-1" /></label>
           <label className="text-sm font-medium text-ink">Até<input type="date" name="ate" defaultValue={ate} className="input mt-1" /></label>
           <label className="text-sm font-medium text-ink">Mostrar

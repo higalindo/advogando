@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { confirmar } from "@/components/app/confirmar";
 import { Download, ShieldAlert } from "lucide-react";
 import { anonymizeClientV2, setChannelBlockV2 } from "../../../_actions/clientes";

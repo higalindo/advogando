@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { decidirFluxo, type DecisaoFluxo } from "../../_actions/fluxos";
 
 /** Botões do aviso "o prazo mudou": ajustar/manter (reajuste) ou arquivar/manter (dispensa). */

@@ -55,7 +55,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/faq", destination: "/perguntas-frequentes", permanent: true },
       { source: "/precos", destination: "/planos", permanent: true },
-      { source: "/calculadora", destination: "/calculadora-de-prazo-processual", permanent: true },
+      // "/calculadora" → calculadora de prazo: só no domínio do site, em src/lib/dominio.ts (no painel é a calculadora judicial).
       { source: "/blog/rss", destination: "/blog/feed.xml", permanent: true },
       { source: "/rss.xml", destination: "/blog/feed.xml", permanent: true },
       { source: "/feed.xml", destination: "/blog/feed.xml", permanent: true },

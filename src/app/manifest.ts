@@ -6,8 +6,9 @@ export default function manifest(): MetadataRoute.Manifest {
     name: SITE.name,
     short_name: SITE.name,
     description: "Suas publicações do DJEN lidas e seus prazos contados.",
+    // id continua o antigo: mudar o id faria o aparelho tratar como outro app instalado.
     id: "/app/hoje",
-    start_url: "/app/hoje?source=pwa",
+    start_url: "/hoje?source=pwa",
     scope: "/",
     display: "standalone",
     orientation: "any",
@@ -21,9 +22,9 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
-      { name: "Hoje", url: "/app/hoje" },
-      { name: "Publicações", url: "/app/publicacoes" },
-      { name: "Agenda", url: "/app/agenda" },
+      { name: "Hoje", url: "/hoje" },
+      { name: "Publicações", url: "/publicacoes" },
+      { name: "Agenda", url: "/agenda" },
     ],
   };
 }

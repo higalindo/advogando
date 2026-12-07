@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { CaixaEntrada } from "@/components/illustrations";
 import { Urgencia, dm, feriadosDoTribunal, situacaoPrazo, type Situacao } from "@/components/app/bits";
 import { diasUteisAte } from "@/lib/prazos";
@@ -54,7 +54,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
   const cat = i.categoria ? CATEGORIAS[i.categoria] : null;
   return (
     <Link href={href} data-pub-id={i.id} aria-current={selecionado && !soXl ? "page" : undefined}
-      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20 pointer-coarse:pr-24 sm:pointer-coarse:pr-24" : botoes === 1 ? "pr-11 sm:pr-11 pointer-coarse:pr-12 sm:pointer-coarse:pr-12" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
+      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20 pointer-coarse:pr-24 sm:pointer-coarse:pr-24" : botoes === 1 ? "pr-11 sm:pr-11 pointer-coarse:pr-12 sm:pointer-coarse:pr-12" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} group-has-[>label]:!border-l-transparent group-has-[>label]:!bg-transparent ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
       <div className="w-[3.75rem] shrink-0 text-center">
         <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums slashed-zero ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{dm(i.externa?.data ?? i.data)}</p>
         <p className="text-[11px] leading-tight tracking-normal text-muted uppercase">{i.externa ? (i.externa.modo === "ciencia" ? "ciência" : "diário") : "disponib."}</p>
@@ -133,7 +133,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
         const rapida = podeTriar && i.status === "nova" && i.ativo;
         const botoes = (rapida ? 1 : 0) + (podeTriar ? 1 : 0);
         return (
-          <li key={i.id} className="group relative flex">
+          <li key={i.id} className={`group relative flex ${selecionado === i.id ? `has-[>label]:bg-brand-50 has-[>label]:shadow-[inset_4px_0_0_var(--color-brand)] ${selecionadoSoXl ? "max-xl:has-[>label]:bg-transparent max-xl:has-[>label]:shadow-none" : ""}` : ""}`}>
             <SelecaoCheckbox id={i.id} titulo={i.titulo} />
             <div className="min-w-0 flex-1">
               <Cartao i={i} href={href(i.id)} selecionado={selecionado === i.id} soXl={selecionadoSoXl} compacto={compacto} hoje={hoje} feriados={feriadosDe(i.tribunal)} botoes={botoes} />
@@ -155,7 +155,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
 
   return (
     <div className="space-y-3">
-      <nav aria-label="Situação das publicações" data-abas="pilula" className="flex w-full max-w-full gap-0.5 overflow-x-auto rounded-full border border-line bg-sunken p-1 [scrollbar-width:none]">
+      <nav aria-label="Situação das publicações" data-abas="pilula" className="flex w-full max-w-full gap-0.5 rounded-full border border-line bg-sunken p-1 max-sm:flex-wrap max-sm:rounded-[1.25rem] sm:overflow-x-auto sm:[scrollbar-width:none]">
         {abasVisiveis.map(([k, l]) => {
           const c = contagens?.[k];
           const atual = filtros.f === k;

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { AREAS, AREA_LABEL, AREA_NOTA, type Area } from "./lib";
 import { resetOfficeAreas } from "../../_actions/escritorio";
 

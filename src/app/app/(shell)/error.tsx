@@ -1,6 +1,6 @@
 "use client";
 import { useEffect } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { RotateCcw, Sun } from "lucide-react";
 import { Lupa } from "@/components/illustrations";
 

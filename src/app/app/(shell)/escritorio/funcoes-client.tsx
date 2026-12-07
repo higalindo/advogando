@@ -1,6 +1,6 @@
 "use client";
 import { useId, useRef, useState, useTransition, type RefObject } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Eye, ListChecks, Minus, Plus } from "lucide-react";
 import { ADMIN_ONLY_PERMS, OWNER_ONLY_PERMS, type Perm } from "@/lib/permissions";
 import { saveFunction, deleteFunction } from "../../_actions/escritorio";

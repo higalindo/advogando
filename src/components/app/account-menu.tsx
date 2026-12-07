@@ -1,6 +1,7 @@
 "use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import Link from "@/components/link";
+import { usePathname } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
 import { Bell, CreditCard, Building2, LogOut, Monitor, Sun, Moon, Rows3, Rows4, ArrowLeftRight, Check, SlidersHorizontal, Gift, KeyRound, UserRound } from "lucide-react";
 import { useDismiss } from "@/lib/use-hotkeys";

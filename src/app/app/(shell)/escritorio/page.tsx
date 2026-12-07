@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { requireOffice } from "@/lib/auth";
 import { permsFor, funcaoPadrao, defaultFunctionKey, type Perm } from "@/lib/permissions";
 import { PageHeader } from "@/components/app/bits";

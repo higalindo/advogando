@@ -1,7 +1,7 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ComponentType, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import {
   CalendarDays, ExternalLink, FileCheck, FileText, Gavel, History, Hourglass, ListChecks, Mail, MessageCircle, Sparkles, StickyNote, Trash2,
 } from "lucide-react";

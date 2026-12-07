@@ -1,5 +1,5 @@
 import { rotuloOab } from "@/lib/oab-formato";
-import Link from "next/link";
+import Link from "@/components/link";
 import { ShieldCheck } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
 import { planOabLimit, allowsExtraOabs, PLANS } from "@/lib/plans";

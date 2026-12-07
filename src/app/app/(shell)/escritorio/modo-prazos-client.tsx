@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { escolherModoPrazos } from "@/app/app/_actions/prazo-auto";
 
 /**

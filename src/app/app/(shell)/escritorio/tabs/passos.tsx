@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check, Circle, Hourglass, BookOpen } from "lucide-react";
 import { HELP_ARTICLES, HELP_CATEGORIES } from "@/lib/help-articles";
 import { passosJuridicos, motivoAguardando } from "../../hoje/passos";

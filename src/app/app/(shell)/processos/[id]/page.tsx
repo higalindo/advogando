@@ -1,5 +1,5 @@
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { ArrowLeft, CalendarPlus, ChevronDown, ExternalLink, Landmark, Mail, Phone } from "lucide-react";

@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check, Circle, Eye, EyeOff, KeyRound } from "lucide-react";
 import { regrasSenha, validarSenha, SENHA_MAX } from "@/lib/senha";
 import { redefinirSenhaAction } from "./actions";

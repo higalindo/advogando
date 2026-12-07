@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Plus } from "lucide-react";
 import { Modal } from "./_components/modal";
 import { ClientForm } from "./[id]/editor";

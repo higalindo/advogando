@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Search } from "lucide-react";
 import { mergeClientsV2, searchClientsForMergeV2, type ClienteParaJuntar } from "../../../_actions/clientes";
 import { iniciais } from "../regras";

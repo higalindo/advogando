@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
 /** Abas da Ajuda: a central (artigos, assistente, novidades) e a caixa de conversas com o suporte. */
 export function AjudaAbas({ atual, naoVistas = 0 }: { atual: "central" | "conversas"; naoVistas?: number }) {

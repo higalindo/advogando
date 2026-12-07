@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Lock, Plus } from "lucide-react";
 import {
   ETAPAS_PRAZO, TASK_COLS, ETAPAS_PROCESSO, LABEL_COLORS, LABEL_COLOR_NAME, LABEL_CLASS, MAX_CHECKLIST,

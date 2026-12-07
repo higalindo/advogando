@@ -1,5 +1,5 @@
 import { rotuloOab } from "@/lib/oab-formato";
-import Link from "next/link";
+import Link from "@/components/link";
 import { Check, Clock } from "lucide-react";
 import { planOabLimit, allowsExtraOabs } from "@/lib/plans";
 import { IncluirOabCampos } from "./incluir-oab";

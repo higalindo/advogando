@@ -6,7 +6,7 @@
  * O envio vai para /api/intimacao-externa (rota, não server action: o PDF pode passar de 1 MB).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { ClipboardPaste, FileText, LoaderCircle } from "lucide-react";
 import { Modal } from "./modal";
 import { mostrarToast } from "./toast";

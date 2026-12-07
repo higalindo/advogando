@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { Flag, Tag, UserRound, Workflow } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";

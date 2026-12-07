@@ -1,5 +1,5 @@
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { ArrowDown, ArrowUp, Columns3, List, Settings2, Sparkles } from "lucide-react";

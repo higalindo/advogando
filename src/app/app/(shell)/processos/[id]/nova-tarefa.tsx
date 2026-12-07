@@ -1,6 +1,6 @@
 "use client";
 import { useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Plus } from "lucide-react";
 import { createTaskV2 } from "../../../_actions/board";
 import { TIPOS_TAREFA, TIPO_PADRAO, RECORRENCIAS } from "../../board/board-config";

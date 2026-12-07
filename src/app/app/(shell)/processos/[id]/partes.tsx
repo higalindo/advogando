@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Pencil, Plus, UserPlus, X } from "lucide-react";
 import { addParteAction, removeParteAction, definirClientesDasPartes, salvarPartes } from "../../../_actions/processos";
 import { POLOS, POLO_CURTO, PAPEIS, nomeExibicao, papelLabel, papelDoPolo, type Polo } from "../dados";

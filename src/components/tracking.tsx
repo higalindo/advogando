@@ -1,7 +1,7 @@
 "use client";
 import Script from "next/script";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePainelPath } from "@/lib/nav-painel";
 
 declare global {
   interface Window { dataLayer: unknown[]; gtag?: (...a: unknown[]) => void; fbq?: (...a: unknown[]) => void; __advAdsConversion?: string }
@@ -46,7 +46,7 @@ export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout
  */
 export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { metaPixelId?: string; googleTagId?: string; adsConversion?: string; nonce?: string }) {
   const [consent, setConsent] = useState<"granted" | "denied" | null>(null);
-  const path = usePathname();
+  const path = usePainelPath();
 
   useEffect(() => {
     try { setConsent((localStorage.getItem(KEY) as "granted" | "denied" | null) ?? null); } catch { setConsent("denied"); }

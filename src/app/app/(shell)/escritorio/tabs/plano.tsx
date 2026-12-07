@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import {
   PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, allowsExtraOabs, normalizePlan,
   cancellationOutcome, cancellationMessage, canceledState, canceledStateText, reactivationStart, trialDates, brDay, ddmm,

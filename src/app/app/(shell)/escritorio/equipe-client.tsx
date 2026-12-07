@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition, type ReactNode, type RefObject } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { MoreHorizontal, Plus, X } from "lucide-react";
 import { UFS } from "@/lib/plans";
 import { ALL_PERMS, OWNER_ONLY_PERMS, type Perm } from "@/lib/permissions";

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
-import Link from "next/link";
+import Link from "@/components/link";
 import { TriangleAlert, UserSearch } from "lucide-react";
 import { DocumentoSelo } from "@/components/illustrations";
 import { requireOffice } from "@/lib/auth";

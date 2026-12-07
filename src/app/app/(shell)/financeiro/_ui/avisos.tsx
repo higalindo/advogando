@@ -1,5 +1,5 @@
 import "server-only";
-import Link from "next/link";
+import Link from "@/components/link";
 import { createAdminClient } from "@/lib/supabase/server";
 import type { FinCtx } from "@/components/app/financeiro/guard";
 import { MIGRACAO_ENCARGOS, lerConfigFinanceira, reajustesPendentes } from "../_lib/dados";

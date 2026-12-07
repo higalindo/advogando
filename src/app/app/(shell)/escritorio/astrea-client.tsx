@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Archive } from "lucide-react";
 import { lerBackupAstrea, ERRO_ZIP, MAX_ASTREA_BYTES, type BackupAstrea, type ParteImport } from "@/lib/import/astrea";
 import { inflateNoNavegador, navegadorDescompacta, ZipError } from "@/lib/import/zip";

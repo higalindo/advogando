@@ -6,7 +6,7 @@
  *      c = confirmar prazo · l = lida, sem providência · t = criar tarefa
  *    Cada atalho só "clica" no botão marcado com data-qv-key, então segue a mesma permissão e a mesma confirmação.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { ListPlus, X } from "lucide-react";

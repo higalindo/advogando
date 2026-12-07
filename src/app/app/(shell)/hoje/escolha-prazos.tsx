@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { CalendarCheck2, CheckCircle2 } from "lucide-react";
 import { escolherModoPrazos } from "@/app/app/_actions/prazo-auto";
 

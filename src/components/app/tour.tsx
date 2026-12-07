@@ -1,5 +1,6 @@
 "use client";
-import { usePathname, useRouter } from "next/navigation";
+import { caminhoInterno } from "@/lib/dominio";
+import { useRouter, usePainelPath } from "@/lib/nav-painel";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Compass, X } from "lucide-react";
 import { TOUR_EVENT } from "@/lib/use-hotkeys";
@@ -52,7 +53,7 @@ function visible(el: Element | null): el is HTMLElement {
 export function Tour() {
   const [step, setStep] = useState<number | null>(null);
   const router = useRouter();
-  const path = usePathname();
+  const path = usePainelPath();
   const titleId = useId();
   const nextRef = useRef<HTMLButtonElement>(null);
   /** Parada que já abriu o item dela nesta visita (não abre de novo ao voltar). */
@@ -63,7 +64,7 @@ export function Tour() {
     if (!st) return;
     try { sessionStorage.setItem(KEY, String(i)); } catch { /* ok */ }
     setStep(i);
-    if (st.route && !window.location.pathname.startsWith(st.route)) router.push(st.route);
+    if (st.route && !caminhoInterno(window.location.pathname).startsWith(st.route)) router.push(st.route);
   }, [router]);
 
   const end = useCallback((completed: boolean) => {
@@ -114,7 +115,7 @@ export function Tour() {
     };
     const find = () => {
       // Parada que abre um item (ex.: a primeira publicação): abre uma vez e espera a página nova.
-      if (st.abrir && abriu.current !== step && /^\/app\/publicacoes\/?$/.test(window.location.pathname)) {
+      if (st.abrir && abriu.current !== step && /^\/app\/publicacoes\/?$/.test(caminhoInterno(window.location.pathname))) {
         const a = document.querySelector<HTMLAnchorElement>(st.abrir);
         if (a?.getAttribute("href")) { abriu.current = step; router.push(a.getAttribute("href")!); return; }
       }

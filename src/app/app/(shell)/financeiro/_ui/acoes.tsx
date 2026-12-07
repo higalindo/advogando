@@ -1,6 +1,6 @@
 "use client";
 import { useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Upload } from "lucide-react";
 import { setExpensePaidAction, undoLevantamentoAction } from "@/app/app/_actions/financeiro";
 import { FinDialog } from "@/components/app/financeiro/dialog";

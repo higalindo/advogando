@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Copy, Link2 } from "lucide-react";
 import { createCalendarFeedAction, revokeCalendarFeedAction } from "../../_actions/agenda";
 import { confirmar } from "@/components/app/confirmar";

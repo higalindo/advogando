@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { safeNext } from "@/app/entrar/safe-next";
-import { decidirHost, ehRotaDoApp } from "@/lib/dominio";
+import { caminhoInterno, caminhoPublico, decidirHost, ehRotaDoApp } from "@/lib/dominio";
 import { bloquearArquivoPwa } from "@/lib/pwa-host";
 
 const PROTECTED = ["/app", "/admin"];
@@ -56,6 +56,21 @@ export async function middleware(request: NextRequest) {
   // sem sessão e sem CSP com nonce (são estáticas; a CSP do next.config.ts vale).
   if (!ehRotaDoApp(request.nextUrl.pathname)) return NextResponse.next();
 
+  // Endereço sem "/app": /app/hoje (antigo, ainda em e-mails, avisos e favoritos) redireciona para /hoje,
+  // e /hoje é servido pela rota interna /app/hoje. Só GET/HEAD redirecionam (um envio de formulário de
+  // uma aba antiga continua valendo).
+  const publico = caminhoPublico(request.nextUrl.pathname);
+  if (publico !== request.nextUrl.pathname && (request.method === "GET" || request.method === "HEAD")) {
+    const url = request.nextUrl.clone();
+    url.pathname = publico;
+    return NextResponse.redirect(url, 308);
+  }
+  const interno = caminhoInterno(request.nextUrl.pathname);
+  const reescrita = interno !== request.nextUrl.pathname ? Object.assign(request.nextUrl.clone(), { pathname: interno }) : null;
+  const seguir = () => reescrita
+    ? NextResponse.rewrite(reescrita, { request: { headers: reqHeaders() } })
+    : NextResponse.next({ request: { headers: reqHeaders() } });
+
   const nonce = IS_PROD && process.env.CSP_NONCE !== "0" ? btoa(crypto.randomUUID()) : null;
   const csp = nonce ? buildCsp(nonce) : null;
   // O Next lê o nonce do header de requisição "content-security-policy" e o aplica nos próprios scripts.
@@ -65,7 +80,7 @@ export async function middleware(request: NextRequest) {
     return h;
   };
 
-  let response = NextResponse.next({ request: { headers: reqHeaders() } });
+  let response = seguir();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -75,7 +90,7 @@ export async function middleware(request: NextRequest) {
         getAll: () => request.cookies.getAll(),
         setAll: (list) => {
           list.forEach(({ name, value }) => request.cookies.set(name, value));
-          response = NextResponse.next({ request: { headers: reqHeaders() } });
+          response = seguir();
           list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
         },
       },
@@ -93,7 +108,7 @@ export async function middleware(request: NextRequest) {
     return r;
   };
 
-  if (!user && PROTECTED.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+  if (!user && PROTECTED.some((p) => interno === p || interno.startsWith(p + "/"))) {
     const url = request.nextUrl.clone();
     url.pathname = "/entrar";
     url.search = "";

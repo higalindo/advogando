@@ -1,6 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Copy, MessageCircle } from "lucide-react";
 import { aceitarRegrasIndicacao } from "../../_actions/indicacao";
 

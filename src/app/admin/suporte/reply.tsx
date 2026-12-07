@@ -1,5 +1,5 @@
 "use client";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { useRef, useState, useTransition } from "react";
 import { STATUS_LABEL, STATUS_CLS } from "@/app/app/(shell)/ajuda/suporte/status";
 import { staffReply, staffSetStatus } from "./actions";

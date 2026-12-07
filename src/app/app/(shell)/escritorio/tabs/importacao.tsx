@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import { ListPlus, Plus } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ImportPanel, UndoImportButton } from "../import-client";

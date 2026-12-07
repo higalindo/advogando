@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useId, useRef, useState, type MouseEvent } from "react";
 import { Send, Sparkles } from "lucide-react";
 

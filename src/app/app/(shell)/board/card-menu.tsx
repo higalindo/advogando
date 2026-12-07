@@ -4,7 +4,7 @@
  * Padrão ARIA menu: setas navegam, Home/End, Enter/Espaço escolhem, Esc fecha e devolve o foco ao botão.
  * Abre num portal com posição fixa: o quadro rola na horizontal e cortaria um menu comum.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";

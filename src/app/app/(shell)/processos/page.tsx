@@ -1,5 +1,5 @@
 import { corrigirCaixaAlta } from "@/lib/texto-caixa";
-import Link from "next/link";
+import Link from "@/components/link";
 import type { Metadata } from "next";
 import { Download, Upload, Plus, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
@@ -301,7 +301,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         })}
       </nav>
 
-      <form className="card mb-3 p-4" action="/app/processos" role="search" aria-label="Filtrar processos">
+      <form className="card mb-3 p-4" action="/processos" role="search" aria-label="Filtrar processos">
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
         {f.desc && <input type="hidden" name="dir" value="desc" />}

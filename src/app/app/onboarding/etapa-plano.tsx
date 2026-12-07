@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { Check, Loader2 } from "lucide-react";
 import {
   PLANS, PLAN_FEATURES, EXTRA_OAB_CENTS, ANNUAL_FREE_MONTHS, ANNUAL_MONTHS_CHARGED, allowsExtraOabs, planTotalCents, preco as brl,

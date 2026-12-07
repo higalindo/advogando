@@ -4,7 +4,7 @@
  *  - FluxosPendentes: aviso no topo quando um prazo com tarefas de fluxo mudou de data ou foi dispensado.
  * Sem a migração 20261215000500_1, não mostra nada.
  */
-import Link from "next/link";
+import Link from "@/components/link";
 import type { createClient } from "@/lib/supabase/server";
 import { rotuloCurto } from "@/lib/fluxos";
 import { FluxoDecisao } from "./fluxos-pendentes-client";

@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/link";
 import type { ReactNode } from "react";
 import { CalendarDays, Gavel, Hourglass, MapPin, MessagesSquare, Microscope, Users, type LucideIcon } from "lucide-react";
 import { fromISO, toISO, diasUteisAte } from "@/lib/prazos";

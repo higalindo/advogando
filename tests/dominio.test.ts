@@ -109,3 +109,38 @@ test("ehRotaDoApp", () => {
   assert.equal(ehRotaDoApp("/apps"), false);
   assert.equal(ehRotaDoApp("/"), false);
 });
+
+test("endereço do painel sem /app: conversões e lista de seções igual às pastas", async () => {
+  const { caminhoInterno, caminhoPublico, SECOES_PAINEL } = await import("../src/lib/dominio.ts");
+  const { readdirSync } = await import("node:fs");
+  assert.equal(caminhoInterno("/hoje"), "/app/hoje");
+  assert.equal(caminhoInterno("/processos/abc"), "/app/processos/abc");
+  assert.equal(caminhoInterno("/app/hoje"), "/app/hoje");
+  assert.equal(caminhoInterno("/planos"), "/planos");
+  assert.equal(caminhoInterno("/calculadora-de-prazo-processual"), "/calculadora-de-prazo-processual");
+  assert.equal(caminhoInterno("/"), "/");
+  assert.equal(caminhoPublico("/app/hoje"), "/hoje");
+  assert.equal(caminhoPublico("/app/escritorio?aba=plano#x"), "/escritorio?aba=plano#x");
+  assert.equal(caminhoPublico("/app"), "/app");
+  assert.equal(caminhoPublico("/app/inexistente"), "/app/inexistente");
+  assert.equal(caminhoPublico("/admin"), "/admin");
+  assert.equal(caminhoPublico("https://x.test/app/hoje"), "https://x.test/app/hoje");
+  assert.equal(ehRotaDoApp("/hoje"), true);
+  assert.equal(ehRotaDoApp("/planos"), false);
+  assert.equal(ficaNoHostDoApp("/agenda"), true);
+  const pastas = [...readdirSync("src/app/app/(shell)", { withFileTypes: true }), ...readdirSync("src/app/app", { withFileTypes: true })]
+    .filter((d) => d.isDirectory() && /^[a-z]/.test(d.name)).map((d) => d.name).sort();
+  assert.deepEqual([...SECOES_PAINEL].sort(), pastas);
+  // nenhuma seção pode coincidir com página do site
+  const site = readdirSync("src/app/(marketing)", { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  for (const s of SECOES_PAINEL) assert.ok(!site.includes(s), s);
+});
+
+test("/calculadora: no site é a calculadora de prazo; no painel fica", () => {
+  const env = { appUrl: "https://app.advogando.io", siteUrl: "https://advogando.io" };
+  assert.equal(decidirHost("advogando.io", "/calculadora", "", env), "https://advogando.io/calculadora-de-prazo-processual");
+  assert.equal(decidirHost("www.advogando.io", "/calculadora", "", env), "https://advogando.io/calculadora-de-prazo-processual");
+  assert.equal(decidirHost("app.advogando.io", "/calculadora", "", env), null);
+  assert.equal(decidirHost("advogando.io", "/hoje", "?a=1", env), "https://app.advogando.io/hoje?a=1");
+  assert.equal(decidirHost("app.advogando.io", "/hoje", "", env), null);
+});

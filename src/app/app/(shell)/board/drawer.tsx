@@ -1,7 +1,7 @@
 "use client";
 import { confirmarDescarte } from "@/components/app/descartar";
 import { useCallback, useEffect, useRef, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { X } from "lucide-react";
 
 const FOCAVEIS = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';

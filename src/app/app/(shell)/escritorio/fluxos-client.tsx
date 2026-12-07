@@ -4,7 +4,7 @@
  * Regras e textos vêm de src/lib/fluxos.ts (puro); gravação em src/app/app/_actions/fluxos.ts.
  */
 import { useId, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter } from "@/lib/nav-painel";
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2, Workflow } from "lucide-react";
 import {
   TIPOS_ATO, CATEGORIAS_GATILHO, RESPONSAVEIS, ANCORAS, COLUNAS_PASSO, LIMITES, descreverGatilho, rotuloDias, rotuloCurto,

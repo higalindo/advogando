@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { Search, Sparkles, X } from "lucide-react";
 import { cnjDigits, isValidCNJ, maskCNJInput, tribunalFromCNJ, calendarioContagem, escoposFeriados, type CalendarioContagem } from "@/lib/cnj";
