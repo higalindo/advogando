@@ -24,6 +24,7 @@ export function MarketingFooter() {
           <ul className="space-y-2.5 text-small">
             {LANDINGS.map((l) => <li key={l.slug}><Link className={linkCls} href={`/${l.slug}`}>{l.navLabel}</Link></li>)}
             <li><Link className={linkCls} href="/demonstracao">Demonstração sem cadastro</Link></li>
+            <li><Link className={linkCls} href="/extensao">Extensão para o Chrome</Link></li>
             <li><Link className={linkCls} href="/planos">Planos e preços</Link></li>
             <li><Link className={linkCls} href="/seguranca">Segurança e LGPD</Link></li>
           </ul>

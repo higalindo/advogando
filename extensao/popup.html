@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <title>Advogando</title>
+  <link rel="stylesheet" href="popup.css" />
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header class="topo">
+    <svg viewBox="0 0 64 64" class="simbolo" aria-hidden="true">
+      <rect width="64" height="64" rx="15" fill="#1c1e21" />
+      <path d="M18 52 L32 12 L39 32" stroke="#fffdf9" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+      <path d="M22 38 L30 46 L50 24" stroke="#3a9e86" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    </svg>
+    <div>
+      <p class="marca">advogando</p>
+      <p class="sub">Leve a intimação para o painel</p>
+    </div>
+  </header>
+
+  <main id="conteudo" aria-live="polite">
+    <p class="carregando">Lendo a página…</p>
+  </main>
+
+  <template id="t-sem-pagina">
+    <section class="aviso">
+      <p class="titulo">Abra a intimação no site do tribunal</p>
+      <p>Esta aba não permite leitura. Abra a intimação no PJe, eproc, e-SAJ, Projudi ou Domicílio, selecione o inteiro teor e clique no ícone de novo.</p>
+    </section>
+  </template>
+
+  <template id="t-form">
+    <form id="form" novalidate>
+      <p class="origem"><span class="selo" id="selo-fonte"></span><span id="host"></span></p>
+
+      <fieldset class="escolha" id="escolha">
+        <legend>O que enviar</legend>
+        <label class="opcao" id="op-selecao" hidden>
+          <input type="radio" name="tipo" value="selecao" />
+          <span><strong>Texto selecionado</strong><small id="tam-selecao"></small></span>
+        </label>
+        <label class="opcao" id="op-pdf" hidden>
+          <input type="radio" name="tipo" value="pdf" />
+          <span><strong>PDF desta aba</strong><small>O painel lê o PDF (até 4 MB, com texto selecionável).</small></span>
+        </label>
+        <label class="opcao" id="op-pagina" hidden>
+          <input type="radio" name="tipo" value="pagina" />
+          <span><strong>Texto da página inteira</strong><small>Pode trazer menus junto. Confira no painel.</small></span>
+        </label>
+      </fieldset>
+
+      <p class="dica" id="dica-selecao" hidden>Dica: selecione na página só o inteiro teor da intimação (cabeçalho, número do processo e o despacho) e clique no ícone de novo. Se a intimação estiver num quadro da página, use o botão direito sobre o texto selecionado: “Enviar a intimação selecionada ao Advogando”.</p>
+      <button type="button" class="secundario" id="permitir" hidden>Permitir ler os quadros dos sites da Justiça (.jus.br)</button>
+
+      <div class="previa" id="previa" hidden>
+        <p class="rotulo">Prévia</p>
+        <p class="texto" id="previa-texto"></p>
+      </div>
+
+      <div class="campos">
+        <label class="campo">
+          <span>De onde veio</span>
+          <select id="fonte"></select>
+        </label>
+        <label class="campo" id="campo-numero" hidden>
+          <span>Processo</span>
+          <select id="numero"></select>
+        </label>
+      </div>
+
+      <p class="erro" id="erro" role="alert" hidden></p>
+
+      <button type="submit" class="primario" id="enviar">Conferir no Advogando</button>
+      <p class="rodape">Abre o painel com a intimação no "Colar intimação". Você confere a data da ciência e clica em <em>Incluir na caixa</em>. Nada é gravado antes disso.</p>
+      <a class="link" id="abrir-processo" href="#" hidden>Abrir este processo no Advogando</a>
+    </form>
+  </template>
+
+  <template id="t-enviado">
+    <section class="ok">
+      <p class="titulo">Pronto, abrimos o Advogando</p>
+      <p>Confira a data da ciência e clique em <em>Incluir na caixa</em>. Se pedir login, entre e a intimação continua esperando por 10 minutos.</p>
+    </section>
+  </template>
+</body>
+</html>

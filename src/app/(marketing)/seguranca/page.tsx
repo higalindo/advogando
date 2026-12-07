@@ -5,7 +5,7 @@ import { FaqList } from "@/components/marketing/faq-list";
 import { Breadcrumb, CtaBand, IconTile, Overline, SectionHeader } from "@/components/marketing/section";
 import { Escudo } from "@/components/illustrations";
 import { JsonLd } from "@/components/json-ld";
-import { SITE } from "@/lib/site";
+import { EXTENSAO_CHROME_URL, SITE } from "@/lib/site";
 import { breadcrumbLd, pageMeta } from "@/lib/seo";
 
 export const metadata: Metadata = pageMeta({
@@ -65,7 +65,7 @@ export default function SegurancaPage() {
         <ul className="revela-grupo mt-4 space-y-2.5 text-small text-ink-2">
           {[
             "O serviço depende da disponibilidade do DJEN. Se o diário ficar fora do ar, o app mostra a hora da última consulta bem-sucedida.",
-            "Não capturamos o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal.",
+            `Não capturamos sozinhos o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal. Essas você traz pelo Colar intimação${EXTENSAO_CHROME_URL ? " ou pela extensão para o Chrome" : ""}.`,
             "O provedor de IA pode processar o texto fora do Brasil. Se preferir, desligue a IA.",
           ].map((x) => <li key={x} className="flex gap-2.5"><span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-warn" />{x}</li>)}
         </ul>

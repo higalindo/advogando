@@ -12,3 +12,4 @@ supabase/.temp
 *.local.json
 !.env.example
 *.local.sql
+extensao/dist/

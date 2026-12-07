@@ -11,7 +11,7 @@ import { safeNext } from "../app/entrar/safe-next.ts";
 import { validarSenha } from "./senha.ts";
 
 /** Versão dos documentos aceitos no cadastro (mesmas datas mostradas em /termos e /privacidade). */
-export const ACEITE_VERSAO = "termos 07/12/2026; privacidade 06/12/2026";
+export const ACEITE_VERSAO = "termos 07/12/2026; privacidade 07/12/2026";
 
 /**
  * Guardados no navegador (localStorage: vale entre abas, ex.: cadastro pelo Google ou link aberto em outra aba) entre /comecar e o

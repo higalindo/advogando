@@ -265,3 +265,53 @@ export function validarNumeroInformado(v: string | null | undefined): string | n
   if (!isValidCNJ(d)) return "Número do processo inválido: confira os dígitos.";
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// Intimação trazida pela extensão do Chrome (extensao/, ponte.js → diálogo "Colar intimação")
+// ---------------------------------------------------------------------------
+
+/** O que o diálogo usa da extensão, já conferido. */
+export type EnvioDaExtensao =
+  | { tipo: "texto"; texto: string; fonte: FonteExterna; numero: string; pagina: string }
+  | { tipo: "pdf"; pdf: { nome: string; bytes: Uint8Array }; fonte: FonteExterna; numero: string; pagina: string };
+
+/** Até quantos minutos depois da captura o painel aceita a intimação da extensão (igual a VALIDADE_MS dela). */
+export const EXTENSAO_VALIDADE_MS = 10 * 60 * 1000;
+
+/**
+ * Confere o que a extensão mandou por postMessage. Nunca confia na forma: qualquer campo estranho vira null
+ * (o diálogo então só avisa). Texto: limpo e com o mínimo do colar. PDF: base64 válido, até PDF_MAX_BYTES e
+ * começando por "%PDF-". Número: só se for CNJ válido. Página: só o host.
+ */
+export function lerEnvioDaExtensao(d: unknown, agora = Date.now()): EnvioDaExtensao | null {
+  if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+  const o = d as Record<string, unknown>;
+  if (o.versao !== 1 || typeof o.criadoEm !== "number" || agora - o.criadoEm < -60_000 || agora - o.criadoEm > EXTENSAO_VALIDADE_MS) return null;
+  const fonte: FonteExterna = isFonteExterna(o.fonte) ? o.fonte : "outro";
+  const num = cnjDigits(typeof o.numero === "string" ? o.numero : "");
+  const numero = num && isValidCNJ(num) ? maskCNJ(num) : "";
+  const pagina = typeof o.pagina === "string" && /^[a-z0-9.-]{1,120}$/i.test(o.pagina) ? o.pagina.toLowerCase() : "";
+  if (o.tipo === "texto") {
+    const texto = limparTextoColado(typeof o.texto === "string" ? o.texto : "");
+    if (texto.length < TEXTO_MIN) return null;
+    return { tipo: "texto", texto, fonte, numero, pagina };
+  }
+  if (o.tipo === "pdf") {
+    const p = o.pdf && typeof o.pdf === "object" ? (o.pdf as Record<string, unknown>) : null;
+    const b64 = typeof p?.base64 === "string" ? p.base64 : "";
+    if (!b64 || b64.length > Math.ceil(PDF_MAX_BYTES / 3) * 4 + 8 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return null;
+    let bytes: Uint8Array;
+    try {
+      const bin = atob(b64);
+      bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    } catch {
+      return null;
+    }
+    if (!bytes.length || bytes.length > PDF_MAX_BYTES || String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") return null;
+    const nomeBruto = typeof p?.nome === "string" ? p.nome : "";
+    const base = nomeBruto.split(/[\/]/).pop()!.replace(/[^\p{L}\p{N} ._()-]/gu, "").trim().slice(0, 80).replace(/\.pdf$/i, "") || "intimacao";
+    return { tipo: "pdf", pdf: { nome: `${base}.pdf`, bytes }, fonte, numero, pagina };
+  }
+  return null;
+}

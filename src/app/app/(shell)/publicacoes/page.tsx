@@ -64,9 +64,15 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
         <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={16} aria-hidden />Possíveis publicações por nome
           {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 font-mono tabular-nums text-warn">{possiveis}<span className="sr-only"> a revisar</span></span>}
         </Link>
-        {podeColar && <ColarIntimacaoBotao abrirAoCarregar={sp.colar === "1"} />}
+        {podeColar && <ColarIntimacaoBotao abrirAoCarregar={sp.colar === "1" || sp.colar === "extensao"} daExtensao={sp.colar === "extensao"} />}
         <AtalhosBotao />
       </PageHeader>
+      {sp.colar === "extensao" && !podeColar && (
+        <p role="status" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
+          <TriangleAlert size={16} aria-hidden className="mt-px shrink-0 text-warn" />
+          <span>A extensão trouxe uma intimação, mas a sua função não permite incluir intimações na caixa. Peça a um(a) sócio(a) para incluir ou para liberar o acesso.</span>
+        </p>
+      )}
       {sp.removida === "1" && (
         <p role="status" className="card mb-6 flex items-start gap-3 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
           <TriangleAlert size={16} aria-hidden className="mt-px shrink-0 text-warn" />

@@ -11,7 +11,7 @@ import { ClipboardPaste, FileText, LoaderCircle } from "lucide-react";
 import { Modal } from "./modal";
 import { mostrarToast } from "./toast";
 import { maskCNJInput } from "@/lib/cnj";
-import { FONTES_EXTERNAS, MODOS_DATA, PDF_MAX_BYTES, TEXTO_MAX, TEXTO_MIN, type ModoData } from "@/lib/intimacao-externa";
+import { FONTES_EXTERNAS, MODOS_DATA, PDF_MAX_BYTES, TEXTO_MAX, TEXTO_MIN, lerEnvioDaExtensao, type ModoData } from "@/lib/intimacao-externa";
 
 /** Hoje em Brasília (AAAA-MM-DD). */
 function hojeBrasilia() {
@@ -24,8 +24,15 @@ type Resposta =
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
-export function ColarIntimacaoBotao({ abrirAoCarregar = false }: { abrirAoCarregar?: boolean }) {
+/**
+ * `daExtensao` (?colar=extensao): a extensão do Chrome trouxe a intimação do site do tribunal. O diálogo pede a
+ * intimação à ponte da extensão (extensao/ponte.js) por postMessage e preenche os campos; a pessoa confere a data
+ * e inclui. Nada é gravado sem o clique em "Incluir na caixa".
+ */
+export function ColarIntimacaoBotao({ abrirAoCarregar = false, daExtensao = false }: { abrirAoCarregar?: boolean; daExtensao?: boolean }) {
   const [aberto, setAberto] = useState(false);
+  // Guarda o modo extensão do primeiro render: o router.replace abaixo tira ?colar da URL e a prop viraria false.
+  const [extensao] = useState(daExtensao);
   const router = useRouter();
   // ?colar=1 (atalho do "+ Novo"): abre já com o diálogo e limpa o parâmetro
   useEffect(() => {
@@ -43,12 +50,12 @@ export function ColarIntimacaoBotao({ abrirAoCarregar = false }: { abrirAoCarreg
       <button type="button" className="btn-ghost py-2" onClick={() => setAberto(true)} aria-haspopup="dialog">
         <ClipboardPaste size={16} aria-hidden />Colar intimação
       </button>
-      {aberto && <ColarIntimacaoDialogo onClose={() => setAberto(false)} />}
+      {aberto && <ColarIntimacaoDialogo daExtensao={extensao} onClose={() => setAberto(false)} />}
     </>
   );
 }
 
-export function ColarIntimacaoDialogo({ onClose }: { onClose: () => void }) {
+export function ColarIntimacaoDialogo({ onClose, daExtensao = false }: { onClose: () => void; daExtensao?: boolean }) {
   const uid = useId();
   const router = useRouter();
   const hoje = hojeBrasilia();
@@ -62,6 +69,52 @@ export function ColarIntimacaoDialogo({ onClose }: { onClose: () => void }) {
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<{ texto: string; campo?: string } | null>(null);
   const inputArquivo = useRef<HTMLInputElement>(null);
+  /** Aviso sobre o que veio da extensão (ou por que não veio). */
+  const [avisoExt, setAvisoExt] = useState<{ tom: "ok" | "erro"; texto: string } | null>(null);
+  const [pdfDaExtensao, setPdfDaExtensao] = useState(false);
+  const recebido = useRef(false);
+
+  // Extensão do Chrome: avisa a ponte que o diálogo está pronto e preenche com o que ela mandar.
+  useEffect(() => {
+    if (!daExtensao) return;
+    const origem = window.location.origin;
+    const ouvir = (ev: MessageEvent) => {
+      if (ev.source !== window || ev.origin !== origem) return;
+      const d = ev.data as { origem?: unknown; tipo?: unknown; dados?: unknown } | null;
+      if (!d || typeof d !== "object" || d.origem !== "advogando-extensao" || d.tipo !== "extensao:intimacao") return;
+      if (recebido.current) return; // já preencheu: uma resposta a mais (remontagem, 2ª aba) não apaga nada
+      const env = lerEnvioDaExtensao(d.dados);
+      if (!env) {
+        // Pode ser só a resposta vazia de uma remontagem; se a intimação chegar depois, ela substitui este aviso.
+        setAvisoExt({ tom: "erro", texto: "A extensão não trouxe nenhuma intimação: ela vale por 10 minutos e é usada uma vez. Selecione de novo no site do tribunal ou cole aqui." });
+        return;
+      }
+      recebido.current = true;
+      setErro(null);
+      setFonte(env.fonte);
+      setModo(env.fonte === "diario" ? "diario" : "ciencia");
+      if (env.numero) setNumero(maskCNJInput(env.numero));
+      if (env.tipo === "texto") {
+        setAba("texto");
+        setTexto(env.texto);
+      } else {
+        setAba("pdf");
+        setArquivo(new File([env.pdf.bytes as BlobPart], env.pdf.nome, { type: "application/pdf" }));
+        setPdfDaExtensao(true);
+      }
+      const de = env.pagina ? ` de ${env.pagina}` : "";
+      setAvisoExt({ tom: "ok", texto: `Intimação trazida pela extensão${de}. Confira a data da ciência (ou da publicação no Diário): a contagem parte dela.` });
+    };
+    window.addEventListener("message", ouvir);
+    window.postMessage({ origem: "advogando-painel", tipo: "extensao:pronto" }, origem);
+    const semResposta = window.setTimeout(() => {
+      if (!recebido.current && !document.documentElement.dataset.advogandoExtensao) {
+        // Sem a marca que a ponte põe no <html>: a extensão não está instalada (ou está desativada).
+        setAvisoExt({ tom: "erro", texto: "Não encontramos a extensão do Advogando neste navegador. Cole o texto ou envie o PDF da intimação." });
+      }
+    }, 4000);
+    return () => { window.removeEventListener("message", ouvir); window.clearTimeout(semResposta); };
+  }, [daExtensao]);
 
   const ajudaModo = MODOS_DATA.find((m) => m.v === modo)?.ajuda;
   const erroDe = (campo: string) => (erro?.campo === campo ? erro.texto : null);
@@ -129,6 +182,9 @@ export function ColarIntimacaoDialogo({ onClose }: { onClose: () => void }) {
     <Modal titulo="Colar intimação" largura="max-w-xl" onClose={onClose}
       sub="Para a intimação que chegou fora do DJEN (PJe, eproc, e-SAJ, Domicílio…). O prazo entra como sugerido, para alguém confirmar.">
       <form onSubmit={enviar} noValidate className="space-y-4">
+        {avisoExt && (
+          <p role="status" className={`rounded-xl border px-3 py-2 text-small ${avisoExt.tom === "ok" ? "border-brand/30 bg-brand-50 text-ink" : "border-warn/30 bg-warn-50 text-ink"}`}>{avisoExt.texto}</p>
+        )}
         <div role="tablist" aria-label="Como enviar a intimação" className="flex gap-1 rounded-xl bg-sunken p-1">
           {abaBtn("texto", "Colar texto", ClipboardPaste)}
           {abaBtn("pdf", "Enviar PDF", FileText)}
@@ -149,8 +205,9 @@ export function ColarIntimacaoDialogo({ onClose }: { onClose: () => void }) {
             <div>
               <label htmlFor={`${uid}-arquivo`} className="label">PDF da intimação</label>
               <input ref={inputArquivo} id={`${uid}-arquivo`} type="file" accept="application/pdf,.pdf" className="input w-full py-2"
-                onChange={(e) => setArquivo(e.target.files?.[0] ?? null)}
+                onChange={(e) => { setArquivo(e.target.files?.[0] ?? null); setPdfDaExtensao(false); }}
                 aria-invalid={!!erroDe("arquivo")} aria-describedby={idErro("arquivo") ?? `${uid}-arquivo-dica`} />
+              {pdfDaExtensao && arquivo && <p className="mt-1 text-small text-ink">Arquivo da extensão: <span className="font-medium">{arquivo.name}</span> ({Math.max(1, Math.round(arquivo.size / 1024))} KB)</p>}
               <p id={`${uid}-arquivo-dica`} className="hint mt-1">Até 4 MB. O PDF precisa ter texto selecionável; se for imagem (digitalizado), cole o texto.</p>
               {erroDe("arquivo") && <p id={idErro("arquivo")} role="alert" className="mt-1 text-small text-danger">{erroDe("arquivo")}</p>}
             </div>

@@ -23,6 +23,7 @@ const SECOES = [
   { id: "compartilhamento", titulo: "Fornecedores e compartilhamento" },
   { id: "transferencia-internacional", titulo: "Transferência internacional" },
   { id: "cookies", titulo: "Cookies e armazenamento no navegador" },
+  { id: "extensao", titulo: "Extensão para o Chrome" },
   { id: "retencao", titulo: "Retenção e exclusão" },
   { id: "seguranca", titulo: "Segurança" },
   { id: "incidentes", titulo: "Incidentes de segurança" },
@@ -55,7 +56,7 @@ export default function Privacidade() {
       <h1 className="mt-5 font-display text-[2.25rem] leading-[1.04] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem]">Política de privacidade</h1>
       <p className="mt-4 font-serif text-[1.1875rem] leading-[1.75rem] italic text-brand-700">Quais dados tratamos, por quê, com quem e por quanto tempo.</p>
       <dl className="mt-8 grid gap-x-6 gap-y-2 rounded-[14px] border border-line bg-sheet p-5 text-small shadow-sheet sm:grid-cols-[auto_1fr] sm:p-6">
-        <dt className="text-muted">Versão</dt><dd className="mono text-ink">06/12/2026</dd>
+        <dt className="text-muted">Versão</dt><dd className="mono text-ink">07/12/2026</dd>
         <dt className="text-muted">Controlador</dt><dd className="text-ink">{legalIdentity()} (dados do site e do cadastro)</dd>
         <dt className="text-muted">Encarregado (DPO)</dt><dd className="text-ink">{dpo}<a href={`mailto:${SITE.legal.dpoEmail}`} className="break-all font-medium text-brand-700 underline underline-offset-4">{SITE.legal.dpoEmail}</a></dd>
       </dl>
@@ -81,7 +82,7 @@ export default function Privacidade() {
         <li><strong>Como operador</strong>, o {n} trata, por conta e conforme as instruções do escritório contratante, o conteúdo que o escritório guarda no app (processos, clientes, prazos, tarefas, agenda, lançamentos, anexos e textos) e os dados de partes, advogados e terceiros que constam das publicações capturadas para o escritório. Para esses dados, o controlador é o escritório, que define a finalidade do tratamento e responde pela base legal, inclusive perante os próprios clientes.</li>
       </ul>
       <p>Pedidos de titulares sobre dados em que atuamos como operador são encaminhados ao escritório responsável, e apoiamos o escritório no atendimento.</p>
-      <p><strong>Dados sensíveis.</strong> A rotina de um escritório envolve com frequência dados pessoais sensíveis (art. 5º, II, da LGPD), como informações de saúde em causas previdenciárias, antecedentes e situação criminal, filiação sindical, origem racial ou étnica e convicção religiosa, tanto no conteúdo do escritório quanto nas publicações e nos textos enviados à IA. O tratamento desses dados pelo escritório, como controlador, deve se apoiar numa das hipóteses do art. 11 da LGPD, em regra o exercício regular de direitos em processo judicial, administrativo ou arbitral (art. 11, II, “d”). O {n}, como operador, aplica a eles as mesmas medidas de segurança descritas na seção <a href="#seguranca">11</a> e só os envia à inteligência artificial quando o próprio uso da funcionalidade exige.</p>
+      <p><strong>Dados sensíveis.</strong> A rotina de um escritório envolve com frequência dados pessoais sensíveis (art. 5º, II, da LGPD), como informações de saúde em causas previdenciárias, antecedentes e situação criminal, filiação sindical, origem racial ou étnica e convicção religiosa, tanto no conteúdo do escritório quanto nas publicações e nos textos enviados à IA. O tratamento desses dados pelo escritório, como controlador, deve se apoiar numa das hipóteses do art. 11 da LGPD, em regra o exercício regular de direitos em processo judicial, administrativo ou arbitral (art. 11, II, “d”). O {n}, como operador, aplica a eles as mesmas medidas de segurança descritas na seção <a href="#seguranca">12</a> e só os envia à inteligência artificial quando o próprio uso da funcionalidade exige.</p>
 
       <Titulo id="dados" />
       <ul>
@@ -152,6 +153,18 @@ export default function Privacidade() {
         <li><strong>Medição e publicidade:</strong> Google Tag (Analytics e Ads) e Meta Pixel, carregados apenas se você aceitar no aviso de cookies. Você pode mudar a escolha a qualquer momento, sem custo, pelo link “Preferências de cookies” no rodapé do site ou aqui: <PreferenciasCookies className="cursor-pointer font-medium text-brand-700 underline underline-offset-4" />.</li>
       </ul>
       <p>Você também pode bloquear cookies nas configurações do navegador, sabendo que os essenciais são necessários para entrar no app.</p>
+
+      <Titulo id="extensao" />
+      <p>A extensão “Advogando: intimações do tribunal”, opcional, serve para levar ao {n} uma intimação aberta no site do tribunal (PJe, eproc, e-SAJ, Projudi, Domicílio ou outro). Ela funciona assim:</p>
+      <ul>
+        <li><strong>Só lê quando você pede:</strong> ao clicar no ícone da extensão ou em “Enviar a intimação selecionada ao Advogando” no menu do botão direito, ela lê, na aba aberta, o texto selecionado, o texto da página ou o PDF, conforme você escolher. Ela não acompanha a navegação, não lê outras abas e não guarda histórico. Se você permitir, ela também lê os quadros (iframes) das páginas dos sites da Justiça (.jus.br), só quando você clica; essa permissão pode ser retirada nas configurações da extensão.</li>
+        <li><strong>Procurar processo:</strong> o item “Procurar este processo no Advogando” só funciona com um número de processo válido, que é aberto na busca do painel (o número vai no endereço da página do painel).</li>
+        <li><strong>Fica no seu navegador até você conferir:</strong> o conteúdo lido é guardado na memória do navegador (armazenamento de sessão da extensão) e entregue uma única vez ao diálogo “Colar intimação” do painel, aberto numa nova aba. É apagado assim que entregue, em até 10 minutos se não for usado, ou ao fechar o navegador.</li>
+        <li><strong>Só vai para o {n} quando você inclui:</strong> nada é enviado aos nossos servidores até você clicar em “Incluir na caixa” no painel, com a sua sessão. A partir daí, a intimação é tratada como uma intimação colada, inclusive pela leitura por inteligência artificial descrita na seção <a href="#inteligencia-artificial">6</a>.</li>
+        <li><strong>No site do painel:</strong> para entregar a intimação, a extensão fica ativa nas páginas de app.advogando.io. Lá ela marca a página para o {n} saber que está instalada e conversa apenas com o diálogo “Colar intimação”; não lê o conteúdo do painel.</li>
+        <li><strong>Sem terceiros:</strong> a extensão não usa cookies próprios, medição nem anúncios, e não envia dados a terceiros.</li>
+      </ul>
+      <p>Você pode remover a extensão a qualquer momento em chrome://extensions, sem efeito sobre a sua conta.</p>
 
       <Titulo id="retencao" />
       <p>Guardamos os dados pelo tempo necessário às finalidades desta política e às obrigações legais:</p>

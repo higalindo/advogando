@@ -27,3 +27,9 @@ export const APP_URL = (process.env.NEXT_PUBLIC_APP_URL || SITE.url).replace(/\/
 
 /** URL absoluta de uma página do painel/login (links de e-mail, convite, indicação). */
 export const appUrl = (path = "/") => `${APP_URL}${path.startsWith("/") ? path : `/${path}`}`;
+
+/**
+ * Página da extensão na Chrome Web Store. Vazia até a extensão ser publicada: a página /extensao então
+ * mostra "Em breve na Chrome Web Store" no lugar do botão de instalar.
+ */
+export const EXTENSAO_CHROME_URL = (process.env.NEXT_PUBLIC_EXTENSAO_CHROME_URL ?? "").trim();

@@ -22,6 +22,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: abs("/demonstracao"), lastModified: site, changeFrequency: "monthly", priority: 0.9 },
     { url: abs("/blog"), lastModified: at(lastPost), changeFrequency: "weekly", priority: 0.8 },
     { url: abs("/seguranca"), lastModified: site, changeFrequency: "monthly", priority: 0.6 },
+    { url: abs("/extensao"), lastModified: site, changeFrequency: "monthly", priority: 0.6 },
     { url: abs("/perguntas-frequentes"), lastModified: site, changeFrequency: "monthly", priority: 0.7 },
     { url: abs("/termos"), lastModified: site, changeFrequency: "yearly", priority: 0.2 },
     { url: abs("/privacidade"), lastModified: site, changeFrequency: "yearly", priority: 0.2 },
