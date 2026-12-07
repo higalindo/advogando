@@ -2,7 +2,7 @@
  * Popup: lê a aba atual (só quando a pessoa clica no ícone, pela permissão activeTab), mostra o que dá para
  * enviar (texto selecionado, PDF da aba ou texto da página) e entrega ao service worker, que abre o painel.
  */
-import { FONTES, PAINEL, PDF_MAX_BYTES, TEXTO_MAX, TEXTO_MIN, detectarFonte, ehJusBr, limparTexto, nomeDePdf, numerosNoTexto } from "./nucleo.js";
+import { FONTES, PAINEL, PDF_MAX_BYTES, urlDoProcesso, TEXTO_MAX, TEXTO_MIN, detectarFonte, ehJusBr, limparTexto, nomeDePdf, numerosNoTexto } from "./nucleo.js";
 
 /** Permissão opcional para ler quadros de outro domínio da Justiça (o PJe às vezes abre a intimação num quadro). */
 const PERMISSAO_JUS = { origins: ["https://*.jus.br/*"] };
@@ -142,18 +142,19 @@ async function baixarPdf(aba) {
     const selNum = $("numero");
     selNum.replaceChildren(new Option("Ler do texto", ""), ...nums.slice(0, 6).map((n, i) => new Option(n, n, false, i === 0)));
     $("campo-numero").hidden = !nums.length;
-    const link = $("abrir-processo");
-    link.hidden = !nums.length;
+    $("processo-acoes").hidden = !nums.length;
     $("erro").hidden = true;
   }
   document.querySelectorAll("input[name=tipo]").forEach((r) => r.addEventListener("change", atualizar));
   atualizar();
 
-  $("abrir-processo").addEventListener("click", async (e) => {
+  const irAoProcesso = (cadastrar) => async (e) => {
     e.preventDefault();
     const n = $("numero").value || numerosNoTexto(textoDe(escolhido()) || pagina)[0];
-    if (n) await chrome.tabs.create({ url: `${PAINEL}/processos?q=${encodeURIComponent(n)}`, index: aba.index + 1, openerTabId: aba.id });
-  });
+    if (n) await chrome.tabs.create({ url: urlDoProcesso(n, cadastrar), index: aba.index + 1, openerTabId: aba.id });
+  };
+  $("abrir-processo").addEventListener("click", irAoProcesso(false));
+  $("cadastrar-processo").addEventListener("click", irAoProcesso(true));
 
   const erro = (msg) => { $("erro").textContent = msg; $("erro").hidden = false; };
 

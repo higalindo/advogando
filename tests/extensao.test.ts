@@ -94,3 +94,9 @@ test("manifesto: permissões mínimas e ponte só no painel", async () => {
   assert.equal(m.host_permissions, undefined);
   assert.deepEqual(m.content_scripts.flatMap((c: { matches: string[] }) => c.matches), [`${nucleo.PAINEL}/*`]);
 });
+
+test("urlDoProcesso: busca ou cadastro, só com o número mascarado", () => {
+  const n = "0001234-71.2024.8.26.0100";
+  assert.equal(nucleo.urlDoProcesso(n.replace(/\D/g, "")), `${nucleo.PAINEL}/processos?q=${encodeURIComponent(n)}`);
+  assert.equal(nucleo.urlDoProcesso(n, true), `${nucleo.PAINEL}/processos?novo=1&numero=${encodeURIComponent(n)}&de=extensao`);
+});

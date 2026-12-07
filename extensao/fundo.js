@@ -1,19 +1,21 @@
 /**
  * Service worker da extensão.
- *  - Menu do botão direito: "Enviar a intimação selecionada ao Advogando" e "Procurar este processo no Advogando"
- *    (este só com número de processo válido: é o único dado que vai no endereço do painel).
+ *  - Menu do botão direito: "Enviar a intimação selecionada ao Advogando", "Cadastrar este processo no Advogando"
+ *    e "Procurar este processo no Advogando" (os dois últimos só com número de processo válido: é o único dado que
+ *    vai no endereço do painel).
  *  - Guarda a intimação capturada em chrome.storage.session (só na memória do navegador) até o painel pedir;
  *    entrega UMA vez e apaga. Um alarme apaga em VALIDADE_MS se ninguém pedir; fechar o navegador também apaga.
  *  - Só a ponte (ponte.js, no domínio do painel) e as páginas da própria extensão podem pedir ou guardar.
  * Nada é enviado a servidor nenhum por aqui: quem grava é o próprio painel, quando a pessoa clica em
  * "Incluir na caixa", com a sessão dela.
  */
-import { PAINEL, VALIDADE_MS, detectarFonte, envioValido, montarEnvio, numerosNoTexto } from "./nucleo.js";
+import { PAINEL, VALIDADE_MS, detectarFonte, envioValido, montarEnvio, numerosNoTexto, urlDoProcesso } from "./nucleo.js";
 
 const CHAVE = "pendente";
 const ALARME = "apagar-pendente";
 const MENU_ENVIAR = "enviar-selecao";
 const MENU_PROCURAR = "procurar-processo";
+const MENU_CADASTRAR = "cadastrar-processo";
 
 /**
  * Quem lê e grava a CHAVE passa por aqui, um de cada vez: duas entregas simultâneas ("pegar" de duas abas)
@@ -29,6 +31,7 @@ const emSerie = (fn) => {
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({ id: MENU_ENVIAR, title: "Enviar a intimação selecionada ao Advogando", contexts: ["selection"] });
+    chrome.contextMenus.create({ id: MENU_CADASTRAR, title: "Cadastrar este processo no Advogando", contexts: ["selection"] });
     chrome.contextMenus.create({ id: MENU_PROCURAR, title: "Procurar este processo no Advogando", contexts: ["selection"] });
   });
 });
@@ -80,10 +83,10 @@ async function guardarEAbrir(dados, aba) {
 
 chrome.contextMenus.onClicked.addListener(async (info, aba) => {
   if (!aba?.id) return;
-  if (info.menuItemId === MENU_PROCURAR) {
+  if (info.menuItemId === MENU_PROCURAR || info.menuItemId === MENU_CADASTRAR) {
     const num = numerosNoTexto(String(info.selectionText ?? ""))[0];
     if (!num) return avisarNoIcone(aba.id, "Selecione um número de processo válido (NNNNNNN-DD.AAAA.J.TR.OOOO).");
-    await chrome.tabs.create({ url: `${PAINEL}/processos?q=${encodeURIComponent(num)}`, index: aba.index + 1, openerTabId: aba.id });
+    await chrome.tabs.create({ url: urlDoProcesso(num, info.menuItemId === MENU_CADASTRAR), index: aba.index + 1, openerTabId: aba.id });
     return;
   }
   if (info.menuItemId !== MENU_ENVIAR) return;

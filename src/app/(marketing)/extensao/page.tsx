@@ -24,7 +24,7 @@ const PASSOS = [
 const RECURSOS = [
   { icon: TextSelect, t: "Texto selecionado ou página inteira", d: "Leva o inteiro teor que você selecionou. Sem seleção, você pode usar o texto da página e conferir no painel." },
   { icon: FileText, t: "PDF aberto na aba", d: "Intimação em PDF? A extensão lê o arquivo aberto (até 4 MB, com texto selecionável) e entrega ao painel." },
-  { icon: MousePointerClick, t: "Procurar o processo", d: "Selecione um número de processo em qualquer página e use “Procurar este processo no Advogando”." },
+  { icon: MousePointerClick, t: "Cadastrar o processo sem digitar", d: "Selecione o número no site do tribunal e use “Cadastrar este processo no Advogando”: o cadastro abre com o número, traz do DJEN o que estiver publicado (partes, classe e vara) e, ao salvar, as publicações dos últimos 30 dias. Já cadastrado? Ele avisa." },
   { icon: Timer, t: "Prazo contado do jeito certo", d: "Ciência no portal ou publicação no Diário: a contagem usa o mesmo motor das publicações do DJEN, com feriados e suspensões." },
 ];
 

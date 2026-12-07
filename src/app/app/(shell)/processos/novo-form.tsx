@@ -1,6 +1,6 @@
 "use client";
 import Link from "@/components/link";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition, useRef } from "react";
 import { Search, Sparkles, X } from "lucide-react";
 import { cnjDigits, isValidCNJ, maskCNJInput, tribunalFromCNJ, calendarioContagem, escoposFeriados, type CalendarioContagem } from "@/lib/cnj";
 import { MaskedInput } from "@/components/app/masked-input";
@@ -46,12 +46,14 @@ type CampoOrigem = "tribunal" | "classe" | "orgao" | "area" | "fase" | "valor_ca
  * consulta ao DJEN pelo número, "Completar com IA", partes, cliente (existente, uma das partes ou novo)
  * e busca de 30 dias de publicações.
  */
-export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId, iaLigada = true, numeroInicial = "", clienteInicial = "", verClientes = true }: {
+export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId, iaLigada = true, numeroInicial = "", clienteInicial = "", verClientes = true, consultarAoAbrir = false }: {
   clients: { id: string; name: string }[];
   /** Cliente vindo da URL (?cliente=, da ficha do cliente): já abre escolhido. */
   clienteInicial?: string;
   /** Número vindo da URL (?numero=), por exemplo da busca geral: já abre preenchido. */
   numeroInicial?: string;
+  /** Veio da extensão do Chrome (?de=extensao): com o número válido, já consulta o DJEN uma vez, sem esperar o clique. */
+  consultarAoAbrir?: boolean;
   escoposComFeriados: string[];
   membros: { id: string; nome: string; curto: string }[];
   userId: string;
@@ -181,6 +183,15 @@ export function NovoProcessoForm({ clients, escoposComFeriados, membros, userId,
       addPartes(r.partes.map((p) => ({ nome: p.nome, polo: p.polo, origem: "djen" as const })));
     });
   }
+
+  // Extensão do Chrome ("Cadastrar este processo"): consulta o DJEN assim que o número vindo da URL for válido.
+  const consultouAoAbrir = useRef(false);
+  useEffect(() => {
+    if (!consultarAoAbrir || consultouAoAbrir.current || !valido || digits !== cnjDigits(numeroInicial)) return;
+    consultouAoAbrir.current = true;
+    consultar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [consultarAoAbrir, valido, digits]);
 
   function lerComIA() {
     if (!valido) return;

@@ -46,3 +46,6 @@ select:focus-visible, button:focus-visible, .opcao:has(input:focus-visible), a:f
 .aviso p:last-child, .ok p:last-child { margin-bottom: 0; }
 .secundario { margin-top: 8px; width: 100%; border: 1px solid var(--line); border-radius: 12px; background: var(--sheet); color: var(--ink); font: 600 13px/1.3 inherit; font-family: inherit; padding: 9px 10px; cursor: pointer; }
 .secundario:hover { border-color: var(--brand); }
+.processo-acoes { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; }
+.processo-acoes .rotulo { width: 100%; }
+.processo-acoes .link { margin-top: 0; }

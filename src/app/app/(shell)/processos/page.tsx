@@ -24,7 +24,7 @@ export const maxDuration = 120;
 
 const POR_PAGINA = 50;
 
-type SP = FiltrosSP & { novo?: string; lote?: string; varios?: string; pag?: string; numero?: string; exportar?: string; cliente?: string; formato?: string };
+type SP = FiltrosSP & { de?: string; novo?: string; lote?: string; varios?: string; pag?: string; numero?: string; exportar?: string; cliente?: string; formato?: string };
 
 /** Aviso quando a planilha não sai (a rota /app/processos/exportar volta para cá com ?exportar=). */
 const ERRO_EXPORTAR: Record<string, string> = {
@@ -306,11 +306,11 @@ export default async function Processos({ searchParams }: { searchParams: Promis
       {podeCriar && (
         <>
           {/* ?novo=1 (também ?numero= e ?cliente=, vindos da busca geral e da ficha do cliente) e ?varios=1 (ou ?lote=1) abrem os modais */}
-          <ModalUrl params={["novo", "numero", "cliente"]} titulo="Novo processo" largo
+          <ModalUrl params={["novo", "numero", "cliente"]} limpar={["de"]} titulo="Novo processo" largo
             sub={<>Digite o número: trazemos do DJEN o que estiver publicado e você confere. <span className="font-voice">Ou preencha à mão.</span></>}>
             {/* key: um novo ?numero= na URL (busca geral) recomeça o formulário com esse número */}
             <NovoProcessoForm key={`${numeroInicial || "novo"}:${clienteInicial}`} clienteInicial={clienteInicial} clients={(clients ?? []) as { id: string; name: string }[]} escoposComFeriados={escoposRaw} membros={membros} userId={user.id}
-              iaLigada={iaProcessoLigada(office)} numeroInicial={numeroInicial} verClientes={verClientes} />
+              iaLigada={iaProcessoLigada(office)} numeroInicial={numeroInicial} verClientes={verClientes} consultarAoAbrir={sp.de === "extensao"} />
           </ModalUrl>
           <ModalUrl params={["varios", "lote"]} titulo="Cadastrar vários processos" largo
             sub="Cole os números como vierem: conferimos cada um e cadastramos todos de uma vez.">

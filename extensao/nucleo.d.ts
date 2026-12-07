@@ -21,3 +21,4 @@ export function montarEnvio(
 export function paginaSegura(url: unknown): string;
 export function nomeDePdf(nome: unknown): string;
 export function envioValido(d: unknown, agora?: number): boolean;
+export function urlDoProcesso(numero: string, cadastrar?: boolean): string;

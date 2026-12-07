@@ -94,6 +94,15 @@ export function mascaraCNJ(numero) {
   return `${d.slice(0, 7)}-${d.slice(7, 9)}.${d.slice(9, 13)}.${d.slice(13, 14)}.${d.slice(14, 16)}.${d.slice(16)}`;
 }
 
+/**
+ * Endereço do painel para um processo: busca (abrir o que já existe) ou cadastro já com o número
+ * (?de=extensao: o cadastro consulta o DJEN sozinho e avisa se o processo já está cadastrado).
+ */
+export function urlDoProcesso(numero, cadastrar = false) {
+  const n = encodeURIComponent(mascaraCNJ(digitos(numero)));
+  return cadastrar ? `${PAINEL}/processos?novo=1&numero=${n}&de=extensao` : `${PAINEL}/processos?q=${n}`;
+}
+
 /** Números CNJ válidos que aparecem no texto, sem repetir, na ordem em que aparecem (com máscara). */
 export function numerosNoTexto(texto) {
   const achados = String(texto ?? "").match(/\d{7}\s*-?\s*\d{2}\s*\.?\s*\d{4}\s*\.?\s*\d\s*\.?\s*\d{2}\s*\.?\s*\d{4}/g) ?? [];
