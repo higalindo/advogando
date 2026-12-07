@@ -196,7 +196,6 @@ export function LoginForm() {
               </button>
             )}
           </form>
-          <p className="text-caption text-muted">Entrava com código por e-mail? Esse jeito saiu. Use o Google (se o e-mail for Google) ou clique em <strong>Esqueci a senha</strong> para criar uma senha.</p>
         </div>
       )}
 

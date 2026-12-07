@@ -192,7 +192,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Entre com a conta do Google ou com e-mail e senha. Esqueceu a senha? Peça um link na tela de entrar.",
     body: [
       "Há dois jeitos de entrar: com a conta do Google ou com e-mail e senha.",
-      "Esqueceu a senha (ou entrava pelo código por e-mail, que saiu)? Na tela de entrar, clique em Esqueci a senha. Enviamos um link para criar uma nova.",
+      "Esqueceu a senha? Na tela de entrar, clique em Esqueci a senha. Enviamos um link para criar uma nova.",
       "Para trocar a senha estando dentro do app, use o menu da sua conta, em Senha e acesso.",
       "Para criar a conta não é preciso confirmar o e-mail: você digita o e-mail duas vezes e segue direto. Depois, confirme que o e-mail é seu pelo link que enviamos; enquanto isso, um aviso discreto aparece no app, com a opção de pedir o link. Nada fica bloqueado.",
       "Para trocar o e-mail de acesso, vá em Senha e acesso › E-mail de acesso e, se a conta tiver senha, confirme a senha atual. O e-mail muda na hora: enviamos um link para confirmar o novo endereço e um aviso de segurança para o antigo.",
