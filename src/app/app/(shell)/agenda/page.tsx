@@ -16,6 +16,7 @@ import type { FeriadoDia } from "@/components/app/date-picker";
 import { isLabelColor, type Template } from "../board/board-config";
 import type { FeedInfo } from "./ics-card";
 import { CalendarioDialog } from "./calendario-dialog";
+import { AudienciasSugeridasPainel } from "./audiencias-sugeridas";
 import { NovoDialog } from "./novo-dialog";
 import { isTipoNovo, type TipoNovo } from "./tipo-novo";
 import { MenuBarra } from "./menu-barra";
@@ -430,6 +431,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           <Link href="/app/hoje#h-confirmar" className="btn-ghost">Conferir</Link>
         </div>
       )}
+
+      {/* Audiências lidas nas publicações, à espera de confirmação (item 3.1) */}
+      <AudienciasSugeridasPainel ctx={{ supabase, office, user, role }} />
 
       {/* ---------- Novo (diálogo) ---------- */}
       {novoAberto && (

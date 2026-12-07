@@ -12,6 +12,7 @@ import { PubList } from "./_components/pub-list";
 import { PubDetalhe } from "./_components/pub-detail";
 import { PubHotkeys } from "./_components/pub-hotkeys";
 import { SemAcesso } from "./_components/sem-acesso";
+import { ColarIntimacaoBotao } from "./_components/colar-intimacao";
 import { ProcessoGaveta, processoDoAbrir } from "./_components/processo-gaveta";
 import { can } from "@/lib/permissions";
 import { tribunaisDoEscritorio, tribunaisSemPublicar, avisoSemPublicar, type TribunalSemPublicar } from "@/lib/djen-monitor";
@@ -36,7 +37,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
   const filtros = lerFiltros(sp);
   const ctx = await requireOffice();
   if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
-  const [lista, celular, podeTriar, possiveis, semPublicar] = await Promise.all([
+  const [lista, celular, podeTriar, possiveis, semPublicar, podeColar] = await Promise.all([
     carregarLista(ctx, filtros), ehCelular(), can(ctx, "pub.triar"),
     // Possíveis publicações pendentes (tabela da migração 20261208000700_1; sem ela, 0)
     (async () => {
@@ -46,6 +47,8 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
     })().catch(() => 0),
     // "TJxx não publica desde dd/mm": tribunais do escritório parados no DJEN (nunca lança)
     tribunaisDoEscritorio(ctx.office.id).then((s) => tribunaisSemPublicar(s)).catch((): TribunalSemPublicar[] => []),
+    // "Colar intimação" (item 2.1): quem lança prazo
+    can(ctx, "prazo.lancar"),
   ]);
   // Escritório › Preferências › "Atalhos de uma letra" (mesma leitura do layout): desligado = j/k/a/u/c e / não agem
   const atalhos = (ctx.profile?.prefs && typeof ctx.profile.prefs === "object" ? (ctx.profile.prefs as { atalhos?: boolean }).atalhos : undefined) !== false;
@@ -61,6 +64,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
         <Link href="/app/publicacoes/possiveis" className="btn-ghost py-2"><UserSearch size={16} aria-hidden />Possíveis publicações por nome
           {possiveis > 0 && <span className="badge border-warn/40 bg-warn-50 font-mono tabular-nums text-warn">{possiveis}<span className="sr-only"> a revisar</span></span>}
         </Link>
+        {podeColar && <ColarIntimacaoBotao abrirAoCarregar={sp.colar === "1"} />}
         <AtalhosBotao />
       </PageHeader>
       {sp.removida === "1" && (

@@ -6,6 +6,7 @@ import { normalizarNome } from "@/lib/text";
 import { completarFeriados, anosEntre } from "@/lib/prazos";
 import { isCategoria, type Categoria } from "./categorias";
 import { abaDaSituacao, catDaCategoria, passouRecesso } from "./paridade";
+import { ehPublicacaoExterna, lerExterna, rotuloOrigemExterna } from "@/lib/intimacao-externa";
 
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 type Supa = Ctx["supabase"];
@@ -122,6 +123,8 @@ export type PubItem = {
   categoria: Categoria | null;
   partes: string | null;
   anteriorMonitoramento: boolean;
+  /** Intimação colada pelo usuário (item 2.1): selo e data informada (ciência ou Diário) no lugar da do DJEN. */
+  externa: { rotulo: string; modo: "ciencia" | "diario"; data: string } | null;
   /** Lida ou não lida é uma marca à parte (read_at), também em arquivadas e descartadas. */
   naoLida: boolean;
   /** `recesso`: a contagem passou pelo recesso forense e o vencimento caiu depois dele. */
@@ -152,7 +155,7 @@ export type Lista = {
  * `oabs!publications_oab_id_fkey`: com publication_oabs (20261206000008) há dois caminhos publications→oabs
  * (a FK oab_id e a tabela de ligação). Sem a dica, o PostgREST recusa o embed (PGRST201) e a lista inteira falha.
  */
-const COLS_BASE = "id, read_at, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, oabs!publications_oab_id_fkey(created_at)";
+const COLS_BASE = "id, read_at, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, hash, externa:ai_json->externa, oabs!publications_oab_id_fkey(created_at)";
 const COLS_NOVAS = `${COLS_BASE}, categoria`;
 
 type Row = Record<string, unknown>;
@@ -168,6 +171,7 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
   const sug = dls.find((d) => d.status === "sugerido");
   const conf = dls.find((d) => d.status === "confirmado") ?? dls.find((d) => d.status === "cumprido");
   const dl = sug ?? conf;
+  const ext = ehPublicacaoExterna(r) ? lerExterna({ externa: r.externa }) : null;
   return {
     id: String(r.id),
     titulo: String(r.ai_title ?? r.tipo_comunicacao ?? "Publicação"),
@@ -185,6 +189,7 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
     categoria: isCategoria(r.categoria) ? r.categoria : null,
     partes: partesResumo(destinatarios, partesIA),
     anteriorMonitoramento: !!(oab?.created_at && data && data < diaBR(oab.created_at)),
+    externa: ehPublicacaoExterna(r) ? { rotulo: rotuloOrigemExterna(ext?.fonte), modo: ext?.modo ?? "ciencia", data: ext?.data_informada ?? data } : null,
     naoLida: r.read_at == null && r.ativo !== false,
     prazo: dl ? {
       status: dl.status as "sugerido" | "confirmado" | "cumprido", fim: dl.data_fim ?? null, meta: dl.meta_interna ?? null,

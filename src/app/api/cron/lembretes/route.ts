@@ -10,6 +10,7 @@ import {
   TAREFA_VENCIDA_DIAS, type TarefaAviso,
 } from "@/lib/lembretes";
 import { enviarResumosEmail } from "./resumo-email";
+import { avisarControlePrazos } from "./controle-prazos";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -715,9 +716,23 @@ async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
     }
   }
 
+  // 10) Controle de prazos (./controle-prazos.ts, migração 20261215000300_1): fatais do dia sem baixa a partir do
+  //     horário do escritório e vencidos sem baixa, para as pessoas do controle (padrão: sócios). Nunca derruba a rodada.
+  let controle: Awaited<ReturnType<typeof avisarControlePrazos>> | null = null;
+  if (!soAgenda) {
+    try {
+      controle = await avisarControlePrazos(sb, {
+        hoje, hora, manual: manual ? slot : null, team, prefs: (u) => prefs.get(u), deadlines, recipientsOf,
+      });
+    } catch (e) {
+      controle = { avisos: 0, emails: 0, erro: (e as Error).message.slice(0, 120) };
+    }
+  }
+
   return {
     slot, hora, completa, hoje, deadlines: deadlines.length, due: due.length, claimed: claimed.size, digests, alerts,
     ...(resumoEmail && !resumoEmail.desligado ? { resumoEmail } : {}),
+    ...(controle && (controle.avisos || controle.erro) ? { controle } : {}),
     events: events.length, eventAlerts, ...(eventsErro ? { eventsErro } : {}),
     taskAlerts, ...(tarefasErro ? { tarefasErro } : {}), ...(soAgenda ? { soAgenda } : {}),
   };

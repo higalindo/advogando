@@ -1,0 +1,271 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Download, Info, TriangleAlert } from "lucide-react";
+import { requireOffice } from "@/lib/auth";
+import { can } from "@/lib/permissions";
+import { PageHeader, SectionHeader } from "@/components/app/bits";
+import { segTrilho, SegLink } from "../processos/visual";
+import { membrosDoEscritorio } from "../processos/membros";
+import {
+  PERIODOS, FAIXAS_PRAZO, duracaoLegivel, lerPeriodo, linhasPorPessoa, linhasPorTribunal, percentual, rotuloTribunal,
+  totalEncerrados, diasEntre, diaBR, type Tempo,
+} from "@/lib/indicadores";
+import { carregarIndicadores } from "./dados";
+import { BarraPrazos, BarrasIdade, Kpi, SerieDiaria, TabelaRolavel } from "./graficos";
+
+export const metadata: Metadata = { title: "Indicadores" };
+
+const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+const TH = "px-3 py-2 text-left text-caption font-semibold text-ink-2 whitespace-nowrap";
+const THN = "px-3 py-2 text-right text-caption font-semibold text-ink-2 whitespace-nowrap";
+const TD = "px-3 py-2 text-small text-ink";
+const TDN = "px-3 py-2 text-right font-mono text-small tabular-nums text-ink whitespace-nowrap";
+
+/** "5 h (média 8 h)" — mediana na frente: um caso esquecido não distorce. */
+const tempoCelula = (t: Tempo) => (t.qtd ? duracaoLegivel(t.mediana_h) : "—");
+
+export default async function IndicadoresPage({ searchParams }: { searchParams: Promise<{ dias?: string; quem?: string }> }) {
+  const sp = await searchParams;
+  const ctx = await requireOffice();
+  const podeEquipe = await can(ctx, "indicadores.ver");
+  const dias = lerPeriodo(sp.dias);
+  const equipe = podeEquipe && sp.quem !== "eu";
+  const [{ dados: d, erro }, membros] = await Promise.all([
+    carregarIndicadores(ctx, { dias, pessoa: equipe ? null : ctx.user.id }),
+    membrosDoEscritorio(ctx.supabase, ctx.office.id, ctx.user.id),
+  ]);
+  const nomes = new Map(membros.map((m) => [m.id, m.id === ctx.user.id ? `${m.nome} (você)` : m.nome]));
+  const nome = (uid: string | null) => (!uid ? "Sem responsável" : nomes.get(uid) ?? "Saiu da equipe");
+  const href = (q: { dias?: number; quem?: string }) => {
+    const p = new URLSearchParams();
+    const dd = q.dias ?? dias;
+    if (dd !== 30) p.set("dias", String(dd));
+    const qq = q.quem ?? (equipe ? "equipe" : "eu");
+    if (podeEquipe && qq === "eu") p.set("quem", "eu");
+    const s = p.toString();
+    return `/app/indicadores${s ? `?${s}` : ""}`;
+  };
+  const csvHref = `/app/indicadores/csv?${new URLSearchParams({ dias: String(dias), ...(equipe ? {} : { quem: "eu" }) }).toString()}`;
+
+  const cabecalho = (
+    <PageHeader title="Indicadores" overline={equipe ? "Toda a equipe" : "Seus números"}
+      sub="Onde está o risco de perder prazo: quanto tempo as publicações esperam, como os prazos são cumpridos e o que está parado na caixa.">
+      {d && (
+        <a href={csvHref} className="btn-ghost inline-flex items-center gap-1.5" download>
+          <Download size={15} aria-hidden />Exportar CSV
+        </a>
+      )}
+    </PageHeader>
+  );
+
+  const filtros = (
+    <div className="mb-6 flex flex-wrap items-center gap-3">
+      <nav aria-label="Período" className={segTrilho}>
+        {PERIODOS.map((n) => <SegLink key={n} href={href({ dias: n })} atual={n === dias}>{n} dias</SegLink>)}
+      </nav>
+      {podeEquipe && (
+        <nav aria-label="De quem" className={segTrilho}>
+          <SegLink href={href({ quem: "equipe" })} atual={equipe}>Toda a equipe</SegLink>
+          <SegLink href={href({ quem: "eu" })} atual={!equipe}>Só eu</SegLink>
+        </nav>
+      )}
+      {d && <p className="text-small text-muted">De <span className="font-mono tabular-nums">{dmy(d.desde)}</span> a <span className="font-mono tabular-nums">{dmy(d.ate)}</span></p>}
+    </div>
+  );
+
+  if (!d) {
+    return (
+      <div>
+        {cabecalho}
+        {filtros}
+        <div role="alert" className="card flex gap-3 border-danger/30 bg-danger-50 p-5 text-small text-ink">
+          <TriangleAlert size={18} aria-hidden className="mt-0.5 shrink-0 text-danger" />
+          <p>{erro ?? "Não foi possível calcular os indicadores agora."}</p>
+        </div>
+      </div>
+    );
+  }
+
+  const encerrados = totalEncerrados(d.prazos);
+  const pctFolga = percentual(d.prazos.folga, encerrados);
+  const idadeMaisAntiga = d.caixa.mais_antiga ? diasEntre(diaBR(d.caixa.mais_antiga) ?? d.hoje, d.hoje) : null;
+  const pessoas = equipe ? linhasPorPessoa(d) : [];
+  const tribunais = linhasPorTribunal(d);
+  const semDados = !d.chegaram && !d.triagem.qtd && !d.confirmacao.qtd && !encerrados && !d.prazos.em_aberto && !d.caixa.total;
+  const faixasTabela = FAIXAS_PRAZO.filter((f) => f.key !== "em_aberto" && f.key !== "sem_data");
+
+  return (
+    <div>
+      {cabecalho}
+      {filtros}
+
+      {!equipe && (
+        <p className="mb-4 flex gap-2 text-small text-ink-2">
+          <Info size={15} aria-hidden className="mt-0.5 shrink-0" />
+          {podeEquipe
+            ? "Só os seus números: publicações que você triou, prazos que você confirmou ou dos quais é responsável e a caixa das OABs que você acompanha."
+            : "Você vê os seus números: publicações que você triou, prazos que você confirmou ou dos quais é responsável e a caixa das OABs que você acompanha. Os números da equipe ficam com os sócios."}
+        </p>
+      )}
+      {d.parcial && (
+        <p role="note" className="mb-4 flex gap-2 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small text-ink">
+          <TriangleAlert size={15} aria-hidden className="mt-0.5 shrink-0 text-warn" />
+          Há muitos registros no período e a conta foi feita com uma parte deles. Os números ficam completos depois da atualização do banco.
+        </p>
+      )}
+      {semDados && (
+        <p className="card mb-6 border-dashed px-5 py-5 font-voice text-[0.9375rem] leading-6 text-ink-2">
+          Ainda não há movimento neste período. Os indicadores aparecem conforme as publicações chegam e os prazos são confirmados.
+        </p>
+      )}
+
+      <dl className="mb-8 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-5">
+        <Kpi titulo="Até a triagem" valor={duracaoLegivel(d.triagem.mediana_h)}
+          detalhe={d.triagem.qtd ? <>Mediana de {d.triagem.qtd} publicaç{d.triagem.qtd === 1 ? "ão" : "ões"} · média {duracaoLegivel(d.triagem.media_h)}</> : "Nenhuma triagem no período"} />
+        <Kpi titulo="Até confirmar o prazo" valor={duracaoLegivel(d.confirmacao.mediana_h)}
+          detalhe={<>{d.confirmacao.qtd ? <>Mediana de {d.confirmacao.qtd} · média {duracaoLegivel(d.confirmacao.media_h)}</> : "Nenhum prazo confirmado"}{d.aConfirmar ? <> · {d.aConfirmar} a confirmar</> : null}</>} />
+        <Kpi titulo="Cumpridos com folga" valor={encerrados ? `${pctFolga}%` : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
+          detalhe={encerrados ? <>{d.prazos.folga} de {encerrados} prazos encerrados</> : "Nenhum prazo encerrado"} />
+        <Kpi titulo="Vencidos sem baixa" valor={d.prazos.vencido} tom={d.prazos.vencido ? "alerta" : "normal"}
+          detalhe={d.prazos.nao_confirmado ? <>e {d.prazos.nao_confirmado} venceram sem confirmar</> : "Confirmados com data passada e sem baixa"} />
+        <Kpi titulo="Caixa para ler" valor={d.caixa.total} tom={d.caixa.mais7 ? "alerta" : "normal"}
+          detalhe={idadeMaisAntiga != null ? <>A mais antiga chegou há {idadeMaisAntiga === 0 ? "menos de 1 dia" : `${idadeMaisAntiga} dia${idadeMaisAntiga === 1 ? "" : "s"}`}</> : "Nada esperando leitura"} />
+      </dl>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+        <section aria-labelledby="ind-prazos" className="card p-5">
+          <SectionHeader id="ind-prazos" title="Prazos do período" voice="Prazos com data fatal no período, pela data da baixa." />
+          <BarraPrazos faixas={d.prazos} rotulo="Prazos do período por faixa de cumprimento" />
+          {(d.prazos.vencido > 0 || d.prazos.nao_confirmado > 0) && (
+            <p className="mt-3 text-small"><Link href="/app/agenda" className="btn-link">Ver os prazos na agenda</Link></p>
+          )}
+        </section>
+
+        <section aria-labelledby="ind-caixa" className="card p-5">
+          <SectionHeader id="ind-caixa" title="Caixa para ler, por idade" count={d.caixa.total}
+            voice="Publicações ainda sem triagem, de qualquer data." />
+          <BarrasIdade caixa={d.caixa} />
+          {d.caixa.total > 0 && <p className="mt-3 text-small"><Link href="/app/publicacoes" className="btn-link">Abrir a caixa de publicações</Link></p>}
+        </section>
+      </div>
+
+      <section aria-labelledby="ind-serie" className="card mt-6 p-5">
+        <SectionHeader id="ind-serie" title="Chegadas e triagens por dia" count={d.chegaram} />
+        <SerieDiaria serie={d.serie} />
+      </section>
+
+      {equipe && (
+        <section aria-labelledby="ind-pessoas" className="mt-8">
+          <SectionHeader id="ind-pessoas" title="Por pessoa" count={pessoas.length}
+            voice="Tempo mediano até a triagem e até a confirmação, e como cada responsável cumpriu os prazos." />
+          {pessoas.length ? (
+            <TabelaRolavel rotulo="Indicadores por pessoa">
+              <table className="w-full min-w-[46rem] border-collapse">
+                <caption className="sr-only">Indicadores por pessoa no período</caption>
+                <thead className="border-b border-line bg-sunken">
+                  <tr>
+                    <th scope="col" className={TH}>Pessoa</th>
+                    <th scope="col" className={THN}>Triadas</th>
+                    <th scope="col" className={THN}>Até a triagem</th>
+                    <th scope="col" className={THN}>Confirmados</th>
+                    <th scope="col" className={THN}>Até confirmar</th>
+                    {faixasTabela.map((f) => <th key={f.key} scope="col" className={THN}>{f.curta}</th>)}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {pessoas.map((l) => (
+                    <tr key={l.user_id ?? "sem"}>
+                      <th scope="row" className={`${TD} text-left font-medium`}>{nome(l.user_id)}</th>
+                      <td className={TDN}>{l.triagem.qtd}</td>
+                      <td className={TDN}>{tempoCelula(l.triagem)}</td>
+                      <td className={TDN}>{l.confirmacao.qtd}</td>
+                      <td className={TDN}>{tempoCelula(l.confirmacao)}</td>
+                      {faixasTabela.map((f) => (
+                        <td key={f.key} className={`${TDN} ${(f.key === "vencido" || f.key === "nao_confirmado") && l.faixas[f.key] ? "font-semibold text-danger" : ""}`}>{l.faixas[f.key]}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </TabelaRolavel>
+          ) : <p className="text-small text-muted">Sem movimento por pessoa no período.</p>}
+        </section>
+      )}
+
+      <section aria-labelledby="ind-tribunais" className="mt-8">
+        <SectionHeader id="ind-tribunais" title="Por tribunal" count={tribunais.length} />
+        {tribunais.length ? (
+          <TabelaRolavel rotulo="Indicadores por tribunal">
+            <table className="w-full min-w-[46rem] border-collapse">
+              <caption className="sr-only">Indicadores por tribunal no período</caption>
+              <thead className="border-b border-line bg-sunken">
+                <tr>
+                  <th scope="col" className={TH}>Tribunal</th>
+                  <th scope="col" className={THN}>Chegaram</th>
+                  <th scope="col" className={THN}>Para ler</th>
+                  <th scope="col" className={THN}>Até a triagem</th>
+                  <th scope="col" className={THN}>Até confirmar</th>
+                  {faixasTabela.map((f) => <th key={f.key} scope="col" className={THN}>{f.curta}</th>)}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {tribunais.map((l) => (
+                  <tr key={l.tribunal || "sem"}>
+                    <th scope="row" className={`${TD} text-left font-mono font-medium`}>{rotuloTribunal(l.tribunal)}</th>
+                    <td className={TDN}>{l.chegaram}</td>
+                    <td className={TDN}>{l.pendentes}</td>
+                    <td className={TDN}>{tempoCelula(l.triagem)}</td>
+                    <td className={TDN}>{tempoCelula(l.confirmacao)}</td>
+                    {faixasTabela.map((f) => (
+                      <td key={f.key} className={`${TDN} ${(f.key === "vencido" || f.key === "nao_confirmado") && l.faixas[f.key] ? "font-semibold text-danger" : ""}`}>{l.faixas[f.key]}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TabelaRolavel>
+        ) : <p className="text-small text-muted">Sem publicações ou prazos no período.</p>}
+      </section>
+
+      <section aria-labelledby="ind-oabs" className="mt-8">
+        <SectionHeader id="ind-oabs" title="Publicações por OAB" count={d.porOab.length} />
+        {d.porOab.length ? (
+          <TabelaRolavel rotulo="Publicações por OAB">
+            <table className="w-full min-w-[22rem] border-collapse">
+              <caption className="sr-only">Publicações que chegaram por OAB no período</caption>
+              <thead className="border-b border-line bg-sunken">
+                <tr>
+                  <th scope="col" className={TH}>OAB</th>
+                  <th scope="col" className={THN}>Chegaram</th>
+                  <th scope="col" className={THN}>Ainda para ler</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {d.porOab.map((o) => (
+                  <tr key={o.oab_id ?? "sem"}>
+                    <th scope="row" className={`${TD} text-left font-medium`}>{o.rotulo}</th>
+                    <td className={TDN}>{o.chegaram}</td>
+                    <td className={TDN}>{o.pendentes}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </TabelaRolavel>
+        ) : <p className="text-small text-muted">{equipe ? "Nenhuma publicação chegou no período." : "Nenhuma publicação das OABs que você acompanha chegou no período."}</p>}
+      </section>
+
+      <details className="card mt-8 p-5 text-small text-ink-2">
+        <summary className="cursor-pointer text-ui text-ink">Como calculamos</summary>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5">
+          <li><strong className="font-semibold text-ink">Chegada</strong>: quando a publicação entrou no Advogando.</li>
+          <li><strong className="font-semibold text-ink">Triagem</strong>: a primeira vez em que uma pessoa marcou a publicação como lida, sem providência ou descartada. O que uma regra da caixa arquivou sozinha não conta.</li>
+          <li><strong className="font-semibold text-ink">Até confirmar</strong>: da chegada da publicação até alguém confirmar o prazo dela.</li>
+          <li>Mostramos a <strong className="font-semibold text-ink">mediana</strong> (o valor do meio): um caso esquecido não distorce o número. A média aparece ao lado.</li>
+          <li><strong className="font-semibold text-ink">Com folga</strong>: baixa antes da data fatal e até a meta interna (sem meta, 2 dias antes ou mais). <strong className="font-semibold text-ink">No limite</strong>: na véspera ou no dia.</li>
+          <li><strong className="font-semibold text-ink">Vencidos sem baixa</strong>: confirmados, com a data fatal já passada e sem registro de cumprimento. Pode ser só a baixa que faltou: confira.</li>
+          <li>Prazos contam para o responsável; sem responsável, para quem confirmou.</li>
+        </ul>
+      </details>
+    </div>
+  );
+}

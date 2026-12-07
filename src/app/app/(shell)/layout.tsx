@@ -27,6 +27,7 @@ type OabRow = { uf: string; number: string; last_sync_error?: string | null; las
 /** Permissão exigida por item do "+ Novo" (a tela confere de novo no servidor). */
 const NOVO_PERM: Record<string, Perm> = {
   "/app/agenda?novo=prazo": "prazo.lancar",
+  "/app/publicacoes?colar=1": "prazo.lancar",
   "/app/agenda?novo=audiencia": "agenda.editar",
   "/app/agenda?novo=compromisso": "agenda.editar",
   "/app/agenda?novo=atendimento": "agenda.editar",

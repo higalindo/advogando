@@ -31,6 +31,7 @@ import { DeadlinePanel, ProcessPanel, StageSuggestions, type SugestaoItem, type 
 import { ConfirmarPrazoButton } from "./confirmar-prazo";
 import { BoardSettings } from "./board-settings";
 import { CardDrawer } from "./drawer";
+import { FluxosPendentes, vinculosDeFluxo, type VinculoFluxo } from "./fluxos-board";
 
 export const metadata: Metadata = { title: "Board" };
 
@@ -303,6 +304,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         <p className="card mb-4 border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink" role="status">
           O quadro mostra os primeiros {LIMITE_QUADRO.toLocaleString("pt-BR")} itens. Use a busca ou os filtros para achar o resto.
         </p>
+      )}
+      {tab !== "processos" && permEditarTarefa && (
+        <FluxosPendentes sb={supabase} officeId={office.id} podeDecidir={socio || permOutros} hrefPrazo={(d) => cardHref("d", d)} />
       )}
       {corpo}
       {gaveta}
@@ -627,6 +631,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     }
 
     const visiveis = colunasTarefa(cfg);
+    // Tarefas criadas por fluxo de trabalho: selo com o prazo de origem (sem a migração, mapa vazio)
+    const fluxoDe = vazio ? new Map<string, VinculoFluxo>() : await vinculosDeFluxo(supabase, office.id, lista.map((t) => t.id), (d) => cardHref("d", d));
     const colunas = TASK_COLS.filter((c) => !cfg.tarefas.ocultas.includes(c.key) || lista.some((t) => t.col === c.key))
       .map((c) => ({ key: c.key, label: labelTaskCol(cfg, c.key), oculta: cfg.tarefas.ocultas.includes(c.key) }));
 
@@ -646,7 +652,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                         processo={t.processo} cliente={t.cliente} responsavel={resp(t.assignedTo)} apoios={t.apoios.map((a) => resp(a)).filter((r): r is NonNullable<Responsavel> => !!r)}
                         tipo={tipoLabel(t.tipo)} labels={t.labels.map((id) => etiquetaPorId.get(id)).filter((l): l is Label => !!l).map(chip)}
                         checklist={{ feitos: t.feitos, total: t.total }} parado={diasDesde(t.colDesde)} recorrente={t.recorrente}
-                        cols={visiveis} openHref={cardHref("t", t.id)} podeMexer={podeMexerTarefa(t)} />
+                        cols={visiveis} openHref={cardHref("t", t.id)} podeMexer={podeMexerTarefa(t)} fluxo={fluxoDe.get(t.id) ?? null} />
                     </li>
                   ))}
                 </Coluna>

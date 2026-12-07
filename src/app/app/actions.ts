@@ -18,6 +18,7 @@ import { sha256 } from "@/lib/security";
 import { setOnboardingStep } from "@/lib/onboarding";
 import { sendPush } from "@/lib/push";
 import { can, type Perm } from "@/lib/permissions";
+import { aplicarFluxoAoConfirmar } from "@/lib/fluxos-servidor";
 
 type Fail = { ok: false; error: string; field?: string };
 type R = { ok: true } | Fail;
@@ -241,6 +242,9 @@ async function confirmCore(ctx: Ctx, id: string, assignedTo?: string): Promise<R
   if (d.publication_id) await ctx.supabase.from("publications").update({ status: "lida", read_at: new Date().toISOString(), read_by: ctx.user.id }).eq("id", d.publication_id).eq("office_id", ctx.office.id);
   await setOnboardingStep(ctx.office.id, "primeiro_prazo");
   await logActivity(ctx.office.id, ctx.user.id, "deadline.confirmed", "deadline", id);
+  // Fluxo de trabalho do tipo do ato (Escritório › Fluxos de trabalho): cria as tarefas no Board.
+  // Idempotente (uma execução por prazo) e nunca lança; sem modelo ligado, não faz nada.
+  await aplicarFluxoAoConfirmar(ctx.supabase, { officeId: ctx.office.id, deadlineId: id, userId: ctx.user.id });
   revalidatePath("/app", "layout");
   return { ok: true };
 }

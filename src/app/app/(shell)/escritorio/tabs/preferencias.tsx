@@ -3,6 +3,7 @@ import { MetaDiasForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "..
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";
 import type { EscCtx } from "./types";
+import { AvisosEquipeEscritorio, AvisosEquipePessoal } from "./avisos-equipe";
 import { BoardColunas, ModelosChecklist, Etiquetas } from "../board-prefs-client";
 import { normalizeConfig, isLabelColor, type Label, type Template } from "../../board/board-config";
 
@@ -52,6 +53,8 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
             ? <ResumoHoraForm value={resumoHora} />
             : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 7}h</strong> (Brasília).</p>}
         </div>
+        {/* Controle de prazos e processo parado (./avisos-equipe.tsx) */}
+        <AvisosEquipeEscritorio ctx={ctx} />
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Colunas do Board</h3>
           <p className="mt-1 text-sm text-muted">Quais colunas aparecem, a regra de conferência antes do protocolo e quantos dias o que foi cumprido continua no quadro.</p>
@@ -99,6 +102,7 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
             <Link href="/app/notificacoes?aba=preferencias" className="btn-link text-small">Escolher o que avisar</Link>
           </div>
         </div>
+        <AvisosEquipePessoal ctx={ctx} />
         <form action="/auth/sair" method="post"><button className="btn-ghost">Sair da conta</button></form>
       </section>
     </div>

@@ -18,7 +18,7 @@ export const LANDINGS: Landing[] = [
     slug: "software-juridico",
     navLabel: "Software jurídico",
     title: "Software jurídico com IA para DJEN e prazos",
-    description: "Software jurídico que lê suas publicações no DJEN, resume com IA e sugere o prazo com a conta explicada. Agenda, board e financeiro. 7 dias grátis.",
+    description: "Software jurídico que lê suas publicações no DJEN, resume com IA e sugere o prazo com a conta explicada. Agenda, board e financeiro.",
     h1: "Software jurídico que lê o diário por você",
     lead: "Cadastre sua OAB e, em poucos minutos, veja as publicações dos últimos 30 dias resumidas, com o prazo contado e a conta à mostra.",
     sections: [

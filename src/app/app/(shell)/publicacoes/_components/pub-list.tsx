@@ -56,8 +56,8 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
     <Link href={href} data-pub-id={i.id} aria-current={selecionado && !soXl ? "page" : undefined}
       className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20" : botoes === 1 ? "pr-11 sm:pr-11" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
       <div className="w-12 shrink-0 text-center">
-        <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums slashed-zero ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{dm(i.data)}</p>
-        <p className="text-[11px] leading-tight tracking-[0.04em] text-muted uppercase">disponib.</p>
+        <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums slashed-zero ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{dm(i.externa?.data ?? i.data)}</p>
+        <p className="text-[11px] leading-tight tracking-[0.04em] text-muted uppercase">{i.externa ? (i.externa.modo === "ciencia" ? "ciência" : "diário") : "disponib."}</p>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -68,6 +68,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
           {i.status === "descartada" && <span className="badge border-line bg-sunken text-muted">Descartada</span>}
           {i.status === "arquivada" && <span className="badge border-line bg-sunken text-muted">Sem providência</span>}
           {i.edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
+          {i.externa && <span className="badge border-tag-violet-line bg-tag-violet text-tag-violet-ink">{i.externa.rotulo}</span>}
           {!i.processId && i.numero && <span className="badge border-warn/40 text-warn">Processo não cadastrado</span>}
           {i.anteriorMonitoramento && <span className="badge border-line text-muted" title="Disponibilizada antes de a OAB entrar no monitoramento">Anterior ao monitoramento</span>}
         </div>

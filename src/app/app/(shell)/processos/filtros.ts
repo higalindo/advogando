@@ -5,6 +5,7 @@
  */
 import { normalizeBusca } from "@/lib/doc";
 import { AREAS, FASES } from "./dados";
+import { paradoDoLink, somarDias } from "@/lib/controle-avisos";
 
 export type Aba = "precisam" | "novidade" | "ativos" | "encerrados" | "todos";
 export const ABAS: [Aba, string][] = [
@@ -24,7 +25,7 @@ export const ORDENS: [Ordem, string][] = [
   ["cliente", "Cliente A–Z"],
 ];
 
-export type FiltrosSP = { q?: string; aba?: string; trib?: string; area?: string; fase?: string; resp?: string; sem?: string; ordem?: string; dir?: string };
+export type FiltrosSP = { q?: string; aba?: string; trib?: string; area?: string; fase?: string; resp?: string; sem?: string; ordem?: string; dir?: string; parado?: string };
 
 export type Filtros = {
   busca: string;
@@ -35,6 +36,8 @@ export type Filtros = {
   resp: string;
   respEu: boolean;
   semCliente: boolean;
+  /** ?parado=N (link do aviso de processo parado): só os parados há N dias ou mais (30, 60, 90 ou 180). */
+  parado: number | null;
   ordem: Ordem;
   /** Ordem invertida (clique de novo no cabeçalho da coluna) */
   desc: boolean;
@@ -53,9 +56,10 @@ export function lerFiltros(sp: FiltrosSP, userId: string): Filtros {
   const resp = respEu ? userId : UUID.test(sp.resp ?? "") ? String(sp.resp) : "";
   const busca = String(sp.q ?? "").trim().slice(0, 80);
   const semCliente = sp.sem === "cliente";
+  const parado = paradoDoLink(sp.parado);
   const abaPedida = ABAS.some(([k]) => k === sp.aba) ? (sp.aba as Aba) : null;
   const desc = sp.dir === "desc";
-  return { busca, trib, area, fase, resp, respEu, semCliente, ordem, desc, abaPedida, temFiltro: !!(busca || trib || area || fase || resp || semCliente) };
+  return { busca, trib, area, fase, resp, respEu, semCliente, parado, ordem, desc, abaPedida, temFiltro: !!(busca || trib || area || fase || resp || semCliente || parado) };
 }
 
 /** Termo de busca no formato de processes.search_text (sem acento; número só com dígitos). */
@@ -107,6 +111,8 @@ export function aplicarFiltros(query: any, f: Filtros, aba: Aba, legado = false,
   if (f.fase) q = q.eq("etapa", f.fase);
   if (f.resp) q = q.eq("responsible_id", f.resp);
   if (f.semCliente) q = q.is("client_id", null);
+  // parado_desde = última publicação (ou o cadastro), no fuso de Brasília
+  if (f.parado) q = q.lte("parado_desde", somarDias(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), -f.parado));
   const needle = f.busca ? termoBusca(f.busca) : "";
   if (needle && !cli.verClientes) {
     // Sem cliente.ver: só número, tribunal, classe, órgão e nome curto (search_text traz o nome do cliente).

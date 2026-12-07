@@ -121,6 +121,19 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["agenda", "board", "kanban", "tarefa", "compromisso", "audiencia"],
   },
   {
+    id: "fluxos-de-trabalho",
+    title: "Fluxos de trabalho: tarefas que nascem do prazo",
+    category: "Agenda e Board",
+    summary: "Ao confirmar um prazo de contestação, recurso ou réplica, as tarefas já entram no Board.",
+    body: [
+      "Em Escritório › Fluxos de trabalho, o escritório diz o que fazer para cada tipo de prazo: por exemplo, minutar 5 dias úteis antes do vencimento, revisar 2 dias antes e protocolar 1 dia antes.",
+      "Quando uma pessoa confirma o prazo, as tarefas são criadas no Board com responsável, data, coluna e checklist, ligadas ao prazo e ao processo. Nada acontece antes da confirmação.",
+      "Se o prazo mudar de data ou for dispensado, o Board pergunta o que fazer com as tarefas ainda abertas: ajustar as datas, arquivar ou manter.",
+      "Os três modelos sugeridos vêm desligados. Só quem tem a permissão de fluxos (sócios, por padrão) cria e liga.",
+    ],
+    keywords: ["fluxo", "automacao", "modelo", "tarefa automatica", "contestacao", "recurso", "replica", "workflow"],
+  },
+  {
     id: "clientes",
     title: "Clientes: cadastro, busca e contato",
     category: "Clientes e processos",

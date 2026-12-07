@@ -19,6 +19,7 @@ import { onlyDigits } from "@/lib/doc";
 import { UFS } from "@/lib/plans";
 import { syncOabNowAction } from "@/app/app/actions";
 import { setOnboardingStep } from "@/lib/onboarding";
+import { iniciarCarteiraDaOabIncluida } from "@/lib/carteira-oab";
 import { sendPush } from "@/lib/push";
 import {
   can, forgetPerms, funcaoPadrao, funcoesDoEscritorio, isPerm, ADMIN_ONLY_PERMS, OWNER_ONLY_PERMS, defaultFunctionKey, resolvePerms,
@@ -619,6 +620,9 @@ export async function addOabWithOwner(form: FormData): Promise<{ ok: true; aviso
   if (ownerId) await admin.from("office_members").update({ oab_uf: p.data.uf, oab_number: base.number }).eq("office_id", ctx.office.id).eq("user_id", ownerId).is("oab_number", null);
   await setOnboardingStep(ctx.office.id, "oab");
   await logActivity(ctx.office.id, ctx.user.id, "oab.added", "oab", `${p.data.uf}${base.number}`, { owner_id: ownerId });
+  // Carteira pela OAB (90 dias do DJEN): a lista é montada em segundo plano e a pessoa escolhe o que importar.
+  const avisoCarteira = await iniciarCarteiraDaOabIncluida(ctx.office.id, p.data.uf, base.number, ctx.user.id);
+  if (avisoCarteira) aviso = aviso ? `${aviso} ${avisoCarteira}` : avisoCarteira;
   revalidateEscritorio();
   if (decisao.tipo === "cobrar") revalidatePath("/app", "layout");
   return aviso ? { ok: true, aviso } : { ok: true };

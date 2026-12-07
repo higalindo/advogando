@@ -16,6 +16,7 @@ import { setOnboardingStep } from "@/lib/onboarding";
 import { sendPush } from "@/lib/push";
 import { sha256 } from "@/lib/security";
 import { can, type Perm } from "@/lib/permissions";
+import { aplicarFluxoAoConfirmar } from "@/lib/fluxos-servidor";
 import { SITE } from "@/lib/site";
 import {
   calcularPrazoManual, isISODate, fundamentoDobro, DOBRO_VALORES,
@@ -259,6 +260,8 @@ export async function createPrazoManualAction(form: FormData): Promise<{ ok: tru
     if (confirmar) {
       // O prazo aparece no Board pela tabela deadlines; não se cria tarefa ligada a prazo (gatilho tasks_sem_duplicar_prazo).
       await setOnboardingStep(ctx.office.id, "primeiro_prazo");
+      // Fluxo de trabalho do tipo do ato (Escritório › Fluxos de trabalho); nunca lança.
+      await aplicarFluxoAoConfirmar(ctx.supabase, { officeId: ctx.office.id, deadlineId: id, userId: ctx.user.id });
     } else if (!podeConfirmar) {
       const quem = (ctx.profile as unknown as { full_name?: string | null } | null)?.full_name || ctx.user.email || "Um membro";
       await notifySocios(ctx, `Prazo a confirmar · ${title}`, `${quem} lançou "${title}" com vencimento em ${dmy(calc.dataFim)}. Confira e confirme.`, `/app/agenda?abrir=prazo:${id}`);

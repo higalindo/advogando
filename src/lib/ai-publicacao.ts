@@ -4,6 +4,8 @@ import { acharTrecho } from "@/lib/highlight";
 import { randomBytes } from "node:crypto";
 import { conferirPrazo, cortarNaPalavra, limparProvidencia, pareceInjecao } from "@/lib/ai-guard";
 import { categoriaPeloTipo, isCategoriaFina, refinarCategoria, type CategoriaFina } from "@/lib/prazos";
+import { sanearAudienciaIA, type AudienciaLida } from "@/lib/audiencia-sugerida";
+import { cnjDigits, isValidCNJ } from "@/lib/cnj";
 
 /** Valores de publications.categoria que o sync grava (mesmos do pré-classificador). */
 export type CategoriaPublicacao = "leia_decida" | "prazo" | "so_ciencia" | "pauta" | "outros";
@@ -56,11 +58,17 @@ export type AiPublicacao = {
   /** Conferência do número de dias contra o texto: "baixa" = não cria prazo sugerido automático. */
   prazo_confianca?: "alta" | "baixa";
   prazo_alertas?: string[];
+  /** Audiência ou sessão marcada (conferida no texto por sanearAudienciaIA); vira compromisso sugerido na Agenda. */
+  audiencia?: AudienciaLida | null;
+  /** Só na intimação colada (params.externa): número CNJ, juízo e classe lidos do texto. */
+  numero_processo?: string | null;
+  orgao?: string | null;
+  classe?: string | null;
   _meta?: { modelo: string; gerado_em: string; versao: string };
 };
 
 /** Versão do prompt/saída — aparece na tela ("lido por IA · versão"). */
-export const AI_PUBLICACAO_VERSAO = "pub-2026.12c";
+export const AI_PUBLICACAO_VERSAO = "pub-2026.12d";
 
 /** Instruções fixas + aviso de dado não confiável com a marca (nonce) desta chamada. */
 const systemPrompt = (marca: string) => `Você é um assistente jurídico brasileiro que lê publicações do DJEN para advogados.
@@ -94,7 +102,12 @@ Responda SOMENTE com um JSON válido no formato pedido. Regras:
 - "pontos_chave": de 1 a 3 frases curtas (até 90 caracteres cada) com o que o advogado precisa saber.
 - "citacoes": para cada leitura importante (prazo, providencia, partes, valores, datas, fundamento, ato),
   um objeto {"campo": "...", "trecho": "..."} com um trecho COPIADO LITERALMENTE do texto (até 200 caracteres)
-  que comprova a leitura. Não parafraseie. Se não houver trecho literal, não inclua.`;
+  que comprova a leitura. Não parafraseie. Se não houver trecho literal, não inclua.
+- "audiencia": se o texto marcar, redesignar ou cancelar audiência ou sessão de julgamento, um objeto
+  {"data": "AAAA-MM-DD", "hora": "HH:mm" ou null, "tipo": o nome usado no texto (ex.: "Audiência de conciliação",
+  "Sessão de julgamento"), "modalidade": "presencial" | "virtual" | "hibrida" | null, "link": o endereço da sala
+  virtual copiado do texto ou null, "local": sala, fórum ou endereço ou null, "cancelada": true se o texto cancela
+  ou retira de pauta}. Em redesignação, use a NOVA data. Sem audiência ou sessão marcada, use null.`;
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 /** Texto curto exibido na tela: corta no fim de palavra (nunca "Comparec"). */
@@ -135,12 +148,15 @@ export function categoriaDaLeitura(ai: Pick<AiPublicacao, "exige_providencia" | 
 export async function analisarPublicacao(params: {
   texto: string; tribunal?: string | null; tipo?: string | null; classe?: string | null;
   officeId: string;
+  /** Intimação colada pelo advogado (PJe, eproc, e-SAJ…), fora do DJEN: pede também número, juízo e classe. */
+  externa?: boolean;
+  userId?: string | null;
 }) {
   // Remove qualquer marca parecida com o delimitador para o texto não "fechar" o bloco por conta própria
   const texto = params.texto.slice(0, 12_000).replace(/<\s*\/?\s*publicacao[^>]*>/gi, " ");
   const marca = `publicacao-${randomBytes(6).toString("hex")}`;
   const meta = (v: string | null | undefined) => (v ?? "-").replace(/[\r\n<>]+/g, " ").slice(0, 200);
-  const user = `Tribunal: ${meta(params.tribunal)}
+  const user = `${params.externa ? "Origem: intimação copiada pelo advogado de um portal do tribunal (PJe, eproc, e-SAJ, Domicílio), fora do DJEN.\n" : ""}Tribunal: ${meta(params.tribunal)}
 Tipo de comunicação: ${meta(params.tipo)}
 Classe: ${meta(params.classe)}
 
@@ -151,13 +167,15 @@ ${texto}
 
 Devolva o JSON com as chaves: titulo, resumo, pontos_chave, ato, categoria, exige_providencia, providencia,
 prazo_dias, prazo_origem, contagem, em_dobro, dobro_motivo, fundamento, trecho_prazo, citacoes, urgencia, area,
-partes, valores, datas_citadas.`;
+partes, valores, datas_citadas, audiencia${params.externa ? `, numero_processo (o número CNJ do processo como aparece no texto, ou null),
+orgao (vara ou juízo, ou null), classe (classe processual, ou null)` : ""}.`;
 
   const { content, model, finishReason } = await aiChat({
-    feature: "resumo_publicacao",
+    feature: params.externa ? "intimacao_externa" : "resumo_publicacao",
     officeId: params.officeId,
+    userId: params.userId ?? null,
     json: true,
-    maxTokens: 1400,
+    maxTokens: params.externa ? 1700 : 1500,
     messages: [{ role: "system", content: systemPrompt(marca) }, { role: "user", content: user }],
   });
   // Resposta cortada pelo limite de tokens: campos podem vir pela metade ("Comparec"); tenta de novo depois
@@ -194,6 +212,17 @@ partes, valores, datas_citadas.`;
   parsed.partes = strList(parsed.partes, 20, 200);
   parsed.valores = strList(parsed.valores, 20, 80);
   parsed.datas_citadas = strList(parsed.datas_citadas, 20, 40);
+  // Audiência: data (e hora/link) conferidas no texto; o que não estiver lá cai fora
+  parsed.audiencia = sanearAudienciaIA(parsed.audiencia, texto);
+  if (params.externa) {
+    // Número só se for CNJ válido e estiver no texto (a escolha final é de escolherNumero, em intimacao-externa.ts)
+    const n = cnjDigits(typeof parsed.numero_processo === "string" ? parsed.numero_processo : "");
+    parsed.numero_processo = n && isValidCNJ(n) && cnjDigits(texto).includes(n) ? n : null;
+    parsed.orgao = curto(parsed.orgao, 200);
+    parsed.classe = curto(parsed.classe, 120);
+  } else {
+    delete parsed.numero_processo; delete parsed.orgao; delete parsed.classe;
+  }
 
   // A IA "citou" algo que não está no texto → descarta a citação
   if (parsed.trecho_prazo && !acharTrecho(texto, parsed.trecho_prazo)) parsed.trecho_prazo = null;

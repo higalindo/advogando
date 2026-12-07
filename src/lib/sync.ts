@@ -19,6 +19,8 @@ import { tribunalFromCNJ } from "@/lib/cnj";
 import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
 import { consolidarPolo, inferirPoloRepresentado, normalizarNome, poloDeCodigo } from "@/lib/djen-regras";
 import { escritorioComCaptura, testeReservadoSemCartao } from "@/lib/djen-acesso";
+import { aplicarRegrasNaEntrada, aplicarRegrasAposLeitura } from "@/lib/regras-caixa-servidor";
+import { PREFIXO_HASH, avisoPossivelDuplicata, janelaDuplicidade, lerExterna } from "@/lib/intimacao-externa";
 
 type SB = ReturnType<typeof createAdminClient>;
 
@@ -503,6 +505,8 @@ export async function gravarItens(
     const chaves = new Set(oabsDoEscritorio?.keys() ?? []);
     const itemPorHash = new Map(ativos.map((it) => [hashDe(it), it] as [string, DjenItem]));
     await vincularProcessos(sb, officeId, inseridas, itemPorHash, chaves);
+    // Regras da caixa (Escritório › Regras da caixa): depois do vínculo, para valer cliente/processo. Nunca lança.
+    await aplicarRegrasNaEntrada(sb, officeId, inseridas.map((i) => i.id));
   }
   const canceladas = await aplicarCancelamentos(sb, officeId, cancelados);
   return { inseridas, canceladas };
@@ -874,6 +878,30 @@ async function retomarPresas(sb: SB): Promise<{ ids: Set<string>; colunaOk: bool
   return { ids, colunaOk: true };
 }
 
+/**
+ * Intimação colada (PJe, eproc…) do mesmo processo, com prazo, perto da data desta publicação do DJEN?
+ * Devolve a data informada (AAAA-MM-DD) para o aviso do prazo. Nunca lança.
+ */
+async function intimacaoColadaParecida(sb: SB, officeId: string, numero: string | null, dataISO: string): Promise<string | null> {
+  if (!numero) return null;
+  try {
+    const j = janelaDuplicidade(dataISO);
+    const { data } = await sb.from("publications").select("id, data_disponibilizacao, ai_json")
+      .eq("office_id", officeId).eq("numero_processo", numero).eq("ativo", true).like("hash", `${PREFIXO_HASH}%`)
+      .gte("data_disponibilizacao", j.de).lte("data_disponibilizacao", j.ate).limit(5);
+    const pubs = (data ?? []) as { id: string; data_disponibilizacao: string; ai_json: unknown }[];
+    if (!pubs.length) return null;
+    const { data: dls } = await sb.from("deadlines").select("publication_id").eq("office_id", officeId)
+      .in("publication_id", pubs.map((x) => x.id)).in("status", ["sugerido", "confirmado"]).limit(1);
+    const pid = (dls ?? [])[0]?.publication_id as string | undefined;
+    const pub = pubs.find((x) => x.id === pid);
+    // Mostra a data que a pessoa informou (na ciência, data_disponibilizacao guarda a véspera)
+    return pub ? (lerExterna(pub.ai_json)?.data_informada ?? String(pub.data_disponibilizacao).slice(0, 10)) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   const sb = createAdminClient();
   // Orçamento de tempo: a função tem até 300 s; parar antes evita deixar publicações presas em "processing".
@@ -881,7 +909,7 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   const presas = await retomarPresas(sb);
   let colunaProcessing = presas.colunaOk;
   const { data: lidas } = await sb.from("publications")
-    .select("id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo_mask, ai_attempts, destinatarios")
+    .select("id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo, numero_processo_mask, ai_attempts, destinatarios")
     .in("ai_status", ["pending", "error"]).lt("ai_attempts", AI_MAX_TENTATIVAS).eq("ativo", true)
     .order("created_at", { ascending: true }).limit(limit + presas.ids.size);
   const pending = (lidas ?? []).filter((p) => !presas.ids.has(p.id as string)).slice(0, limit);
@@ -980,6 +1008,9 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
           metaDiasUteis: metaDias.get(p.office_id) ?? 2,
         });
         const avisos = regra?.aviso ? [regra.aviso, ...calc.avisos] : calc.avisos;
+        // A mesma intimação pode já ter sido colada (PJe, eproc…) com prazo: avisa para não confirmar duas vezes
+        const colada = await intimacaoColadaParecida(sb, p.office_id, p.numero_processo, String(p.data_disponibilizacao).slice(0, 10));
+        if (colada) avisos.unshift(avisoPossivelDuplicata("externa", colada));
         const { data: dl } = await sb.from("deadlines").insert({
           office_id: p.office_id, publication_id: p.id, process_id: p.process_id,
           title: tituloPrazo, prazo_dias: ai.prazo_dias, contagem: ai.contagem ?? "uteis",
@@ -1015,6 +1046,8 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
       if ((e as Error).message.includes("Orçamento")) break;
     }
   }
+  // Regras da caixa que dependem da leitura (categoria/ato) e devolução de "sem providência" que ganhou prazo. Nunca lança.
+  await aplicarRegrasAposLeitura(sb, pending.map((p) => p.id as string));
   return { processed, retomadas: presas.ids.size };
 }
 

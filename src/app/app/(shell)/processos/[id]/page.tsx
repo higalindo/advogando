@@ -21,8 +21,15 @@ import { TrilhaFases } from "./trilha-fases";
 import { NovaTarefa } from "./nova-tarefa";
 import { ResumoIACard, SugestoesCard } from "./resumo-ia";
 import { DocumentosDoProcesso, type DocFicha } from "./documentos";
+import { AvisoParado } from "./aviso-parado";
 import { canalLiberado } from "../../clientes/regras";
+import { classificarMovimento, movimentoPrincipal } from "@/lib/movimentos";
+import { avisoDatajud, isStatusDatajud, statusPeloRegistro, type StatusDatajud } from "@/lib/datajud-regras";
+import { datajudAlias, datajudDisponivel } from "@/lib/datajud";
+import { AvisoDatajudCard, ROTULO_STATUS_DATAJUD } from "./aviso-datajud";
 import type { ResumoIA } from "../../../_actions/processos";
+import { BotaoExplicarCliente, HistoricoExplicacoes } from "@/components/app/explicar-cliente/servidor";
+import { ehPublicacaoExterna, lerExterna, rotuloOrigemExterna } from "@/lib/intimacao-externa";
 
 export const metadata: Metadata = { title: "Processo" };
 // "Buscar publicações" consulta o DJEN dentro da server action (até ~40 s).
@@ -31,7 +38,10 @@ export const maxDuration = 120;
 type Pub = {
   id: string; ai_title: string | null; ai_summary: string | null; ai_urgencia: string | null; data_disponibilizacao: string; status: string;
   ativo?: boolean | null; meio?: string | null; motivo_cancelamento?: string | null; tipo_documento?: string | null; link?: string | null; created_at?: string | null;
+  hash?: string | null; ai_json?: unknown;
 };
+/** Data mostrada da publicação: na intimação colada, a data que a pessoa informou (ciência ou Diário). */
+const dataDaPub = (x: Pub) => (ehPublicacaoExterna(x) ? lerExterna(x.ai_json)?.data_informada : null) ?? x.data_disponibilizacao.slice(0, 10);
 type Parte = { id: string; nome: string; polo: Polo; documento: string | null; client_id: string | null; origem: string; papel?: string | null };
 
 const STATUS_LABEL: Record<string, string> = { ativo: "Ativo", suspenso: "Suspenso", arquivado: "Arquivado" };
@@ -54,6 +64,7 @@ const ACAO_LABEL: Record<string, string> = {
   "process.document_added": "Documento enviado",
   "process.document_removed": "Documento apagado",
   "process.responsible": "Responsável trocado",
+  "process.parado_silenciado": "Aviso de processo parado silenciado ou reativado",
 };
 
 const ABAS_DETALHE = [
@@ -106,9 +117,9 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
   }
 
   const pubsQuery = (completo: boolean) => completo
-    ? supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at")
+    ? supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, ativo, meio, motivo_cancelamento, tipo_documento, link, created_at, hash, ai_json")
       .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50)
-    : supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at")
+    : supabase.from("publications").select("id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at, hash, ai_json")
       .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50);
   const escopos = escoposFeriados(p.tribunal);
   const contagensP = Promise.all(escopos.map((s) =>
@@ -209,7 +220,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
   let ultimoAndamento: string | null = null;
   if (aba === "geral") {
     const [movsRes, evsTodosRes, tasksTodasRes, logRes] = await Promise.all([
-      supabase.from("process_movements").select("id, nome, descricao, data_hora, grau, orgao").eq("office_id", office.id).eq("process_id", id)
+      supabase.from("process_movements").select("id, codigo, nome, descricao, data_hora, grau, orgao").eq("office_id", office.id).eq("process_id", id)
         .order("data_hora", { ascending: false }).limit(300),
       supabase.from("events").select("id, title, kind, starts_at, all_day").eq("office_id", office.id).eq("process_id", id)
         .order("starts_at", { ascending: false }).limit(200),
@@ -218,7 +229,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       supabase.from("activity_log").select("id, action, user_id, created_at").eq("office_id", office.id).eq("entity", "process").eq("entity_id", id)
         .order("created_at", { ascending: false }).limit(200),
     ]);
-    const movs = (movsRes.error ? [] : movsRes.data ?? []) as { id: string; nome: string; descricao: string | null; data_hora: string; grau: string | null; orgao: string | null }[];
+    const movs = (movsRes.error ? [] : movsRes.data ?? []) as { id: string; codigo: number | null; nome: string; descricao: string | null; data_hora: string; grau: string | null; orgao: string | null }[];
     ultimoAndamento = movs[0]?.data_hora ?? null;
     for (const x of pubs) {
       const cancelada = x.ativo === false;
@@ -229,20 +240,26 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
         if (x.status === "nova") selos.push({ texto: "Nova", tom: "brand" });
       }
       if (x.meio === "E") selos.push({ texto: "Edital", tom: "info" });
-      const links: NonNullable<ItemLinha["links"]> = [{ rotulo: "Certidão do CNJ", href: `/api/publicacoes/${x.id}/certidao` }];
+      // Intimação colada (PJe, eproc…): não tem certidão no DJEN e a data é a informada pela pessoa
+      const externa = ehPublicacaoExterna(x);
+      if (externa) selos.push({ texto: rotuloOrigemExterna(lerExterna(x.ai_json)?.fonte), tom: "info" });
+      const links: NonNullable<ItemLinha["links"]> = externa ? [] : [{ rotulo: "Certidão do CNJ", href: `/api/publicacoes/${x.id}/certidao` }];
       if (x.link && /^https:\/\//i.test(x.link)) links.push({ rotulo: "Documento no tribunal", href: x.link, externo: true });
       itens.push({
-        id: x.id, tipo: "publicacao", quando: x.data_disponibilizacao.slice(0, 10), titulo: x.ai_title ?? x.tipo_documento ?? "Publicação",
+        id: x.id, tipo: "publicacao", quando: dataDaPub(x), titulo: x.ai_title ?? x.tipo_documento ?? "Publicação",
         detalhe: cancelada && x.motivo_cancelamento ? `Motivo: ${x.motivo_cancelamento}` : x.ai_summary, href: `/app/publicacoes/${x.id}`, selos, riscado: cancelada,
         links, avisar: !cancelada && verClientes,
       });
     }
     for (const m of movs) {
       const extra = m.descricao && m.descricao !== m.nome ? m.descricao : null;
+      // Tipo pela TPU do CNJ (nome e código), sem IA: etiqueta e filtro na linha do tempo
+      const mov = classificarMovimento({ codigo: m.codigo, nome: m.nome, descricao: m.descricao, grau: m.grau });
       itens.push({
         id: m.id, tipo: "andamento", quando: m.data_hora, comHora: true, titulo: m.nome,
         detalhe: [extra, m.orgao, m.grau ? `grau ${m.grau}` : null].filter(Boolean).join(" · ") || null,
-        selos: [{ texto: "DataJud", tom: "info" }], principal: !ANDAMENTO_MENOR.test(m.nome),
+        selos: [{ texto: "DataJud", tom: "info" }], mov,
+        principal: movimentoPrincipal(mov) || (mov === "outro" && !ANDAMENTO_MENOR.test(m.nome)),
       });
     }
     for (const d of dls) {
@@ -284,9 +301,33 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
     }
     if (!verPubs) avisosLinha.push("Sua função não permite ver publicações; elas não aparecem aqui.");
     if (movsRes.error) avisosLinha.push("Os andamentos do DataJud aparecem aqui depois da atualização do banco.");
-    const checadoEm = (p.datajud_checked_at as string | null | undefined) ?? null;
-    if (!movsRes.error && !movs.length && checadoEm) avisosLinha.push(`Consultamos o DataJud em ${dmy(diaBR(checadoEm))} e ainda não há andamentos públicos deste processo.`);
   }
+
+  // ---------- Situação da consulta ao DataJud (aviso de processo sem dados) ----------
+  const checadoEm = (p.datajud_checked_at as string | null | undefined) ?? null;
+  const temIndiceDatajud = !!datajudAlias(p.tribunal as string | null, numero);
+  let fonteComErroDepois = false;
+  if (checadoEm && temIndiceDatajud && aba === "geral") {
+    // tribunal_reads: legível por qualquer usuário autenticado (sem dado de escritório)
+    const trib = String(p.tribunal ?? "").trim().toUpperCase();
+    const { data: leituras } = await supabase.from("tribunal_reads").select("tribunal, last_ok_at, last_error_at")
+      .eq("fonte", "datajud").in("tribunal", ["*", trib]);
+    fonteComErroDepois = ((leituras ?? []) as { tribunal: string; last_ok_at: string | null; last_error_at: string | null }[])
+      .some((l) => !!l.last_error_at && l.last_error_at > checadoEm && (!l.last_ok_at || l.last_error_at > l.last_ok_at));
+  }
+  const avisoDj = avisoDatajud({
+    status: (p.datajud_status as string | null | undefined) ?? null,
+    checadoEm, erro: (p.datajud_erro as string | null | undefined) ?? null,
+    ultimoAndamentoEm: (p.ultimo_andamento_at as string | null | undefined) ?? ultimoAndamento,
+    numero, tribunal: (p.tribunal as string | null) ?? null, temIndice: temIndiceDatajud, temChave: datajudDisponivel(),
+    fonteComErroDepois, cadastradoEm: (p.created_at as string | null | undefined) ?? null,
+  });
+  if (avisoDj && typeof p.datajud_proxima_em === "string" && avisoDj.proximaEm && Date.parse(p.datajud_proxima_em) > Date.now()) {
+    avisoDj.proximaEm = p.datajud_proxima_em; // gravada pela rodada (quando a migração 20261215000600_1 está aplicada)
+  }
+  const statusDj: StatusDatajud | null = !temIndiceDatajud ? "sem_indice"
+    : isStatusDatajud(p.datajud_status) ? p.datajud_status
+    : statusPeloRegistro({ checadoEm, erro: (p.datajud_erro as string | null | undefined) ?? null, ultimoAndamentoEm: (p.ultimo_andamento_at as string | null | undefined) ?? null });
 
   // Bytes usados pelo escritório (só na aba de documentos). office_storage_bytes já soma clientes + processos;
   // sem essa função (migração de clientes pendente), conta só os documentos de processos.
@@ -361,6 +402,8 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
           <div className="flex flex-wrap items-center gap-2">
             {podeTarefa && <NovaTarefa {...tarefaProps} />}
             <Link href={lancarPrazo} className="btn-ghost inline-flex items-center gap-1.5"><CalendarPlus size={14} aria-hidden />Lançar prazo</Link>
+            {/* "Explicar ao cliente" (5.1): IA sugere, a pessoa aprova; aparece com cliente.whatsapp */}
+            <BotaoExplicarCliente ctx={ctx} processId={id} numero={numero} />
             <Detalhes>
               <dl className="space-y-2.5 text-small">
                 <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "Não informada"}</dd></div>
@@ -403,6 +446,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                 Publicações do DJEN, andamentos do DataJud, prazos, agenda, tarefas, anotações e alterações.
                 {ultimoAndamento && <> Último andamento em <span className="font-mono tabular-nums">{dmy(diaBR(ultimoAndamento))}</span>.</>}
               </p>
+              {avisoDj && <AvisoDatajudCard aviso={avisoDj} compacto={!!ultimoAndamento} />}
               <LinhaDoTempo itens={itens} avisos={avisosLinha} processId={id} podeAnotar={podeEditar && notasOk} contato={contato} numero={numero} />
               {verPubs && !pubs.length && (
                 <p className="mt-2 text-small text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
@@ -423,12 +467,15 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
               </dl>
             </section>
 
+            {/* Aviso de processo parado: só aparece se parado além do limite ou silenciado */}
+            <AvisoParado processo={p as Record<string, unknown>} ctx={ctx} hoje={hoje} />
+
             <section className="card p-5" aria-labelledby="seguir-t">
               <h2 id="seguir-t" className="text-overline text-ink-2">A seguir</h2>
               <ul className="mt-3 space-y-2 text-ui font-normal">
                 {novasPubs.length > 0 && <li className="text-small text-muted">{novasPubs.length} publicaç{novasPubs.length === 1 ? "ão" : "ões"} para ler</li>}
                 {novasPubs.slice(0, 3).map((x) => (
-                  <li key={x.id}><Link href={`/app/publicacoes/${x.id}`} className="btn-link">{x.ai_title ?? x.tipo_documento ?? "Publicação"}</Link> <span className="font-mono text-caption text-muted">{dmy(x.data_disponibilizacao.slice(0, 10))}</span></li>
+                  <li key={x.id}><Link href={`/app/publicacoes/${x.id}`} className="btn-link">{x.ai_title ?? x.tipo_documento ?? "Publicação"}</Link> <span className="font-mono text-caption text-muted">{dmy(dataDaPub(x))}</span></li>
                 ))}
                 {pendentes.filter((d) => d.data_fim && d.data_fim >= hoje).sort((a, b) => String(a.data_fim).localeCompare(String(b.data_fim))).slice(0, 3).map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center gap-1.5"><span className="min-w-0 flex-1 text-ink">{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} /></li>
@@ -441,13 +488,18 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
               <Link href={abaHref("prazos")} className="btn-link mt-2 inline-block text-sm">Ver prazos e tarefas</Link>
             </section>
 
+            <HistoricoExplicacoes ctx={ctx} processId={id} limite={5} />
+
             <section className="card p-5" aria-labelledby="trib-t">
               <h2 id="trib-t" className="text-overline text-ink-2">Dados do tribunal</h2>
               <dl className="mt-3 space-y-2 text-small">
                 <div><dt className="text-muted">Tribunal</dt><dd className="font-mono text-ink">{p.tribunal ?? "—"}</dd></div>
                 <div><dt className="text-muted">Vara/órgão</dt><dd className="text-ink">{p.orgao ?? "—"}</dd></div>
                 <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "—"}</dd></div>
-                <div><dt className="text-muted">DataJud</dt><dd className="text-ink">{p.datajud_checked_at ? `Consultado em ${dmy(diaBR(String(p.datajud_checked_at)))}` : "Ainda não consultado"}</dd></div>
+                <div><dt className="text-muted">DataJud</dt><dd className="text-ink">
+                  {p.datajud_checked_at ? `Consultado em ${dmy(diaBR(String(p.datajud_checked_at)))}` : statusDj === "sem_indice" ? "Não consultado" : "Ainda não consultado"}
+                  {statusDj && statusDj !== "ok" && <span className="block text-caption text-muted">{ROTULO_STATUS_DATAJUD[statusDj]}</span>}
+                </dd></div>
               </dl>
             </section>
 

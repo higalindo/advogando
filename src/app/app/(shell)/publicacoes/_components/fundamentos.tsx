@@ -8,7 +8,7 @@ const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
  * "Fundamentos legais" passo a passo: como lemos a publicação (data de publicação e dobro) e cada passo
  * da contagem com a base legal ao lado. Complementa o "Como contamos" (que traz a linha do tempo e o que não contou).
  */
-export function FundamentosLegais({ ex, contagem, prazoDias, emDobro, motivo, disponibilizacao, idBase }: {
+export function FundamentosLegais({ ex, contagem, prazoDias, emDobro, motivo, disponibilizacao, idBase, externa = null }: {
   ex: ExplicacaoPrazo;
   contagem: "uteis" | "corridos";
   prazoDias: number | null;
@@ -16,12 +16,14 @@ export function FundamentosLegais({ ex, contagem, prazoDias, emDobro, motivo, di
   motivo: DobroMotivo | null;
   disponibilizacao: string | null;
   idBase: string;
+  /** Intimação colada (item 2.1): a contagem parte da ciência no portal ou da publicação no Diário do tribunal. */
+  externa?: { modo: "ciencia" | "diario"; data: string } | null;
 }) {
   const steps = ex.steps ?? [];
   if (!steps.length) return null;
   const achar = (f: (s: (typeof steps)[number]) => boolean) => steps.find(f) ?? null;
   const disp = achar((s) => s.kind === "marco" && /^disponibiliza/i.test(s.label));
-  const pub = achar((s) => s.kind === "marco" && /^considera-se publicada/i.test(s.label));
+  const pub = achar((s) => s.kind === "marco" && /^(considera-se publicada|intimação considerada feita)/i.test(s.label));
   const dia1 = achar((s) => s.kind === "contado" && s.label === "Dia 1");
   const fim = achar((s) => s.kind === "vencimento");
   const pulados = steps.filter((s) => s.kind === "pulado");
@@ -29,8 +31,13 @@ export function FundamentosLegais({ ex, contagem, prazoDias, emDobro, motivo, di
 
   type Passo = { titulo: string; quando?: string | null; texto: string; base: string | null };
   const passos: Passo[] = [];
-  if (disp || disponibilizacao) passos.push({ titulo: "Disponibilização no DJEN", quando: disp?.date ?? disponibilizacao, texto: "Data em que a comunicação apareceu no Diário de Justiça Eletrônico Nacional.", base: baseLegalDoPasso({ label: "Disponibilização", kind: "marco" }, contagem) });
-  if (pub) passos.push({ titulo: "Publicação", quando: pub.date, texto: "Primeiro dia útil depois da disponibilização.", base: baseLegalDoPasso(pub, contagem) });
+  if (externa?.modo === "ciencia") {
+    passos.push({ titulo: "Ciência da intimação", quando: externa.data, texto: "Dia em que a intimação foi aberta no portal (ou em que a ciência ficou automática), informado por você.", base: "Lei 11.419/06, art. 5º, §§1º e 3º" });
+    if (pub && pub.date !== externa.data) passos.push({ titulo: "Intimação considerada feita", quando: pub.date, texto: "A ciência caiu em dia sem expediente: vale o primeiro dia útil seguinte.", base: "Lei 11.419/06, art. 5º, §2º" });
+  } else if (externa?.modo === "diario") {
+    passos.push({ titulo: "Disponibilização no Diário do tribunal", quando: externa.data, texto: "Data em que a intimação apareceu no Diário do tribunal, informada por você.", base: baseLegalDoPasso({ label: "Disponibilização", kind: "marco" }, contagem) });
+  } else if (disp || disponibilizacao) passos.push({ titulo: "Disponibilização no DJEN", quando: disp?.date ?? disponibilizacao, texto: "Data em que a comunicação apareceu no Diário de Justiça Eletrônico Nacional.", base: baseLegalDoPasso({ label: "Disponibilização", kind: "marco" }, contagem) });
+  if (pub && externa?.modo !== "ciencia") passos.push({ titulo: "Publicação", quando: pub.date, texto: "Primeiro dia útil depois da disponibilização.", base: baseLegalDoPasso(pub, contagem) });
   if (dia1) passos.push({ titulo: "Início da contagem (dia 1)", quando: dia1.date, texto: "Primeiro dia útil depois da publicação; o dia da publicação não conta.", base: baseLegalDoPasso(dia1, contagem) });
   passos.push({
     titulo: "Prazo em dobro",
@@ -59,7 +66,11 @@ export function FundamentosLegais({ ex, contagem, prazoDias, emDobro, motivo, di
         <dl className="mt-2 space-y-2 text-ink-2">
           <div>
             <dt className="font-semibold text-ink">Publicação</dt>
-            <dd>{disp || disponibilizacao ? `Disponibilizada em ${dmy(disp?.date ?? disponibilizacao!)}` : "Disponibilizada no DJEN"}{pub ? `, considerada publicada em ${dmy(pub.date)}` : ""}. <span className="text-muted">Lei 11.419/06, art. 4º, §§3º e 4º.</span></dd>
+            <dd>{externa?.modo === "ciencia" ? (
+              <>Ciência no portal em {dmy(externa.data)} (data informada por você){pub && pub.date !== externa.data ? `, considerada feita em ${dmy(pub.date)}` : ""}. <span className="text-muted">Lei 11.419/06, art. 5º.</span></>
+            ) : externa ? (
+              <>Disponibilizada no Diário do tribunal em {dmy(externa.data)} (data informada por você){pub ? `, considerada publicada em ${dmy(pub.date)}` : ""}. <span className="text-muted">Lei 11.419/06, art. 4º, §§3º e 4º.</span></>
+            ) : <>{disp || disponibilizacao ? `Disponibilizada em ${dmy(disp?.date ?? disponibilizacao!)}` : "Disponibilizada no DJEN"}{pub ? `, considerada publicada em ${dmy(pub.date)}` : ""}. <span className="text-muted">Lei 11.419/06, art. 4º, §§3º e 4º.</span></>}</dd>
           </div>
           <div>
             <dt className="font-semibold text-ink">Dobro</dt>

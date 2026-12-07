@@ -20,7 +20,7 @@ const ORDEM: { key: string; label: string; perms: Perm[] }[] = [
   },
   {
     key: "publicacoes_prazos", label: "Publicações e prazos", perms: [
-      "pub.ver", "pub.triar", "pub.decidir", "prazo.lancar", "prazo.confirmar", "prazo.ajustar", "prazo.responsavel",
+      "pub.ver", "pub.triar", "pub.decidir", "caixa.regras", "prazo.lancar", "prazo.confirmar", "prazo.ajustar", "prazo.responsavel",
       "prazo.baixar", "prazo.descartar", "prazo.reabrir", "prazo.passar",
     ],
   },

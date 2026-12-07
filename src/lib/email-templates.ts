@@ -183,3 +183,51 @@ export function emailResumoManha(d: DadosResumoEmail): EmailPronto {
   ].join("\n");
   return { subject, html, text };
 }
+
+/* ---------- (e) Avisos para a equipe: controle de prazos e processos parados (src/lib/controle-avisos.ts) ---------- */
+
+export type DadosAvisoEquipe = {
+  assunto: string;
+  nome?: string | null;
+  escritorio?: string | null;
+  intro: string;
+  itens: ItemResumoEmail[];
+  /** Quantos itens a mais ficaram de fora da lista. */
+  resto?: number;
+  botao: { href: string; rotulo: string };
+  appUrl: string;
+  /** Por que a pessoa recebe (rodapé). */
+  motivo: string;
+  /** Observação curta depois da lista (ex.: "O DataJud pode atrasar alguns dias."). */
+  nota?: string | null;
+};
+
+/** (e) Aviso curto para a equipe: uma lista de itens com link e um botão. Sem texto de publicação. */
+export function emailAvisoEquipe(d: DadosAvisoEquipe): EmailPronto {
+  const nome = primeiroNome(d.nome);
+  const ola = nome ? `Olá, ${nome}!` : "Olá!";
+  const avisos = `${d.appUrl.replace(/\/$/, "")}/app/escritorio?aba=preferencias`;
+  const titulo = d.escritorio ? `${d.assunto} · ${d.escritorio}` : d.assunto;
+  const rodape = `${escaparHtml(d.motivo)} Para escolher o que chega, abra <a href="${escaparHtml(avisos)}" style="color:${COR.suave}">Escritório › Preferências</a>. Esta caixa não recebe respostas.`;
+  const lista = `<table role="presentation" width="100%" cellspacing="0" cellpadding="0">`
+    + d.itens.map((i) => `<tr><td style="padding:8px 0;border-top:1px solid ${COR.linha}">`
+      + `<a href="${escaparHtml(i.link)}" style="color:${COR.tinta};font-weight:600;text-decoration:none">${escaparHtml(i.titulo)}</a>`
+      + (i.detalhe ? `<div style="margin-top:2px;font-size:13px;line-height:1.5;color:${COR.texto}">${escaparHtml(i.detalhe)}</div>` : "")
+      + `</td></tr>`).join("")
+    + `</table>`
+    + (d.resto ? `<p style="margin:6px 0 0;font-size:13px;color:${COR.suave}">E mais ${d.resto} no app.</p>` : "");
+  const html = layout(titulo,
+    p(escaparHtml(ola)) + p(escaparHtml(d.intro)) + lista
+    + (d.nota ? p(`<span style="display:block;margin-top:16px;font-size:13px;color:${COR.suave}">${escaparHtml(d.nota)}</span>`) : "")
+    + botao(d.botao.href, d.botao.rotulo),
+    rodape);
+  const text = [
+    ola, "", d.intro, "",
+    ...d.itens.flatMap((i) => [`- ${i.titulo}`, ...(i.detalhe ? [`  ${i.detalhe}`] : []), `  ${i.link}`]),
+    ...(d.resto ? [`  E mais ${d.resto} no app.`] : []),
+    ...(d.nota ? ["", d.nota] : []),
+    "", `${d.botao.rotulo}: ${d.botao.href}`,
+    "", "—", d.motivo, `Escolher o que chega: ${avisos}`,
+  ].join("\n");
+  return { subject: titulo, html, text };
+}

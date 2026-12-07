@@ -27,6 +27,12 @@ import { AbrirAncora } from "./ancora";
 import { comAbrir } from "./processo-gaveta";
 import { passouRecesso } from "../_lib/paridade";
 import { canalLiberado } from "@/app/app/(shell)/clientes/regras";
+import { BotaoExplicarCliente } from "@/components/app/explicar-cliente/servidor";
+import { OrigemRegras } from "./regras-origem";
+import { ehPublicacaoExterna, lerExterna, rotuloFonte, rotuloOrigemExterna, rotularPassosExternos, trocarResumoExterno } from "@/lib/intimacao-externa";
+import { sugestoesDaPublicacao } from "@/lib/audiencias-sugeridas-db";
+import { AudienciaSugeridaCartao } from "@/components/app/audiencia-sugerida-cartao";
+import { paraCartao } from "@/app/app/(shell)/agenda/audiencias-sugeridas";
 
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
@@ -72,7 +78,7 @@ function dadosWhatsApp(phone: string | null | undefined, cliente: string, numero
 export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: { ctx: Ctx; id: string; qs: string; proximoId: string | null; embutido?: boolean }) {
   const { supabase, office, user } = ctx;
   // Botões seguem a permissão da pessoa (sócio sempre pode; a ação confere de novo no servidor)
-  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar] = await Promise.all([
+  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar, podeAgenda] = await Promise.all([
     can({ supabase, office, user }, "pub.ver"),
     can({ supabase, office, user }, "cliente.ver"),
     can({ supabase, office, user }, "prazo.confirmar"),
@@ -81,6 +87,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     can({ supabase, office, user }, "pub.triar"),
     can({ supabase, office, user }, "pub.decidir"),
     can({ supabase, office, user }, "prazo.ajustar"),
+    // Confirmar/descartar audiência sugerida (item 3.1)
+    can({ supabase, office, user }, "agenda.editar"),
   ]);
   // Mesma regra de recalcularPrazo: a confirmar → prazo.ajustar ou pub.triar; confirmado → só prazo.ajustar.
   const podeRecalcSugerido = podeAjustar || podeTriar;
@@ -117,13 +125,15 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     );
   }
 
-  const [{ data: deadlines }, { data: related }, holidays, { data: membrosRows }] = await Promise.all([
+  const [{ data: deadlines }, { data: related }, holidays, { data: membrosRows }, audiencias] = await Promise.all([
     supabase.from("deadlines").select("*").eq("publication_id", id).eq("office_id", office.id).neq("status", "descartado").order("created_at"),
     p.numero_processo
       ? supabase.from("publications").select("id, ai_title, tipo_comunicacao, data_disponibilizacao").eq("office_id", office.id).eq("numero_processo", p.numero_processo).neq("id", id).order("data_disponibilizacao", { ascending: false }).limit(5)
       : Promise.resolve({ data: [] as { id: string; ai_title: string | null; tipo_comunicacao: string | null; data_disponibilizacao: string }[] }),
     holidaysFor(p.tribunal).catch(() => []),
     supabase.from("office_members").select("user_id, profiles(full_name, email)").eq("office_id", office.id).order("created_at").limit(200),
+    // Audiência lida nesta publicação (item 3.1); sem a tabela, null e a seção não aparece
+    sugestoesDaPublicacao(supabase, p).catch(() => null),
   ]);
   const feriados = feriadosSet(holidays);
   const hoje = hojeBR();
@@ -138,6 +148,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const proc = procRaw && !verCliente ? { ...procRaw, clients: null } : procRaw;
   const oab = p.oabs as { uf: string; number: string; holder_name: string | null; created_at?: string | null } | null;
   const ai = (p.ai_json && typeof p.ai_json === "object" ? p.ai_json : {}) as AiJson;
+  // Intimação colada pelo usuário (item 2.1): fora do DJEN, com a data informada pela pessoa
+  const ehExterna = ehPublicacaoExterna(p);
+  const externa = ehExterna ? lerExterna(p.ai_json) : null;
   const advs = (Array.isArray(p.advogados) ? p.advogados : []) as { nome?: string; numero_oab?: string; uf_oab?: string }[];
   const dest = (Array.isArray(p.destinatarios) ? p.destinatarios : []) as { nome?: string; polo?: string }[];
   const destNomes = normalizarNomes(dest.map((d) => d.nome));
@@ -203,7 +216,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     : { tipo: "sem_telefone", cliente: normalizarNome(proc.clients.name).split(" ")[0] || "o cliente", clienteId: proc.clients.id };
   const dataDisp = String(p.data_disponibilizacao ?? "").slice(0, 10);
   const anteriorMonitoramento = !!(oab?.created_at && dataDisp && dataDisp < diaBR(oab.created_at));
-  const pelasRegras = p.ai_status !== "done";
+  const pelasRegras = p.ai_status !== "done" && !ehExterna;
   const lida = p.read_at != null;
   const aqui = embutido ? "/app/publicacoes" : `/app/publicacoes/${id}`;
   const gavetaHref = proc ? comAbrir(aqui, qs, `processo-${proc.id}`) : null;
@@ -225,7 +238,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const citacaoTxt = [
     [p.tribunal, p.orgao].filter(Boolean).join(", "),
     p.numero_processo_mask ? `Processo nº ${p.numero_processo_mask}${p.classe ? ` (${p.classe})` : ""}` : null,
-    `${tipoTxt || "Comunicação"} disponibilizada no DJEN em ${dataBR(p.data_disponibilizacao) ?? "—"}${dataBR(p.data_publicacao) ? `, considerada publicada em ${dataBR(p.data_publicacao)}` : ""}`,
+    externa
+      ? `${tipoTxt || "Intimação"} recebida pelo ${rotuloFonte(externa.fonte)}, ${externa.modo === "ciencia" ? "com ciência em" : "disponibilizada no Diário em"} ${dataBR(externa.data_informada) ?? "—"}`
+      : `${tipoTxt || "Comunicação"} disponibilizada no DJEN em ${dataBR(p.data_disponibilizacao) ?? "—"}${dataBR(p.data_publicacao) ? `, considerada publicada em ${dataBR(p.data_publicacao)}` : ""}`,
     p.numero_comunicacao ? `Comunicação nº ${p.numero_comunicacao}` : null,
     hash ? `Certidão: ${certidaoUrl(hash)}` : null,
   ].filter(Boolean).join(". ") + ".";
@@ -272,7 +287,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {anteriorMonitoramento && <span className="badge border-line text-muted" title="Disponibilizada antes de a OAB entrar no monitoramento"><Clock size={11} aria-hidden />Anterior ao monitoramento</span>}
           {cancelada && <span className="badge border-danger/30 bg-danger-50 text-danger">Cancelada</span>}
           {edital && <span className="badge border-info/30 bg-info-50 text-info">Edital</span>}
-          <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>
+          {ehExterna && <span className="badge border-tag-violet-line bg-tag-violet text-tag-violet-ink">{rotuloOrigemExterna(externa?.fonte)}</span>}
+          {externa
+            ? <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · {externa.modo === "ciencia" ? "ciência em" : "no Diário em"} <span className="font-mono tabular-nums">{dmy(externa.data_informada)}</span> (informada)</span>
+            : <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>}
         </div>
         <div className="flex flex-wrap items-start gap-3">
           <div className="min-w-0 flex-1">
@@ -298,6 +316,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                 confirmar={confirmarArquivar}>✓ Lida, sem providência</StatusButton>
             )}
             {podeTriar && status === "arquivada" && <StatusButton id={id} para="nova" className="btn-ghost"><Undo2 size={15} aria-hidden />Devolver à caixa</StatusButton>}
+            {/* "Explicar ao cliente" (5.1): só aparece com cliente.whatsapp; a IA sugere, a pessoa aprova */}
+            <BotaoExplicarCliente ctx={ctx} publicationId={id} numero={p.numero_processo_mask ?? null} />
             {/* Sem "pub.triar" o menu some inteiro (as ações dele mudam a situação da publicação) */}
             {podeTriar && (
               <PubMenu id={id} status={status} lida={lida} tituloSugerido={p.ai_providencia ?? titulo} pubRotulo={p.ai_ato ?? p.tipo_comunicacao ?? titulo}
@@ -324,6 +344,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           )}
           {p.orgao && <div className="@2xl:col-span-2"><dt className="sr-only">Órgão</dt><dd className="text-muted">{p.orgao}</dd></div>}
         </dl>
+        {/* Regras da caixa: urgente, etiquetas, responsável e "Atribuída pela regra X" (some sem nada a mostrar) */}
+        <OrigemRegras ctx={ctx} pub={p} nomeDe={nomeDe} />
       </header>
 
       <div className="grid gap-5 @4xl:grid-cols-[1fr_340px] @4xl:items-start">
@@ -351,8 +373,17 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             ) : <p className="mt-2 text-small text-muted">Publicação sem número de processo.</p>}
           </section>
 
+          {/* Audiência lida na publicação: sugerida até alguém confirmar na agenda (item 3.1) */}
+          {audiencias?.map((a) => (
+            <AudienciaSugeridaCartao key={a.id} a={paraCartao(a, p.numero_processo_mask ?? null, titulo)} podeDecidir={ehSocio || podeAgenda} />
+          ))}
+
           {dls.map((d) => {
-            const ex = lerExplicacao(d.explanation);
+            const exLido = lerExplicacao(d.explanation);
+            // Intimação colada: rótulos da ciência/Diário (também depois de um "Ajustar o prazo", que grava os do DJEN)
+            const ex = externa
+              ? { ...exLido, steps: rotularPassosExternos(exLido.steps ?? [], externa.modo, externa.data_informada), resumo: trocarResumoExterno(exLido.resumo, externa.modo, externa.data_informada) }
+              : exLido;
             const cancelado = d.status === "cancelado";
             const semProc = !d.process_id;
             const legendaId = `prazo-${d.id}-legenda`;
@@ -406,7 +437,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     <summary className="cursor-pointer text-ui text-ink">Calendário do prazo</summary>
                     <div className="mt-3">
                       <MiniCalendario idBase={`cal-${d.id}`} steps={ex.steps ?? []}
-                        disponibilizacao={p.data_disponibilizacao ? String(p.data_disponibilizacao).slice(0, 10) : null}
+                        disponibilizacao={externa ? (externa.modo === "diario" ? externa.data_informada : null) : p.data_disponibilizacao ? String(p.data_disponibilizacao).slice(0, 10) : null}
                         publicacao={ex.publicacao ?? (p.data_publicacao ? String(p.data_publicacao).slice(0, 10) : null)}
                         inicio={d.data_inicio ? String(d.data_inicio).slice(0, 10) : null} fim={String(d.data_fim)} meta={d.meta_interna ?? null}
                         feriados={feriados} hoje={hoje} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} />
@@ -428,7 +459,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                       <ComoContamos ex={ex} idBase={`cc-${d.id}`} prazoDias={d.prazo_dias ?? null} contagem={d.contagem === "corridos" ? "corridos" : "uteis"}
                         emDobro={!!d.em_dobro} dobroMotivo={motivo} tribunal={p.tribunal} metaInterna={d.meta_interna} dataFim={d.data_fim} />
                       <FundamentosLegais ex={ex} idBase={`fl-${d.id}`} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} prazoDias={d.prazo_dias ?? null}
-                        emDobro={!!d.em_dobro} motivo={motivo} disponibilizacao={dataDisp || null} />
+                        emDobro={!!d.em_dobro} motivo={motivo} disponibilizacao={externa ? null : dataDisp || null}
+                        externa={externa ? { modo: externa.modo, data: externa.data_informada } : null} />
                       <AbrirAncora alvo={`h-dl-${d.id}`} className="btn-link text-caption">Ir para o prazo</AbrirAncora>
                     </div>
                   </details>
@@ -611,11 +643,22 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           <section className="card p-5 text-small" aria-labelledby="h-origem">
             <h2 id="h-origem" className="text-title-3 text-ink">De onde veio</h2>
             <dl className="mt-4 grid gap-x-6 gap-y-3 text-ink @2xl:grid-cols-2 [&_dt]:text-caption [&_dt]:font-medium">
+              {ehExterna ? (
+                <>
+                  <div><dt className="text-muted">Fonte</dt><dd>{rotuloOrigemExterna(externa?.fonte)}{externa?.entrada === "pdf" ? " (PDF enviado)" : ""}</dd></div>
+                  <div><dt className="text-muted">{externa?.modo === "diario" ? "Disponibilizada no Diário (informada)" : "Ciência (informada)"}</dt><dd className="tabular-nums">{externa ? fmtBR(externa.data_informada) : "—"}</dd></div>
+                  <div><dt className="text-muted">{externa?.modo === "diario" ? "Considerada publicada" : "Intimação considerada feita"}</dt><dd className="tabular-nums">{p.data_publicacao ? fmtBR(String(p.data_publicacao).slice(0, 10)) : "—"}</dd></div>
+                  <div><dt className="text-muted">Incluída no Advogando</dt><dd className="tabular-nums">{quandoBR(p.created_at, true) ?? "—"}{externa?.enviado_por ? ` · por ${nomeDe(externa.enviado_por) ?? "alguém da equipe"}` : ""}</dd></div>
+                </>
+              ) : (
+                <>
               <div><dt className="text-muted">Fonte</dt><dd>DJEN (Diário de Justiça Eletrônico Nacional){edital ? " · Plataforma de Editais" : ""}</dd></div>
               <div><dt className="text-muted">Disponibilizada no DJEN</dt><dd className="tabular-nums">{fmtBR(String(p.data_disponibilizacao).slice(0, 10))}</dd></div>
               <div><dt className="text-muted">Considerada publicada</dt><dd className="tabular-nums">{p.data_publicacao ? fmtBR(String(p.data_publicacao).slice(0, 10)) : "1º dia útil seguinte"}</dd></div>
               <div><dt className="text-muted">Capturada pelo Advogando</dt><dd className="tabular-nums">{quandoBR(p.created_at, true) ?? "—"}</dd></div>
               <div><dt className="text-muted">OAB que captou</dt><dd>{oab ? `OAB/${oab.uf} ${oab.number}${oab.holder_name ? ` · ${normalizarNome(oab.holder_name)}` : ""}` : "Busca pelo número do processo"}</dd></div>
+                </>
+              )}
               <div><dt className="text-muted">Tipo</dt><dd>{p.tipo_comunicacao ?? "—"}{p.tipo_documento ? ` · ${p.tipo_documento}` : ""}</dd></div>
               {p.numero_comunicacao && <div><dt className="text-muted">Nº da comunicação</dt><dd className="text-data">{p.numero_comunicacao}</dd></div>}
               <div className="@2xl:col-span-2">
@@ -638,11 +681,11 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               )}
             </dl>
             <div className="mt-4 flex flex-wrap gap-2">
-              <a className="btn-ghost" href={`/api/publicacoes/${p.id}/certidao`} target="_blank" rel="noopener noreferrer"><FileText size={16} aria-hidden />Certidão do DJEN</a>
+              {!ehExterna && <a className="btn-ghost" href={`/api/publicacoes/${p.id}/certidao`} target="_blank" rel="noopener noreferrer"><FileText size={16} aria-hidden />Certidão do DJEN</a>}
               {p.link && /^https:\/\//.test(p.link) && <a className="btn-ghost" href={p.link} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} aria-hidden />Abrir no tribunal</a>}
               <CopiarCitacao texto={citacaoTxt} />
             </div>
-            <p className="mt-4 flex items-start gap-1.5 text-caption text-muted"><ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />O texto acima é o publicado no DJEN; o resumo e os destaques são auxílio de leitura.</p>
+            <p className="mt-4 flex items-start gap-1.5 text-caption text-muted"><ShieldCheck size={14} aria-hidden className="mt-px shrink-0" />{ehExterna ? "O texto acima foi colado ou enviado pela equipe; confira no sistema do tribunal. O resumo e os destaques são auxílio de leitura." : "O texto acima é o publicado no DJEN; o resumo e os destaques são auxílio de leitura."}</p>
           </section>
         </div>
       </div>

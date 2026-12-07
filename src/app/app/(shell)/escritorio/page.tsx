@@ -16,6 +16,8 @@ import { ExportarTab } from "./tabs/exportar";
 import { IndiqueTab } from "./tabs/indique";
 import { ZerarTab } from "./tabs/zerar";
 import { PassosTab } from "./tabs/passos";
+import { FluxosTab } from "./tabs/fluxos";
+import { RegrasCaixaTab } from "./tabs/regras-caixa";
 import type { EscCtx, EscSearch } from "./tabs/types";
 
 export const metadata: Metadata = { title: "Escritório" };
@@ -29,9 +31,11 @@ const ABAS: Aba[] = [
   { key: "plano", label: "Plano", perm: "plano.ver" },
   { key: "captura", label: "Captura" },
   { key: "resumos-ia", label: "IA" },
+  { key: "regras-caixa", label: "Regras da caixa", perm: "caixa.regras" },
   { key: "importacao", label: "Importação", perm: "dados.importar" },
   { key: "auditoria", label: "Trilha de auditoria", perm: "auditoria.ver" },
   { key: "primeiros-passos", label: "Primeiros passos" },
+  { key: "fluxos", label: "Fluxos de trabalho" },
   { key: "preferencias", label: "Preferências" },
   { key: "indique", label: "Indique um colega" },
   { key: "exportar", label: "Exportar", perm: "dados.exportar" },
@@ -104,9 +108,11 @@ export default async function Escritorio({ searchParams }: { searchParams: Promi
       {atual === "plano" && <PlanoTab ctx={ctx} semTeste={!!sp.semteste} />}
       {atual === "captura" && <CapturaTab ctx={ctx} />}
       {atual === "resumos-ia" && <IaTab ctx={ctx} />}
+      {atual === "regras-caixa" && <RegrasCaixaTab ctx={ctx} />}
       {atual === "importacao" && <ImportacaoTab ctx={ctx} />}
       {atual === "auditoria" && <AuditoriaTab ctx={ctx} sp={sp} />}
       {atual === "primeiros-passos" && <PassosTab ctx={ctx} />}
+      {atual === "fluxos" && <FluxosTab ctx={ctx} />}
       {atual === "preferencias" && <PreferenciasTab ctx={ctx} />}
       {atual === "indique" && <IndiqueTab ctx={ctx} />}
       {atual === "exportar" && <ExportarTab ctx={ctx} />}

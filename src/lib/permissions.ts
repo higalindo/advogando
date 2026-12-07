@@ -41,7 +41,15 @@ export type Perm =
   | "pub.decidir" | "prazo.responsavel" | "prazo.reabrir" | "prazo.passar"
   | "board.conferir" | "board.protocolar_direto" | "board.configurar" | "tarefa.outros" | "board.modelos"
   | "fin.despesas" | "fin.contratos" | "fin.exportar" | "fin.configurar"
-  | "equipe.acompanhar" | "captura.todas" | "importacao.desfazer" | "equipe.email";
+  | "equipe.acompanhar" | "captura.todas" | "importacao.desfazer" | "equipe.email"
+  // Fluxos de trabalho por tipo de ato (20261215000500_1): só sócios por padrão
+  | "fluxos.editar"
+  // Aviso de processo parado (20261215000300_1): sócia, advogada e secretaria por padrão
+  | "processo.silenciar_parado"
+  // Regras da caixa de publicações (20261215000200_1): só sócios por padrão
+  | "caixa.regras"
+  // Indicadores (20261215000400_1): números de toda a equipe (só sócios por padrão; cada pessoa sempre vê os próprios)
+  | "indicadores.ver";
 
 export type PermTag = "irreversivel" | "dados_pessoais" | "valores" | "responsabilidade";
 
@@ -61,6 +69,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "pub.ver", label: "Ver publicações" },
       { key: "pub.triar", label: "Marcar como lida ou sem providência" },
       { key: "pub.decidir", label: "Decidir publicações", desc: "Conferir no tribunal, confirmar audiência, reabrir descartada e arquivar qualquer uma." },
+      { key: "caixa.regras", label: "Criar e aplicar regras da caixa", desc: "Regras que dão responsável, etiqueta ou urgência às publicações que chegam." },
     ],
   },
   {
@@ -86,6 +95,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "documento.enviar", label: "Enviar documentos", desc: "Anexar arquivos a processos e clientes." },
       { key: "documento.gerir_outros", label: "Renomear ou remover documento enviado por outra pessoa", tags: ["irreversivel"] },
       { key: "peca.selar", label: "Selar peça escrita com a IA", desc: "Quem sela revisou a peça e assume a responsabilidade por ela.", tags: ["responsabilidade"] },
+      { key: "processo.silenciar_parado", label: "Silenciar o aviso de processo parado", desc: "Por alguns dias, num processo parado por motivo conhecido (ex.: aguardando julgamento)." },
     ],
   },
   {
@@ -98,7 +108,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "cliente.exportar", label: "Exportar os dados de um cliente (pedido do titular, LGPD)", tags: ["dados_pessoais"] },
       { key: "cliente.anonimizar", label: "Anonimizar um cliente", tags: ["irreversivel", "dados_pessoais"] },
       { key: "anotacao.remover_outros", label: "Remover anotação escrita por outra pessoa" },
-      { key: "cliente.whatsapp", label: "Avisar o cliente pelo WhatsApp", desc: "O app prepara a mensagem e você envia pelo WhatsApp. Inclui as respostas salvas." },
+      { key: "cliente.whatsapp", label: "Avisar o cliente pelo WhatsApp", desc: "O app prepara a mensagem e você envia pelo WhatsApp. Inclui as respostas salvas e o \"Explicar ao cliente\" (a IA sugere, você aprova)." },
     ],
   },
   {
@@ -111,6 +121,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "board.configurar", label: "Configurar o Board", desc: "Colunas, dias no quadro e a regra de conferência antes do protocolo." },
       { key: "tarefa.outros", label: "Mudar tarefas de outras pessoas" },
       { key: "board.modelos", label: "Mudar modelos de checklist e etiquetas" },
+      { key: "fluxos.editar", label: "Criar e ligar fluxos de trabalho", desc: "Modelos que criam tarefas no Board quando um prazo de certo tipo é confirmado." },
     ],
   },
   {
@@ -145,6 +156,7 @@ export const PERM_GROUPS: PermGroup[] = [
       { key: "captura.todas", label: "Ver a captura de todas as OABs", desc: "Situação da busca de cada OAB e alertas de falha." },
       { key: "importacao.desfazer", label: "Desfazer importação", tags: ["irreversivel"] },
       { key: "equipe.email", label: "Ver o e-mail das pessoas da equipe", tags: ["dados_pessoais"] },
+      { key: "indicadores.ver", label: "Ver os indicadores de toda a equipe", desc: "Tempo de triagem, prazos cumpridos e vencidos por pessoa e por tribunal. Sem isso, cada pessoa vê só os próprios números." },
     ],
   },
 ];
@@ -175,7 +187,7 @@ export const FUNCOES_PADRAO: FuncaoPreset[] = [
     perms: [
       "pub.ver", "pub.triar", "pub.decidir",
       "prazo.lancar", "prazo.confirmar", "prazo.ajustar", "prazo.baixar", "prazo.descartar", "prazo.responsavel", "prazo.reabrir",
-      "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro",
+      "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro", "processo.silenciar_parado",
       "cliente.ver", "cliente.editar", "cliente.consentimento", "cliente.whatsapp",
       "documento.enviar", "peca.selar",
       "agenda.editar", "tarefa.editar", "tarefa.excluir", "tarefa.outros",
@@ -196,7 +208,7 @@ export const FUNCOES_PADRAO: FuncaoPreset[] = [
     key: "secretaria", name: "Secretaria", base: "member",
     description: "Cadastra processos e clientes, cuida da agenda e envia documentos. Não decide prazos.",
     perms: [
-      "pub.ver", "prazo.lancar", "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro",
+      "pub.ver", "prazo.lancar", "processo.criar", "processo.editar", "processo.cliente", "processo.responsavel_cadastro", "processo.silenciar_parado",
       "cliente.ver", "cliente.editar", "documento.enviar",
       "agenda.editar", "tarefa.editar", "fin.despesas", "equipe.ver", "captura.buscar",
     ],

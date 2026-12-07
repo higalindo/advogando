@@ -66,7 +66,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const formato = url.searchParams.get("formato") === "xlsx" ? "xlsx" : "csv";
   const sp: FiltrosSP = {};
-  for (const k of ["q", "aba", "trib", "area", "fase", "resp", "sem", "ordem", "dir"] as const) {
+  for (const k of ["q", "aba", "trib", "area", "fase", "resp", "sem", "ordem", "dir", "parado"] as const) {
     const v = url.searchParams.get(k);
     if (v) sp[k] = v;
   }

@@ -138,7 +138,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     const u = new URLSearchParams();
     const atuais: Partial<Record<keyof SP, string>> = {
       q: f.busca || undefined, trib: f.trib || undefined, area: f.area || undefined, fase: f.fase || undefined,
-      resp: f.respEu ? "eu" : f.resp || undefined, sem: f.semCliente ? "cliente" : undefined,
+      resp: f.respEu ? "eu" : f.resp || undefined, sem: f.semCliente ? "cliente" : undefined, parado: f.parado ? String(f.parado) : undefined,
       ordem: f.ordem !== "prazo" ? f.ordem : undefined, dir: f.desc ? "desc" : undefined, aba: f.abaPedida ?? undefined,
     };
     const merged = { ...atuais, ...over };
@@ -146,7 +146,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     const s = u.toString();
     return `${caminho}${s ? `?${s}` : ""}`;
   };
-  const limpar = params({ q: null, trib: null, area: null, fase: null, resp: null, sem: null, pag: null });
+  const limpar = params({ q: null, trib: null, area: null, fase: null, resp: null, sem: null, parado: null, pag: null });
 
   /** Cabeçalho ordenável: clicar ordena pela coluna; de novo, inverte. */
   const cabecalho = (ordem: "processo" | "prazo", rotulo: string) => {
@@ -205,6 +205,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           {podeCriar && <Link href="/app/processos?novo=1" className="btn-primary">Novo processo</Link>}
           {podeCriar && <Link href="/app/processos?varios=1" className="btn-ghost">Cadastrar vários</Link>}
           {podeImportar && <Link href="/app/escritorio?parte=importacao" className="btn-ghost">Importar planilha</Link>}
+          {podeCriar && <Link href="/app/processos/carteira" className="btn-ghost">Trazer pela OAB</Link>}
         </> : undefined}>
         Os processos das publicações entram sozinhos. Para os demais, cadastre um a um, cole uma lista ou importe uma planilha.
       </Empty>
@@ -253,6 +254,11 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           {podeImportar && (
             <Link href="/app/escritorio?parte=importacao" className="btn-ghost inline-flex items-center gap-1.5">
               <Upload size={14} aria-hidden />Importar
+            </Link>
+          )}
+          {podeCriar && (
+            <Link href="/app/processos/carteira" className="btn-ghost inline-flex items-center gap-1.5" title="Processos das publicações do DJEN da OAB nos últimos 90 dias">
+              <Download size={14} aria-hidden />Trazer pela OAB
             </Link>
           )}
           {podeCriar && (
@@ -324,6 +330,8 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           </select>
         </label>
         <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-canvas px-3.5 text-ui text-ink-2 has-[:checked]:border-brand-100 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} className="accent-[var(--color-brand)]" />Sem cliente</label>
+        {/* Link do aviso semanal de processo parado (?parado=N): desmarque para ver todos */}
+        {f.parado && <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-canvas px-3.5 text-ui text-ink-2 has-[:checked]:border-brand-100 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700"><input type="checkbox" name="parado" value={f.parado} defaultChecked className="accent-[var(--color-brand)]" />Parados há {f.parado}+ dias</label>}
         <button className="btn-ghost">Filtrar</button>
         {f.temFiltro && <Link href={limpar} className="btn-link self-center text-sm">Limpar</Link>}
       </form>

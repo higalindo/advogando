@@ -7,6 +7,7 @@ import {
   Check, Circle, TriangleAlert, Hourglass, Gavel, ListTodo, UserPlus, FilePlus2, Receipt, BookOpen, Keyboard, Compass, Clock,
   Handshake, MapPin, Files, Calculator, type LucideIcon,
 } from "lucide-react";
+import { ChartColumn, ClipboardPaste } from "lucide-react";
 import { normalizeBusca } from "@/lib/doc";
 import { cnjDigits, maskCNJ } from "@/lib/cnj";
 import { searchArticles } from "@/lib/help-articles";
@@ -33,6 +34,7 @@ export const NAV = [
   { href: "/app/processos", label: "Processos", icon: FolderOpen },
   { href: "/app/clientes", label: "Clientes", icon: Users },
   { href: "/app/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/app/indicadores", label: "Indicadores", icon: ChartColumn },
   { href: "/app/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/app/escritorio", label: "Escritório", icon: Building2 },
   { href: "/app/ajuda", label: "Ajuda", icon: LifeBuoy },
@@ -42,6 +44,7 @@ export const NAV = [
 export const NEW_ITEMS: { label: string; href: string; icon: LucideIcon; keywords: string; grupo?: "agenda" | "mais" }[] = [
   { label: "Novo processo", href: "/app/processos?novo=1", icon: FilePlus2, keywords: "processo cnj cadastrar" },
   { label: "Lançar prazo", href: "/app/agenda?novo=prazo", icon: Hourglass, keywords: "prazo manual contar dobro" },
+  { label: "Colar intimação", href: "/app/publicacoes?colar=1", icon: ClipboardPaste, keywords: "intimacao colar pje eproc esaj projudi domicilio pdf portal" },
   { label: "Nova audiência", href: "/app/agenda?novo=audiencia", icon: Gavel, keywords: "audiencia pericia agenda" },
   { label: "Novo compromisso", href: "/app/agenda?novo=compromisso", icon: CalendarDays, keywords: "reuniao compromisso agenda" },
   { label: "Novo cliente", href: "/app/clientes?novo=1", icon: UserPlus, keywords: "cliente cadastrar cpf cnpj" },

@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Archive, ListChecks, PanelRight, Repeat } from "lucide-react";
+import { Archive, ListChecks, PanelRight, Repeat, Workflow } from "lucide-react";
 import { moveTaskV2, archiveTask } from "../../_actions/board";
 import { MoveButtons } from "./move-buttons";
 import { CardMenu } from "./card-menu";
@@ -13,12 +13,14 @@ export type Responsavel = { curto: string; nome: string } | null;
 export type LabelChip = { id: string; name: string; color: LabelColor };
 
 /** Cartão de tarefa. O título abre a gaveta de detalhe; mover por botões (acessível por teclado e no celular). */
-export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, responsavel, apoios, tipo, labels, checklist, parado, recorrente, cols, openHref, podeMexer = true }: {
+export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, responsavel, apoios, tipo, labels, checklist, parado, recorrente, cols, openHref, podeMexer = true, fluxo = null }: {
   id: string; col: TaskCol; title: string; priority: string; due: string | null; hoje: string; processo: string | null; cliente: string | null;
   responsavel: Responsavel; apoios: NonNullable<Responsavel>[]; tipo: string | null; labels: LabelChip[]; checklist: { feitos: number; total: number };
   parado: number; recorrente: boolean; cols: { key: TaskCol; label: string }[]; openHref: string;
   /** false: sem mover nem arquivar (função sem "tarefa.editar", ou tarefa de outra pessoa sem "tarefa.outros"). */
   podeMexer?: boolean;
+  /** Tarefa criada por um fluxo de trabalho: prazo de origem (Escritório › Fluxos de trabalho). */
+  fluxo?: { rotulo: string; titulo: string; href: string } | null;
 }) {
   const late = !!due && due < hoje && col !== "feito";
   const venceHoje = due === hoje && col !== "feito";
@@ -32,6 +34,11 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
         <p className="mt-0.5 truncate text-xs text-muted">
           {[tipo, processo, cliente].filter(Boolean).join(" · ")}
         </p>
+      )}
+      {fluxo && (
+        <Link href={fluxo.href} scroll={false} title={fluxo.titulo} className="mt-1 flex items-center gap-1 truncate text-xs text-brand-700 hover:underline">
+          <Workflow size={12} className="shrink-0" aria-hidden /><span className="sr-only">Do fluxo, prazo: </span><span className="truncate">{fluxo.rotulo}</span>
+        </Link>
       )}
       {labels.length > 0 && (
         <ul className="mt-1.5 flex flex-wrap gap-1" aria-label="Etiquetas">

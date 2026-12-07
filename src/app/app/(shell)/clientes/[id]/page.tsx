@@ -23,6 +23,7 @@ import { NovoLancamentoCliente } from "./financeiro-cliente";
 import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
 import { permsFor } from "@/lib/permissions";
 import { SemAcesso } from "../../publicacoes/_components/sem-acesso";
+import { HistoricoExplicacoes } from "@/components/app/explicar-cliente/servidor";
 
 export const metadata: Metadata = { title: "Cliente" };
 
@@ -555,6 +556,9 @@ export default async function ClienteDetalhe({ params, searchParams }: {
               </ul>
             ) : <p className={VAZIO_LEVE}>{procs.length ? "Nenhuma publicação nos processos deste cliente." : "As publicações aparecem quando houver processo ligado."}</p>}
           </section>
+
+          {/* Explicações aprovadas para o cliente (5.1): quem aprovou, quando e o texto final */}
+          <HistoricoExplicacoes ctx={ctx} clientId={c.id} limite={10} />
 
           {verFin && (
             <section aria-labelledby="cli-receber" className="card p-5">

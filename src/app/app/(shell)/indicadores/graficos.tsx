@@ -1,0 +1,131 @@
+import type { ReactNode } from "react";
+import { FAIXAS_IDADE, FAIXAS_PRAZO, percentual, type ContagemFaixas, type FaixaPrazo, type Indicadores } from "@/lib/indicadores";
+
+/**
+ * Gráficos simples dos indicadores, feitos com CSS e SVG (sem biblioteca).
+ * Cor nunca é a única pista: cada barra tem rótulo com o número, e há tabela equivalente na página
+ * (ou uma tabela só para leitores de tela).
+ */
+
+/** Cor de cada faixa de prazo (tokens do tema). */
+export const COR_FAIXA: Record<FaixaPrazo, string> = {
+  folga: "bg-brand",
+  limite: "bg-warn",
+  atrasado: "bg-danger/50",
+  vencido: "bg-danger",
+  nao_confirmado: "bg-danger/75",
+  em_aberto: "bg-line",
+  sem_data: "bg-muted/40",
+};
+
+/** Cartão de número grande. */
+export function Kpi({ titulo, valor, detalhe, tom = "normal" }: { titulo: string; valor: ReactNode; detalhe?: ReactNode; tom?: "normal" | "alerta" | "bom" }) {
+  const cor = tom === "alerta" ? "text-danger" : tom === "bom" ? "text-brand-700" : "text-ink";
+  return (
+    <div className="card min-w-0 p-4">
+      <dt className="text-overline text-muted">{titulo}</dt>
+      <dd className={`mt-1.5 text-title-2 tabular-nums ${cor}`}>{valor}</dd>
+      {detalhe ? <dd className="mt-1 text-small text-ink-2">{detalhe}</dd> : null}
+    </div>
+  );
+}
+
+/** Barra empilhada com as faixas de cumprimento dos prazos + legenda com os números. */
+export function BarraPrazos({ faixas, rotulo }: { faixas: ContagemFaixas; rotulo: string }) {
+  const presentes = FAIXAS_PRAZO.filter((f) => faixas[f.key] > 0);
+  const total = presentes.reduce((s, f) => s + faixas[f.key], 0);
+  if (!total) return <p className="text-small text-muted">Nenhum prazo com data fatal neste período.</p>;
+  return (
+    <figure className="space-y-3">
+      <figcaption className="sr-only">{rotulo}</figcaption>
+      <div className="flex h-4 w-full overflow-hidden rounded-full bg-sunken" aria-hidden>
+        {presentes.map((f) => (
+          <span key={f.key} className={`${COR_FAIXA[f.key]} h-full`} style={{ width: `${(faixas[f.key] / total) * 100}%` }} />
+        ))}
+      </div>
+      <ul className="grid grid-cols-1 gap-x-4 gap-y-1.5 text-small sm:grid-cols-2">
+        {presentes.map((f) => (
+          <li key={f.key} className="flex items-center gap-2">
+            <span aria-hidden className={`inline-block size-2.5 shrink-0 rounded-sm ${COR_FAIXA[f.key]}`} />
+            <span className="min-w-0 flex-1 text-ink-2">{f.label}</span>
+            <span className="font-mono tabular-nums text-ink">{faixas[f.key]}</span>
+            <span className="w-10 text-right font-mono text-caption tabular-nums text-muted">{percentual(faixas[f.key], total)}%</span>
+          </li>
+        ))}
+      </ul>
+    </figure>
+  );
+}
+
+/** Caixa para ler por idade: barras horizontais com o número ao lado. */
+export function BarrasIdade({ caixa }: { caixa: Indicadores["caixa"] }) {
+  const max = Math.max(1, ...FAIXAS_IDADE.map((f) => caixa[f.key]));
+  return (
+    <ul className="space-y-2" aria-label="Publicações para ler, por idade">
+      {FAIXAS_IDADE.map((f) => {
+        const n = caixa[f.key];
+        const velha = f.key === "mais7" || f.key === "de4a7";
+        return (
+          <li key={f.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-small">
+            <span className="text-ink-2">{f.label}</span>
+            <span className="h-3 overflow-hidden rounded-full bg-sunken" aria-hidden>
+              <span className={`block h-full rounded-full ${velha && n ? (f.key === "mais7" ? "bg-danger" : "bg-warn") : "bg-brand"}`} style={{ width: `${(n / max) * 100}%` }} />
+            </span>
+            <span className={`text-right font-mono tabular-nums ${f.key === "mais7" && n ? "font-semibold text-danger" : "text-ink"}`}>{n}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const dm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+
+/** Chegadas e triagens por dia (SVG). Tabela equivalente para leitores de tela. */
+export function SerieDiaria({ serie }: { serie: Indicadores["serie"] }) {
+  if (!serie.length) return null;
+  const max = Math.max(1, ...serie.flatMap((s) => [s.chegaram, s.triadas]));
+  const H = 96, passo = serie.length > 45 ? 8 : serie.length > 14 ? 14 : 36;
+  const bw = Math.max(2, Math.floor(passo / 2) - 1);
+  const W = serie.length * passo;
+  const marcas = serie.length > 45 ? 15 : serie.length > 14 ? 5 : 1;
+  const chegaram = serie.reduce((s, x) => s + x.chegaram, 0), triadas = serie.reduce((s, x) => s + x.triadas, 0);
+  return (
+    <figure className="space-y-2">
+      <figcaption className="flex flex-wrap items-center gap-3 text-caption text-muted">
+        <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block size-2 rounded-sm bg-ink-2" />Chegaram ({chegaram})</span>
+        <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block size-2 rounded-sm bg-brand" />Triadas ({triadas})</span>
+      </figcaption>
+      <div className="overflow-x-auto">
+        <svg viewBox={`0 0 ${W} ${H + 16}`} className="h-auto max-h-44 w-full min-w-[18rem]" aria-hidden="true">
+          <line x1={0} x2={W} y1={H + 0.5} y2={H + 0.5} className="stroke-line" strokeWidth={1} />
+          {serie.map((s, i) => {
+            const x = i * passo;
+            const hc = Math.round((s.chegaram / max) * H), ht = Math.round((s.triadas / max) * H);
+            return (
+              <g key={s.dia}>
+                {s.chegaram > 0 && <rect x={x} y={H - hc} width={bw} height={hc} rx={1} className="fill-ink-2" opacity={0.55} />}
+                {s.triadas > 0 && <rect x={x + bw + 1} y={H - ht} width={bw} height={ht} rx={1} className="fill-brand" />}
+                {i % marcas === 0 && <text x={x + bw} y={H + 12} textAnchor="middle" fontSize={9} className="fill-muted">{dm(s.dia)}</text>}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
+      <table className="sr-only">
+        <caption>Publicações que chegaram e que foram triadas por dia</caption>
+        <thead><tr><th scope="col">Dia</th><th scope="col">Chegaram</th><th scope="col">Triadas</th></tr></thead>
+        <tbody>{serie.map((s) => <tr key={s.dia}><th scope="row">{dm(s.dia)}</th><td>{s.chegaram}</td><td>{s.triadas}</td></tr>)}</tbody>
+      </table>
+    </figure>
+  );
+}
+
+/** Tabela com rolagem horizontal acessível no celular (região focável com nome). */
+export function TabelaRolavel({ rotulo, children }: { rotulo: string; children: ReactNode }) {
+  return (
+    <div role="region" aria-label={rotulo} tabIndex={0} className="overflow-x-auto rounded-[14px] border border-line bg-sheet focus-visible:outline-2 focus-visible:outline-brand">
+      {children}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import "server-only";
 import { tribunalFromCNJ } from "@/lib/cnj";
+import { assuntosDatajud, type StatusDatajud } from "@/lib/datajud-regras";
 
 /**
  * Cliente da API Pública do DataJud (CNJ) — metadados e andamentos (movimentos) de processos.
@@ -181,6 +182,21 @@ export function resumoDatajud(processos: DatajudProcesso[]) {
     classe: limpa(atual?.classe?.nome) || null,
     orgao: limpa(atual?.orgaoJulgador?.nome) || null,
     tribunal: limpa(atual?.tribunal) || null,
+    assunto: assuntosDatajud(atual?.assuntos, 1)[0] ?? null,
     atualizadoEm: datajudData(atual?.dataHoraUltimaAtualizacao),
   };
+}
+
+/**
+ * Situação da consulta (ver src/lib/datajud-regras.ts): achou com movimentos, achou vazio, não achou,
+ * tribunal sem índice ou fonte indisponível (erro, tempo esgotado, chave recusada, pausa pedida).
+ */
+export function statusDoResultado(r: DatajudResultado): StatusDatajud {
+  if (r.ok) {
+    if (!r.processos.length) return "nao_encontrado";
+    return r.processos.some((p) => (p.movimentos ?? []).length > 0) ? "ok" : "vazio";
+  }
+  if (r.semChave) return "fonte_indisponivel";
+  if (/sem índice|Número do processo inválido/i.test(r.error) || (r.status === 404 && /Índice/i.test(r.error))) return "sem_indice";
+  return "fonte_indisponivel";
 }
