@@ -769,7 +769,7 @@ export async function syncOabNowAction(oabId?: string): Promise<{ ok: true; nova
   const bucket = `djen-manual-dia:${ctx.office.id}:${hojeBR()}`;
   const { data: allowed, error: rlErr } = await admin.rpc("hit_rate_limit", { p_bucket: bucket, p_max: 1, p_window_seconds: 90_000 });
   if (rlErr) return fail("Não foi possível iniciar a busca agora. Tente de novo em instantes.");
-  if (allowed !== true) return fail("A busca manual de hoje já foi usada (1 por dia no escritório). Amanhã ela libera de novo, e a busca automática continua de hora em hora.");
+  if (allowed !== true) return fail("A busca manual de hoje já foi usada (1 por dia no escritório). Amanhã ela libera de novo, e a busca automática diária continua normalmente.");
 
   let novas = 0;
   try {

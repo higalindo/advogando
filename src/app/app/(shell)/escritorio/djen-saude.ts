@@ -1,5 +1,6 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
+import { ultimaBuscaPrevista } from "@/lib/djen-agenda";
 
 /**
  * Saúde da leitura do DJEN como fonte nacional (não por escritório): olha as últimas rodadas da busca automática
@@ -14,18 +15,10 @@ import { createAdminClient } from "@/lib/supabase/server";
 export type EstadoDjen = "ok" | "instavel" | "fora" | "atrasado" | "sem_dados";
 export type SaudeDjen = { estado: EstadoDjen; conferidoEm: string | null; ultimaOkEm: string | null };
 
-const BRT = 3 * 3_600_000;
-const slot = (brt: Date) => { const d = brt.getUTCDay(), h = brt.getUTCHours(); return d === 0 || d === 6 ? h === 9 : h >= 6 && h <= 20; };
+/** Último horário de busca automática previsto antes de `agora` (busca diária: dia útil, 9h de Brasília). */
+export const ultimoHorarioPrevisto = (agora = new Date()): Date => ultimaBuscaPrevista(agora);
 
-/** Último horário de busca automática previsto antes de `agora` (mesma agenda do vercel.json). */
-export function ultimoHorarioPrevisto(agora = new Date()): Date {
-  const c = new Date(agora.getTime() - BRT);
-  c.setUTCMinutes(0, 0, 0);
-  for (let i = 0; i < 24 * 8 && !slot(c); i++) c.setUTCHours(c.getUTCHours() - 1);
-  return new Date(c.getTime() + BRT);
-}
-
-const FOLGA_MS = 75 * 60_000; // a rodada pode levar alguns minutos; uma hora e pouco de folga antes de chamar de atraso
+const FOLGA_MS = 75 * 60_000; // a rodada pode levar alguns minutos e tem retomadas às 9h20 e 9h40: folga antes de chamar de atraso
 
 let cache: { em: number; v: SaudeDjen } | null = null;
 

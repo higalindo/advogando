@@ -127,4 +127,4 @@ Ao receber um substabelecimento ou uma nova procuração num processo em andamen
 
 Se o advogado anterior continuar na procuração, combine quem acompanha as publicações, ou faça o pedido de intimação exclusiva.
 
-> No Advogando, cada inscrição (principal ou suplementar) é monitorada no DJEN pelo número e pela UF, de hora em hora nos dias úteis, e a publicação chega já ligada ao processo. Usuários são ilimitados; o plano muda pelo número de OABs monitoradas. [Veja os planos](/planos).
+> No Advogando, cada inscrição (principal ou suplementar) é monitorada no DJEN pelo número e pela UF, diariamente, e a publicação chega já ligada ao processo. Usuários são ilimitados; o plano muda pelo número de OABs monitoradas. [Veja os planos](/planos).

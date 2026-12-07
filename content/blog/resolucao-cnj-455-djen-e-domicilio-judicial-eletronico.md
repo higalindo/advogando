@@ -134,4 +134,4 @@ Falhas entre meia-noite e 6h, ou em fins de semana e feriados, não produzem efe
 
 A validade de alguns pontos da Resolução 569/2024 foi questionada por advogados e entidades, e a forma como cada tribunal integra seus sistemas ao DJEN ainda varia. Além disso, o julgamento do Tema 1.180 pelo STJ trata da coexistência entre intimação pelo portal e publicação no diário. Por isso, quando houver mais de uma intimação do mesmo ato, a postura mais segura continua sendo contar pela data mais antiga.
 
-> O Advogando consulta o DJEN pela sua OAB de hora em hora nos dias úteis e mostra o prazo contado a partir da disponibilização, com a conta dia a dia. O Domicílio Judicial Eletrônico e as intimações abertas no portal do tribunal não entram na captura. [Teste 7 dias grátis](/comecar).
+> O Advogando consulta o DJEN pela sua OAB diariamente e mostra o prazo contado a partir da disponibilização, com a conta dia a dia. O Domicílio Judicial Eletrônico e as intimações abertas no portal do tribunal não entram na captura. [Teste 7 dias grátis](/comecar).

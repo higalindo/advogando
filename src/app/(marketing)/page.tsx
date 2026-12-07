@@ -93,7 +93,7 @@ export default function Home() {
 
   /** Fatos objetivos do serviço, em números (cada um aparece só aqui com esse destaque). */
   const FATOS = [
-    { v: "6h–20h", d: "DJEN consultado de hora em hora, nos dias úteis" },
+    { v: "Todo dia", d: "DJEN consultado pela sua OAB, diariamente" },
     { v: "30 dias", conta: 30, resto: " dias", d: "de publicações já no primeiro acesso" },
     { v: preco(entrada.priceCents), sufixo: "/mês", d: `no plano ${entrada.name}, para 1 OAB` },
     { v: "Ilimitados", d: "usuários em todos os planos" },

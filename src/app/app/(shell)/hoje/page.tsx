@@ -626,7 +626,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 <Link href="/app/escritorio?parte=captura" className="font-semibold underline underline-offset-2">Ver na Captura</Link>
               </p>
             )}
-            <p className="mt-3 text-caption text-muted">Dias úteis de hora em hora (6h–20h); sábado e domingo às 9h.</p>
+            <p className="mt-3 text-caption text-muted">Busca automática diária. Busca manual em Escritório › Captura.</p>
           </section>
 
           {/* ---------- Primeiros passos (item 62) ---------- */}

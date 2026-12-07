@@ -59,6 +59,6 @@ A data que aparece no DJEN é a da **disponibilização**. A publicação é con
 
 ## Por que automatizar
 
-A leitura diária do DJEN é o tipo de tarefa que consome tempo e não admite falha. Um sistema que consulta sua OAB várias vezes ao dia, organiza as publicações e já mostra o prazo contado libera horas da semana e reduz o risco de perder uma intimação.
+A leitura diária do DJEN é o tipo de tarefa que consome tempo e não admite falha. Um sistema que consulta sua OAB todos os dias, organiza as publicações e já mostra o prazo contado libera horas da semana e reduz o risco de perder uma intimação.
 
-> O Advogando consulta o DJEN pela sua OAB de hora em hora nos dias úteis e resume cada publicação. [Teste 7 dias grátis](/comecar).
+> O Advogando consulta o DJEN pela sua OAB diariamente e resume cada publicação. [Teste 7 dias grátis](/comecar).

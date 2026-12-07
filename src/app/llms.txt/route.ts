@@ -19,7 +19,7 @@ export function GET() {
 
 ## O que faz
 ${PLAN_FEATURES.map((f) => `- ${f}`).join("\n")}
-- Horário da busca no DJEN: de hora em hora nos dias úteis (6h às 20h) e uma vez às 9h no sábado e no domingo.
+- Busca no DJEN: diariamente, pela OAB. Se precisar, o escritório pode pedir uma busca manual em outro horário (Escritório › Captura › "Buscar agora", 1 por dia por escritório).
 - No primeiro acesso, traz as publicações dos últimos 30 dias em poucos minutos. Ao cadastrar um processo, também busca os últimos 30 dias.
 - Processos são criados automaticamente a partir das publicações.
 - Lembretes de prazo confirmado no celular e no sino do app: meta interna, véspera, dia fatal e vencido sem baixa. Resumo do dia toda manhã.

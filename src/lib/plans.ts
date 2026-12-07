@@ -50,7 +50,7 @@ export const planName = (v: unknown) => PLANS[normalizePlan(v)].name;
 export const allowsExtraOabs = (plan: unknown) => parsePlan(plan) === EXTRA_OAB_PLAN;
 
 export const PLAN_FEATURES = [
-  "Captura no DJEN de hora em hora nos dias úteis, em todos os tribunais",
+  "Captura diária no DJEN, em todos os tribunais",
   "Resumo de cada publicação com IA",
   "Prazo sugerido com a conta explicada e meta interna",
   "Lembretes de prazo no celular e no sino do app",

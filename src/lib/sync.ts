@@ -64,6 +64,11 @@ export type SyncOpts = {
    * buscas dos 3 primeiros dias: ver src/lib/djen-inicial.ts). Só vale com oabId.
    */
   semCartao?: boolean;
+  /**
+   * Busca diária (cron): só as OABs que ainda não concluíram uma busca desde este instante (ISO; 9h de Brasília
+   * do dia) ou que ainda não fizeram a carga inicial. As rodadas seguintes do dia retomam só o que faltou ou falhou.
+   */
+  pendentesDesde?: string;
 };
 
 type OabRow = {
@@ -211,7 +216,10 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
 
   // As OABs há mais tempo sem conferência vão primeiro
   const lastOf = (l: OabRow[]) => Math.min(...l.map((x) => (x.last_synced_at ? Date.parse(x.last_synced_at) : 0)));
-  const ordered = [...groups.entries()].sort((a, b) => lastOf(a[1]) - lastOf(b[1]));
+  const desde = o.pendentesDesde ? Date.parse(o.pendentesDesde) : NaN;
+  const pendente = (l: OabRow[]) => !Number.isFinite(desde)
+    || l.some((x) => !x.first_backfill_done || !x.last_synced_at || Date.parse(x.last_synced_at) < desde);
+  const ordered = [...groups.entries()].filter(([, l]) => pendente(l)).sort((a, b) => lastOf(a[1]) - lastOf(b[1]));
 
   const hoje = hojeBR();
   const errors: { oab: string; error: string }[] = [];
@@ -355,7 +363,7 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
   }
 
   await finish({ oabs_checked: checked, new_publications: created, errors });
-  return { oabs: checked, pending: groups.size - completed, created, canceled, errors: errors.length };
+  return { oabs: checked, pending: ordered.length - completed, created, canceled, errors: errors.length };
 }
 
 function truncWarn(errors: { oab: string; error: string }[], key: string) {

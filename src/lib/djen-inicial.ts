@@ -8,7 +8,7 @@ import { buscaSemCartaoDevida, testeReservadoSemCartao, SEM_CARTAO_DIAS, type Es
  * A regra está em src/lib/djen-acesso.ts:
  *  - busca inicial única, logo após o onboarding (últimos 30 dias da OAB);
  *  - depois, no máximo 1 busca a cada 20 h, por até 3 dias desde o cadastro;
- *  - a captura de hora em hora continua só para quem tem teste (com cartão) ou assinatura ativos.
+ *  - a busca diária continua só para quem tem teste (com cartão) ou assinatura ativos.
  * Limites de custo: só escritórios que ganharam o teste (OAB e e-mail nunca usados, trial_registry), a
  * mesma trava de volume do DJEN de syncDjen (throttle, divisão de períodos, escape de dia gigante) e
  * teto de OABs e de tempo por rodada do cron.

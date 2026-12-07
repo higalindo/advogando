@@ -3,6 +3,7 @@ import { isCronAuthorized } from "@/lib/security";
 import { syncDjen, rechecarCancelamentos } from "@/lib/sync";
 import { buscasSemCartao } from "@/lib/djen-inicial";
 import { comAlertaDeFalha } from "@/lib/alerta-plataforma";
+import { inicioDaBuscaDeHoje } from "@/lib/djen-agenda";
 
 export const runtime = "nodejs";
 export const preferredRegion = "gru1"; // DJEN bloqueia IPs fora do Brasil
@@ -13,11 +14,14 @@ const ORCAMENTO_MS = 285_000; // folga para responder antes dos 300 s
 const SEM_CARTAO_MAX_MS = 60_000; // teto da rodada sem cartão (a captura de quem tem acesso vem antes)
 
 /**
- * Agenda (vercel.json, horários em UTC = BRT+3):
- *  - dias úteis, de hora em hora das 6h às 20h (BRT)  → "0 9-23 * * 1-5"
- *  - sábado e domingo às 9h (BRT)                     → "0 12 * * 0,6"
+ * Agenda (vercel.json, horários em UTC = BRT+3; regra em src/lib/djen-agenda.ts):
+ *  - busca diária nos dias úteis às 9h (BRT), com retomadas às 9h20 e 9h40 → "0,20,40 12 * * 1-5"
+ *  - de hora em hora das 10h às 20h (BRT), só retomada                     → "0 13-23 * * 1-5"
+ * Cada OAB é buscada uma vez por dia: as rodadas depois das 9h só pegam as que ainda não concluíram desde as 9h
+ * (faltou tempo ou deu erro) e as recém-incluídas (carga inicial). Sem busca no fim de semana. Fora disso, só a
+ * busca manual (1 por dia por escritório, em Escritório › Captura).
  *
- * 1) Captura de hora em hora: só escritórios com teste (cartão cadastrado) ou assinatura ativos.
+ * 1) Captura diária: só escritórios com teste (cartão cadastrado) ou assinatura ativos.
  * 2) Escritórios sem cartão (teste reservado) nos 3 primeiros dias: no máximo 1 busca a cada 20 h por OAB
  *    (src/lib/djen-inicial.ts; a busca inicial roda logo após o cadastro, no onboarding).
  * 3) Se a captura terminou em dia e sobrou tempo, roda a rechecagem diária de cancelamentos (processos com
@@ -29,7 +33,7 @@ const SEM_CARTAO_MAX_MS = 60_000; // teto da rodada sem cartão (a captura de qu
 async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const t0 = Date.now();
-  const result = await syncDjen("cron");
+  const result = await syncDjen("cron", { pendentesDesde: inicioDaBuscaDeHoje() });
   const emDia = !("skipped" in result) && result.pending === 0;
 
   let semCartao: unknown = null;

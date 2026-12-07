@@ -54,9 +54,9 @@ export const LANDINGS: Landing[] = [
     slug: "publicacoes-djen",
     navLabel: "Publicações do DJEN",
     title: "Publicações do DJEN pela OAB, resumidas com IA",
-    description: "Receba suas publicações do DJEN automaticamente pela OAB, de hora em hora nos dias úteis, com resumo por IA e prazo sugerido.",
+    description: "Receba suas publicações do DJEN automaticamente pela OAB, todos os dias, com resumo por IA e prazo sugerido.",
     h1: "Suas publicações do DJEN, todos os dias, sem abrir o diário",
-    lead: "Consultamos o Diário de Justiça Eletrônico Nacional pela sua OAB de hora em hora nos dias úteis, das 6h às 20h, e uma vez às 9h no sábado e no domingo.",
+    lead: "Consultamos o Diário de Justiça Eletrônico Nacional pela sua OAB diariamente.",
     sections: [
       { h2: "Todos os tribunais que publicam no DJEN", body: "TJs, TRFs, TRTs, TREs e tribunais superiores que publicam no DJEN entram na mesma caixa de entrada." },
       { h2: "Cada publicação já chega lida", body: "Título em linguagem simples, resumo, providência sugerida, destaques no texto (prazos, ordens, datas e valores) e o texto integral logo abaixo." },
@@ -65,7 +65,7 @@ export const LANDINGS: Landing[] = [
     ],
     guides: ["djen-o-que-e-e-como-consultar-publicacoes", "resolucao-cnj-455-djen-e-domicilio-judicial-eletronico", "intimacao-pelo-portal-x-djen-qual-prevalece", "certidao-de-publicacao-do-djen"],
     faq: [
-      { q: "Com que frequência vocês consultam o DJEN?", a: "De hora em hora nos dias úteis, das 6h às 20h, e uma vez às 9h no sábado e no domingo." },
+      { q: "Com que frequência vocês consultam o DJEN?", a: "Diariamente, pela sua OAB. Se precisar, você pode pedir uma busca manual em outro horário em Escritório › Captura › \"Buscar agora\" (1 por dia por escritório)." },
       { q: "Pega publicações antigas?", a: "No primeiro acesso, trazemos os últimos 30 dias." },
     ],
   },

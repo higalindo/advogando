@@ -29,7 +29,7 @@ Há dezenas de sistemas para advogados no mercado. A maioria faz muita coisa, ma
 
 ## 1. Captura automática de publicações
 
-O sistema deve buscar suas publicações sozinho, pela OAB, direto no DJEN, várias vezes ao dia. Pergunte:
+O sistema deve buscar suas publicações sozinho, pela OAB, direto no DJEN, todos os dias. Pergunte:
 
 - Com que frequência a busca é feita?
 - Ele busca os últimos dias assim que você entra?

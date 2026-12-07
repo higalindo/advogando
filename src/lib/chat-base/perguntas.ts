@@ -47,7 +47,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["funciona", "funcionamento", "serve", "plataforma", "sistema"],
     resposta: () =>
-      `Você cadastra sua OAB e o ${N} busca suas publicações no DJEN (o diário eletrônico nacional do CNJ) de hora em hora nos dias úteis. ` +
+      `Você cadastra sua OAB e o ${N} busca suas publicações no DJEN (o diário eletrônico nacional do CNJ) diariamente. ` +
       "Cada publicação chega resumida com IA, com o trecho importante destacado e o prazo sugerido, mostrando a conta dia a dia. " +
       "Você confere e confirma: o prazo vai para a Agenda, vira cartão no Board e passa a gerar lembretes no celular até o vencimento. " +
       "Junto disso você tem processos, clientes, financeiro e a equipe toda no mesmo lugar, sem planilha paralela.",
@@ -179,7 +179,7 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["djen", "publicacoes", "intimacoes", "fonte", "captura", "diario"],
     resposta: () =>
       "Do DJEN, o Diário de Justiça Eletrônico Nacional do CNJ, consultado pela sua OAB. " +
-      "Nos dias úteis a consulta roda de hora em hora, das 6h às 20h, e no sábado e no domingo uma vez, às 9h. " +
+      "A consulta é feita diariamente. " +
       "Ao cadastrar a OAB, trazemos também as publicações dos últimos 30 dias.",
     destaque: 7,
     relacionadas: ["frequencia-captura", "quais-tribunais", "domicilio-judicial"],
@@ -191,10 +191,12 @@ export const PERGUNTAS: ChatItem[] = [
     variacoes: [
       "de quanto em quanto tempo atualiza", "atualiza toda hora", "qual horario da captura", "consulta no fim de semana",
       "demora pra aparecer a publicacao", "atualiza em tempo real", "quantas vezes por dia", "frequencia de busca",
+      "posso buscar agora", "forcar busca no djen", "busca manual de publicacoes",
     ],
     palavras: ["frequencia", "horario", "hora", "atualiza", "fim de semana"],
     resposta: () =>
-      "De hora em hora nos dias úteis, das 6h às 20h, e uma vez às 9h no sábado e no domingo. " +
+      "Diariamente, pela sua OAB. " +
+      "Se precisar, você pode pedir uma busca manual em outro horário em Escritório › Captura › \"Buscar agora\" (1 por dia por escritório). " +
       "Você vê no app a hora da última conferência e é avisado se o DJEN ficar fora do ar. " +
       "Cada publicação nova também pode virar notificação no celular.",
     relacionadas: ["de-onde-vem-publicacoes", "djen-fora-do-ar", "notificacoes-celular"],

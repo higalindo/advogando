@@ -11,7 +11,7 @@ export async function DjenAviso({ className = "" }: { className?: string }) {
   if (s.estado === "ok" || s.estado === "sem_dados" || s.estado === "instavel") return null;
   const ultima = horaBR(s.ultimaOkEm);
   const texto = s.estado === "fora"
-    ? "O DJEN não respondeu na última conferência. Publicações novas podem demorar a chegar; tentamos de novo a cada hora."
+    ? "O DJEN não respondeu na última conferência. Publicações novas podem demorar a chegar; tentamos de novo ao longo do dia."
     : "A leitura do DJEN está atrasada. Publicações novas podem demorar a chegar.";
   return (
     <div role="status" className={`flex items-start gap-2.5 rounded-[14px] border border-warn/40 bg-warn-50 px-4 py-3 text-sm text-ink ${className}`}>

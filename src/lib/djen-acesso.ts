@@ -8,11 +8,12 @@
  *     Só para quem ganhou o teste (OAB e e-mail nunca usados: trial_registry), então cada OAB tem no
  *     máximo uma busca inicial grátis, em toda a plataforma.
  *  2. Depois, por até 3 dias contados do cadastro do escritório, no máximo 1 nova busca a cada 20 h
- *     (o cron de hora em hora só pega quem está "vencido"). Se a busca inicial não terminou (DJEN lento,
+ *     (o cron só pega quem está "vencido"). Se a busca inicial não terminou (DJEN lento,
  *     OAB com muito volume), ela continua na rodada seguinte do cron, também só dentro dos 3 dias.
  *  3. Passados os 3 dias sem cartão, nada mais é buscado até o cartão ser cadastrado (aí o teste de
- *     7 dias começa e a OAB entra na captura de hora em hora, como qualquer escritório com acesso).
+ *     7 dias começa e a OAB entra na busca diária, como qualquer escritório com acesso).
  */
+import { DJEN_HORA_BRT, ultimaBuscaPrevista } from "./djen-agenda.ts";
 
 export type EscritorioCaptura = { status: string; trial_ends_at: string | null; created_at?: string | null };
 export type OabCaptura = {
@@ -37,7 +38,7 @@ const ts = (s?: string | null) => {
   return Number.isFinite(t) ? t : null;
 };
 
-/** Escritório com acesso: entra na captura de hora em hora (mesma regra de syncDjen). */
+/** Escritório com acesso: entra na busca diária (mesma regra de syncDjen). */
 export function escritorioComCaptura(f: EscritorioCaptura, now = Date.now()): boolean {
   if (f.status === "active" || f.status === "past_due") return true;
   const fim = ts(f.trial_ends_at);
@@ -75,8 +76,11 @@ export function buscaSemCartaoDevida(f: EscritorioCaptura, oab: OabCaptura, now 
 // Saúde da captura
 // ---------------------------------------------------------------------
 
-/** Horas sem busca bem-sucedida para a OAB ativa (de escritório com acesso) contar como atrasada. */
-export const SAUDE_HORAS_SEM_BUSCA = 6;
+/**
+ * Folga (horas) depois da busca diária (9h de Brasília, dias úteis) para a OAB sem sucesso contar como atrasada.
+ * As rodadas de retomada (9h20, 9h40 e de hora em hora até 20h) cobrem quem falhou ou ficou para trás.
+ */
+export const SAUDE_FOLGA_H = 3;
 
 /** Partes da data/hora em Brasília (dia da semana 0 = domingo). */
 export function partesBR(now = Date.now()) {
@@ -89,31 +93,25 @@ export function partesBR(now = Date.now()) {
 }
 
 /**
- * Conferir atraso da captura agora? Em dia útil, das 9h às 23h (Brasília). A captura de hora em hora roda
- * das 6h às 20h (BRT); a partir das 9h já houve rodadas suficientes no dia para que 6 h sem sucesso seja
- * problema, e não a pausa da madrugada. Segunda de manhã, a última busca pode ser a de domingo ao meio-dia:
- * por isso o atraso só conta a partir de 6 h DEPOIS da primeira rodada do dia (6h BRT) — ver oabAtrasada.
+ * Conferir atraso da captura agora? Em dia útil, das 12h às 23h (Brasília): a busca diária é às 9h e as
+ * retomadas seguem até as 20h; a partir das 12h (9h + SAUDE_FOLGA_H) quem ainda não teve sucesso é problema.
  */
 export function horarioDeConferirSaude(now = Date.now()): boolean {
   const { hora, diaSemana } = partesBR(now);
-  return diaSemana >= 1 && diaSemana <= 5 && hora >= 9 && hora <= 23;
+  return diaSemana >= 1 && diaSemana <= 5 && hora >= DJEN_HORA_BRT + SAUDE_FOLGA_H && hora <= 23;
 }
 
 /**
- * OAB atrasada: sem busca bem-sucedida há mais de 6 h, contando no máximo desde a primeira rodada do dia
- * (6h BRT = 09:00 UTC), e criada há mais de 6 h. Sem nenhuma busca bem-sucedida, conta da criação.
+ * OAB atrasada: sem busca bem-sucedida desde a última busca diária prevista (dia útil, 9h de Brasília),
+ * passadas SAUDE_FOLGA_H horas dela. OAB criada depois dessa busca não conta (a busca inicial cuida dela).
  */
 export function oabAtrasada(oab: OabCaptura, now = Date.now()): boolean {
-  const limite = SAUDE_HORAS_SEM_BUSCA * HORA;
+  const prevista = ultimaBuscaPrevista(new Date(now)).getTime();
+  if (now - prevista < SAUDE_FOLGA_H * HORA) return false;
   const criada = ts(oab.created_at);
-  if (criada !== null && now - criada < limite) return false;
-  // Primeira rodada do dia (09:00 UTC = 6h BRT, horário fixo do cron em vercel.json): a mais recente até agora.
-  const d = new Date(now);
-  let primeiraRodada = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 9, 0, 0);
-  if (primeiraRodada > now) primeiraRodada -= DIA;
-  if (now - primeiraRodada < limite) return false;
+  if (criada !== null && criada > prevista) return false;
   const ok = ts(oab.last_sync_ok_at) ?? ts(oab.last_synced_at);
-  return ok === null || now - ok > limite;
+  return ok === null || ok < prevista;
 }
 
 /**

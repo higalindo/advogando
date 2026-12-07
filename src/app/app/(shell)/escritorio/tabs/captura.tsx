@@ -102,7 +102,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           <div>
             <p className="eyebrow">Próxima conferência</p>
             <p className="mt-1.5 flex items-center gap-1.5 sm:justify-center font-mono text-2xl font-semibold tabular-nums tracking-[-0.01em] text-ink"><Clock size={18} strokeWidth={1.5} className="text-brand-700" aria-hidden />{activeCount ? prox.texto : "—"}</p>
-            <p className="text-small text-muted">Dias úteis de hora em hora (6h–20h); fins de semana às 9h.</p>
+            <p className="text-small text-muted">Busca automática diária. Se precisar, peça uma busca manual abaixo.</p>
           </div>
           <div>
             <p className="eyebrow">Últimos 30 dias</p>
@@ -118,7 +118,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           <div className="card flex flex-wrap items-center gap-3 p-4 text-sm">
             <div className="min-w-0 flex-1">
               <p className="font-semibold text-ink">Buscar publicações agora</p>
-              <p className="text-small text-muted">Consulta o DJEN na hora para todas as OABs ativas. {manualUsadaHoje ? `A busca manual de hoje já foi usada (${quando(ultimaManual)}). Libera de novo amanhã; a busca automática continua de hora em hora.` : `Qualquer pessoa da equipe pode usar; 1 busca manual por dia no escritório.${ultimaManual ? ` Última: ${quando(ultimaManual)}.` : ""}`}</p>
+              <p className="text-small text-muted">Consulta o DJEN na hora para todas as OABs ativas. {manualUsadaHoje ? `A busca manual de hoje já foi usada (${quando(ultimaManual)}). Libera de novo amanhã; a busca automática diária continua normalmente.` : `Qualquer pessoa da equipe pode usar; 1 busca manual por dia no escritório.${ultimaManual ? ` Última: ${quando(ultimaManual)}.` : ""}`}</p>
             </div>
             {manualUsadaHoje ? <span className="btn-ghost cursor-not-allowed text-muted" aria-disabled="true">Usada hoje</span> : <SyncNowButton label="Buscar agora" />}
           </div>

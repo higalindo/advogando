@@ -3,7 +3,7 @@ import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { planOabLimit } from "@/lib/plans";
 import { alertarAdmins } from "@/lib/alerta-plataforma";
-import { escritorioComCaptura, horarioDeConferirSaude, oabAtrasada, oabsDentroDoLimite, SAUDE_HORAS_SEM_BUSCA, type EscritorioCaptura } from "@/lib/djen-acesso";
+import { escritorioComCaptura, horarioDeConferirSaude, oabAtrasada, oabsDentroDoLimite, type EscritorioCaptura } from "@/lib/djen-acesso";
 
 /**
  * Saúde da captura do DJEN e limpeza/retenção de dados técnicos. Usado por /api/cron/saude.
@@ -28,8 +28,8 @@ type OabSaude = {
 };
 
 /**
- * Confere se alguma OAB ativa de escritório com acesso está sem busca bem-sucedida há mais de 6 h
- * (dias úteis, 9h–23h de Brasília). Avisa os admins (1 alerta a cada 6 h). Nunca lança.
+ * Confere se alguma OAB ativa de escritório com acesso está sem busca bem-sucedida desde a busca diária
+ * (dias úteis, conferido das 12h às 23h de Brasília). Avisa os admins (1 alerta a cada 6 h). Nunca lança.
  */
 export async function conferirSaudeDjen(now = Date.now()) {
   if (!horarioDeConferirSaude(now)) return { conferido: false as const, motivo: "fora-do-horario" };
@@ -47,7 +47,7 @@ export async function conferirSaudeDjen(now = Date.now()) {
     if (!data || data.length < 1000) break;
   }
 
-  // Só as OABs que a captura de hora em hora busca: escritório com acesso e dentro do limite do plano.
+  // Só as OABs que a busca diária cobre: escritório com acesso e dentro do limite do plano.
   const porEscritorio = new Map<string, OabSaude[]>();
   for (const o of oabs) {
     if (!escritorioComCaptura(o.offices as EscritorioCaptura, now)) continue;
@@ -70,8 +70,8 @@ export async function conferirSaudeDjen(now = Date.now()) {
   const n = unicas.size;
   const alerta = await alertarAdmins(
     "djen:atraso",
-    `${n} OAB${n === 1 ? "" : "s"} sem busca no DJEN há mais de ${SAUDE_HORAS_SEM_BUSCA} h`,
-    `${n} de ${capturadas.length} OABs ativas estão sem busca bem-sucedida há mais de ${SAUDE_HORAS_SEM_BUSCA} h (dia útil).\n${linhas.join("\n")}${n > 15 ? `\n… e mais ${n - 15}.` : ""}\nConfira /admin e os logs do cron /api/cron/djen.`,
+    `${n} OAB${n === 1 ? "" : "s"} sem busca no DJEN desde a busca diária`,
+    `${n} de ${capturadas.length} OABs ativas estão sem busca bem-sucedida desde a busca diária de dia útil (9h BRT, folga de 3 h).\n${linhas.join("\n")}${n > 15 ? `\n… e mais ${n - 15}.` : ""}\nConfira /admin e os logs do cron /api/cron/djen.`,
   );
   return { conferido: true as const, oabs: capturadas.length, atrasadas: n, alerta };
 }

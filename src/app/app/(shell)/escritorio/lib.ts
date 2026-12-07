@@ -35,34 +35,10 @@ export function readProfilePrefs(profile: unknown): ProfilePrefs {
 
 /* ---------------- Próxima conferência do DJEN (item 77) ---------------- */
 
-// Mesma agenda do vercel.json: dias úteis de hora em hora das 6h às 20h; sábado e domingo às 9h (horário de Brasília, UTC-3).
-const BRT_OFFSET_MS = 3 * 3_600_000;
-const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
-
-function isSlot(brt: Date) {
-  const dow = brt.getUTCDay(), h = brt.getUTCHours();
-  return dow === 0 || dow === 6 ? h === 9 : h >= 6 && h <= 20;
-}
-
-/** Próximo horário de busca automática e frase em linguagem natural ("hoje às 15h", "em 20 minutos", "segunda às 6h"). */
+// Busca diária (dia útil, 9h de Brasília): regra em src/lib/djen-agenda.ts. Na tela, sem horário (decisão do produto).
+/** Próxima busca automática: { quando, texto } com texto "hoje", "amanhã" ou o dia da semana. */
 export function proximaConferencia(now = new Date()): { quando: Date; texto: string } {
-  const brtNow = new Date(now.getTime() - BRT_OFFSET_MS);
-  const c = new Date(brtNow);
-  c.setUTCMinutes(0, 0, 0);
-  c.setUTCHours(c.getUTCHours() + 1);
-  for (let i = 0; i < 24 * 8 && !isSlot(c); i++) c.setUTCHours(c.getUTCHours() + 1);
-  const quando = new Date(c.getTime() + BRT_OFFSET_MS);
-  const min = Math.round((quando.getTime() - now.getTime()) / 60_000);
-  const hora = `${c.getUTCHours()}h`;
-  const diaHoje = Date.UTC(brtNow.getUTCFullYear(), brtNow.getUTCMonth(), brtNow.getUTCDate());
-  const diaSlot = Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate());
-  const dif = Math.round((diaSlot - diaHoje) / 86_400_000);
-  let texto: string;
-  if (min <= 60) texto = min <= 1 ? "em instantes" : `em ${min} minutos (às ${hora})`;
-  else if (dif === 0) texto = `hoje às ${hora}`;
-  else if (dif === 1) texto = `amanhã às ${hora}`;
-  else texto = `${DIAS[c.getUTCDay()]} às ${hora}`;
-  return { quando, texto };
+  return { quando: proximaBuscaPrevista(now), texto: textoProximaBusca(now) };
 }
 
 /** "há 5 minutos", "há 3 horas", "ontem", "há 4 dias". */
@@ -324,3 +300,4 @@ export const DOC_STORAGE: { table: string; bucket: string }[] = [
 export const EXPORT_PEDIDOS_DIA = 3;
 /** Por quantos dias o link do pedido continua valendo. */
 export const EXPORT_VALIDADE_DIAS = 7;
+import { proximaBuscaPrevista, textoProximaBusca } from "@/lib/djen-agenda";

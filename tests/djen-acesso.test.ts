@@ -9,7 +9,7 @@ const H = 3_600_000, D = 24 * H;
 const AGORA = Date.parse("2026-12-09T15:00:00Z"); // quarta, 12h em Brasília
 const iso = (t: number) => new Date(t).toISOString();
 
-test("captura de hora em hora: só teste com cartão ou assinatura ativos", () => {
+test("captura diária: só teste com cartão ou assinatura ativos", () => {
   assert.equal(escritorioComCaptura({ status: "active", trial_ends_at: null }, AGORA), true);
   assert.equal(escritorioComCaptura({ status: "past_due", trial_ends_at: null }, AGORA), true);
   assert.equal(escritorioComCaptura({ status: "trialing", trial_ends_at: iso(AGORA + D) }, AGORA), true);
@@ -42,28 +42,32 @@ test("busca sem cartão: inicial incompleta continua; depois no máximo 1 a cada
   assert.equal(buscaSemCartaoDevida({ ...f, trial_ends_at: iso(AGORA + 6 * D) }, oab({ last_synced_at: null }), AGORA), false);
 });
 
-test("saúde: confere só em dia útil, das 9h às 23h de Brasília", () => {
+test("saúde: confere só em dia útil, das 12h às 23h de Brasília", () => {
   assert.equal(horarioDeConferirSaude(AGORA), true); // quarta 12h BRT
+  assert.equal(horarioDeConferirSaude(Date.parse("2026-12-09T14:00:00Z")), false); // 11h BRT: folga da busca das 9h
   assert.equal(horarioDeConferirSaude(Date.parse("2026-12-09T11:00:00Z")), false); // 8h BRT
   assert.equal(horarioDeConferirSaude(Date.parse("2026-12-10T02:30:00Z")), true); // quarta 23h30 BRT
   assert.equal(horarioDeConferirSaude(Date.parse("2026-12-12T15:00:00Z")), false); // sábado
 });
 
-test("saúde: OAB atrasada após 6 h sem busca bem-sucedida, contando da 1ª rodada do dia", () => {
+test("saúde: OAB atrasada sem sucesso desde a busca diária (9h BRT), passada a folga de 3 h", () => {
   const base = { created_at: iso(AGORA - 30 * D), last_synced_at: null, first_backfill_done: true };
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: iso(AGORA - 2 * H) }, AGORA), false);
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: iso(AGORA - 7 * H) }, AGORA - H), false); // 1ª rodada (09 UTC) há só 5 h
-  const tarde = Date.parse("2026-12-09T20:00:00Z");
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: iso(tarde - 7 * H) }, tarde), true);
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: null }, tarde), true);
-  // segunda de manhã: a última foi domingo; ainda não houve 6 h de rodadas
-  const segunda = Date.parse("2026-12-07T13:00:00Z");
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-06T12:05:00Z" }, segunda), false);
-  // OAB recém-criada não conta
-  assert.equal(oabAtrasada({ ...base, created_at: iso(tarde - H), last_sync_ok_at: null }, tarde), false);
-  // noite (01 UTC do dia seguinte): conta a partir das 09 UTC do dia anterior
+  // quarta: busca das 9h BRT = 12:00 UTC
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-09T12:30:00Z" }, AGORA), false);
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-08T12:10:00Z" }, Date.parse("2026-12-09T14:00:00Z")), false); // ainda na folga
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-08T12:10:00Z" }, AGORA), true);
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: null }, AGORA), true);
+  // segunda: a anterior foi sexta; atraso só depois das 12h BRT de segunda
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-04T12:05:00Z" }, Date.parse("2026-12-07T13:00:00Z")), false);
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-04T12:05:00Z" }, Date.parse("2026-12-07T16:00:00Z")), true);
+  // fim de semana: vale a busca de sexta
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-04T12:05:00Z" }, Date.parse("2026-12-06T15:00:00Z")), false);
+  // OAB criada depois da busca de hoje não conta
+  assert.equal(oabAtrasada({ ...base, created_at: "2026-12-09T13:00:00Z", last_sync_ok_at: null }, AGORA), false);
+  // noite (22h BRT): conta desde a busca das 9h do mesmo dia
   const noite = Date.parse("2026-12-10T01:00:00Z");
-  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-09T17:00:00Z" }, noite), true);
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-09T17:00:00Z" }, noite), false);
+  assert.equal(oabAtrasada({ ...base, last_sync_ok_at: "2026-12-09T11:00:00Z" }, noite), true);
 });
 
 test("limite do plano: as mais antigas primeiro", () => {
