@@ -5,9 +5,12 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "@/components/logo";
 
-const NAV = [
+// `soLargo`: o item só aparece a partir de 1280px (xl). Entre 1024 e 1279px os sete itens não cabem ao lado de
+// "Entrar" e "Testar 7 dias grátis"; a demonstração continua no hero da página inicial e no rodapé.
+const NAV: { href: string; label: string; soLargo?: boolean }[] = [
   { href: "/publicacoes-djen", label: "Publicações" },
   { href: "/sistema-para-advogados", label: "Escritório" },
+  { href: "/demonstracao", label: "Demonstração", soLargo: true },
   { href: "/planos", label: "Planos" },
   { href: "/perguntas-frequentes", label: "Perguntas" },
   { href: "/calculadora-de-prazo-processual", label: "Calculadora" },
@@ -39,7 +42,7 @@ export function MarketingHeader() {
               key={n.href}
               href={n.href}
               aria-current={isCurrent(n.href) ? "page" : undefined}
-              className={`rounded-md px-3 py-2 text-ui underline-offset-[6px] decoration-1 transition-[color,text-decoration-color] duration-200 hover:text-ink hover:underline hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${isCurrent(n.href) ? "text-ink underline decoration-brand" : "text-ink-2"}`}
+              className={`${n.soLargo ? "hidden xl:inline-block " : ""}rounded-md px-3 py-2 text-ui underline-offset-[6px] decoration-1 transition-[color,text-decoration-color] duration-200 hover:text-ink hover:underline hover:decoration-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${isCurrent(n.href) ? "text-ink underline decoration-brand" : "text-ink-2"}`}
             >
               {n.label}
             </Link>

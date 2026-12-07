@@ -28,7 +28,7 @@ test("site: rotas do painel e do login vão para o app com caminho e query", () 
 });
 
 test("site: páginas públicas ficam no site", () => {
-  for (const p of ["/", "/planos", "/blog/x", "/application", "/entrarx", "/apps"]) {
+  for (const p of ["/", "/planos", "/blog/x", "/application", "/entrarx", "/apps", "/demonstracao"]) {
     assert.equal(decidirHost("advogando.io", p, "", ENV), null, p);
   }
 });
@@ -56,6 +56,9 @@ test("app: páginas do site vão para o site com caminho e query (308 no middlew
   assert.equal(decidirHost("app.advogando.io", "/planos", "", ENV), "https://advogando.io/planos");
   assert.equal(decidirHost("app.advogando.io", "/blog/x", "?utm=1", ENV), "https://advogando.io/blog/x?utm=1");
   assert.equal(decidirHost("app.advogando.io", "/termos", "", ENV), "https://advogando.io/termos");
+  // A demonstração pública mora no site: não é tela do painel, então o app a devolve para o site.
+  assert.equal(decidirHost("app.advogando.io", "/demonstracao", "", ENV), "https://advogando.io/demonstracao");
+  assert.equal(ehRotaDoApp("/demonstracao"), false);
   assert.equal(decidirHost("app.advogando.io", "/privacidade", "", ENV), "https://advogando.io/privacidade");
   assert.equal(decidirHost("APP.ADVOGANDO.IO", "/calculadora-de-prazo-processual", "", ENV), "https://advogando.io/calculadora-de-prazo-processual");
   // parecidos com rotas do app, mas não são

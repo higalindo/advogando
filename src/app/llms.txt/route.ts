@@ -47,6 +47,7 @@ ${FAQ.map((f) => `- **${f.q}** ${f.a}`).join("\n")}
 - [Início](${abs("/")})
 - [Planos e preços](${abs("/planos")})
 - [Calculadora de prazo processual grátis](${abs("/calculadora-de-prazo-processual")})
+- [Demonstração navegável do painel, sem cadastro e com dados fictícios](${abs("/demonstracao")})
 - [Perguntas frequentes](${abs("/perguntas-frequentes")})
 - [Segurança e LGPD](${abs("/seguranca")})
 - [Começar teste grátis](${appUrl("/comecar")})

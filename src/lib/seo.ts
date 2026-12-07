@@ -50,7 +50,7 @@ export function pageMeta({
 }
 
 /** Data da última revisão do conteúdo fixo do site (usada no sitemap). Atualize ao mudar as páginas. */
-export const SITE_UPDATED = "2026-12-05";
+export const SITE_UPDATED = "2026-12-07";
 
 /* ---------------- Planos (sem nomes fixos: a cobrança pode renomear os planos) ---------------- */
 

@@ -5,10 +5,10 @@ import {
   ShieldCheck, Users, Contact, Wallet, Download, Check, X, Lock, EyeOff, History, KeyRound, ArrowRight, CircleAlert,
   type LucideIcon,
 } from "lucide-react";
+import { Contador } from "@/components/marketing/contador";
 import { HeroDemo } from "@/components/marketing/hero-demo";
 import { PhoneAlerts } from "@/components/marketing/phone-alerts";
-import { Contador } from "@/components/marketing/contador";
-import { FlowDemo } from "@/components/marketing/flow-demo";
+import { DemoSobDemanda } from "@/components/demo/demo-sob-demanda";
 import { Pricing } from "@/components/marketing/pricing";
 import { FaqList } from "@/components/marketing/faq-list";
 import { InboxScreen } from "@/components/marketing/app-screens";
@@ -116,11 +116,9 @@ export default function Home() {
             <p className="mt-8 max-w-[29rem] text-[1.125rem] leading-[1.8rem] text-ink-2">
               O {SITE.name} busca suas publicações no DJEN pela OAB, resume cada uma com IA e sugere o prazo mostrando a conta dia a dia. Você confirma e recebe os lembretes até o vencimento.
             </p>
-            <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
+            <div className="mt-10 flex flex-wrap items-center gap-x-3 gap-y-3 sm:gap-x-4">
               <Link href={noApp("/comecar")} className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
-              <a href="#demonstracao" className="group inline-flex items-center gap-1.5 rounded-sm text-ui text-ink underline decoration-line-strong/40 underline-offset-[6px] hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
-                Ver funcionando <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
-              </a>
+              <a href="#demonstracao" className="btn-ghost px-5 py-3.5 text-[0.9375rem]">Ver demonstração <ArrowRight className="size-4" aria-hidden /></a>
             </div>
             <p className="mt-5 text-small text-muted">7 dias grátis. Depois, <Link href="#planos" className="font-semibold text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink">a partir de {preco(cheapestPlan().priceCents)}/mês</Link>. Cancele quando quiser.</p>
           </div>
@@ -150,12 +148,11 @@ export default function Home() {
           aside
           className="revela"
           eyebrow="Veja funcionando"
-          title="Abra a publicação"
-          voice="e veja a conta inteira."
-          lead="O texto integral, o resumo e a memória de cálculo do caso do topo, etapa por etapa. Toque ou clique em cada etapa."
+          title="Use o painel agora,"
+          voice="sem criar conta."
+          lead="Um escritório fictício para você clicar à vontade: abra uma publicação, confira a conta do prazo, confirme, veja a agenda, o board, os processos e o financeiro. No computador ou no celular."
         />
-        <div className="revela-tela mt-14"><FlowDemo /></div>
-        <Exemplo className="mt-4 text-right" />
+        <div className="revela-tela mt-14"><DemoSobDemanda /></div>
       </section>
 
       {/* Publicações */}
