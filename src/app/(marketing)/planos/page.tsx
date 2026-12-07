@@ -70,7 +70,7 @@ export default function PlanosPage() {
       </section>
 
       <div className="mt-28">
-        <CtaBand title="Comece o teste com a sua OAB." lead="Em poucos minutos você vê as publicações dos últimos 30 dias da sua OAB, resumidas e com o prazo contado." note="7 dias grátis · 1ª cobrança só no 8º dia · Cancele em 1 clique" />
+        <CtaBand title="Comece o teste com a sua OAB." lead="Em poucos minutos você vê as publicações recentes da sua OAB, resumidas e com o prazo contado." note="7 dias grátis · 1ª cobrança só no 8º dia · Cancele em 1 clique" />
       </div>
     </div>
   );

@@ -30,7 +30,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     body: [
       "Consultamos o Diário de Justiça Eletrônico Nacional (DJEN) pelas OABs cadastradas em Escritório › Captura.",
       "A consulta é feita diariamente. Se precisar, peça uma busca manual em outro horário em Escritório › Captura › \"Buscar agora\" (1 por dia por escritório).",
-      "Ao cadastrar uma OAB, trazemos também as publicações dos últimos 30 dias.",
+      "Ao cadastrar uma OAB, trazemos também as publicações recentes.",
     ],
     keywords: ["djen", "captura", "oab", "horario", "busca", "cnj"],
   },

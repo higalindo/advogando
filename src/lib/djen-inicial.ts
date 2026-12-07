@@ -6,7 +6,7 @@ import { buscaSemCartaoDevida, testeReservadoSemCartao, SEM_CARTAO_DIAS, type Es
 /**
  * Busca do DJEN para quem concluiu o cadastro e ainda não cadastrou o cartão (teste grátis reservado).
  * A regra está em src/lib/djen-acesso.ts:
- *  - busca inicial única, logo após o onboarding (últimos 30 dias da OAB);
+ *  - busca inicial única, logo após o onboarding (últimos dias da OAB, até 10);
  *  - depois, no máximo 1 busca a cada 20 h, por até 3 dias desde o cadastro;
  *  - a busca diária continua só para quem tem teste (com cartão) ou assinatura ativos.
  * Limites de custo: só escritórios que ganharam o teste (OAB e e-mail nunca usados, trial_registry), a

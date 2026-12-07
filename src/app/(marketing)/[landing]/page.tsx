@@ -123,7 +123,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
             ))}
           </ul>
         </nav>
-        <CtaBand title="Veja suas publicações dos últimos 30 dias ainda hoje." />
+        <CtaBand title="Veja suas publicações recentes ainda hoje." />
       </section>
     </>
   );

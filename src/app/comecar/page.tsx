@@ -25,7 +25,7 @@ export default async function ComecarPage({ searchParams }: { searchParams: Prom
   const timeline = [
     { t: "Hoje", d: "Você cria a conta com o Google ou com e-mail e senha e escolhe o plano para testar." },
     { t: "Logo depois", d: "Você cadastra o cartão (nada é cobrado hoje) e os 7 dias grátis começam nessa hora. Por último, informa o escritório, a cidade e a OAB." },
-    { t: "Em poucos minutos", d: "Buscamos no DJEN as publicações da sua OAB dos últimos 30 dias." },
+    { t: "Em poucos minutos", d: "Buscamos no DJEN as publicações recentes da sua OAB." },
     { t: "Todo dia", d: "Publicações buscadas diariamente, lidas, resumidas e com prazo sugerido." },
     { t: "7º dia depois do cartão", d: `Último dia do teste (cartão cadastrado hoje: ${ddmm(lastDay)}). Se não quiser continuar, cancele em 1 clique em Escritório › Plano.` },
     { t: "8º dia", d: `Primeira cobrança, só se você não cancelar (cartão cadastrado hoje: ${ddmm(chargeDay)}). A cobrança é automática se o plano não for cancelado no teste.` },
