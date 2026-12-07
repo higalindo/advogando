@@ -12,7 +12,8 @@ export async function IaTab({ ctx }: { ctx: EscCtx }) {
   let calls = 0, tokens = 0;
   const porFeature = new Map<string, number>();
   if (canEdit) {
-    const since = new Date(); since.setUTCDate(1); since.setUTCHours(3, 0, 0, 0); // 1º dia do mês, 0h de Brasília
+    const ym = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()).slice(0, 7);
+    const since = new Date(`${ym}-01T00:00:00-03:00`); // 1º dia do mês, 0h de Brasília
     const { data: usage } = await createAdminClient().from("ai_usage").select("feature, prompt_tokens, completion_tokens")
       .eq("office_id", office.id).gte("created_at", since.toISOString()).limit(5000);
     for (const u of usage ?? []) {

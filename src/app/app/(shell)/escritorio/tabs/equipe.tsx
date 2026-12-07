@@ -127,7 +127,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
           <ul className="card divide-y divide-line">
             {invites.map((i) => (
               <li key={i.id} className="flex flex-wrap items-start gap-3 px-4 py-3.5 text-sm">
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 basis-full sm:basis-0">
                   <p className="font-semibold">
                     {i.full_name || i.email}
                     {expirou(i) && <span className="badge ml-2 border-warn/40 bg-warn-50 text-warn">expirou</span>}

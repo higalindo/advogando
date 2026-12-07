@@ -32,13 +32,13 @@ export function MoveButtons<K extends string>({ idBase, cols, current, mover, bl
     <div className="mt-2">
       <div className="flex gap-1">
         {prev && (
-          <button type="button" className="btn-ghost px-2 py-1 text-small" disabled={pending} onClick={() => go(prev.key)}
+          <button type="button" className="btn-ghost min-h-10 min-w-10 px-2 py-1 text-small sm:min-h-0 sm:min-w-0" disabled={pending} onClick={() => go(prev.key)}
             aria-label={`Voltar para ${prev.label}`} title={`Voltar para ${prev.label}`}>
             <ArrowLeft size={14} aria-hidden />
           </button>
         )}
         {next && (
-          <button type="button" className="btn-ghost flex-1 px-2 py-1 text-small" disabled={pending || !!motivo} onClick={() => go(next.key)}
+          <button type="button" className="btn-ghost min-h-10 flex-1 px-2 py-1 text-small sm:min-h-0" disabled={pending || !!motivo} onClick={() => go(next.key)}
             aria-describedby={motivo ? `${idBase}-motivo` : undefined}>
             {pending ? "Movendo…" : <>{next.label} <ArrowRight size={14} aria-hidden /></>}
           </button>

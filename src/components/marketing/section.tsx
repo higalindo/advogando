@@ -1,3 +1,4 @@
+import { noApp } from "@/lib/dominio";
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 
@@ -143,7 +144,7 @@ export function CtaBand({ id, title, lead, note }: { id?: string; title: string;
       <h2 id={id} className="sx-entra rv-espera mx-auto max-w-2xl font-display text-[2rem] leading-[1.08] font-semibold tracking-[-0.025em] text-balance text-white sm:text-[2.75rem]">{title}</h2>
       {lead && <p className="sx-entra rv-espera mx-auto mt-5 max-w-lg text-[1.0625rem] leading-7 text-white/75" style={{ animationDelay: "120ms" }}>{lead}</p>}
       <div className="sx-entra rv-espera mt-9 flex flex-col items-center gap-3" style={{ animationDelay: "240ms" }}>
-        <Link href="/comecar" className="sx-convite rv-espera btn bg-on-primary px-6 py-3 text-[0.9375rem] text-ink hover:bg-white focus-visible:outline-white" style={{ animationDelay: "1.1s" }}>Testar 7 dias grátis</Link>
+        <Link href={noApp("/comecar")} className="sx-convite rv-espera btn bg-on-primary px-6 py-3 text-[0.9375rem] text-ink hover:bg-white focus-visible:outline-white" style={{ animationDelay: "1.1s" }}>Testar 7 dias grátis</Link>
         {note && <p className="text-caption text-white/60">{note}</p>}
       </div>
     </div>

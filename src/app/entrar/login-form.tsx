@@ -180,7 +180,7 @@ export function LoginForm() {
             <div>
               <div className="flex items-baseline justify-between gap-3">
                 <label className="label" htmlFor="pw">Senha</label>
-                <button type="button" disabled={busy} onClick={() => { setMsg(null); setNaoConfirmado(false); setMode("esqueci"); }} className="btn-link text-small">Esqueci a senha</button>
+                <button type="button" disabled={busy} onClick={() => { setMsg(null); setNaoConfirmado(false); setMode("esqueci"); }} className="btn-link -my-3 py-3 text-small">Esqueci a senha</button>
               </div>
               <div className="relative">
                 <input id="pw" name="password" type={ver ? "text" : "password"} autoComplete="current-password" className="input pr-11" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
@@ -191,7 +191,7 @@ export function LoginForm() {
             </div>
             <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-ghost w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar com e-mail e senha"}</button>
             {naoConfirmado && (
-              <button type="button" disabled={busy || cooldown > 0 || !captchaOk} onClick={reenviarConfirmacao} className="btn-link w-full">
+              <button type="button" disabled={busy || cooldown > 0 || !captchaOk} onClick={reenviarConfirmacao} className="btn-link min-h-11 w-full">
                 {pending === "resend" ? "Enviando…" : cooldown > 0 ? `Reenviar o link em ${cooldown}s` : "Reenviar o link de confirmação"}
               </button>
             )}
@@ -209,7 +209,7 @@ export function LoginForm() {
           <button disabled={busy || !captchaOk || cooldown > 0} aria-busy={pending === "reset"} className="btn-primary w-full py-3">
             {pending === "reset" ? <>{spin} Enviando…</> : cooldown > 0 ? `Aguarde ${cooldown}s para pedir outro link` : "Enviar link de nova senha"}
           </button>
-          <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("login"); }} className="btn-link">← Voltar para entrar</button>
+          <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("login"); }} className="btn-link inline-flex min-h-11 items-center">← Voltar para entrar</button>
         </form>
       )}
 

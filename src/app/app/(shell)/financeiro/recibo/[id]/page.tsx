@@ -84,7 +84,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
         <Link href="/app/financeiro?tab=mes" className="btn-link inline-flex items-center gap-1"><ArrowLeft size={14} aria-hidden />Financeiro</Link>
         <span className="ml-auto"><PrintButton /></span>
       </div>
-      <article id="recibo" className="card bg-sheet p-8 text-ink" aria-label={numero != null ? `Recibo nº ${numero}` : "Recibo"}>
+      <article id="recibo" className="card bg-sheet p-5 text-ink sm:p-8 print:p-8" aria-label={numero != null ? `Recibo nº ${numero}` : "Recibo"}>
         <header className="mb-6 border-b border-line pb-4">
           {s?.receipt_header ? (
             <p className="whitespace-pre-line text-sm">{s.receipt_header}</p>
@@ -92,7 +92,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
             <p className="font-display text-lg text-ink">{office.name}{office.city ? <span className="block font-sans text-sm font-normal text-muted">{office.city}</span> : null}</p>
           )}
         </header>
-        <div className="mb-6 flex items-baseline gap-4">
+        <div className="mb-6 flex flex-wrap items-baseline gap-x-4 gap-y-2">
           <h1 className="font-display text-[1.75rem] font-semibold tracking-[0.08em]">RECIBO</h1>
           {numero != null && <span className="text-data text-muted">Nº {String(numero).padStart(6, "0")}</span>}
           <span className="mono ml-auto rounded-md border border-line-strong/60 px-3 py-1 text-lg font-semibold">{brl(total)}</span>
@@ -129,7 +129,7 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
         </p>
         <p className="mt-3 text-sm text-ink-2">Para clareza, firmo o presente recibo, dando plena quitação do valor recebido.</p>
         <p className="mt-10 text-right font-serif">{cidade ? `${cidade}, ` : ""}{dataExtenso(pay.paid_on)}.</p>
-        <div className="mx-auto mt-16 w-72 border-t border-ink pt-2 text-center text-sm">
+        <div className="mx-auto mt-16 w-72 max-w-full border-t border-ink pt-2 text-center text-sm">
           <p className="whitespace-pre-line">{signature}</p>
         </div>
       </article>

@@ -43,7 +43,7 @@ const NOVO_PERM: Record<string, Perm> = {
   "/app/escritorio?parte=equipe": "equipe.convidar",
 };
 
-const HORAS_ATRASO = 30;
+const HORAS_ATRASO = 26;
 // Antes de pintar: tema escuro salvo (ou do sistema) e densidade compacta (as escolhas ficam no aparelho).
 // O tema saiu do layout raiz para que as páginas públicas continuem estáticas (o nonce exige headers()).
 const DENSITY_BOOT = "try{var t=localStorage.getItem('adv-theme');if(t==='dark'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.classList.add('dark');if(localStorage.getItem('adv-density')==='compacta')document.documentElement.classList.add('dense')}catch(e){}";
@@ -148,7 +148,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     key: p.key, label: p.label, hint: p.detalhe, href: p.href, done: p.estado === "feito",
     aguardando: p.estado === "aguardando" ? motivoAguardando(p.key) : null, cta: p.cta, acao: p.acao, extra: p.extra,
   }));
-  const steps: StepsData | null = items.every((s) => s.done) ? null : { items, hidden: !!prefs.passos_ocultos };
+  const steps: StepsData = { items, hidden: !!prefs.passos_ocultos };
 
   // Saúde da captura: falha na última busca ou atraso em dia útil.
   const agora = Date.now();

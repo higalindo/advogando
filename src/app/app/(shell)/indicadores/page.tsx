@@ -132,7 +132,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         <Kpi titulo="Até confirmar o prazo" icone={<Hourglass size={15} />} valor={duracaoLegivel(d.confirmacao.mediana_h)}
           detalhe={<>{d.confirmacao.qtd ? <>Mediana de {d.confirmacao.qtd} · média {duracaoLegivel(d.confirmacao.media_h)}</> : "Nenhum prazo confirmado"}{d.aConfirmar ? <> · {d.aConfirmar} a confirmar</> : null}</>} />
         <Kpi titulo="Cumpridos com folga" icone={<CheckCircle2 size={15} />} valor={encerrados ? <NumeroQueConta valor={pctFolga} sufixo="%" /> : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
-          detalhe={encerrados ? <>{d.prazos.folga} de {encerrados} prazos encerrados</> : "Nenhum prazo encerrado"} />
+          detalhe={encerrados ? <>{d.prazos.folga} de {encerrados} prazos cumpridos ou vencidos</> : "Nenhum prazo cumprido ou vencido"} />
         <Kpi titulo="Vencidos sem baixa" icone={<AlarmClock size={15} />} valor={d.prazos.vencido} tom={d.prazos.vencido ? "alerta" : "normal"}
           detalhe={d.prazos.nao_confirmado ? <>e {d.prazos.nao_confirmado} venceram sem confirmar</> : "Confirmados com data passada e sem baixa"} />
         <Kpi titulo="Caixa para ler" icone={<Inbox size={15} />} className="col-span-2 lg:col-span-1" valor={<NumeroQueConta valor={d.caixa.total} />} tom={d.caixa.mais7 ? "alerta" : "normal"}

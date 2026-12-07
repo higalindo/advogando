@@ -67,7 +67,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "A contagem final é do advogado. Confirmado, o prazo vira compromisso e cartão.",
     body: [
       "Prazos sugeridos aparecem tracejados na Agenda até alguém confirmar.",
-      "Só sócios confirmam e dão baixa. Os demais podem ajustar a contagem e avisar.",
+      "Quem confirma e quem dá baixa depende da função: por padrão, Sócio(a) e Advogado(a) confirmam; as demais lançam o prazo para alguém confirmar. Veja e ajuste em Escritório › Equipe e acessos › Funções.",
       "Ao confirmar, o prazo vira compromisso firme na Agenda e cartão no Board, e passa a gerar lembretes.",
       "Cadastre o processo antes: as próximas publicações dele chegam ligadas.",
     ],
@@ -80,7 +80,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     summary: "Uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga.",
     body: [
       "Por padrão, a meta fica 2 dias úteis antes do vencimento.",
-      "O sócio muda o número em Escritório (de 0 a 10 dias úteis). Prazos em aberto são recalculados.",
+      "O sócio muda o número em Escritório › Preferências › Prazos (de 0 a 10 dias úteis). Prazos em aberto são recalculados.",
     ],
     keywords: ["meta", "folga", "antecedencia", "revisao"],
   },
@@ -116,7 +116,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     body: [
       "Na Agenda ficam prazos (sugeridos tracejados, confirmados firmes), audiências e compromissos.",
       "No Board, cada prazo confirmado vira um cartão. Arraste entre as colunas para mostrar o andamento.",
-      "Levar o cartão do prazo para “Feito” registra a baixa, e só sócios fazem isso. Quem preparou a peça move para “Revisão”.",
+      "Levar o cartão do prazo para “Feito” registra a baixa: precisa do acesso “Dar baixa” da função e, com a conferência obrigatória ligada, de outra pessoa ter conferido. Quem preparou a peça move para “Revisão”.",
     ],
     keywords: ["agenda", "board", "kanban", "tarefa", "compromisso", "audiencia"],
   },
@@ -219,7 +219,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
     category: "Conta e dados",
     summary: "Usuários são ilimitados; o plano muda pelo número de OABs monitoradas.",
     body: [
-      "Convide quantas pessoas precisar em Escritório › Equipe, inclusive quem não tem OAB.",
+      "Convide quantas pessoas precisar em Escritório › Equipe e acessos, inclusive quem não tem OAB.",
       "Cada OAB monitorada na captura conta no plano.",
       "Pagamento só no cartão de crédito, processado pela Stripe (o número do cartão não passa por nós). Plano mensal ou anual, sem fidelidade. Cancele em Escritório › Plano.",
       "Plano anual: 12 meses pelo preço de 10 (2 meses grátis), cobrados de uma vez no cartão e renovados a cada ano. Vale também para as OABs adicionais.",

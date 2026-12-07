@@ -4,7 +4,7 @@ import { Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
 import { Quadro } from "@/components/illustrations";
-import { finContext } from "@/components/app/financeiro/guard";
+import { finBadges, finContext } from "@/components/app/financeiro/guard";
 import { FinNav } from "@/components/app/financeiro/fin-nav";
 import { PrintButton } from "@/components/app/financeiro/print-button";
 import { periodo } from "@/components/app/financeiro/reports";
@@ -26,6 +26,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export default async function Divisao({ searchParams }: { searchParams: Promise<{ de?: string; ate?: string; pessoa?: string; ver?: string }> }) {
   const sp = await searchParams;
   const ctx = await finContext();
+  const badges = ctx.canFinance ? await finBadges(ctx) : {};
   const ampla = divisaoAmpla(ctx);
   const hoje = hojeBR();
   const { de, ate, aviso } = periodo(sp.de, sp.ate, hoje);
@@ -58,7 +59,7 @@ export default async function Divisao({ searchParams }: { searchParams: Promise<
       <PageHeader title="Financeiro" overline="Divisão de honorários"
         sub={<>{ampla ? "A parte de cada pessoa nos honorários recebidos e a receber." : "A sua parte nos honorários recebidos e a receber."} <span className="font-voice">Cada um sabe o que é seu.</span></>} />
       {ctx.canFinance && <AvisoMigracaoEncargos ctx={ctx} />}
-      {ctx.canFinance && <FinNav current="relatorios" />}
+      {ctx.canFinance && <FinNav current="relatorios" badges={badges} />}
       <section id="relatorio" className="space-y-4" aria-labelledby="div-titulo">
         <style>{`@media print { body * { visibility: hidden !important; } #relatorio, #relatorio * { visibility: visible !important; } #relatorio { position: absolute; left: 0; top: 0; width: 100%; } #relatorio .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } @page { size: landscape; margin: 12mm; } }`}</style>
         <div className="flex flex-wrap items-end gap-3">

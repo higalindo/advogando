@@ -137,7 +137,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
               const v = volume.get(o.id) ?? 0;
               return (
                 <li key={o.id} className="flex flex-wrap items-start gap-3 px-5 py-4 text-sm">
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 basis-full sm:basis-0">
                     <p className="flex flex-wrap items-center gap-2">
                       <span className="mono font-semibold text-ink">{rotuloOab(o.uf, o.number)}</span>
                       {!o.active && <span className="badge border-line bg-sunken text-muted">pausada</span>}
@@ -157,7 +157,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                     </dl>
                     {erro && <p role="status" className="mt-2.5 rounded-lg border border-danger/25 bg-danger-50 px-3 py-2 text-small text-danger">{erro.slice(0, 300)}</p>}
                   </div>
-                  <div className="flex flex-col items-end gap-2">
+                  <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
                     {canManage && o.owner_id !== undefined && <OabOwnerSelect oabId={o.id} value={o.owner_id ?? null} people={people} />}
                     <div className="flex flex-wrap items-start gap-2">
                       {o.active && canBuscar && !manualUsadaHoje && <SyncNowButton oabId={o.id} label="Buscar esta" small />}

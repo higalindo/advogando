@@ -1,3 +1,4 @@
+import { noApp } from "@/lib/dominio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -40,7 +41,7 @@ export default async function LandingPage({ params }: { params: Promise<{ landin
           <h1 id="landing-titulo" className="mt-5 font-display text-[2.5rem] leading-[1.02] font-semibold tracking-[-0.03em] text-balance text-ink sm:text-[3.25rem] lg:text-[3.75rem]">{l.h1}</h1>
           <p className="mt-7 max-w-xl text-[1.125rem] leading-[1.8rem] text-ink-2">{l.lead}</p>
           <div className="mt-10 flex flex-wrap gap-3">
-            <Link href="/comecar" className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
+            <Link href={noApp("/comecar")} className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
             <Link href="/planos" className="btn-ghost px-6 py-3.5 text-[0.9375rem]">Ver planos</Link>
           </div>
         </div>

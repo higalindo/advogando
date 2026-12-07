@@ -583,7 +583,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
               );
             })}
           </div>
-          <p className="hidden text-caption text-muted print:block">Gerado pelo advogando.io em {dataBR(hoje)}. Arredondamento em centavos apenas no total.</p>
+          <p className="text-caption text-muted">Gerado pelo advogando.io em {dataBR(hoje)}. Arredondamento em centavos apenas no total.</p>
         </section>
       ) : null}
     </div>

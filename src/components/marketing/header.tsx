@@ -1,4 +1,5 @@
 "use client";
+import { noApp } from "@/lib/dominio";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -30,7 +31,7 @@ export function MarketingHeader() {
 
   return (
     <header className={`sticky top-0 z-40 border-b bg-canvas/85 backdrop-blur-md transition-[box-shadow,border-color] duration-300 supports-[backdrop-filter]:bg-canvas/75 ${rolou ? "border-line shadow-[0_10px_30px_-18px_rgb(0_0_0/0.25)]" : "border-line/70"}`}>
-      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-2 px-4 sm:gap-3">
         <Logo />
         <nav aria-label="Principal" className="hidden items-center gap-0.5 lg:flex">
           {NAV.map((n) => (
@@ -45,8 +46,8 @@ export function MarketingHeader() {
           ))}
         </nav>
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Link href="/entrar" className="inline-flex rounded-md px-2.5 py-2 text-ui text-ink-2 underline-offset-[6px] transition-quick hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3">Entrar</Link>
-          <Link href="/comecar" className="btn-primary px-3 sm:px-4">
+          <Link href={noApp("/entrar")} className="inline-flex rounded-md px-2 py-2 text-ui text-ink-2 underline-offset-[6px] transition-quick hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:px-3">Entrar</Link>
+          <Link href={noApp("/comecar")} className="btn-primary px-3 sm:px-4">
             <span className="sm:hidden">Testar grátis</span>
             <span className="hidden sm:inline">Testar 7 dias grátis</span>
           </Link>

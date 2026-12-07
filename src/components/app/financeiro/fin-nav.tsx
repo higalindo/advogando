@@ -65,11 +65,11 @@ export function MiniGrafico({ serie, atual }: { serie: { mes: string; entradas: 
           );
         })}
       </svg>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>Entradas e saídas por mês</caption>
         <thead><tr><th>Mês</th><th>Entradas</th><th>Saídas</th></tr></thead>
         <tbody>{serie.map((s) => <tr key={s.mes}><td>{s.mes}</td><td>{brl(s.entradas)}</td><td>{brl(s.saidas)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </figure>
   );
 }

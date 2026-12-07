@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ehRotaDoApp, noApp } from "@/lib/dominio";
 import { MessageCircle, X, Send } from "lucide-react";
 import { track, COOKIE_BANNER_EVENT } from "@/components/tracking";
 import { SITE } from "@/lib/site";
@@ -149,7 +150,7 @@ export function ChatWidget() {
                   <span className="sr-only">{m.role === "user" ? "Você: " : "Assistente: "}</span>
                   <p className="whitespace-pre-wrap">{m.content}</p>
                   {m.cta && (
-                    <Link href={m.cta.href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-[0.8125rem]">{m.cta.rotulo}</Link>
+                    <Link href={ehRotaDoApp(m.cta.href) ? noApp(m.cta.href) : m.cta.href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-[0.8125rem]">{m.cta.rotulo}</Link>
                   )}
                 </div>
                 {/* Chips só depois da última resposta (as anteriores já foram respondidas) */}

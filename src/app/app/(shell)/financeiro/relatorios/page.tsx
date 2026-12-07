@@ -4,7 +4,7 @@ import { ArrowLeft, Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
 import { Quadro } from "@/components/illustrations";
-import { finContext } from "@/components/app/financeiro/guard";
+import { finBadges, finContext } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { PrintButton } from "@/components/app/financeiro/print-button";
 import { RELATORIOS, gerarRelatorio, periodo, relatorioDe, type Relatorio, type RelatorioTipo } from "@/components/app/financeiro/reports";
@@ -23,6 +23,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const ctx = await finContext();
   if (!ctx.canFinance) return <SemAcesso />;
+  const badges = await finBadges(ctx);
   const hoje = hojeBR();
   const tipo = relatorioDe(sp.relatorio ?? sp.r);
   const { de, ate, aviso } = periodo(sp.de, sp.ate, hoje);
@@ -31,7 +32,7 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
   const header = (
     <>
       <PageHeader title="Financeiro" overline="Relatórios" sub={<>Período de até 24 meses, para conferir, imprimir ou baixar em CSV. <span className="font-voice">Os números do escritório, sem planilha.</span></>} />
-      <FinNav current="relatorios" />
+      <FinNav current="relatorios" badges={badges} />
     </>
   );
 

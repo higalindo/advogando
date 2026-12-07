@@ -82,7 +82,7 @@ export function BarraLote({ membros, userId, podeEditar, podeTrocarResponsavel =
     <>
       {n > 0 ? (
         <div role="region" aria-label="Ações nos processos marcados"
-          className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-[14px] border border-brand-100 bg-brand-50 px-4 py-2.5 text-ui text-ink shadow-raised">
+          className="sticky top-16 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-[14px] border border-brand-100 bg-brand-50 px-4 py-2.5 text-ui text-ink shadow-raised">
           <span aria-live="polite" className="mr-1"><span className="font-mono tabular-nums">{n}</span> {plural}</span>
           {podeEditar ? (
             <>

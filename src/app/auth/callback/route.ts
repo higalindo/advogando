@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
-import { safeNext } from "@/app/entrar/safe-next";
+import { safeNext, DEFAULT_NEXT } from "@/app/entrar/safe-next";
 import { ESQUECI_COOKIE, NOVA_SENHA_PATH, erroDoRetorno, linkDefineSenha, tipoLinkValido, type TipoLink } from "@/lib/cadastro";
 import { RECUPERACAO_COOKIE, RECUPERACAO_VALIDADE_MS, assinarRecuperacao, segredoRecuperacao } from "@/lib/recuperacao";
 import { decidirLoginGoogle } from "@/lib/verificacao-email";
@@ -40,6 +40,8 @@ export async function GET(req: Request) {
   // Só caminhos internos da mesma origem: bloqueia "//x", "/\x", tab/CR/LF e qualquer outra origem
   const next = safeNext(url.searchParams.get("next"), origin);
   const destinoPath = new URL(next, origin).pathname;
+  // Erro na volta: /entrar mantém o destino (convite, página interna) para a próxima tentativa.
+  const comNext = next !== DEFAULT_NEXT && destinoPath !== NOVA_SENHA_PATH ? `&next=${encodeURIComponent(next)}` : "";
   const sb = await createClient();
   const jar = await cookies();
   const https = origin.startsWith("https:");
@@ -73,7 +75,7 @@ export async function GET(req: Request) {
   }
   if (!ok) {
     const erro = erroDoRetorno({ via: url.searchParams.get("via"), tokenHash, destinoPath });
-    return NextResponse.redirect(new URL(`/entrar?erro=${erro}`, origin));
+    return NextResponse.redirect(new URL(`/entrar?erro=${erro}${comNext}`, origin));
   }
 
   const { data: { user } } = await sb.auth.getUser();
@@ -94,7 +96,7 @@ export async function GET(req: Request) {
     if (resultado === "bloquear") {
       // Não deu para tirar o acesso de terceiros: ninguém entra (todas as sessões caem) e nada fica verificado.
       await sb.auth.signOut({ scope: "global" }).catch(() => null);
-      return NextResponse.redirect(new URL("/entrar?erro=protecao", origin));
+      return NextResponse.redirect(new URL(`/entrar?erro=protecao${comNext}`, origin));
     }
   }
 

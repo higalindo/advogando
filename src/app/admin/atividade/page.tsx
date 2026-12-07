@@ -22,9 +22,10 @@ export default async function Atividade({ searchParams }: { searchParams: Promis
   await requirePlatformAdmin();
   const sp = await searchParams;
   const office = param(sp.office), action = param(sp.action).replace(/[^a-z._]/gi, "").slice(0, 60);
+  const porEscritorio = /^[0-9a-f-]{36}$/i.test(office);
   const sb = createAdminClient();
   let q = sb.from("activity_log").select("id, action, entity, entity_id, meta, created_at, office_id, user_id, offices(name)");
-  if (/^[0-9a-f-]{36}$/i.test(office)) q = q.eq("office_id", office);
+  if (porEscritorio) q = q.eq("office_id", office);
   if (action) q = q.ilike("action", `${action}%`);
   const { data, error } = await q.order("created_at", { ascending: false }).limit(300);
   // activity_log.user_id aponta para auth.users (sem FK para profiles), então buscamos os e-mails à parte
@@ -37,11 +38,13 @@ export default async function Atividade({ searchParams }: { searchParams: Promis
       <H1 desc="Últimas 300 ações registradas. Clique no escritório para ver só a atividade dele.">Atividade dos usuários</H1>
       <LoadError show={error || peopleErr} />
       <form className="mb-5 flex flex-wrap gap-2">
+        {porEscritorio && <input type="hidden" name="office" value={office} />}
         <select name="action" defaultValue={action} className="input w-56" aria-label="Tipo">
           <option value="">Todas as ações</option><option value="office">Escritório</option><option value="publication">Publicações</option><option value="deadline">Prazos</option>
           <option value="process">Processos</option><option value="subscription">Assinaturas</option><option value="member">Equipe</option><option value="export">Exportações</option><option value="admin">Ações de admin</option>
         </select>
         <button className="btn-ghost">Filtrar</button>
+        {porEscritorio && <a href={action ? `/admin/atividade?action=${action}` : "/admin/atividade"} className="btn-ghost">Ver todos os escritórios</a>}
       </form>
       <Table head={["Quando", "Escritório", "Usuário", "Ação", "Detalhe"]}>
         {(data ?? []).map((l) => (

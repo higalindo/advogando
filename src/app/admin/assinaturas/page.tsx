@@ -33,21 +33,24 @@ export default async function Assinaturas() {
   await requirePlatformAdmin();
   const sb = createAdminClient();
   const ms = monthStart();
-  const [{ data: subsData, error: subsErr }, { data: paysData, error: paysErr }, { data: hooks, error: hooksErr }, pagosMes] = await Promise.all([
+  const [{ data: subsData, error: subsErr }, { data: paysData, error: paysErr }, { data: hooks, error: hooksErr }, pagosMes, vig] = await Promise.all([
     sb.from("subscriptions").select("id, plan, extra_oabs, amount_cents, payment_method, status, billing_cycle, current_period_end, trial_ends_at, canceled_at, created_at, stripe_subscription_id, stripe_customer_id, pagarme_subscription_id, offices(name)").order("created_at", { ascending: false }).limit(500),
     sb.from("payments").select("id, amount_cents, method, status, paid_at, created_at, stripe_invoice_id, pagarme_charge_id, offices(name)").order("created_at", { ascending: false }).limit(100),
     sb.from("webhook_events").select("id, type, processed_at, created_at").order("created_at", { ascending: false }).limit(30),
     // Total do mês numa leitura própria (paginada, por paid_at): a lista acima mostra só os 100 últimos.
     fetchAll((a, b) => sb.from("payments").select("id, amount_cents").eq("status", "paid").gte("paid_at", ms).order("id").range(a, b)),
+    // Indicadores sobre todas as assinaturas vigentes ou em teste: a lista da tela mostra só as 500 mais recentes.
+    fetchAll((a, b) => sb.from("subscriptions").select("id, plan, amount_cents, payment_method, status, billing_cycle, current_period_end").in("status", ["active", "paid", "trialing"]).order("id").range(a, b)),
   ]);
   const subs = (subsData ?? []) as unknown as Sub[];
   const pays = (paysData ?? []) as unknown as Pay[];
-  const vigentes = subs.filter((s) => ["active", "paid"].includes(s.status));
+  const vivas = vig.rows as unknown as Sub[];
+  const vigentes = vivas.filter((s) => ["active", "paid"].includes(s.status));
   const pagantes = vigentes.filter((s) => !ehCortesia(s));
   const agora = Date.now();
   const cortesias = vigentes.filter((s) => ehCortesia(s) && !!s.current_period_end && Date.parse(s.current_period_end) > agora);
   const byPlan = (Object.keys(PLANS) as PlanCode[]).map((k) => [k, pagantes.filter((s) => normalizePlan(s.plan) === k).length] as const);
-  const emTeste = subs.filter((s) => s.status === "trialing");
+  const emTeste = vivas.filter((s) => s.status === "trialing");
   const receivedMonth = pagosMes.rows.reduce((s, p) => s + cents(p.amount_cents), 0);
   // MRR: o anual entra como 1/12 do valor do ano.
   const mrr = pagantes.reduce((t, s) => t + (parseCycle(s.billing_cycle) === "annual" ? Math.round(cents(s.amount_cents) / 12) : cents(s.amount_cents)), 0);
@@ -56,15 +59,15 @@ export default async function Assinaturas() {
   return (
     <>
       <H1 desc="Cobrança feita pela Stripe (só cartão de crédito). Situações e valores como recebidos nos webhooks. Cortesias dadas pelo admin aparecem com valor zero.">Assinaturas e pagamentos</H1>
-      <LoadError show={subsErr || paysErr || hooksErr || pagosMes.incompleto} />
-      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <LoadError show={subsErr || paysErr || hooksErr || pagosMes.incompleto || vig.incompleto} />
+      <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         <Stat label="Assinaturas pagas" value={pagantes.length} sub={byPlan.map(([k, n]) => `${PLANS[k].name}: ${n}`).join(" · ")} />
         <Stat label="MRR" value={brl(mrr)} sub={`Mensal: ${pagantes.length - anuais} · Anual: ${anuais}`} />
         <Stat label="Recebido no mês" value={brl(receivedMonth)} />
         <Stat label="Em teste com cartão" value={emTeste.length} sub={`1ª cobrança prevista: ${brl(emTeste.reduce((t, x) => t + cents(x.amount_cents), 0))}`} />
         <Stat label="Cortesias vigentes" value={cortesias.length} />
       </div>
-      <h2 className="mb-3 text-overline text-ink-2">Assinaturas</h2>
+      <h2 className="mb-3 text-overline text-ink-2">Assinaturas (500 mais recentes)</h2>
       <Table head={["Escritório", "Plano", "Ciclo", "Valor", "Forma", "Situação", "Período até", "Criada", "Ids"]}>
         {subs.map((s) => {
           const ciclo = parseCycle(s.billing_cycle);

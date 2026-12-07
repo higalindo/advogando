@@ -81,7 +81,7 @@ export function CardMenu<K extends string>({ titulo, cols = [], current, mover, 
 
   return (
     <>
-      <button ref={btn} type="button" className="rounded-md p-1 text-muted hover:bg-sunken hover:text-ink disabled:opacity-50"
+      <button ref={btn} type="button" className="grid size-10 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink disabled:opacity-50 sm:size-7"
         aria-label={`Ações de ${titulo}`} aria-haspopup="menu" aria-expanded={aberto} disabled={pending}
         onClick={(e) => { e.stopPropagation(); setAberto((o) => !o); }}>
         <MoreHorizontal size={16} aria-hidden />

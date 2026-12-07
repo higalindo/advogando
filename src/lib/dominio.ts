@@ -78,3 +78,13 @@ export function decidirHost(host: string | null | undefined, pathname: string, s
   if (h === appHost && siteOrigin && !ficaNoHostDoApp(pathname)) return `${siteOrigin}${pathname}${q}`;
   return null;
 }
+
+/**
+ * Link do site público para uma rota do painel/login (/entrar, /comecar...). Com o painel em outro host,
+ * um <Link> relativo faz o Next pré-carregar a rota, o middleware redireciona para o outro domínio e o
+ * navegador bloqueia (CSP), enchendo o console de erros e atrasando o clique. URL absoluta navega direto.
+ */
+export function noApp(caminho: string): string {
+  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/+$/, "");
+  return /^https?:\/\//.test(base) ? base + caminho : caminho;
+}

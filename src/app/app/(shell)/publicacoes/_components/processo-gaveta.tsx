@@ -126,7 +126,7 @@ export async function ProcessoGaveta({ ctx, id, closeHref }: { ctx: Ctx; id: str
 
         <p className="text-ink-2">
           Publicações abertas: <span className="font-mono font-semibold tabular-nums text-ink">{pubsAbertas}</span>
-          {pubsAbertas > 0 && <> · <Link href={`/app/publicacoes?q=${encodeURIComponent(numero)}`} className="btn-link text-small">ver na caixa</Link></>}
+          {pubsAbertas > 0 && <> · <Link href={`/app/publicacoes?f=todas&q=${encodeURIComponent(numero)}`} className="btn-link text-small">ver na caixa</Link></>}
         </p>
 
         <ProcessoGavetaAcoes processo={{ id, nome: numero || "Processo" }} cliente={cliente ? { id: cliente.id, nome: normalizarNome(cliente.name) } : null}

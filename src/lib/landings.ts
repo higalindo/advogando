@@ -78,7 +78,7 @@ export const LANDINGS: Landing[] = [
     lead: "Cada prazo sugerido mostra disponibilização, publicação, dia 1, cada dia que ficou de fora e o motivo, e a data fatal. Você confere e confirma.",
     sections: [
       { h2: "Regras aplicadas", body: "Contagem determinística, igual para todo mundo, sem \"achismo\" da IA.", bullets: ["Dias úteis (CPC, art. 219)", "Suspensão de 20/12 a 20/01 (art. 220)", "Feriados nacionais e da Justiça Federal", "Dias corridos no penal (CPP, art. 798)", "Prazo em dobro quando cabível", "Meta interna antes do fatal, ajustável"] },
-      { h2: "Do prazo ao protocolo", body: "Prazo confirmado vai para a Agenda e vira cartão no Board com responsável: A fazer, Fazendo, Em revisão e Feito. Antes do fatal, chegam os lembretes: meta interna, véspera e dia do vencimento." },
+      { h2: "Do prazo ao protocolo", body: "Prazo confirmado vai para a Agenda e vira cartão no Board com responsável: A fazer, Em andamento, Conferência e Cumprido. Antes do fatal, chegam os lembretes: meta interna, véspera e dia do vencimento." },
     ],
     guides: ["como-contar-prazo-processual-em-dias-uteis", "prazos-recursais-no-cpc-tabela", "prazo-em-dobro-fazenda-mp-defensoria-litisconsortes", "feriado-local-como-comprovar-no-recurso"],
     faq: [

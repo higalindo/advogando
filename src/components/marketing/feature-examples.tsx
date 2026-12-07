@@ -228,12 +228,12 @@ export function AgendaSemana() {
 
 /* ---------- Board ---------- */
 
-const COLUNAS = ["A fazer", "Fazendo", "Em revisão", "Feito"] as const;
+const COLUNAS = ["A fazer", "Em andamento", "Conferência", "Cumprido"] as const;
 const FIXOS: Record<string, { t: string; p: string; resp: string }[]> = {
   "A fazer": [{ t: "Memoriais", p: "fatal 22/12", resp: "RS" }],
-  "Fazendo": [{ t: "Contrarrazões", p: "fatal 18/12", resp: "JP" }],
-  "Em revisão": [],
-  "Feito": [{ t: "Recurso inominado", p: "protocolado", resp: "AL" }],
+  "Em andamento": [{ t: "Contrarrazões", p: "fatal 18/12", resp: "JP" }],
+  "Conferência": [],
+  "Cumprido": [{ t: "Recurso inominado", p: "protocolado", resp: "AL" }],
 };
 
 export function QuadroMini() {
@@ -244,7 +244,7 @@ export function QuadroMini() {
   const atual = semMov ? 2 : col;
   const ultima = COLUNAS.length - 1;
 
-  // Uma passada só, de "A fazer" até "Feito".
+  // Uma passada só, de "A fazer" até "Cumprido".
   useEffect(() => {
     if (semMov || !naTela || parado || col >= ultima) return;
     const t = setTimeout(() => setCol((c) => c + 1), 1500);
@@ -277,7 +277,7 @@ export function QuadroMini() {
                   )}
                   <p className="truncate text-[0.75rem] leading-tight font-semibold text-ink">{DEMO.ato}</p>
                   <p className="mt-0.5 flex items-center justify-between gap-1 text-[0.625rem] text-ink-2">
-                    <span className="min-w-0 truncate whitespace-nowrap font-mono tabular-nums">{ci === 3 ? "feito" : "fatal 21/01"}</span>
+                    <span className="min-w-0 truncate whitespace-nowrap font-mono tabular-nums">{ci === 3 ? "cumprido" : "fatal 21/01"}</span>
                     <span aria-hidden className="grid size-4 shrink-0 place-items-center rounded-full bg-ink text-[0.5rem] font-semibold text-sheet">MC</span>
                   </p>
                 </li>

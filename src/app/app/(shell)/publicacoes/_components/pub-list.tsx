@@ -54,7 +54,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
   const cat = i.categoria ? CATEGORIAS[i.categoria] : null;
   return (
     <Link href={href} data-pub-id={i.id} aria-current={selecionado && !soXl ? "page" : undefined}
-      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20" : botoes === 1 ? "pr-11 sm:pr-11" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
+      className={`flex gap-3 border-l-4 p-3 ${botoes >= 2 ? "pr-20 sm:pr-20 pointer-coarse:pr-24 sm:pointer-coarse:pr-24" : botoes === 1 ? "pr-11 sm:pr-11 pointer-coarse:pr-12 sm:pointer-coarse:pr-12" : ""} outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand ${compacto ? "" : "sm:px-4 sm:py-3.5"} ${!selecionado ? "border-l-transparent" : soXl ? "border-l-transparent xl:border-l-brand xl:bg-brand-50" : "border-l-brand bg-brand-50"}`}>
       <div className="w-[3.75rem] shrink-0 text-center">
         <p className={`font-mono text-[0.9375rem] leading-6 tabular-nums slashed-zero ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{dm(i.externa?.data ?? i.data)}</p>
         <p className="text-[11px] leading-tight tracking-normal text-muted uppercase">{i.externa ? (i.externa.modo === "ciencia" ? "ciência" : "diário") : "disponib."}</p>
@@ -139,7 +139,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
               <Cartao i={i} href={href(i.id)} selecionado={selecionado === i.id} soXl={selecionadoSoXl} compacto={compacto} hoje={hoje} feriados={feriadosDe(i.tribunal)} botoes={botoes} />
             </div>
             {botoes > 0 && (
-              <div className="absolute right-2 top-2 flex gap-1">
+              <div className="absolute right-2 top-2 flex gap-1 pointer-coarse:gap-2">
                 {rapida && <LidaRapida id={i.id} titulo={i.titulo} />}
                 {podeTriar && <CartaoMenu id={i.id} titulo={i.titulo} status={(["nova", "lida", "arquivada", "descartada"].includes(i.status) ? i.status : "nova") as PubStatus} ativo={i.ativo}
                   naoLida={i.naoLida} processo={i.processId ? { id: i.processId, nome: i.numero ?? "Processo" } : null} membros={lista.membros} eu={eu} />}
@@ -231,6 +231,12 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
                 <Link href={limparHref} className="btn-ghost">Limpar filtros</Link>
                 <Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link>
               </div>
+            </>
+          ) : lista.soComPrazo ? (
+            <>
+              <p className="mt-4 text-title-3 text-ink">Nenhuma publicação com prazo em aberto nesta lista.</p>
+              <p className="mx-auto mt-1 max-w-[46ch] text-muted">A ordem pela data fatal mostra só as que têm prazo. Volte para “Mais recentes” para ver todas.</p>
+              <div className="mt-3"><Link href={`/app/publicacoes${qsDe(filtros, { ordem: "", p: 1 }) ? `?${qsDe(filtros, { ordem: "", p: 1 })}` : ""}`} className="btn-ghost">Ver pelas mais recentes</Link></div>
             </>
           ) : filtros.f === "novas" ? (
             <>

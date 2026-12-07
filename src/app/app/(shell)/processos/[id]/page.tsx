@@ -157,7 +157,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
     "id, ai_title, ai_summary, ai_urgencia, data_disponibilizacao, status, link, created_at, hash, ai_json",
   ];
   const pubsQuery = (nivel: number) => supabase.from("publications").select(PUB_COLS[nivel] as "*")
-    .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(50);
+    .eq("office_id", office.id).eq("process_id", id).order("data_disponibilizacao", { ascending: false }).limit(51);
   // O texto integral só é lido na visão geral (trecho na linha do tempo).
   const nivelPubs = aba === "geral" ? 0 : 2;
   const escopos = escoposFeriados(p.tribunal);
@@ -195,7 +195,10 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       if (!r.error) { pubsData = r.data; break; }
     }
   }
-  const pubs = (pubsData ?? []) as Pub[];
+  // Lê uma a mais só para saber se há publicações além das 50 mostradas.
+  const pubsLidas = (pubsData ?? []) as Pub[];
+  const pubsCortadas = pubsLidas.length > 50;
+  const pubs = pubsLidas.slice(0, 50);
   const comFeriados = escopos.filter((_, i) => (contagens[i] ?? 0) > 0);
   const cal = calendarioContagem(p.tribunal, comFeriados);
   const dls = ((dlsRaw ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null; status: string; publication_id: string | null }[]).filter((d) => d.status !== "cancelado");
@@ -372,6 +375,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       });
     }
     if (!verPubs) avisosLinha.push("Sua função não permite ver publicações; elas não aparecem aqui.");
+    if (pubsCortadas) avisosLinha.push("Aqui aparecem as 50 publicações mais recentes deste processo. As anteriores estão em Publicações.");
     if (movsRes.error) avisosLinha.push("Os andamentos do DataJud aparecem aqui depois da atualização do banco.");
   }
 
@@ -552,7 +556,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                 <div><dt className="text-muted">Área</dt><dd className="text-ink">{area ?? "—"}</dd></div>
                 <div><dt className="text-muted">Prazos em aberto</dt><dd className="font-mono text-ink">{pendentes.length}</dd></div>
                 <div><dt className="text-muted">Tarefas abertas</dt><dd className="font-mono text-ink">{tarefasAbertas.length}</dd></div>
-                <div><dt className="text-muted">Publicações</dt><dd className="font-mono text-ink">{pubs.length}</dd></div>
+                <div><dt className="text-muted">Publicações</dt><dd className="font-mono text-ink">{pubsCortadas ? "50+" : pubs.length}</dd></div>
                 <div><dt className="text-muted">Documentos</dt><dd className="font-mono text-ink">{docs.length}</dd></div>
               </dl>
             </section>
@@ -567,7 +571,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                 {novasPubs.slice(0, 3).map((x) => (
                   <li key={x.id}><Link href={`/app/publicacoes/${x.id}`} className="btn-link">{x.ai_title ?? x.tipo_documento ?? "Publicação"}</Link> <span className="font-mono text-caption text-muted">{dmy(dataDaPub(x))}</span></li>
                 ))}
-                {pendentes.filter((d) => d.data_fim && d.data_fim >= hoje).sort((a, b) => String(a.data_fim).localeCompare(String(b.data_fim))).slice(0, 3).map((d) => (
+                {pendentes.filter((d) => d.data_fim).sort((a, b) => String(a.data_fim).localeCompare(String(b.data_fim))).slice(0, 3).map((d) => (
                   <li key={d.id} className="flex flex-wrap items-center gap-1.5"><span className="min-w-0 flex-1 text-ink">{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} /></li>
                 ))}
                 {eventos.slice(0, 2).map((e) => (

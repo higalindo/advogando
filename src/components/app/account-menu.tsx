@@ -162,6 +162,7 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
                         startSwitch(async () => {
                           const r = await switchOffice(o.id).catch(() => ({ ok: false as const, error: "Não foi possível trocar agora." }));
                           if (!r.ok) { setSwitchErr(r.error); setAlvo(null); return; }
+                          try { localStorage.removeItem("adv-recentes"); } catch { /* ok */ }
                           router.push("/app/hoje");
                           router.refresh();
                         });

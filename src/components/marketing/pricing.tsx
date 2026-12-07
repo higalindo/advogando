@@ -1,5 +1,6 @@
 "use client";
 
+import { noApp } from "@/lib/dominio";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check } from "lucide-react";
@@ -114,8 +115,8 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
               <H className="font-display text-[1.375rem] leading-7 font-semibold text-ink">{p.name}</H>
               <p className="mt-1 min-h-10 text-small text-muted">{p.tagline}</p>
 
-              <p className="mt-5 flex items-baseline gap-1">
-                <span className="font-display text-[2.25rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink"><ValorAnimado cents={total} /></span>
+              <p className="mt-5 flex flex-wrap items-baseline gap-x-1">
+                <span className="font-display text-[2.25rem] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink lg:text-[1.75rem] xl:text-[2.25rem]"><ValorAnimado cents={total} /></span>
                 <span className="text-small text-muted">{cycleSuffix(ciclo)}</span>
               </p>
               <p key={ciclo} className="sx-entra mt-1.5 min-h-5 text-caption text-muted">
@@ -145,7 +146,7 @@ export function Pricing({ headingLevel = 3 }: { headingLevel?: 2 | 3 }) {
 
               <div className="mt-auto pt-6">
                 <Link
-                  href={anual ? `/comecar?plano=${p.code}&ciclo=anual` : `/comecar?plano=${p.code}`}
+                  href={noApp(anual ? `/comecar?plano=${p.code}&ciclo=anual` : `/comecar?plano=${p.code}`)}
                   className={`w-full ${p.recommended ? "btn-primary" : "btn-ghost"}`}
                   aria-label={`Testar o plano ${p.name} por 7 dias grátis`}
                 >
@@ -181,8 +182,8 @@ export function PricingTable() {
     { label: "Todos os recursos da lista acima", values: plans.map(() => "✓") },
   ];
   return (
-    <div className="relative rounded-[14px] border border-line bg-sheet shadow-sheet">
-      <table className="w-full text-[0.875rem] tabular-nums">
+    <div className="relative overflow-x-auto rounded-[14px] border border-line bg-sheet shadow-sheet">
+      <table className="w-full min-w-[640px] text-[0.875rem] tabular-nums">
         <caption className="sr-only">Comparativo dos planos</caption>
         <thead>
           <tr className="border-b border-line bg-sunken">

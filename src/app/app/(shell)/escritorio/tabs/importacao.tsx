@@ -74,7 +74,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-ink-2">
             <li>Prazos, agenda, tarefas, atendimentos, andamentos e financeiro (inclusive do Astrea). Os prazos nascem das publicações; o resto, cadastre no app.</li>
             <li>Documentos, PDFs e imagens do backup.</li>
-            <li>Usuários e permissões do outro sistema (convide a equipe em Escritório › Equipe).</li>
+            <li>Usuários e permissões do outro sistema (convide a equipe em Escritório › Equipe e acessos).</li>
             <li>Outras abas do .xlsx (só a primeira é lida), fórmulas (vale o último valor salvo) e arquivos .xls antigos.</li>
           </ul>
           <p className="mt-3 text-small text-muted">Só tem a lista de números? Use <Link className="underline" href="/app/processos">Processos › Cadastrar vários</Link> e cole.</p>

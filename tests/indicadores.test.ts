@@ -234,6 +234,9 @@ test("CSV: BOM, separador ;, sem fórmula e com números", () => {
   assert.ok(csv.startsWith("﻿Seção;Grupo;Indicador;Valor;Unidade\r\n"));
   assert.ok(csv.includes("Até a triagem;Todos;Tempo mediano;6;horas"));
   assert.ok(csv.includes("Prazos do período;Todos;Vencidos sem baixa;1;prazos"));
+  assert.match(csv, /\r\nPeríodo;;De;\d{2}\/\d{2}\/\d{4};data\r\n/); // a data vai na coluna Valor
+  assert.match(csv, /Até confirmar o prazo;Todos;Quantidade;\d+;prazos\r\n/);
+  assert.match(csv, /Até a triagem;Todos;Quantidade;\d+;publicações\r\n/);
   assert.ok(csv.includes("'-Bia")); // nome que começa com "-" não vira fórmula
 });
 

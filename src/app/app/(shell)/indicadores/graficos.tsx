@@ -105,7 +105,7 @@ export function SerieDiaria({ serie }: { serie: Indicadores["serie"] }) {
         <span className="inline-flex items-center gap-1"><span aria-hidden className="inline-block size-2 rounded-sm bg-brand" />Triadas ({triadas})</span>
       </figcaption>
       <div className="overflow-x-auto">
-        <svg viewBox={`0 0 ${W} ${H + 16}`} className="h-auto max-h-44 w-full min-w-[18rem]" aria-hidden="true">
+        <svg viewBox={`0 0 ${W} ${H + 16}`} className="h-auto max-h-44 w-full" style={{ minWidth: `${Math.max(288, W)}px` }} aria-hidden="true">
           <line x1={0} x2={W} y1={H + 0.5} y2={H + 0.5} className="stroke-line" strokeWidth={1} />
           {serie.map((s, i) => {
             const x = i * passo;
@@ -120,11 +120,11 @@ export function SerieDiaria({ serie }: { serie: Indicadores["serie"] }) {
           })}
         </svg>
       </div>
-      <table className="sr-only">
+      <div className="sr-only"><table>
         <caption>Publicações que chegaram e que foram triadas por dia</caption>
         <thead><tr><th scope="col">Dia</th><th scope="col">Chegaram</th><th scope="col">Triadas</th></tr></thead>
         <tbody>{serie.map((s) => <tr key={s.dia}><th scope="row">{dm(s.dia)}</th><td>{s.chegaram}</td><td>{s.triadas}</td></tr>)}</tbody>
-      </table>
+      </table></div>
     </figure>
   );
 }

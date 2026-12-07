@@ -179,7 +179,7 @@ export function InviteActions({ id, email }: { id: string; email: string }) {
   const [link, setLink] = useState<{ url: string; entrega?: "enviado" | "falhou" } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   return (
-    <div className="flex flex-col items-end gap-2">
+    <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:items-end">
       <div className="flex gap-2">
         <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
           onClick={() => { setErr(null); start(async () => { const r = await resendInvite(id); if (r.ok) { setLink({ url: r.link, entrega: r.entrega }); router.refresh(); } else setErr(r.error); }); }}>

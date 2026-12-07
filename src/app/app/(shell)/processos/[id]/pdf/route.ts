@@ -30,7 +30,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       : Promise.resolve({ data: [] as { data_disponibilizacao: string; ai_title: string | null; ai_summary: string | null; tipo_documento: string | null }[] }),
   ]);
   const partes = (partesRes.data ?? []) as { nome: string; polo: string; papel?: string | null; documento: string | null }[];
-  const titulo = tituloProcesso(p.nome_curto as string | null, partes) ?? "";
+  // Mesma ordem da ficha e da lista (parte cliente primeiro, depois a mais antiga): o título do PDF bate com a tela.
+  const paraTitulo = [...((partesRes.data ?? []) as { nome: string; polo: string; client_id?: string | null; created_at?: string | null }[])].sort((a, b) =>
+    Number(!!b.client_id) - Number(!!a.client_id) || String(a.created_at ?? "").localeCompare(String(b.created_at ?? "")) || a.nome.localeCompare(b.nome));
+  const titulo = tituloProcesso(p.nome_curto as string | null, paraTitulo) ?? "";
   const numero = String(p.numero_mask ?? p.numero);
   const cliente = verClientes ? (p.clients as { name: string } | null)?.name ?? null : null;
   // O resumo da IA sai das publicações: sem "pub.ver", fica fora da ficha.

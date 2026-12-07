@@ -79,6 +79,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   const podeAnonimizar = socio || perms.has("cliente.anonimizar");
   const podeConsentimento = socio || perms.has("cliente.consentimento");
   const podeEnviarDoc = socio || perms.has("documento.enviar");
+  const podeCriarProcesso = socio || perms.has("processo.criar");
 
   const base = "id, name, document, email, phone, notes, created_at";
   // Com a qualificação (20261208000500_1); sem ela, só com o canal preferido; sem ele, o básico.
@@ -173,7 +174,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                 <Icon size={15} aria-hidden />{label}
               </a>
             ))}
-            <Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost px-3 py-1.5">Cadastrar processo</Link>
+            {podeCriarProcesso && <Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost px-3 py-1.5">Cadastrar processo</Link>}
           </div>
         </div>
       </header>
@@ -411,7 +412,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   const linhaContato = (rotulo: string, valor: ReactNode, vazio: string, bloqueado?: boolean) => (
     <div className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
       <dt className="w-24 shrink-0 text-small text-muted">{rotulo}</dt>
-      <dd className="min-w-0 flex-1 text-ui">
+      <dd className="min-w-0 flex-1 text-ui [overflow-wrap:anywhere]">
         {valor ? <span className="font-mono tabular-nums text-ink">{valor}</span> : <span className="italic text-muted">{vazio}</span>}
         {bloqueado && <span className="badge ml-2 border-danger/30 bg-danger-50 text-danger-700">bloqueado pelo titular</span>}
       </dd>
@@ -466,8 +467,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
               </ul>
             ) : (
               <Empty ilustracao={<Pasta size={112} />} title="Nenhum processo ligado a este cliente."
-                action={<Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost">Cadastrar processo</Link>}>
-                Cadastre um processo já com este cliente ou escolha o cliente na ficha de um processo existente.
+                action={podeCriarProcesso ? <Link href={`/app/processos?novo=1&cliente=${c.id}`} className="btn-ghost">Cadastrar processo</Link> : undefined}>
+                {podeCriarProcesso ? "Cadastre um processo já com este cliente ou escolha o cliente na ficha de um processo existente." : "Os processos aparecem aqui quando este cliente for escolhido na ficha de um processo."}
               </Empty>
             )}
           </section>
@@ -475,6 +476,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
           <section aria-labelledby="cli-prazos">
             <SectionHeader id="cli-prazos" title="Prazos em aberto" count={dls.length} voice={dls.length ? "Do mais próximo para o mais distante." : undefined} />
             {dls.length ? (
+              <>
               <ul className="card divide-y divide-line text-ui font-normal">
                 {dls.slice(0, 20).map((d) => (
                   <li key={d.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
@@ -486,6 +488,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   </li>
                 ))}
               </ul>
+              {dls.length > 20 && <p className="mt-2 text-small text-muted">Mostrando os 20 mais próximos de {dls.length}. Os demais estão na ficha de cada processo.</p>}
+              </>
             ) : <p className={VAZIO_LEVE}>Nenhum prazo em aberto nos processos deste cliente.</p>}
           </section>
 
@@ -519,6 +523,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
           <section aria-labelledby="cli-tarefas">
             <SectionHeader id="cli-tarefas" title="Tarefas em aberto" count={tarefas.length} />
             {tarefas.length ? (
+              <>
               <ul className="card divide-y divide-line text-ui font-normal">
                 {tarefas.slice(0, 20).map((t) => (
                   <li key={t.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
@@ -530,6 +535,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   </li>
                 ))}
               </ul>
+              {tarefas.length > 20 && <p className="mt-2 text-small text-muted">Mostrando 20 de {tarefas.length}. <Link href="/app/board?tab=tarefas" className="btn-link">Ver no Board</Link></p>}
+              </>
             ) : <p className={VAZIO_LEVE}>Nenhuma tarefa em aberto para este cliente.</p>}
           </section>
         </div>

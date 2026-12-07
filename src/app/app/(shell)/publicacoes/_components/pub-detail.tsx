@@ -82,7 +82,7 @@ function dadosWhatsApp(phone: string | null | undefined, cliente: string, numero
 export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: { ctx: Ctx; id: string; qs: string; proximoId: string | null; embutido?: boolean }) {
   const { supabase, office, user } = ctx;
   // Botões seguem a permissão da pessoa (sócio sempre pode; a ação confere de novo no servidor)
-  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar, podeAgenda] = await Promise.all([
+  const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar, podeAgenda, podeLancar] = await Promise.all([
     can({ supabase, office, user }, "pub.ver"),
     can({ supabase, office, user }, "cliente.ver"),
     can({ supabase, office, user }, "prazo.confirmar"),
@@ -93,6 +93,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     can({ supabase, office, user }, "prazo.ajustar"),
     // Confirmar/descartar audiência sugerida (item 3.1)
     can({ supabase, office, user }, "agenda.editar"),
+    can({ supabase, office, user }, "prazo.lancar"),
   ]);
   // Mesma regra de recalcularPrazo: a confirmar → prazo.ajustar ou pub.triar; confirmado → só prazo.ajustar.
   const podeRecalcSugerido = podeAjustar || podeTriar;
@@ -232,7 +233,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const primeiroAberto = dls.find((d) => d.status === "sugerido" || d.status === "confirmado") ?? null;
   const confirmarArquivar = {
     titulo: "Lida, sem providência?",
-    texto: `A publicação vai para Arquivadas.${dls.some((d) => d.status === "sugerido") ? " Os prazos ainda a confirmar dela saem da Agenda." : ""} Dá para desfazer logo depois.`,
+    texto: `A publicação sai da caixa e fica em Filtros › Mais › Sem providência.${dls.some((d) => d.status === "sugerido") ? " Os prazos ainda a confirmar dela saem da Agenda." : ""} Dá para desfazer logo depois.`,
     botao: "Arquivar",
   };
 
@@ -266,9 +267,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
       )}
 
       {status === "descartada" && (
-        <div role="status" className="card flex gap-3 border-line bg-sunken p-4 text-small">
+        <div role="status" className="card flex flex-wrap gap-3 border-line bg-sunken p-4 text-small">
           <Info size={18} className="mt-0.5 shrink-0 text-ink-2" aria-hidden />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-56">
             <p className="text-ui text-ink">Publicação descartada</p>
             <p className="mt-1 text-ink-2">
               {descartadaPor || descartadaEm ? <>Descartada{descartadaPor ? <> por <strong className="font-semibold text-ink">{descartadaPor}</strong></> : null}{descartadaEm ? <> em <span className="tabular-nums">{descartadaEm}</span></> : null}.</> : "Saiu da caixa e não aparece nas listas abertas."}
@@ -277,7 +278,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           </div>
           {/* Reabrir descartada é "pub.decidir" (o servidor confere de novo) */}
           {podeTriar && podeDecidir && (
-            <div className="shrink-0 self-center">
+            <div className="shrink-0 self-center max-sm:w-full max-sm:pl-[30px]">
               <StatusButton id={id} para="nova" className="btn-ghost"><Undo2 size={15} aria-hidden />Devolver à caixa</StatusButton>
             </div>
           )}
@@ -315,7 +316,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             </p>
           </div>
           <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">
-            {podeTriar && !cancelada && status === "nova" && <StatusButton id={id} para="lida" className="btn-ghost" proximoHref={proximoHref} title="Atalho: A">Marcar como lida</StatusButton>}
+            {podeTriar && !cancelada && status === "nova" && <StatusButton id={id} para="lida" className="btn-ghost" proximoHref={proximoHref} title="Atalho: L">Marcar como lida</StatusButton>}
             {podeTriar && !cancelada && (status === "nova" || status === "lida") && (
               <StatusButton id={id} para="arquivada" className="btn-primary" proximoHref={proximoHref} domId="pub-arquivar" title="Atalho: A"
                 confirmar={confirmarArquivar}>✓ Lida, sem providência</StatusButton>
@@ -588,8 +589,14 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           {!dls.length && p.ai_status !== "pending" && p.ai_status !== "processing" && !cancelada && (
             <section className="card border-warn/40 p-5" aria-labelledby="h-semprazo">
               <h2 id="h-semprazo" className="eyebrow">Prazo</h2>
-              <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Se houver, informe a data fatal:</p>
-              <ManualDeadlineForm publicationId={id} podeConfirmar={podeConfirmar} />
+              {podeLancar ? (
+                <>
+                  <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Se houver, informe a data fatal:</p>
+                  <ManualDeadlineForm publicationId={id} podeConfirmar={podeConfirmar} />
+                </>
+              ) : (
+                <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Sua função não lança prazos; se houver um, avise quem tem a permissão “Lançar prazo”.</p>
+              )}
               <Link href={suporteHref(`Faltou prazo na publicação ${p.numero_processo_mask ?? ""}`.trim(), `publicacao:${id}`)} className="mt-3 inline-flex items-center gap-1 text-caption font-semibold text-ink-2 hover:underline">
                 <LifeBuoy size={12} aria-hidden />Acha que havia prazo aqui? Avise-nos
               </Link>

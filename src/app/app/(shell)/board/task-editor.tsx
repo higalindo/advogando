@@ -154,7 +154,7 @@ export function TaskEditor({ task, col, cols, membros, processos, clientes, etiq
       <div className="flex flex-wrap items-start gap-2 border-t border-line pt-4">
         {!podeEditar ? null : task.archived
           ? <ActionButton action={() => archiveTask(task.id, false)} className="btn-ghost">Restaurar tarefa</ActionButton>
-          : <ActionButton action={() => archiveTask(task.id, true)} className="btn-ghost" confirm="Arquivar esta tarefa? Ela sai do quadro e pode ser restaurada em Filtros › Ver arquivadas.">Arquivar tarefa</ActionButton>}
+          : <ActionButton action={() => archiveTask(task.id, true)} className="btn-ghost" confirm="Arquivar esta tarefa? Ela sai do quadro e pode ser restaurada em Filtros › Arquivadas.">Arquivar tarefa</ActionButton>}
         {podeExcluir && !task.deadlineLinked && <DeleteTaskButton id={task.id} title={task.title} depoisHref={closeHref} />}
       </div>
     </div>
@@ -238,7 +238,7 @@ function Checklist({ taskId, inicial, bloqueado }: { taskId: string; inicial: Ch
               onChange={(e) => salvar(items.map((x) => (x.id === it.id ? { ...x, done: e.target.checked } : x)))} />
             <label htmlFor={`ck-${it.id}`} className={`flex-1 text-sm ${it.done ? "text-muted line-through" : ""}`}>{it.text}</label>
             {!bloqueado && (
-              <button type="button" className="text-muted hover:text-danger" aria-label={`Remover passo: ${it.text}`} onClick={() => salvar(items.filter((x) => x.id !== it.id))}>
+              <button type="button" className="-my-1.5 grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-danger sm:my-0 sm:size-7" aria-label={`Remover passo: ${it.text}`} onClick={() => salvar(items.filter((x) => x.id !== it.id))}>
                 <Trash2 size={14} />
               </button>
             )}

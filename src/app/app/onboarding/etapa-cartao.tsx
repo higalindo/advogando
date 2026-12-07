@@ -41,6 +41,7 @@ export function EtapaCartao({ plan, extra, cycle, comTeste: testeDisponivel, pre
   const [semTeste, setSemTeste] = useState<{ msg: string; setupIntentId?: string } | null>(null);
   const [forcarSemTeste, setForcarSemTeste] = useState(!testeDisponivel || !!embutido);
   const [pronto, setPronto] = useState<string | null>(null);
+  const [pendente, setPendente] = useState(false);
   const comTeste = testeDisponivel && !forcarSemTeste && !embutido;
   const total = planTotalCents(plan, extra, cycle);
   const datas = trialDates(trialEndsAtFrom());
@@ -55,6 +56,13 @@ export function EtapaCartao({ plan, extra, cycle, comTeste: testeDisponivel, pre
     setPronto(texto);
     setTimeout(() => { router.replace("/app/onboarding"); router.refresh(); }, 900);
   }
+
+  // Pagamento em confirmação: o servidor só troca de etapa quando o banco aprova, então consulta de novo.
+  useEffect(() => {
+    if (!pronto || !pendente) return;
+    const t = setInterval(() => router.refresh(), 5000);
+    return () => clearInterval(t);
+  }, [pronto, pendente, router]);
 
   async function enviar(opts: { semTeste?: boolean; setupIntentId?: string } = {}) {
     if (trava.current) return;
@@ -121,6 +129,7 @@ export function EtapaCartao({ plan, extra, cycle, comTeste: testeDisponivel, pre
         seguir(`Pagamento aprovado: ${brl(total)} no cartão. Plano ${plano} ativo.`);
       } else if (status === "pending" || status === "scheduled" || status === "card_updated") {
         foi = true;
+        if (status === "pending" && !embutido) setPendente(true);
         seguir(status === "pending"
           ? "Cartão enviado. O pagamento está em confirmação: a próxima etapa abre assim que ele for aprovado (costuma levar alguns minutos)."
           : String(f.j.message ?? "Cartão cadastrado."));
@@ -141,10 +150,10 @@ export function EtapaCartao({ plan, extra, cycle, comTeste: testeDisponivel, pre
   if (pronto) {
     return (
       <div className="card p-6 sm:p-7" role="status">
-        <p className="eyebrow">Etapa 2 de 3 · Concluída</p>
-        <h1 className="mt-2 text-title-2 text-ink">Cartão cadastrado</h1>
+        <p className="eyebrow">Etapa 2 de 3{pendente ? "" : " · Concluída"}</p>
+        <h1 className="mt-2 text-title-2 text-ink">{pendente ? "Pagamento em confirmação" : "Cartão cadastrado"}</h1>
         <p className="mt-2 text-body text-ink-2">{pronto}</p>
-        <p className="mt-4 flex items-center gap-2 text-small text-muted"><Loader2 className="size-4 animate-spin" aria-hidden /> Abrindo os dados do escritório…</p>
+        <p className="mt-4 flex items-center gap-2 text-small text-muted"><Loader2 className="size-4 shrink-0 animate-spin" aria-hidden /> {pendente ? "Aguardando a confirmação do banco… Se demorar, recarregue a página." : "Abrindo os dados do escritório…"}</p>
       </div>
     );
   }

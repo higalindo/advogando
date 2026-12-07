@@ -427,7 +427,7 @@ export const PERGUNTAS: ChatItem[] = [
     resposta: () =>
       "Porque a contagem final é do advogado. Prazos sugeridos aparecem tracejados na Agenda até alguém confirmar. " +
       "Ao confirmar, o prazo vira compromisso firme na Agenda e cartão no Board, e passa a gerar lembretes. " +
-      "Por padrão, só sócios confirmam e dão baixa; os demais podem ajustar a contagem e lançar prazo para alguém confirmar (isso é configurável por função).",
+      "Por padrão, Sócio(a) e Advogado(a) confirmam; a baixa depende do acesso “Dar baixa” da função; os demais podem ajustar a contagem e lançar prazo para alguém confirmar (isso é configurável por função).",
     relacionadas: ["funcoes-permissoes", "lembretes-prazo", "board-tarefas"],
   },
   {
@@ -441,7 +441,7 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["meta", "interno", "folga", "antecedencia"],
     resposta: () =>
       "É uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga. " +
-      "Por padrão fica 2 dias úteis antes, e o(a) sócio(a) muda o número em Escritório (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
+      "Por padrão fica 2 dias úteis antes, e o(a) sócio(a) muda o número em Escritório › Preferências › Prazos (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
       "A meta interna também gera lembrete.",
     relacionadas: ["lembretes-prazo", "como-prazo-e-calculado", "fluxos-trabalho"],
   },
@@ -592,9 +592,9 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["board", "kanban", "quadro", "tarefas", "responsavel"],
     resposta: () =>
-      "É o quadro de tarefas do escritório. Cada prazo confirmado vira um cartão com responsável e etapa: A fazer, Fazendo, Em revisão e Feito. " +
-      "Arraste entre as colunas para mostrar o andamento; quem preparou a peça move para revisão. " +
-      "Levar o cartão do prazo para Feito registra a baixa (por padrão, só sócios).",
+      "É o quadro de tarefas do escritório. Cada prazo confirmado vira um cartão com responsável e etapa: A fazer, Em andamento, Conferência e Cumprido. " +
+      "Arraste entre as colunas para mostrar o andamento; quem preparou a peça move para Conferência. " +
+      "Levar o cartão do prazo para Cumprido registra a baixa (precisa do acesso “Dar baixa” e, com conferência obrigatória, de outra pessoa ter conferido).",
     relacionadas: ["fluxos-trabalho", "agenda", "confirmar-prazo"],
   },
   {
@@ -839,7 +839,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["convidar", "convite", "adicionar", "equipe", "remover"],
     resposta: () =>
-      "Em Escritório › Equipe, convide por e-mail quantas pessoas quiser, cada uma com a sua função. " +
+      "Em Escritório › Equipe e acessos, convide por e-mail quantas pessoas quiser, cada uma com a sua função. " +
       "Cada convidado usa login próprio, e as ações relevantes ficam na trilha de auditoria. " +
       "Quando alguém sai, o escritório remove o acesso no mesmo lugar.",
     relacionadas: ["funcoes-permissoes", "usuarios-ilimitados", "auditoria"],

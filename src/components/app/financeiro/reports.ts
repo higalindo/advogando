@@ -57,17 +57,20 @@ export async function gerarRelatorio(sb: Sb, officeId: string, tipo: RelatorioTi
   const titulo = RELATORIOS[tipo].titulo;
 
   if (tipo === "recebimentos" || tipo === "honorarios_cliente") {
-    type P = { id: string; amount_cents: number; paid_on: string; method: string; receipt_seq: number | null; receipt_no: number | null; financial_entries: { description: string; client_id: string | null; clients: Rel; processes: Proc } | { description: string; client_id: string | null; clients: Rel; processes: Proc }[] | null };
-    const rows = await fetchAllRows<P>((a, b) => sb.from("fin_payments")
-      .select("id, amount_cents, paid_on, method, receipt_seq, receipt_no, financial_entries!inner(kind, description, client_id, clients(name), processes(numero_mask, numero))")
+    type P = { id: string; amount_cents: number; received_cents?: number | null; paid_on: string; method: string; receipt_seq: number | null; receipt_no: number | null; financial_entries: { description: string; client_id: string | null; clients: Rel; processes: Proc } | { description: string; client_id: string | null; clients: Rel; processes: Proc }[] | null };
+    const COLS = "id, amount_cents, paid_on, method, receipt_seq, receipt_no, financial_entries!inner(kind, description, client_id, clients(name), processes(numero_mask, numero))";
+    const ler = (cols: string) => fetchAllRows<P>((a, b) => sb.from("fin_payments").select(cols)
       .eq("office_id", officeId).eq("financial_entries.kind", "receita").gte("paid_on", de).lte("paid_on", ate)
       .order("paid_on").order("id").range(a, b));
+    // Valor recebido = original + multa + juros − desconto (received_cents, migração 20261214000400_1), como no recibo e no fluxo de caixa.
+    const rows = await ler(`received_cents, ${COLS}`).catch(() => ler(COLS));
+    const recebido = (p: P) => Number(p.received_cents ?? p.amount_cents);
     if (tipo === "recebimentos") {
       const linhas = rows.map((p) => {
         const e = one(p.financial_entries);
         return {
           data: p.paid_on, cliente: one(e?.clients ?? null)?.name ?? "—", descricao: e?.description ?? "—", processo: nomeProc(e?.processes ?? null) ?? "—",
-          forma: METODO[p.method] ?? p.method, recibo: p.receipt_seq ?? p.receipt_no, valor: p.amount_cents,
+          forma: METODO[p.method] ?? p.method, recibo: p.receipt_seq ?? p.receipt_no, valor: recebido(p),
         };
       });
       return {
@@ -84,7 +87,7 @@ export async function gerarRelatorio(sb: Sb, officeId: string, tipo: RelatorioTi
       const e = one(p.financial_entries);
       const k = e?.client_id ?? "-";
       const cur = by.get(k) ?? { cliente: one(e?.clients ?? null)?.name ?? "Sem cliente", pagamentos: 0, valor: 0 };
-      cur.pagamentos++; cur.valor += p.amount_cents;
+      cur.pagamentos++; cur.valor += recebido(p);
       by.set(k, cur);
     }
     const linhas = [...by.values()].sort((a, b) => b.valor - a.valor);

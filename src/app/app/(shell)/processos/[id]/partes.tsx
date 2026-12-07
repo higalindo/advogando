@@ -190,9 +190,9 @@ function EditorPartes({ processId, partes, clienteId, podeLigarCliente, onFechar
           <tbody>
             {linhas.map((l, i) => (
               <tr key={l.chave}>
-                <td className="py-1 pr-2"><input className="input" aria-label={`Nome da parte ${i + 1}`} value={l.nome} maxLength={200} onChange={(e) => mudar(l.chave, { nome: e.target.value })} /></td>
+                <td className="py-1 pr-2"><input className="input min-w-44" aria-label={`Nome da parte ${i + 1}`} value={l.nome} maxLength={200} onChange={(e) => mudar(l.chave, { nome: e.target.value })} /></td>
                 <td className="py-1 pr-2">
-                  <select className="input" aria-label={`Papel da parte ${i + 1}`} value={l.papel} onChange={(e) => mudar(l.chave, { papel: e.target.value })}>
+                  <select className="input min-w-32" aria-label={`Papel da parte ${i + 1}`} value={l.papel} onChange={(e) => mudar(l.chave, { papel: e.target.value })}>
                     {PAPEIS.map(([k, lab]) => <option key={k} value={k}>{lab}</option>)}
                   </select>
                 </td>

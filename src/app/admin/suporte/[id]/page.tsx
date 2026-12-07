@@ -39,8 +39,8 @@ export default async function ChamadoAdmin({ params }: { params: Promise<{ id: s
         <p className="eyebrow">Chamado · {CATEGORIA_LABEL[ticket.category] ?? ticket.category}</p>
         <h1 className="mt-2 text-title-1 text-ink max-sm:text-[1.625rem] max-sm:leading-8">{ticket.subject}</h1>
       </div>
-      <div className="grid gap-6 lg:grid-cols-[1fr_320px]">
-        <div className="space-y-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="min-w-0 space-y-3">
           <ol className="space-y-3" aria-label="Mensagens">
             {msgs.map((m) => (
               <li key={m.id} className={`card p-5 ${m.from_staff ? "border-brand/30 bg-brand-50/40" : ""}`}>

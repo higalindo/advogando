@@ -1,7 +1,7 @@
 export const SITE = {
   name: process.env.NEXT_PUBLIC_SITE_NAME ?? "Advogando",
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "https://advogando.io").replace(/\/$/, ""),
-  tagline: "Publicações do DJEN lidas. Prazos contados. Você decide.",
+  tagline: "O diário lido, o prazo contado. Seu tempo de volta para os clientes.",
   description:
     "Software jurídico com IA que busca suas publicações no DJEN pela OAB, resume cada intimação e sugere o prazo com a conta explicada. Agenda, board, processos e financeiro.",
   email: "contato@advogando.io",

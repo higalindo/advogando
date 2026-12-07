@@ -34,7 +34,7 @@ export function SelecaoProvider({ ids, podeTriar, children }: { ids: string[]; p
 
 const ACOES: { para: PubStatus; rotulo: string; confirmar?: string; ok: (n: number) => string }[] = [
   { para: "lida", rotulo: "Marcar como lidas", ok: (n) => `${n === 1 ? "1 publicação marcada" : `${n} publicações marcadas`} como lida${n === 1 ? "" : "s"}.` },
-  { para: "nova", rotulo: "Marcar como não lidas", ok: (n) => `${n === 1 ? "1 publicação voltou" : `${n} publicações voltaram`} para "Para ler".` },
+  { para: "nova", rotulo: "Marcar como não lidas", ok: (n) => `${n === 1 ? "1 publicação marcada" : `${n} publicações marcadas`} como não lida${n === 1 ? "" : "s"}.` },
   {
     para: "arquivada", rotulo: "Lidas, sem providência",
     confirmar: "Marcar como lidas, sem providência? Os prazos ainda a confirmar dessas publicações saem da Agenda.",
@@ -42,7 +42,7 @@ const ACOES: { para: PubStatus; rotulo: string; confirmar?: string; ok: (n: numb
   },
   {
     para: "descartada", rotulo: "Descartar",
-    confirmar: "Descartar as publicações selecionadas? Os prazos ainda a confirmar delas saem da Agenda. Dá para devolver à caixa pela aba Descartadas.",
+    confirmar: "Descartar as publicações selecionadas? Os prazos ainda a confirmar delas saem da Agenda. Dá para devolver à caixa em Filtros › Mais › Descartadas.",
     ok: (n) => `${n === 1 ? "1 publicação descartada" : `${n} publicações descartadas`}.`,
   },
 ];

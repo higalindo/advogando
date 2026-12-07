@@ -17,13 +17,13 @@ function Feedback({ msg }: { msg: Msg }) {
   return <p role={msg.ok ? "status" : "alert"} className={`mt-1 text-sm ${msg.ok ? "text-brand-700" : "text-danger"}`}>{msg.text}</p>;
 }
 
-/** "Configurar quadro": colunas por aba, regras, etiquetas e modelos de checklist. Só sócios veem. */
-export function BoardSettings({ config, etiquetas, modelos }: { config: BoardConfig; etiquetas: Label[]; modelos: Template[] }) {
+/** "Configurar quadro": colunas por aba, regras, etiquetas e modelos de checklist. Cada seção aparece conforme a permissão. */
+export function BoardSettings({ config, etiquetas, modelos, podeColunas, podeModelos }: { config: BoardConfig; etiquetas: Label[]; modelos: Template[]; podeColunas: boolean; podeModelos: boolean }) {
   return (
     <div className="space-y-8">
-      <ConfigForm config={config} />
-      <Etiquetas etiquetas={etiquetas} />
-      <Modelos modelos={modelos} />
+      {podeColunas && <ConfigForm config={config} />}
+      {podeModelos && <Etiquetas etiquetas={etiquetas} />}
+      {podeModelos && <Modelos modelos={modelos} />}
     </div>
   );
 }

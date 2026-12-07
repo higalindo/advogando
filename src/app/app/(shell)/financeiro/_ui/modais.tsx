@@ -30,11 +30,13 @@ export function ContaPagarModal({ triggerClass, defaultOpen, hoje, podeBaixar }:
   );
 }
 
-export function ContratoModal({ triggerClass, defaultOpen, hoje }: Base) {
+export function ContratoModal({ triggerClass, defaultOpen, hoje, defaultClient, defaultProcess }: Base & {
+  defaultClient?: FinOption | null; defaultProcess?: FinOption | null;
+}) {
   return (
     <FinModal label="Novo contrato" title="Novo contrato de honorários" triggerClass={triggerClass} defaultOpen={defaultOpen}
       intro="As parcelas entram em A receber com os vencimentos assim que o contrato é criado.">
-      {(api) => <ContratoForm api={api} hoje={hoje} />}
+      {(api) => <ContratoForm api={api} hoje={hoje} defaultClient={defaultClient} defaultProcess={defaultProcess} />}
     </FinModal>
   );
 }

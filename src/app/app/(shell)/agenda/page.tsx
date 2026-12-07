@@ -315,10 +315,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const prazosAConfirmar = prazosPeriodo.filter((e) => e.provisional || e.deadlines?.status === "sugerido").length;
   const contagem = new Map<string, number>();
   for (const e of noPeriodo) if (e.kind !== "prazo") contagem.set(e.kind, (contagem.get(e.kind) ?? 0) + 1);
+  const tarefasPeriodo = tarefas.filter((t) => { const k = String(t.due_date).slice(0, 10); return k >= pStart && k <= pEnd; }).length;
   const resumo = [
     ...(verPrazos ? [prazosPeriodo.length ? `${plural(prazosPeriodo.length, "prazo", "prazos")}${prazosAConfirmar ? ` (${prazosAConfirmar} a confirmar)` : ""}` : "nenhum prazo"] : []),
     ...KINDS_NOVO.filter((k) => contagem.get(k)).map((k) => plural(contagem.get(k)!, TIPOS[k].um, TIPOS[k].varios)),
-    ...(comTarefas && tarefas.length ? [plural(tarefas.length, "tarefa", "tarefas")] : []),
+    ...(comTarefas && tarefasPeriodo ? [plural(tarefasPeriodo, "tarefa", "tarefas")] : []),
   ];
   const nomePeriodo = view === "mes" ? "Neste mês" : view === "semana" ? "Nesta semana" : view === "lista" ? "Nestes 30 dias" : "Neste dia";
   const totalAConfirmar = aConfirmar.count ?? 0;
@@ -660,7 +661,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
         })()
       )}
 
-      {view === "dia" && !(byDay.get(ref)?.length) && !(metasByDay.get(ref)?.length) && (
+      {view === "dia" && !(byDay.get(ref)?.length) && !(metasByDay.get(ref)?.length) && !(tarefasByDay.get(ref)?.length) && (
         <p className="mt-4 text-small text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref })} scroll={false} className="btn-link">Pôr algo na agenda</Link></p>
       )}
 

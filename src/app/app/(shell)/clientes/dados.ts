@@ -123,5 +123,9 @@ export async function listarClientes(ctx: Ctx, opts: { q: string; filtro: Filtro
     f === "prazo7" ? !!c.prazo : f === "vencido" ? c.vencido > 0 : f === "sem_contato" ? c.semContato : f === "sem_processo" ? c.procs.length === 0 : true;
   const contagem = Object.fromEntries(FILTROS.map(([k]) => [k, all.filter((c) => passa(k, c)).length])) as Record<Filtro, number>;
   const rows = all.filter((c) => passa(opts.filtro, c));
-  return { rows, contagem, verFin, hoje, q, erro: !!res.error, truncado, limite };
+  // Com busca, "contagem" vale só para os resultados: o total da carteira vem de uma contagem à parte.
+  const totalCarteira = needle.length >= 2 && !opts.extras
+    ? ((await supabase.from("clients").select("id", { count: "exact", head: true }).eq("office_id", office.id)).count ?? null)
+    : null;
+  return { rows, contagem, totalCarteira, verFin, hoje, q, erro: !!res.error, truncado, limite };
 }

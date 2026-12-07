@@ -49,7 +49,7 @@ const COLS: [string, (r: Row, resp: Map<string, string>) => unknown, ((r: Row) =
   ["Publicações novas", (r) => r.novas, (r) => r.novas],
   ["Última publicação", (r) => br(r.ultima_mov)],
   ["Último andamento", (r) => br(r.ultimo_andamento ? new Date(r.ultimo_andamento).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null)],
-  ["Cadastrado em", (r) => br(r.created_at)],
+  ["Cadastrado em", (r) => br(r.created_at ? new Date(r.created_at).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }) : null)],
 ];
 
 /**

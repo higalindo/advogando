@@ -134,8 +134,10 @@ export function NovoLancamentoForm({ api, hoje, podeBaixar, defaultProcess, defa
  * Novo contrato de honorários (cliente → processo do cliente → tipo)
  * ------------------------------------------------------------------- */
 
-export function ContratoForm({ api, hoje }: { api: ModalApi; hoje: string }) {
-  const [cliente, setCliente] = useState<FinOption | null>(null);
+export function ContratoForm({ api, hoje, defaultClient, defaultProcess }: {
+  api: ModalApi; hoje: string; defaultClient?: FinOption | null; defaultProcess?: FinOption | null;
+}) {
+  const [cliente, setCliente] = useState<FinOption | null>(defaultClient ?? null);
   const [kind, setKind] = useState("fixo");
   const [total, setTotal] = useState(0);
   const [n, setN] = useState(3);
@@ -160,9 +162,9 @@ export function ContratoForm({ api, hoje }: { api: ModalApi; hoje: string }) {
     <FinForm action={createContractAction} className="grid grid-cols-1 gap-3 sm:grid-cols-6 [&>*]:min-w-0" submitLabel="Criar contrato"
       extraButtons={<Cancelar api={api} />}
       onOk={(r) => { api.done(r.criadas ? `Contrato criado. ${r.criadas} ${r.criadas === 1 ? "parcela foi" : "parcelas foram"} para A receber.` : "Contrato criado."); }}>
-      <div className="sm:col-span-6"><FinBusca name="client_id" kind="clients" label="Cliente" required placeholder="Busque pelo nome" onPick={setCliente} /></div>
+      <div className="sm:col-span-6"><FinBusca name="client_id" kind="clients" label="Cliente" required placeholder="Busque pelo nome" defaultValue={defaultClient} onPick={setCliente} /></div>
       <div className="sm:col-span-6">
-        <FinBusca name="process_id" kind="processes" label={kind === "exito" ? "Processo" : "Processo (opcional)"} required={kind === "exito"}
+        <FinBusca name="process_id" kind="processes" label={kind === "exito" ? "Processo" : "Processo (opcional)"} required={kind === "exito"} defaultValue={defaultProcess}
           clientId={cliente?.id ?? null} disabled={!cliente} disabledText="Sem processo" emptyOption={kind === "exito" ? undefined : "Sem processo"}
           hint={!cliente ? "Escolha o cliente para ver os processos dele." : kind === "exito" ? "No êxito, o honorário incide sobre o dinheiro que entrar neste processo." : undefined} />
       </div>

@@ -439,23 +439,23 @@ export const rotuloTribunal = (t: string | null | undefined) => (t && t.trim() ?
  */
 export function csvIndicadores(d: Indicadores, nome: (uid: string | null) => string): string {
   const L: (string | number | null)[][] = [];
-  const add = (secao: string, grupo: string, indicador: string, valor: number | null, unidade: string) => L.push([secao, grupo, indicador, valor, unidade]);
-  const tempoLinhas = (secao: string, grupo: string, t: Tempo) => {
-    add(secao, grupo, "Quantidade", t.qtd, "publicações");
+  const add = (secao: string, grupo: string, indicador: string, valor: number | string | null, unidade: string) => L.push([secao, grupo, indicador, valor, unidade]);
+  const tempoLinhas = (secao: string, grupo: string, t: Tempo, unidade = "publicações") => {
+    add(secao, grupo, "Quantidade", t.qtd, unidade);
     add(secao, grupo, "Tempo médio", horas1(t.media_h), "horas");
     add(secao, grupo, "Tempo mediano", horas1(t.mediana_h), "horas");
   };
-  add("Período", "", "De", null, d.desde.split("-").reverse().join("/"));
-  add("Período", "", "Até", null, d.ate.split("-").reverse().join("/"));
+  add("Período", "", "De", d.desde.split("-").reverse().join("/"), "data");
+  add("Período", "", "Até", d.ate.split("-").reverse().join("/"), "data");
   add("Caixa", "Chegadas no período", "Publicações", d.chegaram, "publicações");
   add("Caixa", "Chegadas no período", "Ainda para ler", d.pendentesDoPeriodo, "publicações");
   tempoLinhas("Até a triagem", "Todos", d.triagem);
   for (const p of d.triagemPorPessoa) tempoLinhas("Até a triagem", nome(p.user_id), p);
   for (const t of d.triagemPorTribunal) { tempoLinhas("Até a triagem", rotuloTribunal(t.tribunal), t); add("Até a triagem", rotuloTribunal(t.tribunal), "Chegaram", t.chegaram, "publicações"); }
-  tempoLinhas("Até confirmar o prazo", "Todos", d.confirmacao);
+  tempoLinhas("Até confirmar o prazo", "Todos", d.confirmacao, "prazos");
   add("Até confirmar o prazo", "Todos", "Ainda a confirmar", d.aConfirmar, "prazos");
-  for (const p of d.confirmacaoPorPessoa) tempoLinhas("Até confirmar o prazo", nome(p.user_id), p);
-  for (const t of d.confirmacaoPorTribunal) tempoLinhas("Até confirmar o prazo", rotuloTribunal(t.tribunal), t);
+  for (const p of d.confirmacaoPorPessoa) tempoLinhas("Até confirmar o prazo", nome(p.user_id), p, "prazos");
+  for (const t of d.confirmacaoPorTribunal) tempoLinhas("Até confirmar o prazo", rotuloTribunal(t.tribunal), t, "prazos");
   const faixas = (grupo: string, c: ContagemFaixas, secao: string) => { for (const f of FAIXAS_PRAZO) add(secao, grupo, f.label, c[f.key], "prazos"); };
   faixas("Todos", d.prazos, "Prazos do período");
   for (const p of d.prazosPorPessoa) faixas(nome(p.user_id), p.faixas, "Prazos por pessoa");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHeader } from "@/components/app/bits";
 import { ActionButton } from "@/components/app/action";
-import { finContext } from "@/components/app/financeiro/guard";
+import { finBadges, finContext } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { SettingsForm, type FinSettingsData } from "../_ui/settings-form";
 import { PIX_KEY_LABEL, type PixKeyType } from "@/lib/pix";
@@ -26,6 +26,7 @@ const ROLE: Record<string, string> = { owner: "Titular", admin: "Sócio(a)", mem
 export default async function Configuracoes() {
   const ctx = await finContext();
   if (!ctx.canFinance) return <SemAcesso />;
+  const badges = await finBadges(ctx);
   const { supabase, office } = ctx;
   const BASE = "pix_key, pix_key_type, pix_name, pix_city, receipt_header, receipt_signature, charge_message, reminders_enabled, remind_before_days, remind_on_due, remind_after_days";
   const NOVAS = "charge_signature, remind_after_no_contact, remind_transfer_days, remind_counts_only";
@@ -54,7 +55,7 @@ export default async function Configuracoes() {
     <>
       <PageHeader title="Financeiro" overline="Configurações" sub={<>Pix, recibo, mensagem de cobrança, avisos e quem acessa o financeiro. <span className="font-voice">Ajuste uma vez, vale para todo o escritório.</span></>} />
       <AvisoMigracaoEncargos ctx={ctx} />
-      <FinNav current="configuracoes" />
+      <FinNav current="configuracoes" badges={badges} />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
           {ctx.fin.configurar ? (

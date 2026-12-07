@@ -55,7 +55,7 @@ export default async function AdminDjen() {
       </div>
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="OABs ativas" value={oabsAtivas ?? 0} />
-        <Stat label="Sem busca há 3h+" value={atrasadas ?? 0} sub="normal fora do horário (20h–6h) e no fim de semana" />
+        <Stat label="Sem busca há 3h+" value={atrasadas ?? 0} sub="normal fora do horário (20h–9h) e no fim de semana" />
         <Stat label="Fila de IA" value={filaIa ?? 0} />
         <Stat label="Falhas de IA (3 tentativas)" value={errosIa ?? 0} />
       </div>

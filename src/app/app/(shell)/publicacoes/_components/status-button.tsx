@@ -62,7 +62,7 @@ export function LidaRapida({ id, titulo }: { id: string; titulo: string }) {
   const [pending, start] = useTransition();
   return (
     <button type="button" disabled={pending} aria-label={`Marcar como lida: ${titulo}`} title="Marcar como lida"
-      className="rounded-lg border border-line bg-sheet p-1.5 text-muted opacity-0 shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100"
+      className="rounded-lg border border-line bg-sheet p-1.5 pointer-coarse:p-2.5 text-muted opacity-0 shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100"
       onClick={() => start(async () => { await marcarComDesfazer(id, "lida"); })}>
       <Check size={14} aria-hidden />
     </button>

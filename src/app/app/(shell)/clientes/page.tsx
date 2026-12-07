@@ -40,7 +40,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   const ctx = await requireOffice();
   if (!(await can(ctx, "cliente.ver"))) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um(a) sócio(a)." />;
   const filtro: Filtro = lerFiltro(sp);
-  const { rows, contagem, verFin, hoje, q, erro, truncado, limite } = await listarClientes(ctx, { q: sp.q ?? "", filtro });
+  const { rows, contagem, totalCarteira, verFin, hoje, q, erro, truncado, limite } = await listarClientes(ctx, { q: sp.q ?? "", filtro });
   // Mais clientes que o limite da tela: os números valem para os primeiros (por nome) e ganham "+".
   const mais = truncado ? "+" : "";
   const podeExportar = await can(ctx, "dados.exportar");
@@ -73,7 +73,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   return (
     <>
       <PageHeader title="Clientes"
-        overline={<>Carteira <span className="font-mono font-medium tracking-normal">· {contagem.todos}{mais} {contagem.todos === 1 && !mais ? "cliente" : "clientes"}</span></>}
+        overline={<>Carteira <span className="font-mono font-medium tracking-normal">· {totalCarteira ?? `${contagem.todos}${mais}`} {(totalCarteira ?? contagem.todos) === 1 && (totalCarteira != null || !mais) ? "cliente" : "clientes"}</span></>}
         sub={<>Quem o escritório representa, com processos, prazos e valores em aberto. <span className="font-voice">Cada ficha num lugar só.</span></>}>
         {podeExportar && rows.length > 0 && (
           <div className="flex flex-wrap gap-2 max-sm:order-2">

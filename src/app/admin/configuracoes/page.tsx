@@ -113,8 +113,8 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
       </section>
     );
     return (
-      <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
-        <div className="space-y-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="min-w-0 space-y-6">
           {erro && <p role="alert" className="rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Não foi possível carregar os feriados. Atualize a página.</p>}
           <Tabela titulo="Próximos" rows={(fut.data ?? []) as Hol[]} vazio="Nenhum feriado futuro cadastrado. Inclua no formulário ao lado." />
           <Tabela titulo="Últimos 12 meses" rows={(pas.data ?? []) as Hol[]} vazio="Nenhum feriado nos últimos 12 meses." />

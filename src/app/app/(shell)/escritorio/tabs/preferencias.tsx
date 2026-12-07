@@ -88,7 +88,7 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
           <p className="mt-1 text-sm text-muted">Um aviso por pessoa com os prazos do dia, o que falta confirmar e as publicações novas.</p>
           {canEdit
             ? <ResumoHoraForm value={resumoHora} />
-            : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 7}h</strong> (Brasília).</p>}
+            : <p className="mt-3 text-sm">Horário do escritório: <strong className="font-mono tabular-nums">{resumoHora ?? 10}h</strong> (Brasília).</p>}
         </div>
         {/* Controle de prazos e processo parado (./avisos-equipe.tsx) */}
         <AvisosEquipeEscritorio ctx={ctx} />

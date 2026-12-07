@@ -1,4 +1,5 @@
 "use client";
+import { noApp } from "@/lib/dominio";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { calcularPrazo, fmtBR, feriadosNacionaisDoAno, feriadosJFDoAno, type Contagem, type Holiday } from "@/lib/prazos";
@@ -116,7 +117,7 @@ export function Calculadora() {
             <div className="mt-3"><PrazoExplicacao steps={r.steps} avisos={r.avisos} /></div>
             <div className="mt-10 flex flex-col gap-3 rounded-[14px] border border-brand-100 bg-brand-50 p-5 sm:flex-row sm:items-center sm:justify-between">
               <p className="text-small text-ink">Quer essa conta feita sozinha para cada publicação da sua OAB, com lembretes até o vencimento?</p>
-              <Link href="/comecar" className="btn-primary shrink-0">Testar 7 dias grátis</Link>
+              <Link href={noApp("/comecar")} className="btn-primary shrink-0">Testar 7 dias grátis</Link>
             </div>
           </>
         ) : (

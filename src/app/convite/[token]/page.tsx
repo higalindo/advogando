@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import type { Metadata } from "next";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { Logo } from "@/components/logo";
@@ -25,9 +26,9 @@ type Invite = {
  * Ao aceitar: entra com a função do convite, OAB informada e nome (se o perfil ainda não tiver).
  * Quem entra por convite não passa pelo primeiro acesso: se o perfil ainda não tem o aceite dos termos, pede aqui.
  */
-export default async function Convite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string; termos?: string }> }) {
+export default async function Convite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ termos?: string }> }) {
   const { token } = await params;
-  const { ok, termos } = await searchParams;
+  const { termos } = await searchParams;
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return <Msg title="Convite inválido" text="O link está incompleto. Peça um novo convite a quem convidou você." />;
 
   const sb = await createClient();
@@ -41,11 +42,16 @@ export default async function Convite({ params, searchParams }: { params: Promis
   const inv = data as unknown as Invite | null;
   if (!inv) return <Msg title="Convite não encontrado" text="Este link pode ter sido trocado por um novo. Peça a quem convidou você para reenviar." />;
   const officeName = inv.offices?.name ?? "o escritório";
-  if (inv.accepted_at || ok) return <Msg title="Convite aceito" text={`Você já faz parte de ${officeName}.`} cta />;
+  const mesmoEmail = (user.email ?? "").toLowerCase() === inv.email.toLowerCase();
+  if (inv.accepted_at) {
+    return mesmoEmail
+      ? <Msg title="Convite aceito" text={`Você já faz parte de ${officeName}.`} cta officeId={inv.office_id} />
+      : <Msg sair title="E-mail diferente" text={`Este convite já foi aceito por outro e-mail. Você está como ${user.email ?? "outra conta"}. Saia e entre com o e-mail convidado.`} />;
+  }
   if (inv.revoked_at) return <Msg title="Convite cancelado" text={`O convite para ${officeName} foi cancelado. Se foi engano, peça um novo.`} />;
   if (new Date(inv.expires_at) < new Date()) return <Msg title="Convite expirado" text="Convites valem 7 dias. Peça a quem convidou você para reenviar." />;
-  if ((user.email ?? "").toLowerCase() !== inv.email.toLowerCase()) {
-    return <Msg title="E-mail diferente" text="Este convite foi enviado para outro e-mail. Saia e entre com o e-mail convidado para aceitar." />;
+  if (!mesmoEmail) {
+    return <Msg sair title="E-mail diferente" text={`Este convite foi enviado para outro e-mail. Você está como ${user.email ?? "outra conta"}. Saia, entre com o e-mail convidado e abra o link do convite de novo.`} />;
   }
   // Escritório cujo titular ainda não concluiu o cadastro em etapas: ninguém entra antes (o convite continua valendo).
   const { data: escritorio } = await admin.from("offices").select("id, status, trial_ends_at, created_at, onboarding").eq("id", inv.office_id).maybeSingle();
@@ -123,10 +129,22 @@ export default async function Convite({ params, searchParams }: { params: Promis
       }).then(() => {}, () => {});
     }
   }
-  redirect("/app/hoje");
+  // A página não grava cookie: a tela "Convite aceito" abre o app já no escritório do convite.
+  redirect(`/convite/${token}`);
 }
 
-function Msg({ title, text, cta }: { title: string; text: string; cta?: boolean }) {
+function Msg({ title, text, cta, officeId, sair }: { title: string; text: string; cta?: boolean; officeId?: string; sair?: boolean }) {
+  async function abrir() {
+    "use server";
+    const s = await createClient();
+    const { data: { user: u } } = await s.auth.getUser();
+    if (!u) redirect("/entrar");
+    if (officeId) {
+      const { data: m } = await s.from("office_members").select("office_id").eq("user_id", u.id).eq("office_id", officeId).maybeSingle();
+      if (m) (await cookies()).set("adv_office", officeId, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 60 * 60 * 24 * 365 });
+    }
+    redirect("/app/hoje");
+  }
   return (
     <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
       <div className="w-full max-w-md">
@@ -138,7 +156,13 @@ function Msg({ title, text, cta }: { title: string; text: string; cta?: boolean 
           <p className="eyebrow mt-5">Convite para o escritório</p>
           <h1 className="mt-2 text-title text-ink">{title}</h1>
           <p className="mx-auto mt-3 max-w-sm text-body text-ink-2">{text}</p>
-          <Link href={cta ? "/app/hoje" : "/"} className={`${cta ? "btn-brand" : "btn-primary"} mt-7 w-full sm:w-auto sm:px-6`}>{cta ? "Abrir o app" : "Voltar ao início"}</Link>
+          {sair ? (
+            <form action="/auth/sair" method="post"><button className="btn-primary mt-7 w-full sm:w-auto sm:px-6">Sair desta conta</button></form>
+          ) : cta && officeId ? (
+            <form action={abrir}><button className="btn-brand mt-7 w-full sm:w-auto sm:px-6">Abrir o app</button></form>
+          ) : (
+            <Link href={cta ? "/app/hoje" : "/"} className={`${cta ? "btn-brand" : "btn-primary"} mt-7 w-full sm:w-auto sm:px-6`}>{cta ? "Abrir o app" : "Voltar ao início"}</Link>
+          )}
         </div>
       </div>
     </main>

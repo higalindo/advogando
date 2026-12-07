@@ -463,7 +463,7 @@ export function Checkout({ currentPlan, currentCycle = "monthly", trial = null, 
           </p>
         )}
         <button className="btn-brand w-full" disabled={busy || !pronto} aria-busy={busy}>
-          {busy ? "Processando…" : comTeste ? "Começar 7 dias grátis" : diaInicio ? "Cadastrar cartão" : `Assinar por ${brl(total)}${cycleSuffix(cycle)}`}
+          {busy ? "Processando…" : comTeste ? (trial?.endsAt ? "Salvar cartão e continuar o teste" : "Começar 7 dias grátis") : diaInicio ? "Cadastrar cartão" : `Assinar por ${brl(total)}${cycleSuffix(cycle)}`}
         </button>
         <p className="text-center text-small text-muted">Sem fidelidade. Cancele quando quiser. O cartão é guardado pela Stripe, não por nós.</p>
       </fieldset></div>

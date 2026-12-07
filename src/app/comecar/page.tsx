@@ -18,7 +18,9 @@ export const metadata: Metadata = pageMeta({
 // O teste começa quando o cartão é cadastrado (etapa 2 do cadastro), não na criação da conta.
 export const dynamic = "force-dynamic";
 
-export default function ComecarPage() {
+export default async function ComecarPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  // Quem vem de um convite entra direto na equipe: a linha do tempo de plano e cartão não vale para ele.
+  const convite = String((await searchParams).next ?? "").startsWith("/convite/");
   const { lastDay, chargeDay } = trialDates(trialEndsAtFrom());
   const timeline = [
     { t: "Hoje", d: "Você cria a conta com o Google ou com e-mail e senha e escolhe o plano para testar." },
@@ -36,12 +38,14 @@ export default function ComecarPage() {
           <Suspense><CriarConta /></Suspense>
         </div>
         {/* Resumo para celular (o painel lateral só aparece em telas grandes) */}
-        <details className="card mx-auto mt-10 max-w-xl p-5 lg:hidden">
-          <summary className="cursor-pointer text-ui text-ink">O que acontece depois do cadastro</summary>
-          <ol className="mt-4 space-y-3">
-            {timeline.map((s) => <li key={s.t}><span className="block text-overline text-brand-700">{s.t}</span> <span className="text-small text-ink-2">{s.d}</span></li>)}
-          </ol>
-        </details>
+        {!convite && (
+          <details className="card mx-auto mt-10 max-w-xl p-5 lg:hidden">
+            <summary className="cursor-pointer text-ui text-ink">O que acontece depois do cadastro</summary>
+            <ol className="mt-4 space-y-3">
+              {timeline.map((s) => <li key={s.t}><span className="block text-overline text-brand-700">{s.t}</span> <span className="text-small text-ink-2">{s.d}</span></li>)}
+            </ol>
+          </details>
+        )}
       </main>
       <aside aria-label="Como funciona depois do cadastro" className="relative hidden overflow-hidden bg-panel px-12 py-16 text-white lg:block xl:px-16">
         <div className="sticky top-16"><PainelCadastro regraTeste={TRIAL_RULE} /></div>

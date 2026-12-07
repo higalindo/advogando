@@ -160,7 +160,9 @@ export function CriarConta() {
     setPending(null); setCooldown(RESEND_SECONDS);
   }
 
+  const convite = destino.startsWith("/convite/");
   const spin = <Loader2 className="size-4 animate-spin" aria-hidden />;
+  const entrar = destino.startsWith(DESTINO_CADASTRO) ? "/entrar" : `/entrar?next=${encodeURIComponent(destino)}`;
   const captchaBox = (
     <>
       <Altcha controle={altcha} />
@@ -173,7 +175,7 @@ export function CriarConta() {
       <div className="space-y-5">
         <MailCheck className="size-10 text-brand-700" aria-hidden />
         <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink">Quase lá</h1>
-        <p role="status" className="text-body text-ink-2">Se <strong>{enviado}</strong> já tem conta no Advogando, <Link href="/entrar" className="font-semibold underline">entre com a sua senha</Link> ou use “Esqueci a senha”. Se o cadastro é novo, confira o seu e-mail: pode ter chegado um link para continuar.</p>
+        <p role="status" className="text-body text-ink-2">Se <strong>{enviado}</strong> já tem conta no Advogando, <Link href={entrar} className="font-semibold underline">entre com a sua senha</Link> ou use “Esqueci a senha”. Se o cadastro é novo, confira o seu e-mail: pode ter chegado um link para continuar.</p>
         <p className="text-small text-muted">Não chegou em alguns minutos? Confira o spam ou peça o link de novo.</p>
         {erro && <p role="alert" className="rounded-lg border border-danger/25 bg-danger-50 px-4 py-3 text-small text-danger">{erro.text}</p>}
         {captchaBox}
@@ -190,7 +192,7 @@ export function CriarConta() {
   return (
     <div>
       <h1 className="font-display text-[2.25rem] leading-[1.05] font-semibold tracking-[-0.03em] text-ink sm:text-[2.75rem]">Crie sua conta</h1>
-      <p className="mt-3 text-body text-ink-2">Use a conta do Google ou e-mail e senha. Depois você escolhe o plano, cadastra o cartão (nada é cobrado hoje) e informa o escritório e a OAB.</p>
+      <p className="mt-3 text-body text-ink-2">{convite ? "Use o e-mail que recebeu o convite (conta do Google ou e-mail e senha). Depois você entra direto na equipe: sem plano e sem cartão." : "Use a conta do Google ou e-mail e senha. Depois você escolhe o plano, cadastra o cartão (nada é cobrado hoje) e informa o escritório e a OAB."}</p>
 
       {erro && <p role="alert" className="mt-5 rounded-lg border border-danger/25 bg-danger-50 px-4 py-3 text-small text-danger">{erro.text}</p>}
 
@@ -245,7 +247,7 @@ export function CriarConta() {
           <button disabled={busy || !captchaOk} aria-busy={pending === "senha"} className="btn-ghost w-full py-3.5 text-base">{pending === "senha" ? <>{spin} Criando a conta…</> : "Criar conta com e-mail"}</button>
         </form>
       </div>
-      <p className="mt-6 text-center text-small text-muted">Já tem conta? <Link href="/entrar" className="font-semibold text-ink underline">Entrar</Link></p>
+      <p className="mt-6 text-center text-small text-muted">Já tem conta? <Link href={entrar} className="font-semibold text-ink underline">Entrar</Link></p>
     </div>
   );
 }

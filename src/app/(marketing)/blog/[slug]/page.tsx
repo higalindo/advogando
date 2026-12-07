@@ -1,3 +1,4 @@
+import { noApp } from "@/lib/dominio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -95,7 +96,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
           <p className="font-display text-[1.375rem] leading-7 font-semibold text-ink">Quer essa conta feita sozinha, <em className="font-serif font-medium italic text-brand-700">todo dia?</em></p>
           <p className="mt-1 text-small text-ink-2">O {SITE.name} lê suas publicações do DJEN e mostra o prazo contado. Ou confira agora na <Link href="/calculadora-de-prazo-processual" className="font-medium text-brand-700 underline underline-offset-4">calculadora de prazo grátis</Link>.</p>
         </div>
-        <Link href="/comecar" className="btn-primary shrink-0">Testar 7 dias grátis</Link>
+        <Link href={noApp("/comecar")} className="btn-primary shrink-0">Testar 7 dias grátis</Link>
       </div>
 
       {p.faq.length > 0 && (<section aria-labelledby="perguntas" className="mt-12"><h2 id="perguntas" className="mb-6 text-title text-ink">Perguntas frequentes</h2><FaqList items={p.faq} /></section>)}

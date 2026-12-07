@@ -1,6 +1,6 @@
 import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
-import { brl } from "@/lib/plans";
+import { brl, parseCycle } from "@/lib/plans";
 import { H1, Stat, usd, monthStart, dt, LoadError } from "./ui";
 import { fetchAll } from "./fetch-all";
 
@@ -20,15 +20,17 @@ export default async function AdminHome() {
     c("publications"), c("publications", (q) => q.gte("created_at", ms)), c("processes"), c("clients"), c("deadlines"), c("signup_leads", (q) => q.gte("created_at", ms)),
   ]);
   const [{ data: subs, error: subsErr }, { rows: ai, incompleto: aiIncompleto }, { data: lastRun, error: runErr }] = await Promise.all([
-    sb.from("subscriptions").select("amount_cents").in("status", ["active", "paid"]),
+    sb.from("subscriptions").select("office_id, amount_cents, billing_cycle, payment_method").in("status", ["active", "paid"]),
     fetchAll((a, b) => sb.from("ai_usage").select("cost_usd").gte("created_at", ms).order("id").range(a, b)),
     sb.from("djen_sync_runs").select("started_at, finished_at, oabs_checked, new_publications, errors").order("started_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const mrr = (subs ?? []).reduce((s, x) => s + x.amount_cents, 0);
+  // Mesma conta da tela Assinaturas: o anual entra como 1/12 e cortesia (sem pagamento, valor zero) não é pagante.
+  const mrr = (subs ?? []).reduce((s, x) => { const v = Number(x.amount_cents) || 0; return s + (parseCycle(x.billing_cycle) === "annual" ? Math.round(v / 12) : v); }, 0);
+  const officesPagantes = new Set((subs ?? []).filter((s) => s.payment_method || Number(s.amount_cents) > 0).map((s) => s.office_id)).size;
   const aiCost = ai.reduce((s, x) => s + Number(x.cost_usd), 0);
   // Conversão de verdade: dos escritórios que já saíram do teste (pagantes, inadimplentes, expirados e
   // cancelados), quantos viraram assinatura. Quem ainda está em teste não entra na conta.
-  const pagantes = active + pastDue;
+  const pagantes = officesPagantes + pastDue;
   const saiuDoTeste = pagantes + encerrados;
   const conv = saiuDoTeste ? Math.round((pagantes / saiuDoTeste) * 100) : null;
 
@@ -38,7 +40,7 @@ export default async function AdminHome() {
       <LoadError show={falhou || subsErr || aiIncompleto || runErr} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Stat label="MRR (assinaturas ativas)" value={brl(mrr)} />
-        <Stat label="Escritórios" value={offices} sub={`${active} pagantes · ${trialing} em teste · ${pastDue} inadimplentes`} />
+        <Stat label="Escritórios" value={offices} sub={`${officesPagantes} pagantes · ${Math.max(0, active - officesPagantes)} em cortesia · ${trialing} em teste · ${pastDue} inadimplentes`} />
         <Stat label="Conversão teste → pago" value={conv === null ? "—" : `${conv}%`} sub={saiuDoTeste ? `${pagantes} de ${saiuDoTeste} que saíram do teste` : "Nenhum teste encerrado ainda"} />
         <Stat label="Usuários" value={users} sub={`${leadsMonth} leads no mês`} />
         <Stat label="IA no mês" value={usd(aiCost)} sub={`${ai.length} chamadas`} />

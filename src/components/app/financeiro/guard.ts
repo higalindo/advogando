@@ -1,6 +1,8 @@
 import "server-only";
 import { requireOffice } from "@/lib/auth";
 import { permsFor } from "@/lib/permissions";
+import { hojeBR } from "@/lib/sync";
+import { monthRange } from "./money";
 
 /**
  * Permissões do financeiro. `despesas` ("fin.despesas"): lançar e ver as PRÓPRIAS despesas de processo,
@@ -59,6 +61,15 @@ export async function finContext(): Promise<FinCtx> {
       despesas: lancar || (flag && perms.has("fin.despesas")),
     },
   };
+}
+
+/** Selos das abas do financeiro (vencidos em "A receber", repasses pendentes em "Levantamentos"). Erro na leitura = sem selo. */
+export async function finBadges(ctx: Ctx): Promise<Record<string, number>> {
+  const hoje = hojeBR();
+  const [ini, fim] = monthRange(hoje.slice(0, 7));
+  const { data } = await ctx.supabase.rpc("fin_resumo", { p_office: ctx.office.id, p_hoje: hoje, p_ini: ini, p_fim: fim });
+  const r = (data ?? {}) as { vencido_qtd?: number | string; repasses_pendentes?: number | string };
+  return { receber: Number(r.vencido_qtd ?? 0), levantamentos: Number(r.repasses_pendentes ?? 0) };
 }
 
 /** Lê todas as páginas de uma consulta (o PostgREST devolve no máximo 1000 linhas). Teto de segurança: 50 mil. */

@@ -78,7 +78,7 @@ export function CartaoMenu({ id, titulo, status, ativo, naoLida, processo, membr
     <>
       <button ref={botao} type="button" disabled={pending} aria-haspopup="menu" aria-expanded={aberto} aria-controls={aberto ? menuId : undefined}
         aria-label={`Mais ações da publicação: ${titulo}`} title="Mais ações da publicação"
-        className={`rounded-lg border border-line bg-sheet p-1.5 text-muted shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100 ${aberto ? "opacity-100" : "opacity-0"}`}
+        className={`rounded-lg border border-line bg-sheet p-1.5 pointer-coarse:p-2.5 text-muted shadow-sheet transition-opacity hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 disabled:opacity-60 [@media(hover:none)]:opacity-100 ${aberto ? "opacity-100" : "opacity-0"}`}
         onClick={() => setAberto((a) => !a)}>
         <MoreHorizontal size={14} aria-hidden />
       </button>
@@ -94,7 +94,7 @@ export function CartaoMenu({ id, titulo, status, ativo, naoLida, processo, membr
             els[(i + (e.key === "ArrowDown" ? 1 : els.length - 1)) % els.length]?.focus();
           }}>
           {naoLida && ativo && <button type="button" role="menuitem" className={item} onClick={() => (status === "nova" ? mudar("lida") : ler(true))}><Check size={15} aria-hidden />Marcar como lida</button>}
-          {!naoLida && <button type="button" role="menuitem" className={item} onClick={() => ler(false)}><MailOpen size={15} aria-hidden />Marcar como não lida</button>}
+          {!naoLida && ativo && <button type="button" role="menuitem" className={item} onClick={() => ler(false)}><MailOpen size={15} aria-hidden />Marcar como não lida</button>}
           <button type="button" role="menuitem" className={item} onClick={() => { setAberto(false); setTarefa(true); }}><ListPlus size={15} aria-hidden />Criar tarefa</button>
           <div className="my-1 border-t border-line" />
           {fora ? (

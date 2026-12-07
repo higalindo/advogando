@@ -1,3 +1,4 @@
+import { noApp } from "@/lib/dominio";
 import type { Metadata } from "next";
 import Link from "next/link";
 import {
@@ -76,7 +77,7 @@ const SEGURANCA = [
   { icon: Lock, t: "Isolamento por escritório", d: "Regras no próprio banco de dados impedem que um escritório veja dados de outro." },
   { icon: KeyRound, t: "Acesso por função", d: "Sócios cuidam de plano, IA, auditoria e exportação. A equipe entra por convite e usa o dia a dia." },
   { icon: History, t: "Trilha de auditoria", d: "Inclusão de OAB, convites, assinatura e exportações ficam registrados, com quem fez e quando." },
-  { icon: EyeOff, t: "IA sob seu controle", d: "Só o texto da publicação vai para a IA, sem uso para treino. O sócio pode desligar." },
+  { icon: EyeOff, t: "IA sob seu controle", d: "Só o necessário para cada tarefa vai para a IA e, quando o provedor permite, fica fora de treino. O sócio pode desligar." },
 ];
 
 /** O que fica à mostra em cada prazo sugerido (vai junto do exemplo de contagem). */
@@ -116,7 +117,7 @@ export default function Home() {
               O {SITE.name} busca suas publicações no DJEN pela OAB, resume cada uma com IA e sugere o prazo mostrando a conta dia a dia. Você confirma e recebe os lembretes até o vencimento.
             </p>
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <Link href="/comecar" className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
+              <Link href={noApp("/comecar")} className="btn-primary px-6 py-3.5 text-[0.9375rem]">Testar 7 dias grátis</Link>
               <a href="#demonstracao" className="group inline-flex items-center gap-1.5 rounded-sm text-ui text-ink underline decoration-line-strong/40 underline-offset-[6px] hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand">
                 Ver funcionando <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </a>
@@ -212,7 +213,7 @@ export default function Home() {
           <article className="revela-tela cartao-vivo grid min-w-0 gap-8 rounded-[20px] border border-line bg-sheet p-5 shadow-sheet sm:p-10 lg:grid-cols-[0.75fr_1.25fr] lg:items-center lg:gap-14">
             <div className="min-w-0">
               <h3 className="font-display text-[1.5rem] leading-[1.2] font-semibold tracking-[-0.01em] text-ink">Cada prazo vira um cartão.</h3>
-              <p className="mt-3 max-w-md text-body text-ink-2">Com responsável e etapa: A fazer, Fazendo, Em revisão e Feito. Todo mundo vê o que falta.</p>
+              <p className="mt-3 max-w-md text-body text-ink-2">Com responsável e etapa: A fazer, Em andamento, Conferência e Cumprido. Todo mundo vê o que falta.</p>
             </div>
             <div className="min-w-0"><QuadroMini /></div>
           </article>
@@ -404,7 +405,7 @@ export default function Home() {
         <CtaBand
           id="cta-titulo"
           title="Comece o dia sabendo o que chegou e o que vence."
-          lead="Em poucos minutos você vê as publicações recentes da sua OAB, resumidas e com o prazo contado."
+          lead="O Advogando lê o DJEN por você, resume cada publicação com IA e entrega o prazo contado na sua agenda. Menos planilha, mais tempo para o que importa: seus clientes."
           note="Sem fidelidade · cancele em Escritório › Plano, sem multa"
         />
       </section>

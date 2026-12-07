@@ -5,11 +5,11 @@ import { PageHeader, Empty } from "@/components/app/bits";
 import { DocumentoSelo } from "@/components/illustrations";
 import { segTrilho, SegLink } from "../../processos/visual";
 import { ActionButton } from "@/components/app/action";
-import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
+import { finBadges, finContext, fetchAllRows } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { ContratoModal } from "../_ui/modais";
 import { TIPO_CONTRATO, brl } from "@/components/app/financeiro/money";
-import { deleteContractAction, setContractStatusAction } from "@/app/app/_actions/financeiro";
+import { deleteContractAction, setContractStatusAction, type FinOption } from "@/app/app/_actions/financeiro";
 import { ContratoConfigButton, type MembroOpcao } from "../_ui/encargos";
 import { AvisoMigracaoEncargos } from "../_ui/avisos";
 import { aplicarReajusteAction, descartarReajusteAction } from "../_lib/acoes";
@@ -36,12 +36,25 @@ const STATUS: Record<string, [string, string]> = {
   cancelado: ["Cancelado", "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical"],
 };
 
-export default async function Contratos({ searchParams }: { searchParams: Promise<{ status?: string; novo?: string }> }) {
+export default async function Contratos({ searchParams }: { searchParams: Promise<{ status?: string; novo?: string; processo?: string }> }) {
   const sp = await searchParams;
   const ctx = await finContext();
   if (!ctx.canFinance) return <SemAcesso />;
+  const badges = await finBadges(ctx);
   const { supabase, office } = ctx;
   const hoje = hojeBR();
+  // Veio da ficha de um processo (?processo=): o contrato já abre com o processo e o cliente dele.
+  let processoOpt: FinOption | null = null;
+  let clienteOpt: FinOption | null = null;
+  if (sp.novo && sp.processo && /^[0-9a-f-]{36}$/i.test(sp.processo)) {
+    const { data: pr } = await supabase.from("processes").select("id, numero_mask, numero, client_id, clients(name)").eq("id", sp.processo).eq("office_id", office.id).maybeSingle();
+    const proc = pr as { id: string; numero_mask: string | null; numero: string; client_id: string | null; clients: { name: string } | { name: string }[] | null } | null;
+    const cl = one(proc?.clients);
+    if (proc?.client_id && cl) {
+      clienteOpt = { id: proc.client_id, label: cl.name };
+      processoOpt = { id: proc.id, label: proc.numero_mask ?? proc.numero, sub: cl.name, clientId: proc.client_id, clientName: cl.name };
+    }
+  }
   const status = sp.status === "encerrado" || sp.status === "cancelado" || sp.status === "todos" ? sp.status : "ativo";
 
   const COLS = "id, kind, description, total_cents, installments, monthly_cents, first_due, due_day, end_date, success_pct, status, created_at, clients(id, name), processes(id, numero_mask, numero)";
@@ -120,7 +133,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
       <PageHeader title="Financeiro" overline="Contratos de honorários"
         sub={<>As parcelas entram sozinhas em A receber. <span className="font-voice">Combine uma vez, cobre todo mês.</span></>} />
       <AvisoMigracaoEncargos ctx={ctx} />
-      <FinNav current="contratos" />
+      <FinNav current="contratos" badges={badges} />
       <div className="space-y-4">
         {pendentes.length > 0 && (
           <section id="reajustes" aria-labelledby="reaj-titulo" className="card border-tag-sky-line p-5">
@@ -171,7 +184,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             ))}
           </nav>
           {ctx.fin.lancar && ctx.fin.contratos && (contratos.length > 0 || status !== "ativo" || !!sp.novo) && (
-            <span className="ml-auto"><ContratoModal triggerClass="btn-primary" defaultOpen={!!sp.novo} hoje={hoje} /></span>
+            <span className="ml-auto"><ContratoModal triggerClass="btn-primary" defaultOpen={!!sp.novo} hoje={hoje} defaultClient={clienteOpt} defaultProcess={processoOpt} /></span>
           )}
         </div>
         {error ? <Empty ilustracao={<DocumentoSelo size={112} />} title="A lista não carregou.">Não foi possível carregar os contratos.</Empty> : contratos.length ? (
@@ -201,7 +214,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                       {extras.length > 0 && <p className="mt-0.5 text-small text-muted">{extras.join(" · ")}</p>}
                     </div>
                     {c.kind !== "exito" && p && (
-                      <dl className="grid grid-cols-3 gap-x-5 text-right text-caption">
+                      <dl className="grid w-full grid-cols-2 gap-x-5 gap-y-1 text-right text-caption sm:w-auto sm:grid-cols-3 [&>*]:min-w-0">
                         <div><dt className="text-overline text-[0.6875rem] text-muted">Recebido</dt><dd className="text-data mt-0.5 text-brand-700">{brl(p.pago)}</dd></div>
                         <div><dt className="text-overline text-[0.6875rem] text-muted">Em aberto</dt><dd className="text-data mt-0.5 text-ink">{brl(p.aberto)}</dd></div>
                         <div><dt className="text-overline text-[0.6875rem] text-muted">Vencido</dt><dd className={`text-data mt-0.5 ${p.vencido ? "font-semibold text-danger" : "text-ink"}`}>{brl(p.vencido)}</dd></div>

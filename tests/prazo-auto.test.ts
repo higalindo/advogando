@@ -334,3 +334,18 @@ test("caixa em lote e Desfazer: sem as colunas do modo automático, comportament
   assert.deepEqual(await pubs.desfazerMarcacao(PUB, "nova", [id(1)]), { ok: true });
   assert.equal(linha("deadlines", id(1)).status, "sugerido");
 });
+
+test("caixa em lote: lida/não lida não tira da situação as arquivadas e descartadas, só muda a marca de leitura", async () => {
+  const pub = (n: number, status: string, read_at: string | null): Linha => ({ id: id(n), office_id: OFFICE, status, read_at, read_by: null });
+  montar([], { publications: [pub(11, "nova", null), pub(12, "descartada", null), pub(13, "arquivada", "2026-12-01T10:00:00Z")] });
+  const r = await pubs.marcarPublicacoesEmLote([id(11), id(12), id(13)], "lida");
+  assert.deepEqual(r, { ok: true, alteradas: 2, prazosDescartados: 0, descartadasMantidas: 0 });
+  assert.equal(linha("publications", id(11)).status, "lida");
+  assert.equal(linha("publications", id(12)).status, "descartada");
+  assert.notEqual(linha("publications", id(12)).read_at, null);
+  assert.equal(linha("publications", id(13)).status, "arquivada");
+  const v = await pubs.marcarPublicacoesEmLote([id(11), id(12), id(13)], "nova");
+  assert.deepEqual(v, { ok: true, alteradas: 3, prazosDescartados: 0, descartadasMantidas: 0 });
+  assert.deepEqual([11, 12, 13].map((n) => linha("publications", id(n)).status), ["nova", "descartada", "arquivada"]);
+  assert.deepEqual([11, 12, 13].map((n) => linha("publications", id(n)).read_at), [null, null, null]);
+});

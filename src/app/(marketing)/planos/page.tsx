@@ -50,7 +50,7 @@ export default function PlanosPage() {
         </ul>
       </section>
 
-      <section aria-labelledby="comparativo" className="mt-28 hidden md:block">
+      <section aria-labelledby="comparativo" className="mt-28">
         <SectionHeader
           className="revela"
           id="comparativo"

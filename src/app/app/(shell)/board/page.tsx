@@ -264,7 +264,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   if (sp.config === "1" && podeConfigurarQuadro) {
     gaveta = (
       <CardDrawer title="Configurar quadro" eyebrow="Board" closeHref={closeHref}>
-        <BoardSettings config={cfg} etiquetas={etiquetas} modelos={modelos} />
+        <BoardSettings config={cfg} etiquetas={etiquetas} modelos={modelos} podeColunas={socio || permConfigurar} podeModelos={socio || permModelos} />
       </CardDrawer>
     );
   } else if (sp.etapas === "1") {

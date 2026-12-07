@@ -57,9 +57,9 @@ const INBOX: {
   },
   {
     data: "27/11", nova: true, urg: "alta", cat: { label: "Sentença", cls: "border-danger/30 bg-danger-50 text-danger" },
-    titulo: "Pedido julgado procedente; prazo para recurso", partes: "Paulo Henrique Lima x Banco Meridional S.A.",
+    titulo: "Pedido julgado procedente; 5 dias para embargos de declaração", partes: "Paulo Henrique Lima x Banco Meridional S.A.",
     trib: "TJRJ", cnj: "0804512-33.2026.8.19.0001",
-    prazo: { status: "sugerido", fim: "04/12", sit: "faltam 5 dias úteis", tom: "warn" },
+    prazo: { status: "sugerido", fim: "07/12", sit: "faltam 5 dias úteis", tom: "warn" },
   },
   {
     data: "26/11", nova: false, cat: { label: "Decisão", cls: "border-info/30 bg-info-50 text-info" },

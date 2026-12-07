@@ -30,20 +30,20 @@ export default async function Leads() {
   }
   const maisUsadas = [...usos].sort((a, b) => b[1] - a[1]).slice(0, 10);
   const total = leads?.length ?? 0;
-  const step2 = (leads ?? []).filter((l) => l.step >= 2).length;
-  const done = (leads ?? []).filter((l) => l.consumed_at).length;
+  const verificadas = (leads ?? []).filter((l) => l.oab_verified).length;
+  const campanha = (leads ?? []).filter((l) => (l.utm as Record<string, string> | null)?.utm_source).length;
 
   return (
     <>
       <H1 desc="Cadastros concluídos no primeiro acesso (antes de 13/12/2026, também quem parou no meio do cadastro antigo) e as conversas do chat da página inicial.">Leads e chat do site</H1>
       <LoadError show={leadsErr || chatsErr} />
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        <Stat label="Leads (últimos 200)" value={total} />
-        <Stat label="Chegaram ao passo 2" value={step2} sub={total ? `${Math.round((step2 / total) * 100)}%` : ""} />
-        <Stat label="Criaram escritório" value={done} sub={total ? `${Math.round((done / total) * 100)}%` : ""} />
-        <Stat label="Conversas no chat" value={chats?.length ?? 0} sub={`${semResposta.length} perguntas sem resposta pronta`} />
+        <Stat label="Cadastros concluídos (últimos 200)" value={total} />
+        <Stat label="Com OAB verificada" value={verificadas} sub={total ? `${Math.round((verificadas / total) * 100)}%` : ""} />
+        <Stat label="Vieram de campanha (UTM)" value={campanha} sub={total ? `${Math.round((campanha / total) * 100)}%` : ""} />
+        <Stat label="Conversas no chat (últimas 50)" value={chats?.length ?? 0} sub={`${semResposta.length} perguntas sem resposta pronta nelas`} />
       </div>
-      <h2 className="mb-3 text-overline text-ink-2">Cadastros iniciados</h2>
+      <h2 className="mb-3 text-overline text-ink-2">Cadastros concluídos</h2>
       <Table head={["Quando", "Nome", "Contato", "Perfil", "Plano", "OAB", "Etapa", "Origem"]}>
         {(leads ?? []).map((l) => {
           const utm = (l.utm ?? {}) as Record<string, string>;

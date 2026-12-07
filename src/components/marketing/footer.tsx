@@ -1,3 +1,4 @@
+import { noApp } from "@/lib/dominio";
 import Link from "next/link";
 import { Logo } from "@/components/logo";
 import { SITE, legalIdentity } from "@/lib/site";
@@ -14,8 +15,8 @@ export function MarketingFooter() {
           <Logo />
           <p className="max-w-xs font-serif text-[1.0625rem] leading-[1.5rem] italic text-brand-700">{SITE.tagline}</p>
           <div className="flex flex-wrap gap-2 pt-1">
-            <Link href="/comecar" className="btn-primary">Testar 7 dias grátis</Link>
-            <Link href="/entrar" className="btn-ghost">Entrar</Link>
+            <Link href={noApp("/comecar")} className="btn-primary">Testar 7 dias grátis</Link>
+            <Link href={noApp("/entrar")} className="btn-ghost">Entrar</Link>
           </div>
         </div>
         <nav aria-label="Produto">

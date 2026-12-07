@@ -206,14 +206,17 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
   const { supabase, office } = ctx;
   const hoje = hojeBR();
   const serieIni = monthRange(shiftMonth(mes, -5))[0];
+  // received_cents (valor original + multa + juros − desconto) só existe com a migração dos encargos.
+  const lerPags = (cols: string) => supabase.from("fin_payments").select(cols)
+    .eq("office_id", office.id).eq("financial_entries.kind", "receita").gte("paid_on", ini).lte("paid_on", fim)
+    .order("paid_on", { ascending: false }).limit(100);
+  const PAG_COLS = "id, amount_cents, paid_on, method, financial_entries!inner(kind, description, clients(name))";
   const [{ data: serieRaw }, { data: venc }, { data: pags }] = await Promise.all([
     supabase.rpc("fin_serie", { p_office: office.id, p_ini: serieIni, p_fim: fim }),
     supabase.from("financial_entries").select("id, description, status, amount_cents, open_cents, due_date, clients(name)")
       .eq("office_id", office.id).eq("kind", "receita").neq("status", "cancelado").gte("due_date", ini).lte("due_date", fim)
       .order("due_date", { ascending: true }).limit(100),
-    supabase.from("fin_payments").select("id, amount_cents, paid_on, method, financial_entries!inner(kind, description, clients(name))")
-      .eq("office_id", office.id).eq("financial_entries.kind", "receita").gte("paid_on", ini).lte("paid_on", fim)
-      .order("paid_on", { ascending: false }).limit(100),
+    lerPags(`received_cents, ${PAG_COLS}`).then((r) => (r.error ? lerPags(PAG_COLS) : r)),
   ]);
   const porMes = new Map(((serieRaw ?? []) as { mes: string; entradas: number | string; saidas: number | string }[]).map((s) => [s.mes, s]));
   const serie = Array.from({ length: 6 }, (_, i) => {
@@ -226,7 +229,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
   // Mês sem nenhum lançamento (nada vence, entra ou sai): só o estado vazio, com o caminho para A receber.
   const mesVazio = !(venc ?? []).length && !(pags ?? []).length && !resumo.previsto_mes && !resumo.recebido_mes && !saidas && !serie.some((s) => s.mes === mes && (s.entradas || s.saidas));
   type V = { id: string; description: string; status: string; amount_cents: number; open_cents: number; due_date: string | null; clients: { name: string } | { name: string }[] | null };
-  type P = { id: string; amount_cents: number; paid_on: string; method: string; financial_entries: { description: string; clients: { name: string } | { name: string }[] | null } | { description: string; clients: { name: string } | { name: string }[] | null }[] | null };
+  type P = { id: string; amount_cents: number; received_cents?: number | null; paid_on: string; method: string; financial_entries: { description: string; clients: { name: string } | { name: string }[] | null } | { description: string; clients: { name: string } | { name: string }[] | null }[] | null };
 
   return (
     <div className="space-y-6">
@@ -263,7 +266,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
         </>
       ) : <>
 
-      <div className="app-escada grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 [&>*]:min-w-0">
         <Kpi label="Recebido no mês" value={resumo.recebido_mes} tone="text-brand-700" />
         <Kpi label="Previsto no mês" value={resumo.previsto_mes} sub={resumo.aberto_mes ? `${brl(resumo.aberto_mes)} ainda em aberto` : "Nada em aberto"} />
         <Kpi label="Saídas do mês" value={saidas} tone="text-danger" sub={`Contas ${brl(resumo.pago_mes)} · processos ${brl(resumo.despesas_processo_mes)}`} />
@@ -271,7 +274,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
         <Kpi label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
+      <div className="grid gap-4 2xl:grid-cols-[minmax(0,22rem)_1fr]">
         <MiniGrafico serie={serie} atual={mes} />
         <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
           <Kpi label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
@@ -282,7 +285,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
 
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="card p-5" aria-labelledby="fin-venc">
-          <h3 id="fin-venc" className="text-overline text-ink-2">Vencimentos do mês{(venc ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(venc ?? []).length}</span> : null}</h3>
+          <h3 id="fin-venc" className="text-overline text-ink-2">Vencimentos do mês{(venc ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(venc ?? []).length === 100 ? "100+" : (venc ?? []).length}</span> : null}</h3>
           <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que deve entrar, dia a dia.</p>
           {(venc ?? []).length ? (
             <ul className="app-escada divide-y divide-line text-ui font-normal">
@@ -296,26 +299,28 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
               ))}
             </ul>
           ) : <p className="rounded-[14px] border border-dashed border-line px-4 py-4 text-small text-muted">Nada vence neste mês.{ctx.fin.lancar && <> <Link href="/app/financeiro?tab=receber&novo=1" className="btn-link">Lançar honorário</Link> ou <Link href="/app/financeiro/contratos?novo=1" className="btn-link">criar contrato</Link>.</>}</p>}
+          {(venc ?? []).length === 100 && <p className="mt-2 text-small text-muted">Mostrando os 100 primeiros vencimentos do mês.</p>}
           <p className="mt-3 text-sm"><Link className="btn-link" href={mes === mesAtual ? "/app/financeiro?tab=receber&situacao=todos&vence=mes" : `/app/financeiro?tab=receber&situacao=todos&vence=intervalo&de=${ini}&ate=${fim}`}>Ver todos em A receber</Link></p>
         </section>
         <section className="card p-5" aria-labelledby="fin-receb">
-          <h3 id="fin-receb" className="text-overline text-ink-2">Recebimentos do mês{(pags ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(pags ?? []).length}</span> : null}</h3>
+          <h3 id="fin-receb" className="text-overline text-ink-2">Recebimentos do mês{(pags ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(pags ?? []).length === 100 ? "100+" : (pags ?? []).length}</span> : null}</h3>
           <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que já entrou, com recibo.</p>
           {(pags ?? []).length ? (
             <ul className="app-escada divide-y divide-line text-ui font-normal">
-              {((pags ?? []) as P[]).map((p) => {
+              {((pags ?? []) as unknown as P[]).map((p) => {
                 const e = one(p.financial_entries);
                 return (
                   <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
                     <span className="text-data w-12 shrink-0 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
                     <span className="min-w-0 flex-1 truncate" title={`${e?.description ?? "—"} · ${one(e?.clients)?.name ?? "Sem cliente"}`}>{e?.description ?? "—"}<span className="block text-small font-normal text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
                     <Link href={`/app/financeiro/recibo/${p.id}`} className="btn-link text-small" target="_blank">Recibo</Link>
-                    <span className="text-data font-medium text-brand-700">{brl(p.amount_cents)}</span>
+                    <span className="text-data font-medium text-brand-700">{brl(Number(p.received_cents ?? p.amount_cents))}</span>
                   </li>
                 );
               })}
             </ul>
           ) : <p className="rounded-[14px] border border-dashed border-line px-4 py-4 text-small text-muted">Nenhum recebimento registrado neste mês.</p>}
+          {(pags ?? []).length === 100 && <p className="mt-2 text-small text-muted">Mostrando os 100 recebimentos mais recentes. O relatório Recebimentos traz todos.</p>}
         </section>
       </div>
       </>}
@@ -400,6 +405,8 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
     kind === "receita" ? settingsCobranca(ctx) : Promise.resolve(null),
   ]);
   const rows = (data ?? []) as EntryDb[];
+  // Página além do fim (o último item dela foi baixado ou excluído): volta para a primeira.
+  if (pagina > 1 && rows.length === 0) redirect(href({ pagina: undefined }));
   const total = count ?? rows.length;
   const somaAberto = totals.reduce((s, t) => s + t.open_cents, 0);
   const somaValor = totals.reduce((s, t) => s + t.amount_cents, 0);
@@ -435,7 +442,7 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
   return (
     <div className="space-y-4">
       {kind === "receita" ? (
-        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-4 [&>*]:min-w-0">
+        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
           <Kpi label="A receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
           <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
           <Kpi label="Reembolsos em aberto" value={resumo.reembolsos_abertos} />
@@ -645,6 +652,7 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
     clients: { name: string } | { name: string }[] | null;
   };
   const rows = (data ?? []) as unknown as X[];
+  if (pagina > 1 && rows.length === 0) redirect(href({ pagina: undefined }));
   const ids = rows.map((r) => r.id);
   const { data: reemb } = ids.length
     ? await supabase.from("financial_entries").select("expense_id, status, open_cents").eq("office_id", office.id).in("expense_id", ids)
@@ -895,6 +903,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
     clients: { name: string } | { name: string }[] | null;
   };
   const rows = (data ?? []) as unknown as L[];
+  if (pagina > 1 && rows.length === 0) redirect(href({ pagina: undefined }));
 
   // Histórico do repasse (quem e quando marcou ou desfez), pela trilha de auditoria. Leitura pela service role,
   // filtrada pelo escritório e pelos levantamentos desta página (o acesso ao financeiro já foi conferido).

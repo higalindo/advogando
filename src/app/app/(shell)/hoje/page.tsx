@@ -568,10 +568,10 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               <ul className="app-escada card divide-y divide-line overflow-hidden">
                 {prox.map((d) => (
                   <li key={d.id}>
-                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-center gap-3 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
+                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className="badge border-danger/30 bg-danger-50 text-danger"><IconeTipo kind="prazo" />Prazo</span>
                       <span className="min-w-0 flex-1 truncate text-ui text-ink" title={d.title}>{d.title}</span>
-                      <span className="shrink-0 text-right">
+                      <span className="shrink-0 text-right max-sm:w-full max-sm:text-left">
                         <VenceEm iso={d.data_fim} hoje={hoje} />
                         <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="block text-caption" />
                       </span>
@@ -580,10 +580,10 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 ))}
                 {(eventos.data ?? []).map((e) => (
                   <li key={e.id}>
-                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-center gap-3 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
+                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className={`badge ${tipo(e.kind).cls}`}><IconeTipo kind={e.kind} />{tipo(e.kind).label}</span>
                       <span className="min-w-0 flex-1 truncate text-ui text-ink" title={e.title}>{e.title}</span>
-                      <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
+                      <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2 max-sm:w-full">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
                     </Link>
                   </li>
                 ))}

@@ -198,7 +198,7 @@ export function EtapaEscritorio({ defaults, planName, limite, emTeste, trialEnds
           <ol className="space-y-3">
             {oabs.map((o, i) => (
               <li key={o.id} className={`rounded-[12px] border p-3.5 ${err?.campo === "oab" && err.indice === i ? "border-danger/50" : "border-line"}`}>
-                <div className="grid grid-cols-[6.5rem_1fr_auto] items-end gap-3">
+                <div className={`grid items-end gap-3 ${oabs.length > 1 ? "grid-cols-[5rem_minmax(0,1fr)_auto]" : "grid-cols-[5rem_minmax(0,1fr)]"}`}>
                   <div>
                     <label className="label" htmlFor={`oab-uf-${o.id}`}>UF{oabs.length > 1 ? ` (${i + 1}ª)` : ""}</label>
                     <select id={`oab-uf-${o.id}`} className="input" value={o.uf} onChange={(e) => mudarOab(o.id, { uf: e.target.value })}>
@@ -210,9 +210,7 @@ export function EtapaEscritorio({ defaults, planName, limite, emTeste, trialEnds
                     <input id={`oab-num-${o.id}`} className="input mono" inputMode="numeric" maxLength={16} value={o.numero} placeholder="123456"
                       onChange={(e) => { const s = separarOab(e.target.value); mudarOab(o.id, s.uf ? { uf: s.uf, numero: s.number } : { numero: s.number }); }} />
                   </div>
-                  {oabs.length > 1
-                    ? <button type="button" onClick={() => tirarOab(o.id)} className="grid size-11 place-items-center rounded-md text-muted hover:bg-sunken hover:text-danger" aria-label={`Tirar a ${i + 1}ª OAB`}><Trash2 className="size-4" aria-hidden /></button>
-                    : <span className="size-11" aria-hidden />}
+                  {oabs.length > 1 && <button type="button" onClick={() => tirarOab(o.id)} className="grid size-11 place-items-center rounded-md text-muted hover:bg-sunken hover:text-danger" aria-label={`Tirar a ${i + 1}ª OAB`}><Trash2 className="size-4" aria-hidden /></button>}
                 </div>
                 <OabTitular className="mt-2.5" uf={o.uf} numero={o.numero} onChange={(pronta) => mudarOab(o.id, { pronta })} />
               </li>

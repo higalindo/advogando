@@ -4,7 +4,7 @@ import { ArrowLeft, Download } from "lucide-react";
 import { hojeBR } from "@/lib/sync";
 import { PageHeader, Empty } from "@/components/app/bits";
 import { Quadro } from "@/components/illustrations";
-import { finContext } from "@/components/app/financeiro/guard";
+import { finBadges, finContext } from "@/components/app/financeiro/guard";
 import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { PrintButton } from "@/components/app/financeiro/print-button";
 import { periodo } from "@/components/app/financeiro/reports";
@@ -21,6 +21,7 @@ export default async function Composicao({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const ctx = await finContext();
   if (!ctx.canFinance) return <SemAcesso />;
+  const badges = await finBadges(ctx);
   const hoje = hojeBR();
   const { de, ate, aviso } = periodo(sp.de, sp.ate, hoje);
   const soEncargos = sp.so === "encargos";
@@ -40,7 +41,7 @@ export default async function Composicao({ searchParams }: { searchParams: Promi
     <>
       <PageHeader title="Financeiro" overline="Relatórios" sub={<>Recebimentos com multa, juros e desconto separados. <span className="font-voice">O que era da parcela e o que veio do atraso.</span></>} />
       <AvisoMigracaoEncargos ctx={ctx} />
-      <FinNav current="relatorios" />
+      <FinNav current="relatorios" badges={badges} />
       <section id="relatorio" aria-labelledby="comp-titulo" className="min-w-0 space-y-4">
         <style>{`@media print { body * { visibility: hidden !important; } #relatorio, #relatorio * { visibility: visible !important; } #relatorio { position: absolute; left: 0; top: 0; width: 100%; } #relatorio .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } @page { size: landscape; margin: 12mm; } }`}</style>
         <Link href={`/app/financeiro/relatorios?de=${de}&ate=${ate}`} className="btn-link inline-flex items-center gap-1 text-sm print:hidden"><ArrowLeft size={14} aria-hidden />Todos os relatórios</Link>

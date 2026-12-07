@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { useFitPanel } from "@/components/app/fit-panel";
 
 /**
  * Menu suspenso da barra da Agenda (Tipo, Exibição): botão + painel. Fecha com Esc, clique fora
@@ -21,6 +22,8 @@ export function MenuBarra({ botao, rotulo, titulo, children, alinhar = "left", a
   const [aberto, setAberto] = useState(false);
   const caixa = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
+  const painel = useRef<HTMLDivElement>(null);
+  useFitPanel(painel, aberto);
   const painelId = useId();
   const pathname = usePathname();
   const sp = useSearchParams();
@@ -55,7 +58,7 @@ export function MenuBarra({ botao, rotulo, titulo, children, alinhar = "left", a
         {botao}
       </button>
       {aberto && (
-        <div id={painelId} role="group" aria-label={titulo}
+        <div ref={painel} id={painelId} role="group" aria-label={titulo}
           className={`absolute z-40 mt-1 min-w-60 rounded-xl border border-line bg-sheet p-1.5 shadow-overlay ${alinhar === "right" ? "right-0" : "left-0"}`}>
           {children}
         </div>

@@ -22,8 +22,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Logo href="/admin" size="sm" />
             <span className="rounded-full border border-line bg-sheet px-2.5 py-0.5 text-overline text-ink-2 shadow-sheet">Admin</span>
           </span>
-          <span className="ml-auto truncate font-mono text-[0.75rem] text-muted">{user.email}</span>
-          <Link href="/app/hoje" className="btn-ghost px-3 py-1.5 text-small">
+          <span className="ml-auto truncate font-mono text-[0.75rem] text-muted max-sm:hidden">{user.email}</span>
+          <Link href="/app/hoje" className="btn-ghost px-3 py-1.5 text-small max-sm:ml-auto">
             Ir para o app<ArrowUpRight className="size-4" strokeWidth={1.5} aria-hidden />
           </Link>
         </div>

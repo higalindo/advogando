@@ -413,6 +413,7 @@ const LOTE_MAX = 100;
 
 /**
  * Muda a situação de várias publicações de uma vez (lida, não lida, sem providência, descartada).
+ * Lida/não lida em arquivada ou descartada mexe só na marca de leitura: a publicação não volta à caixa.
  * Mesmas regras de `marcarPublicacao`: sem providência e descartada tiram da Agenda os prazos ainda a confirmar.
  * Devolve quantas mudaram. Um registro no histórico por lote, com os ids.
  */
@@ -427,8 +428,10 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus, mo
     }).safeParse({ ids: Array.isArray(ids) ? [...new Set(ids)] : ids, para });
     if (!p.success) return fail(p.error.issues[0]?.message ?? "Seleção inválida.");
     const lista = p.data.ids;
+    // Lida/não lida só troca a situação de quem está na caixa; fora dela muda só a marca de leitura (como definirLeitura)
+    const soLeitura = para === "lida" || para === "nova";
     // Tirar de "descartada" é reabrir (pub.decidir, como em marcarPublicacao): sem ela, as descartadas ficam como estão
-    const semDecidir = para !== "descartada" && !(await pode(ctx, "pub.decidir"));
+    const semDecidir = para === "arquivada" && !(await pode(ctx, "pub.decidir"));
     let descartadasMantidas = 0;
     if (semDecidir) {
       const { data: desc } = await ctx.supabase.from("publications").select("id")
@@ -443,14 +446,22 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus, mo
     const base = { status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null };
     const razao = para === "descartada" ? motivoDescarte(motivo) : null;
     const upd1 = (row: Record<string, unknown>) => {
-      const q = ctx.supabase.from("publications").update(row)
+      let q = ctx.supabase.from("publications").update(row)
         .eq("office_id", ctx.office.id).in("id", lista).neq("status", para);
-      return (semDecidir ? q.neq("status", "descartada") : q).select("id");
+      if (soLeitura) q = q.in("status", ["nova", "lida"]);
+      if (semDecidir) q = q.neq("status", "descartada");
+      return q.select("id");
     };
     let { data: upd, error } = await upd1(razao ? { ...base, discard_reason: razao } : base);
     if (error && razao && missingColumn(error)) ({ data: upd, error } = await upd1(base));
     if (error) return fail("Não foi possível alterar as publicações agora.");
     const alteradas = (upd ?? []).map((r) => String(r.id));
+    if (soLeitura) {
+      const q2 = ctx.supabase.from("publications").update({ read_at: base.read_at, read_by: base.read_by })
+        .eq("office_id", ctx.office.id).in("id", lista).in("status", ["arquivada", "descartada"]);
+      const { data: marcadas } = await (lida ? q2.is("read_at", null) : q2.not("read_at", "is", null)).select("id");
+      alteradas.push(...(marcadas ?? []).map((r) => String(r.id)));
+    }
     let prazosDescartados = 0;
     if ((para === "arquivada" || para === "descartada") && alteradas.length) {
       prazosDescartados = (await descartarPendentes(ctx, alteradas)).length;
