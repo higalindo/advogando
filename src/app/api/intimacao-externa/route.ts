@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     if (!officeHasAccess(ctx.office)) return err("Seu escritório está em modo leitura. Assine um plano para continuar.", 403);
     const socio = ctx.role === "owner" || ctx.role === "admin";
     const [lancar, ver, confirmar] = socio ? [true, true, true] : await Promise.all([can(ctx, "prazo.lancar"), can(ctx, "pub.ver"), can(ctx, "prazo.confirmar")]);
-    if (!lancar || !ver) return err("Sua função não permite lançar prazos. Peça a um sócio.", 403);
+    if (!lancar || !ver) return err("Sua função não permite lançar prazos. Peça a um(a) sócio(a).", 403);
 
     const form = await req.formData().catch(() => null);
     if (!form) return err("Envio inválido.", 400);

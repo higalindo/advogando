@@ -35,7 +35,7 @@ export function AceiteRegras({ podeAceitar }: { podeAceitar: boolean }) {
   const [ok, setOk] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  if (!podeAceitar) return <p className="text-sm text-muted">Para ver o link, um sócio precisa aceitar as regras do programa.</p>;
+  if (!podeAceitar) return <p className="text-sm text-muted">Para ver o link, um(a) sócio(a) precisa aceitar as regras do programa.</p>;
   return (
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();

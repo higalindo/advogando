@@ -26,7 +26,7 @@ export default async function PublicacaoDetalhe({ params, searchParams }: {
   if (!UUID_RE.test(id)) notFound();
   const filtros = lerFiltros(sp);
   const ctx = await requireOffice();
-  if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
+  if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um(a) sócio(a)." />;
   // Publicação que não existe mais (ou de outro escritório): links antigos, como os do sino de avisos,
   // voltam para a caixa com o aviso de que o item foi removido, em vez de cair numa página 404.
   const { data: existe } = await ctx.supabase.from("publications").select("id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();

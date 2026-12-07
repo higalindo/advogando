@@ -44,7 +44,7 @@ export type Perm =
   | "equipe.acompanhar" | "captura.todas" | "importacao.desfazer" | "equipe.email"
   // Fluxos de trabalho por tipo de ato (20261215000500_1): só sócios por padrão
   | "fluxos.editar"
-  // Aviso de processo parado (20261215000300_1): sócia, advogada e secretaria por padrão
+  // Aviso de processo parado (20261215000300_1): sócio(a), advogado(a) e secretaria por padrão
   | "processo.silenciar_parado"
   // Regras da caixa de publicações (20261215000200_1): só sócios por padrão
   | "caixa.regras"
@@ -177,12 +177,12 @@ const TODAS_MENOS = (...fora: Perm[]) => ALL_PERMS.filter((p) => !fora.includes(
 
 export const FUNCOES_PADRAO: FuncaoPreset[] = [
   {
-    key: "socio", name: "Sócia", base: "admin",
+    key: "socio", name: "Sócio(a)", base: "admin",
     description: "Comanda o escritório e tem todos os acessos.",
     perms: TODAS_MENOS("dados.zerar"),
   },
   {
-    key: "advogado", name: "Advogada", base: "member",
+    key: "advogado", name: "Advogado(a)", base: "member",
     description: "Confirma prazos, decide as publicações, confere e protocola as peças.",
     perms: [
       "pub.ver", "pub.triar", "pub.decidir",
@@ -196,7 +196,7 @@ export const FUNCOES_PADRAO: FuncaoPreset[] = [
     ],
   },
   {
-    key: "estagiario", name: "Estagiária", base: "member",
+    key: "estagiario", name: "Estagiário(a)", base: "member",
     description: "Faz a triagem das publicações, lança prazos para alguém confirmar e registra os cumpridos.",
     perms: [
       "pub.ver", "pub.triar", "prazo.lancar", "prazo.baixar",

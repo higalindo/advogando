@@ -54,7 +54,7 @@ export function Switch({ checked, onChange, disabled, label, describedBy }: {
  * Lista de permissões com um interruptor por linha, nos grupos da tela.
  *  - `value`: o que está ligado;
  *  - `base`: o padrão da função (marca "ajustado" o que difere dela);
- *  - `locked`: só leitura (ex.: a sócia sempre tem tudo; quem não gerencia a equipe só vê);
+ *  - `locked`: só leitura (ex.: o(a) sócio(a) sempre tem tudo; quem não gerencia a equipe só vê);
  *  - `funcaoDeSocio`: false desliga e trava as permissões que só funções de sócio podem ter.
  */
 export function PermSwitches({ value, onChange, base, locked, funcaoDeSocio = false, idPrefix }: {

@@ -77,7 +77,7 @@ export default async function Escritorio({ searchParams }: { searchParams: Promi
       const { data: r } = await ctx.supabase.from("office_roles").select("name").eq("office_id", office.id).eq("key", fk).maybeSingle();
       nome = (r as { name?: string } | null)?.name ?? null;
     }
-    funcao = (nome ?? (role === "admin" ? "Sócia" : "Equipe")).toLowerCase();
+    funcao = (nome ?? (role === "admin" ? "Sócio(a)" : "Equipe")).toLowerCase();
   }
   const sub = <>{[office.name, office.city].filter(Boolean).join(", ")}<span className="text-muted"> · você: {funcao}</span></>;
 

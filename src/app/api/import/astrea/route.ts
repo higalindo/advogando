@@ -56,7 +56,7 @@ export async function POST(req: Request) {
   if (!(await sameOrigin())) return bad("Origem não permitida.", 403);
   const ctx = await requireOffice();
   if (ctx.preview) return bad(PREVIEW_BLOCKED_MSG, 403);
-  if (!(await can(ctx, "dados.importar"))) return bad("Sua função não permite importar. Fale com um sócio.", 403);
+  if (!(await can(ctx, "dados.importar"))) return bad("Sua função não permite importar. Fale com um(a) sócio(a).", 403);
   if (!(await rateLimit(`import-astrea:${ctx.user.id}`, 10, 3600))) return bad("Muitas tentativas. Aguarde alguns minutos.", 429);
   const tam = Number(req.headers.get("content-length") ?? 0);
   if (tam > MAX_ASTREA_BYTES) return bad(ERRO_ZIP["too-big"], 413);

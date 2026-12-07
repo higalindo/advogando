@@ -458,13 +458,13 @@ export async function markTicketSeen(id: string): Promise<R> {
   return { ok: true };
 }
 
-/** Encerrar (ou reabrir) o chamado: quem abriu ou um sócio. */
+/** Encerrar (ou reabrir) o chamado: quem abriu ou um(a) sócio(a). */
 export async function setTicketResolved(id: string, resolved: boolean): Promise<R> {
   const ctx = await requireOffice();
   const t = await visibleTicket(ctx, id);
   if (!t) return fail("Chamado não encontrado.");
   const socio = ctx.role === "owner" || ctx.role === "admin";
-  if (t.user_id !== ctx.user.id && !socio) return fail("Só quem abriu o chamado ou um sócio pode encerrá-lo.");
+  if (t.user_id !== ctx.user.id && !socio) return fail("Só quem abriu o chamado ou um(a) sócio(a) pode encerrá-lo.");
   const { error } = await createAdminClient().from("support_tickets")
     .update({ status: resolved ? "resolvido" : "aberto" }).eq("id", t.id).eq("office_id", ctx.office.id);
   if (error) return fail("Não foi possível atualizar o chamado.");

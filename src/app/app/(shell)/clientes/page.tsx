@@ -27,7 +27,7 @@ const VAZIO: Record<Filtro, string> = {
 
 /** Aviso quando a planilha não sai (a rota /app/clientes/exportar volta para cá com ?exportar=). */
 const ERRO_EXPORTAR: Record<string, string> = {
-  negado: "Sua função não permite baixar a planilha. Fale com um sócio.",
+  negado: "Sua função não permite baixar a planilha. Fale com um(a) sócio(a).",
   limite: "Muitas planilhas baixadas nesta hora. Tente de novo mais tarde.",
   falha: "Não foi possível gerar a planilha agora. Tente de novo em instantes.",
   grande: "A carteira passou de 50.000 clientes e não cabe numa planilha só. Baixe por partes, usando a busca ou um filtro.",
@@ -38,7 +38,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
   // Links antigos (Ctrl K) apontavam para ?c=<id>: agora a ficha tem página própria.
   if (sp.c && /^[0-9a-f-]{36}$/i.test(sp.c)) redirect(`/app/clientes/${sp.c}`);
   const ctx = await requireOffice();
-  if (!(await can(ctx, "cliente.ver"))) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um sócio." />;
+  if (!(await can(ctx, "cliente.ver"))) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um(a) sócio(a)." />;
   const filtro: Filtro = lerFiltro(sp);
   const { rows, contagem, verFin, hoje, q, erro, truncado, limite } = await listarClientes(ctx, { q: sp.q ?? "", filtro });
   // Mais clientes que o limite da tela: os números valem para os primeiros (por nome) e ganham "+".

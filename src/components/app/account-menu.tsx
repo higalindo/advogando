@@ -95,7 +95,7 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
     if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); }
   };
   const initial = (name || email || "?").trim().slice(0, 1).toUpperCase();
-  const papel = role === "owner" ? "Titular" : role === "admin" ? "Sócio" : "Equipe";
+  const papel = role === "owner" ? "Titular" : role === "admin" ? "Sócio(a)" : "Equipe";
   const item = "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-ui text-ink hover:bg-sunken focus:bg-sunken focus:outline-none";
   const seg = (on: boolean) => `flex flex-1 items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-semibold ${on ? "bg-ink text-sheet" : "text-ink-2 hover:bg-sunken"}`;
 

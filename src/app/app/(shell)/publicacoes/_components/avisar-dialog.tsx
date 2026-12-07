@@ -39,7 +39,7 @@ export function AvisarDialog({ aviso, onClose }: { aviso: AvisoCliente; onClose:
       )}
       {aviso.tipo === "sem_acesso" && (
         <>
-          {alerta("Sem acesso aos clientes", "Sua função não vê os dados dos clientes. Peça a um sócio para avisar.")}
+          {alerta("Sem acesso aos clientes", "Sua função não vê os dados dos clientes. Peça a um(a) sócio(a) para avisar.")}
           <div className="mt-4 flex justify-end"><button type="button" className="btn-ghost" onClick={onClose}>Fechar</button></div>
         </>
       )}

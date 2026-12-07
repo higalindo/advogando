@@ -82,7 +82,7 @@ function CobrancaBody({ entryId, phone, email, message, pix, subject, lastContac
       {!pix && (
         <p className="text-sm text-ink-2">
           Sem chave Pix configurada.{" "}
-          {settingsHref ? <Link href={settingsHref} className="btn-link">Configurar Pix</Link> : "Peça a um sócio para configurar."}
+          {settingsHref ? <Link href={settingsHref} className="btn-link">Configurar Pix</Link> : "Peça a um(a) sócio(a) para configurar."}
         </p>
       )}
       <div className="flex flex-wrap gap-2">

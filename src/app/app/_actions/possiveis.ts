@@ -17,7 +17,7 @@ const idSchema = z.string().uuid();
 
 const BLOCKED: Fail = fail("Seu escritório está em modo leitura. Assine um plano para continuar editando.");
 const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
-const SEM_PERMISSAO = "Sua função não permite isso. Peça a um sócio.";
+const SEM_PERMISSAO = "Sua função não permite isso. Peça a um(a) sócio(a).";
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
 async function pode(ctx: Ctx, perm: Perm) {

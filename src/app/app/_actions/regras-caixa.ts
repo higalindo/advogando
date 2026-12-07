@@ -25,7 +25,7 @@ const uuid = z.string().uuid();
 
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
 const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
-const SEM_PERMISSAO = "Sua função não permite mexer nas regras da caixa. Fale com um sócio.";
+const SEM_PERMISSAO = "Sua função não permite mexer nas regras da caixa. Fale com um(a) sócio(a).";
 const SEM_TABELA = "As regras da caixa ainda não estão disponíveis neste escritório. Tente de novo mais tarde.";
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
@@ -186,7 +186,7 @@ const hojeBR = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_P
 export async function testarRegraCaixa(condicoes: unknown): Promise<({ ok: true } & ResultadoTeste) | Fail> {
   return safe("testar", async () => {
     const ctx = await ctxRegras(false); if (ehFalha(ctx)) return ctx;
-    if (!(await can(ctx, "pub.ver"))) return fail("Sua função não permite ver publicações. Peça acesso a um sócio.");
+    if (!(await can(ctx, "pub.ver"))) return fail("Sua função não permite ver publicações. Peça acesso a um(a) sócio(a).");
     const c = lerCondicoes(condicoes);
     // O teste lê pelo cliente da sessão (RLS de quem testa)
     const r = await testarCondicoes(ctx.supabase as unknown as Parameters<typeof testarCondicoes>[0], ctx.office.id, c, hojeBR(), 30);

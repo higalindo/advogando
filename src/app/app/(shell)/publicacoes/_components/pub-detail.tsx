@@ -100,7 +100,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
     return (
       <div role="status" className="card border-dashed p-10 text-center text-body">
         <p className="text-heading text-ink">Sem acesso às publicações.</p>
-        <p className="mt-1 text-muted">Sua função não permite ver publicações. Peça acesso a um sócio.</p>
+        <p className="mt-1 text-muted">Sua função não permite ver publicações. Peça acesso a um(a) sócio(a).</p>
       </div>
     );
   }

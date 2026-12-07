@@ -21,7 +21,7 @@ import type { Polo } from "@/lib/djen-regras";
 type Fail = { ok: false; error: string };
 const fail = (error: string): Fail => ({ ok: false, error });
 const uuid = z.string().uuid();
-const NEGADO = fail("Sua função não permite cadastrar processos. Fale com um sócio.");
+const NEGADO = fail("Sua função não permite cadastrar processos. Fale com um(a) sócio(a).");
 const BLOCKED = fail("Seu escritório está em modo leitura. Assine um plano para continuar editando.");
 
 async function ctxComAcesso() {

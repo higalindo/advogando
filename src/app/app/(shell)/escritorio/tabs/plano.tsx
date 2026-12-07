@@ -201,7 +201,7 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
               ? "Cadastre o cartão para começar os 7 dias grátis; a primeira cobrança é só no 8º dia. Até lá o escritório fica em modo leitura, e você cancela em 1 clique antes da cobrança."
               : "Nada é cobrado agora; a primeira cobrança é só no dia seguinte ao fim do teste, e você cancela em 1 clique antes disso."}</p>
           </div>
-          {gerencia ? checkoutTeste : <p className="text-sm text-muted">Só quem gerencia o plano pode cadastrar o cartão. Avise um sócio.</p>}
+          {gerencia ? checkoutTeste : <p className="text-sm text-muted">Só quem gerencia o plano pode cadastrar o cartão. Avise um(a) sócio(a).</p>}
         </div>
       )}
       {emTeste && subTeste && gerencia && (
@@ -215,23 +215,23 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
       {/* E2E-16: "Troque de plano" (Captura/Equipe) aponta para #trocar-plano; a âncora existe em todas as situações. */}
       {office.status !== "active" && office.status !== "trialing" && (
         <div id="trocar-plano" className="scroll-mt-24">
-          {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um sócio.</p>}
+          {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um(a) sócio(a).</p>}
         </div>
       )}
       {office.status === "trialing" && !emTeste && !testeReservado && (
         <div id="trocar-plano" className="scroll-mt-24">
-          {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um sócio.</p>}
+          {gerencia ? checkout : <p className="text-sm text-muted">Só quem gerencia o plano pode assinar. Avise um(a) sócio(a).</p>}
         </div>
       )}
       {office.status === "active" && !gerencia && !noLimite && (
-        <p id="trocar-plano" className="scroll-mt-24 text-sm text-muted">Só quem gerencia o plano pode trocá-lo. Avise um sócio.</p>
+        <p id="trocar-plano" className="scroll-mt-24 text-sm text-muted">Só quem gerencia o plano pode trocá-lo. Avise um(a) sócio(a).</p>
       )}
       {noLimite && (
         <p id={!gerencia ? "trocar-plano" : undefined} className="card scroll-mt-24 p-4 text-sm">
           Todas as OABs do plano estão em uso.{" "}
           {gerencia
             ? <>Para incluir mais, <a className="underline" href={oabsDireto ? "#oabs-adicionais" : "#trocar-plano"}>{allowsExtraOabs(office.plan) ? "inclua OABs adicionais" : "troque de plano"}</a>.</>
-            : "Para incluir mais, peça a um sócio para trocar de plano."}
+            : "Para incluir mais, peça a um(a) sócio(a) para trocar de plano."}
         </p>
       )}
       {/* E2E-16: troca de plano pelo próprio escritório ativo. */}

@@ -28,7 +28,7 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 const BLOCKED: Fail = { ok: false, error: "Seu escritório está em modo leitura. Assine um plano para continuar editando." };
 /** Bloqueio de escrita: modo leitura do plano ou "ver como função" (nada é salvo na visualização). */
 const bloqueio = (ctx: { preview?: unknown }): Fail => (ctx.preview ? { ok: false, error: PREVIEW_BLOCKED_MSG } : BLOCKED);
-const NO_ACCESS: Fail = { ok: false, error: "Você não tem acesso ao financeiro. Peça a um sócio." };
+const NO_ACCESS: Fail = { ok: false, error: "Você não tem acesso ao financeiro. Peça a um(a) sócio(a)." };
 const SO_SOCIO: Fail = { ok: false, error: "Só sócios podem mudar isso." };
 const ERRO = "Não foi possível salvar. Tente de novo.";
 
@@ -44,13 +44,13 @@ async function ctxFin(): Promise<Ctx> {
 }
 
 const SEM_PERM: Record<keyof FinPerms, Fail> = {
-  lancar: { ok: false, error: "Sua função não permite lançar no financeiro. Peça a um sócio." },
-  baixar: { ok: false, error: "Sua função não permite registrar pagamentos. Peça a um sócio." },
-  excluir: { ok: false, error: "Sua função não permite excluir no financeiro. Peça a um sócio." },
-  contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um sócio." },
-  exportar: { ok: false, error: "Sua função não permite exportar relatórios do financeiro. Peça a um sócio." },
-  configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um sócio." },
-  despesas: { ok: false, error: "Sua função não permite lançar despesas de processo. Peça a um sócio." },
+  lancar: { ok: false, error: "Sua função não permite lançar no financeiro. Peça a um(a) sócio(a)." },
+  baixar: { ok: false, error: "Sua função não permite registrar pagamentos. Peça a um(a) sócio(a)." },
+  excluir: { ok: false, error: "Sua função não permite excluir no financeiro. Peça a um(a) sócio(a)." },
+  contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um(a) sócio(a)." },
+  exportar: { ok: false, error: "Sua função não permite exportar relatórios do financeiro. Peça a um(a) sócio(a)." },
+  configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um(a) sócio(a)." },
+  despesas: { ok: false, error: "Sua função não permite lançar despesas de processo. Peça a um(a) sócio(a)." },
 };
 
 /**

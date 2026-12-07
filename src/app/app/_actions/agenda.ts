@@ -47,7 +47,7 @@ const isSocio = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
 /** Permissão granular da função da pessoa (Escritório → Equipe). Sócio (titular ou admin) sempre pode. */
 async function semPermissao(ctx: Ctx, perm: Perm, oQue: string): Promise<Fail | null> {
   if (isSocio(ctx) || (await can(ctx, perm))) return null;
-  return fail(`Sua função não permite ${oQue}. Peça a um sócio para ajustar em Escritório → Equipe.`);
+  return fail(`Sua função não permite ${oQue}. Peça a um(a) sócio(a) para ajustar em Escritório → Equipe.`);
 }
 
 function metaDias(ctx: Ctx) {
@@ -532,7 +532,7 @@ export async function revokeCalendarFeedAction(id: string): Promise<R> {
     if (!isSocio(ctx)) q = q.eq("user_id", ctx.user.id);
     const { data: alterados, error } = await q.select("id");
     if (error) return fail("Não foi possível revogar.");
-    if (!alterados?.length) return fail("Só quem criou o link (ou um sócio) pode revogar.");
+    if (!alterados?.length) return fail("Só quem criou o link (ou um(a) sócio(a)) pode revogar.");
     await logActivity(ctx.office.id, ctx.user.id, "calendar_feed.revoked", "calendar_feed", id);
     revalidatePath("/app/agenda");
     return { ok: true };

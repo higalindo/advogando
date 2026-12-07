@@ -197,7 +197,7 @@ export function CategoriaSelect({ id, valor }: { id: string; valor: string | nul
 
 /**
  * Segunda conferência no tribunal, por outra pessoa (não quem confirmou o prazo nem quem fez a 1ª conferência).
- * `motivo`: por que esta pessoa não pode marcar (mostrado no lugar do botão). Quem marcou (ou um sócio) pode desfazer.
+ * `motivo`: por que esta pessoa não pode marcar (mostrado no lugar do botão). Quem marcou (ou um(a) sócio(a)) pode desfazer.
  */
 export function SegundaConferencia({ id, por, porNome, porMim, em, motivo, podeDesfazer }: {
   id: string; por: string | null; porNome: string | null; porMim: boolean; em: string | null; motivo: string | null; podeDesfazer: boolean;

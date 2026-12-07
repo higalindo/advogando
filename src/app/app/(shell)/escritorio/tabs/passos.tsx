@@ -11,7 +11,7 @@ const EXPLICACOES: { q: string; a: string }[] = [
   { q: "Como o prazo é contado?", a: "Pelo tipo de ato e pelo rito, em dias úteis ou corridos, pulando feriados nacionais, estaduais e do tribunal. Cada dia contado aparece na tela, com o fundamento." },
   { q: "Por que o prazo precisa ser confirmado?", a: "A contagem é uma sugestão. Ele só passa a valer depois que alguém do escritório confere a data e confirma; até lá, fica marcado como sugerido." },
   { q: "O que é o Board?", a: "O quadro do trabalho do dia: prazos e tarefas em colunas, do que chegou até o protocolo. As colunas podem ser ajustadas em Preferências." },
-  { q: "Quem vê o quê no escritório?", a: "Cada pessoa tem uma função (Sócia, Advogada, Estagiária, Secretaria, Financeiro ou uma criada por vocês) e a função define os acessos. Dá para ajustar a pessoa sem mudar a função." },
+  { q: "Quem vê o quê no escritório?", a: "Cada pessoa tem uma função (Sócio(a), Advogado(a), Estagiário(a), Secretaria, Financeiro ou uma criada por vocês) e a função define os acessos. Dá para ajustar a pessoa sem mudar a função." },
   { q: "Como chegam os avisos?", a: "No sino do app, por e-mail e, com o app instalado no celular, como notificação. Cada pessoa escolhe os seus em Avisos." },
   { q: "E os andamentos dos processos?", a: "Lemos a consulta pública dos tribunais quando ela existe. Alguns tribunais não têm consulta que dê para ler; aí o andamento chega só pelas publicações." },
   { q: "O que a IA faz?", a: "Resume publicações, sugere o tipo de prazo e ajuda a ler documentos. Ela nunca confirma prazo sozinha e pode ser desligada para o escritório." },

@@ -39,9 +39,9 @@ const isSocio = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
 async function pode(ctx: Ctx, perm: Perm) {
   return isSocio(ctx) || (await can(ctx, perm));
 }
-const SEM_PERMISSAO = "Sua função não permite isso. Peça a um sócio.";
+const SEM_PERMISSAO = "Sua função não permite isso. Peça a um(a) sócio(a).";
 /** pub.ver vale também nas ações: quem não vê publicações não mexe nelas. */
-const SEM_VER = "Sua função não permite ver publicações. Peça acesso a um sócio.";
+const SEM_VER = "Sua função não permite ver publicações. Peça acesso a um(a) sócio(a).";
 
 function metaDias(ctx: Ctx) {
   const n = (ctx.office as unknown as { meta_dias?: number | null }).meta_dias;
@@ -122,7 +122,7 @@ export async function marcarPublicacao(id: string, para: PubStatus, motivo?: str
     const anterior = (STATUS.includes(cur.status as PubStatus) ? cur.status : "nova") as PubStatus;
     // Devolver uma descartada à caixa é decisão (permissão fina "pub.decidir"; sócios sempre podem)
     if (anterior === "descartada" && para !== "descartada" && !(await pode(ctx, "pub.decidir"))) {
-      return fail("Sua função não permite reabrir uma publicação descartada. Fale com um sócio.");
+      return fail("Sua função não permite reabrir uma publicação descartada. Fale com um(a) sócio(a).");
     }
     const lida = para !== "nova";
     const base = { status: para, read_at: lida ? new Date().toISOString() : null, read_by: lida ? ctx.user.id : null };
@@ -189,7 +189,7 @@ export async function desfazerMarcacao(id: string, anterior: PubStatus, prazos: 
       const c = cur as { discarded_by?: unknown; discarded_at?: unknown };
       const em = typeof c.discarded_at === "string" ? Date.parse(c.discarded_at) : NaN;
       const proprioRecente = c.discarded_by === ctx.user.id && Number.isFinite(em) && Date.now() - em < 10 * 60 * 1000;
-      if (!proprioRecente) return fail("Sua função não permite reabrir uma publicação descartada. Fale com um sócio.");
+      if (!proprioRecente) return fail("Sua função não permite reabrir uma publicação descartada. Fale com um(a) sócio(a).");
     }
     const lida = anterior !== "nova";
     // .eq("status", atual): se alguém mudou a situação nesse meio-tempo, não desfaz por cima
@@ -318,7 +318,7 @@ export async function marcarConferido(id: string, value: boolean): Promise<{ ok:
   return safe("marcarConferido", async () => {
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!(await pode(ctx, "pub.ver"))) return fail(SEM_VER);
-    if (!(await pode(ctx, "pub.decidir"))) return fail("Sua função não permite marcar a conferência no tribunal. Fale com um sócio.");
+    if (!(await pode(ctx, "pub.decidir"))) return fail("Sua função não permite marcar a conferência no tribunal. Fale com um(a) sócio(a).");
     if (!uuid.safeParse(id).success) return fail("Prazo não encontrado.");
     const { data: upd, error } = await ctx.supabase.from("deadlines").update({ conferido_tribunal: !!value })
       .eq("id", id).eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).select("id");
@@ -360,7 +360,7 @@ export async function marcarSegundaConferencia(id: string, value: boolean): Prom
         return { ok: true as const, em: null };
       }
     } else if (d.segunda_conferencia_por && d.segunda_conferencia_por !== ctx.user.id && !isSocio(ctx)) {
-      return fail("Só quem fez a segunda conferência (ou um sócio) pode desfazê-la.");
+      return fail("Só quem fez a segunda conferência (ou um(a) sócio(a)) pode desfazê-la.");
     }
     const { data: upd, error } = await ctx.supabase.from("deadlines")
       .update(value ? { segunda_conferencia_por: ctx.user.id } : { segunda_conferencia_por: null, segunda_conferencia_em: null })
@@ -406,7 +406,7 @@ export async function marcarPublicacoesEmLote(ids: string[], para: PubStatus, mo
         .eq("office_id", ctx.office.id).in("id", lista).eq("status", "descartada");
       descartadasMantidas = (desc ?? []).length;
       if (descartadasMantidas && descartadasMantidas === lista.length) {
-        return fail("Sua função não permite reabrir publicações descartadas. Fale com um sócio.");
+        return fail("Sua função não permite reabrir publicações descartadas. Fale com um(a) sócio(a).");
       }
     }
     const lida = para !== "nova";

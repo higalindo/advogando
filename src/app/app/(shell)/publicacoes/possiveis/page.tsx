@@ -35,7 +35,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
   const aba: Aba = ABAS.some(([k]) => k === tabRaw) ? (tabRaw as Aba) : "pendente";
   const ctx = await requireOffice();
   if (!(await can(ctx, "pub.ver"))) {
-    return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
+    return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um(a) sócio(a)." />;
   }
   const podeTriar = await can(ctx, "pub.triar");
   const [verClientes, editarClientes] = await Promise.all([can(ctx, "cliente.ver"), can(ctx, "cliente.editar")]);
@@ -142,7 +142,7 @@ export default async function PossiveisPublicacoes({ searchParams }: { searchPar
                 </a>
               </div>
               {aba === "pendente" && !podeTriar && (
-                <p className="mt-2 text-caption text-muted">Sua função não permite aceitar ou descartar. Peça a um sócio.</p>
+                <p className="mt-2 text-caption text-muted">Sua função não permite aceitar ou descartar. Peça a um(a) sócio(a).</p>
               )}
             </li>
           ))}

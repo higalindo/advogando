@@ -51,7 +51,7 @@ const ABAS = [["visao", "Visão geral"], ["anotacoes", "Anotações"], ["documen
 type Aba = (typeof ABAS)[number][0];
 const STATUS_PUB: Record<string, string> = { nova: "Nova", lida: "Lida", arquivada: "Arquivada" };
 const ERRO_EXPORTAR: Record<string, string> = {
-  negado: "Sua função não permite exportar os dados. Fale com um sócio.",
+  negado: "Sua função não permite exportar os dados. Fale com um(a) sócio(a).",
   limite: "Muitas exportações nesta hora. Tente de novo mais tarde.",
   falha: "Não foi possível gerar a exportação agora. Tente de novo em instantes.",
 };
@@ -69,7 +69,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   const ctx = await requireOffice();
   const perms = await permsFor(ctx);
   // cliente.ver: sem a permissão, nem consulta (documento, e-mail e telefone são dados pessoais).
-  if (!perms.has("cliente.ver")) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um sócio." />;
+  if (!perms.has("cliente.ver")) return <SemAcesso titulo="Sem acesso aos clientes" texto="Sua função não permite ver clientes. Peça acesso a um(a) sócio(a)." />;
   const { supabase, office, role } = ctx;
   const socio = role === "owner" || role === "admin";
   const podeEditar = socio || perms.has("cliente.editar");

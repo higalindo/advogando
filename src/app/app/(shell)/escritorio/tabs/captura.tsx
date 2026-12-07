@@ -172,7 +172,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           </>
         ) : oabs.length ? null : (
           <Empty ilustracao={<Pasta size={120} />} title="Nenhuma OAB monitorada ainda">
-            {canManage ? "Inclua a primeira em “Incluir OAB” para começar a receber as publicações do DJEN." : "Peça a um sócio para incluir a OAB do escritório."}
+            {canManage ? "Inclua a primeira em “Incluir OAB” para começar a receber as publicações do DJEN." : "Peça a um(a) sócio(a) para incluir a OAB do escritório."}
           </Empty>
         )}
         <p className="text-small text-muted">Com a pessoa definida, os prazos sugeridos das publicações desta OAB já nascem com ela como responsável.</p>

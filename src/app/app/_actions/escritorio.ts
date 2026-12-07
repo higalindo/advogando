@@ -43,7 +43,7 @@ async function ctxWithAccess() {
 }
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
-const NEGADO = (o: string) => fail(`Sua função não permite ${o}. Fale com um sócio.`);
+const NEGADO = (o: string) => fail(`Sua função não permite ${o}. Fale com um(a) sócio(a).`);
 /** Quem pode concordar com a cobrança na hora (fim do teste): sócio que gerencia o plano, como no /api/checkout. */
 async function podeCobrarPlano(ctx: Ctx) {
   return (ctx.role === "owner" || ctx.role === "admin") && (await can(ctx, "plano.gerenciar"));
@@ -258,7 +258,7 @@ export async function setMemberOab(userId: string, input: { uf: string; number: 
         if (!decisao) {
           aviso = "OAB salva, mas não deu para incluir na busca do DJEN agora. Inclua em Captura.";
         } else if (decisao.tipo !== "livre") {
-          aviso = "OAB salva. Ela já teve o teste grátis em outra conta: para buscar as publicações dela, um sócio que gerencia o plano precisa incluí-la em Escritório › Captura (o teste deste escritório termina e a mensalidade é cobrada na hora).";
+          aviso = "OAB salva. Ela já teve o teste grátis em outra conta: para buscar as publicações dela, um(a) sócio(a) que gerencia o plano precisa incluí-la em Escritório › Captura (o teste deste escritório termina e a mensalidade é cobrada na hora).";
         } else {
         const res = decisao.reservar ? await reservarTesteOab(admin, uf, digitos, ctx.office.id).catch(() => null) : { r: "ok" as const, inserida: false };
         let ins = res?.r === "ok"
@@ -373,7 +373,7 @@ export async function saveFunction(input: { key?: string | null; fromKey?: strin
 
 /**
  * Função padrão: "Restaurar o padrão" (apaga o ajuste).
- * Função criada pelo escritório: exclui; quem estava nela passa para `moveTo` (padrão: Advogada).
+ * Função criada pelo escritório: exclui; quem estava nela passa para `moveTo` (padrão: Advogado(a)).
  */
 export async function deleteFunction(key: string, moveTo?: string | null): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
@@ -541,7 +541,7 @@ export async function revokeInvite(inviteId: string): Promise<R> {
 /**
  * Pré-conferência da tela Captura: a OAB já teve o teste grátis em outra conta e o escritório está em teste?
  * "confirmar": a pessoa precisa concordar com o fim do teste e a cobrança na hora (caixa no formulário).
- * "sem-permissao": só um sócio que gerencia o plano pode incluir esta OAB agora.
+ * "sem-permissao": só um(a) sócio(a) que gerencia o plano pode incluir esta OAB agora.
  */
 export async function conferirTesteOab(input: { uf: string; numero: string }): Promise<{ ok: true; tipo: "livre" | "confirmar" | "sem-permissao"; mensagem?: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);

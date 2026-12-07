@@ -102,7 +102,7 @@ export type DecisaoInclusao =
 
 /**
  * O que fazer ao incluir uma OAB neste escritório.
- * podeCobrar: a pessoa é sócia e gerencia o plano (é ela quem pode concordar com a cobrança).
+ * podeCobrar: a pessoa é sócio(a) e gerencia o plano (é ela quem pode concordar com a cobrança).
  */
 export async function decidirInclusaoOab(sb: SB, office: OfficeLite, uf: string, numero: string, opts: { confirmou: boolean; podeCobrar: boolean }): Promise<DecisaoInclusao> {
   if (!officeEmTeste(office)) return { tipo: "livre", reservar: false };
@@ -115,7 +115,7 @@ export async function decidirInclusaoOab(sb: SB, office: OfficeLite, uf: string,
   const valor = `${brl(planTotalCents(p, extra, ciclo))}${cycleSuffix(ciclo)}`;
   const base = `A ${nomeOab(uf, numero)} já teve o teste grátis de 7 dias em outra conta do Advogando. Cada OAB tem um teste só.`;
   if (!opts.podeCobrar) {
-    return { tipo: "sem-permissao", mensagem: `${base} Para incluí-la, o teste deste escritório termina e a assinatura passa a ser cobrada na hora. Peça a um sócio que gerencia o plano para incluir esta OAB.` };
+    return { tipo: "sem-permissao", mensagem: `${base} Para incluí-la, o teste deste escritório termina e a assinatura passa a ser cobrada na hora. Peça a um(a) sócio(a) que gerencia o plano para incluir esta OAB.` };
   }
   if (!opts.confirmou) {
     const como = temCartao(sub)

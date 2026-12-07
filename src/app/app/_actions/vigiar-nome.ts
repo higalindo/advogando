@@ -27,7 +27,7 @@ export async function definirVigiarNome(clientId: string, vigiar: boolean): Prom
     const ctx = await requireOffice();
     if (!officeHasAccess(ctx.office)) return fail(ctx.preview ? PREVIEW_BLOCKED_MSG : "Seu escritório está em modo leitura. Assine um plano para continuar editando.");
     const pode = ctx.role === "owner" || ctx.role === "admin" || (await can(ctx, "cliente.editar"));
-    if (!pode) return fail("Sua função não permite isso. Peça a um sócio.");
+    if (!pode) return fail("Sua função não permite isso. Peça a um(a) sócio(a).");
 
     const { data, error } = await ctx.supabase.from("clients")
       .update({ vigiar_nome: parsed.data.vigiar })

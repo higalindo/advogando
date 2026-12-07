@@ -199,7 +199,7 @@ async function linkPublications(ctx: Ctx, procs: { id: string; numero: string }[
 export async function POST(req: Request) {
   if (!(await sameOrigin())) return bad("Origem não permitida.", 403);
   const ctx = await requireOffice();
-  if (!(await can(ctx, "dados.importar"))) return bad("Sua função não permite importar. Fale com um sócio.", 403);
+  if (!(await can(ctx, "dados.importar"))) return bad("Sua função não permite importar. Fale com um(a) sócio(a).", 403);
 
   let body: { op?: string; kind?: string; fileName?: string; text?: string; data?: string; mapping?: unknown; criarClientes?: boolean; origem?: string };
   try { body = await req.json(); } catch { return bad("Envio inválido."); }

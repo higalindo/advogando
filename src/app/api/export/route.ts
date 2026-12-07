@@ -135,7 +135,7 @@ export async function GET(req: Request) {
   // Prazo dos documentos contado desde o início da requisição (as leituras das tabelas também gastam tempo).
   const inicio = Date.now();
   const ctx = await requireOffice();
-  if (!(await can(ctx, "dados.exportar"))) return erro("Sua função não permite exportar. Fale com um sócio.", 403);
+  if (!(await can(ctx, "dados.exportar"))) return erro("Sua função não permite exportar. Fale com um(a) sócio(a).", 403);
   const url = new URL(req.url);
   const fmtParam = url.searchParams.get("format");
   const format = fmtParam === "csv" ? "csv" : fmtParam === "zip" ? "zip" : "json";
@@ -150,7 +150,7 @@ export async function GET(req: Request) {
   const admin = createAdminClient();
   const perms = await permsFor(ctx);
   // Financeiro: mesma regra das telas e do RLS (fin.ver E office_members.can_finance). A leitura aqui é
-  // pela service role, então o corte de can_finance feito por um sócio precisa valer também na exportação.
+  // pela service role, então o corte de can_finance feito por um(a) sócio(a) precisa valer também na exportação.
   const verFin = await podeVerFinanceiro(ctx);
   const pode = (t: ExportTable) => {
     const perm = EXPORT_SPECS[t].perm;

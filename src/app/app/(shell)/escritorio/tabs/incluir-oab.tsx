@@ -38,7 +38,7 @@ export function IncluirOabCampos() {
     const msg = !numero.trim() ? ""
       : !pronta ? "Aguarde a conferência da OAB e confirme o titular."
       : conferindoTeste ? "Aguarde a conferência da OAB."
-      : teste?.tipo === "sem-permissao" ? "Só um sócio que gerencia o plano pode incluir esta OAB agora."
+      : teste?.tipo === "sem-permissao" ? "Só um(a) sócio(a) que gerencia o plano pode incluir esta OAB agora."
       : "";
     numRef.current?.setCustomValidity(msg);
   }, [pronta, numero, conferindoTeste, teste]);

@@ -132,7 +132,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
                     {expirou(i) && <span className="badge ml-2 border-warn/40 bg-warn-50 text-warn">expirou</span>}
                   </p>
                   <p className="truncate text-small text-muted">
-                    {i.full_name ? `${i.email} · ` : ""}{i.function_key ? fnName(i.function_key) : i.role === "admin" ? "Sócia" : "Equipe"} · {expirou(i) ? <>expirou em <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span>; gere um novo link</> : <>vale até <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span></>}
+                    {i.full_name ? `${i.email} · ` : ""}{i.function_key ? fnName(i.function_key) : i.role === "admin" ? "Sócio(a)" : "Equipe"} · {expirou(i) ? <>expirou em <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span>; gere um novo link</> : <>vale até <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span></>}
                   </p>
                 </div>
                 <InviteActions id={i.id} email={i.email} />
@@ -145,7 +145,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
       <p className="rounded-[14px] border border-line bg-sunken/70 p-4 text-small text-ink-2">
         Quem não pode confirmar prazo lança como &quot;a confirmar&quot;; quem confirma, dá baixa ou sela uma peça assume a responsabilidade.
         {" "}O que cada função libera está em <Link className="underline" href="/app/escritorio?parte=funcoes">Funções</Link>.
-        {!canInvite && " Para chamar alguém para a equipe, peça a uma sócia."}
+        {!canInvite && " Para chamar alguém para a equipe, peça a um(a) sócio(a)."}
       </p>
     </div>
   );

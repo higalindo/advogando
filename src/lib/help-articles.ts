@@ -225,7 +225,7 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Plano anual: 12 meses pelo preço de 10 (2 meses grátis), cobrados de uma vez no cartão e renovados a cada ano. Vale também para as OABs adicionais.",
       "Já paga por mês? Troque para o anual em Escritório › Plano: o valor do ano é cobrado na hora no cartão salvo e o ano começa a contar no fim do mês já pago.",
       "Teste grátis de 7 dias: cadastre o cartão em Escritório › Plano. O cartão é validado pela Stripe ao ser cadastrado, sem cobrança. A primeira cobrança (a mensalidade ou, no anual, o valor do ano) é feita automaticamente no 8º dia, se você não cancelar antes em 1 clique.",
-      "Cada OAB tem um teste grátis só. Se você incluir uma OAB que já teve o teste em outra conta, mostramos um aviso: concordando, o plano é cobrado na hora no cartão de crédito e o teste do seu escritório termina quando o pagamento é confirmado. Se o cartão for recusado, nada é cobrado e a OAB não é incluída. Só um sócio que gerencia o plano pode concordar.",
+      "Cada OAB tem um teste grátis só. Se você incluir uma OAB que já teve o teste em outra conta, mostramos um aviso: concordando, o plano é cobrado na hora no cartão de crédito e o teste do seu escritório termina quando o pagamento é confirmado. Se o cartão for recusado, nada é cobrado e a OAB não é incluída. Só um(a) sócio(a) que gerencia o plano pode concordar.",
       "Cancelou no teste? Não há cobrança e o acesso continua até o fim do teste. Cancelou depois? Não há novas cobranças e o acesso continua até o fim do período já pago. Dá para reativar no mesmo lugar.",
     ],
     keywords: ["equipe", "convite", "plano", "pagamento", "cartao", "stripe", "anual", "mensal", "cancelar", "teste", "gratis", "reativar", "cobranca"],

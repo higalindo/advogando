@@ -37,7 +37,7 @@ export default function PlanosPage() {
         <SectionHeader id="qual-plano" className="revela" eyebrow="Para escolher" title="Qual plano escolher?" voice="Conte as OABs." />
         <ul className="revela-grupo mt-10 grid gap-4 md:grid-cols-3">
           {[
-            { icon: User, t: "Advoga sozinho", d: `O plano ${PLANS.autonomo.name} acompanha a sua OAB. Se o estagiário ou a secretária usam o sistema, eles entram sem custo.` },
+            { icon: User, t: "Advoga sozinho", d: `O plano ${PLANS.autonomo.name} acompanha a sua OAB. Se estagiários(as) ou a secretaria usam o sistema, entram sem custo.` },
             { icon: Users, t: "Tem sócios ou associados", d: `Some as OABs que precisam de captura. Até 3, plano ${PLANS.escritorio.name}; até 5, plano ${PLANS.equipe.name}.` },
             { icon: Building2, t: "Mais de 5 OABs", d: `O plano ${PLANS.banca.name} inclui 10 OABs e aceita OABs extras, cobradas à parte.` },
           ].map((x) => (

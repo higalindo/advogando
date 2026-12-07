@@ -64,10 +64,10 @@ const isISODate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && toISO(fromISO(
 const nomeDe = (ctx: Ctx) => (ctx.profile as unknown as { full_name?: string | null } | null)?.full_name?.trim() || ctx.user.email || "Alguém da equipe";
 
 /* Permissões da função da pessoa (Escritório › Equipe). O titular pode tudo. */
-const SEM_TAREFA = "Sua função no escritório não permite criar ou mover tarefas. Fale com um sócio.";
+const SEM_TAREFA = "Sua função no escritório não permite criar ou mover tarefas. Fale com um(a) sócio(a).";
 const SEM_BAIXA = "Sua função no escritório não permite dar baixa em prazo. Peça a quem pode.";
-const SEM_PROCESSO = "Sua função no escritório não permite editar processos. Fale com um sócio.";
-const SEM_OUTROS = "Sua função no escritório não permite mudar tarefas de outras pessoas. Fale com um sócio.";
+const SEM_PROCESSO = "Sua função no escritório não permite editar processos. Fale com um(a) sócio(a).";
+const SEM_OUTROS = "Sua função no escritório não permite mudar tarefas de outras pessoas. Fale com um(a) sócio(a).";
 const SEM_CONFERIR = "Sua função no escritório não permite conferir prazos. Peça para quem pode.";
 
 /** A tarefa é da pessoa (responsável, apoio ou quem criou)? Tarefa de outra pessoa exige "tarefa.outros" (sócio sempre pode). */
@@ -199,7 +199,7 @@ async function etiquetasNovas(ctx: Ctx, nomes: string[]): Promise<{ ok: true; id
   for (const nome of nomes) {
     const ja = (todas ?? []).find((l) => String(l.name).toLowerCase() === nome.toLowerCase());
     if (ja) {
-      if (ja.archived_at) return fail(`A etiqueta "${ja.name}" está aposentada. Peça a um sócio para reativar.`, "labels");
+      if (ja.archived_at) return fail(`A etiqueta "${ja.name}" está aposentada. Peça a um(a) sócio(a) para reativar.`, "labels");
       ids.push(String(ja.id));
       continue;
     }
@@ -385,7 +385,7 @@ export async function deleteTask(id: string, opts?: { semRecarregar?: boolean })
     const semRecarregar = z.object({ semRecarregar: z.boolean().optional() }).optional().safeParse(opts).data?.semRecarregar === true;
     const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
     if (!uuid.safeParse(id).success) return fail("Tarefa não encontrada.");
-    if (!(await can(ctx, "tarefa.excluir"))) return fail("Sua função no escritório não permite excluir tarefas. Arquive a tarefa ou fale com um sócio.");
+    if (!(await can(ctx, "tarefa.excluir"))) return fail("Sua função no escritório não permite excluir tarefas. Arquive a tarefa ou fale com um(a) sócio(a).");
     const { data: cur } = await ctx.supabase.from("tasks").select("id, title, col, deadline_id, archived_at, process_id")
       .eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
     if (!cur) return fail("Tarefa não encontrada.");

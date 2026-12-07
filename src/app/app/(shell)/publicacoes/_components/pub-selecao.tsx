@@ -71,7 +71,7 @@ function SelecaoInterna({ ids, modo, setModo, sel, setSel }: {
       const extra = r.prazosDescartados ? ` ${r.prazosDescartados === 1 ? "1 prazo a confirmar saiu" : `${r.prazosDescartados} prazos a confirmar saíram`} da Agenda.` : "";
       // Descartadas que a função não pode reabrir (pub.decidir) ficam como estão
       const mantidas = r.descartadasMantidas;
-      const travadas = mantidas ? ` ${mantidas === 1 ? "1 descartada continua descartada" : `${mantidas} descartadas continuam descartadas`} (reabrir é com um sócio).` : "";
+      const travadas = mantidas ? ` ${mantidas === 1 ? "1 descartada continua descartada" : `${mantidas} descartadas continuam descartadas`} (reabrir é com um(a) sócio(a)).` : "";
       const iguais = lista.length - r.alteradas - mantidas;
       mostrarToast({ texto: r.alteradas ? `${a.ok(r.alteradas)}${iguais ? ` ${iguais} já estava${iguais === 1 ? "" : "m"} assim.` : ""}${travadas}${extra}` : `Nada mudou: as selecionadas já estavam assim.${travadas}` });
       setSel(new Set());

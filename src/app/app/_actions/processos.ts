@@ -36,7 +36,7 @@ async function ctxWithAccess() {
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 
 /** Função da pessoa (Escritório → Equipe) permite? Mensagem pronta para a tela. */
-const NEGADO = (oque: string): Fail => ({ ok: false, error: `Sua função não permite ${oque}. Fale com um sócio.` });
+const NEGADO = (oque: string): Fail => ({ ok: false, error: `Sua função não permite ${oque}. Fale com um(a) sócio(a).` });
 async function pode(ctx: Ctx, ...perms: Perm[]) {
   for (const p of perms) if (await can(ctx, p)) return true;
   return false;
@@ -1351,7 +1351,7 @@ export async function apagarAnotacao(noteId: string): Promise<R> {
   const { data: n } = await ctx.supabase.from("process_notes").select("id, process_id, created_by").eq("id", noteId).eq("office_id", ctx.office.id).maybeSingle();
   if (!n) return fail("Anotação não encontrada.");
   const socio = ctx.role === "owner" || ctx.role === "admin";
-  if (n.created_by !== ctx.user.id && !socio) return fail("Só quem escreveu (ou um sócio) apaga a anotação.");
+  if (n.created_by !== ctx.user.id && !socio) return fail("Só quem escreveu (ou um(a) sócio(a)) apaga a anotação.");
   const { error, count } = await ctx.supabase.from("process_notes").delete({ count: "exact" }).eq("id", noteId).eq("office_id", ctx.office.id);
   if (error || !count) return fail("Não foi possível apagar a anotação.");
   revalidarProcesso(String(n.process_id));

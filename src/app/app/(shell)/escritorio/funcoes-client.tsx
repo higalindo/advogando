@@ -211,7 +211,7 @@ function FuncaoDrawer({ dref, f, todas, canEdit, navegar }: { dref: RefObject<HT
       ) : (
         <p className="mb-4 text-sm text-ink-2">{f.description}</p>
       )}
-      {socio && <p className="mb-4 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-ink-2">A sócia tem todos os acessos. Isso não muda.</p>}
+      {socio && <p className="mb-4 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-ink-2">Sócio(a) tem todos os acessos. Isso não muda.</p>}
       <PermSwitches idPrefix={uid} value={socio ? new Set(gruposDaTela().flatMap((g) => g.perms.map((p) => p.key))) : perms}
         onChange={editavel ? setPerms : undefined} base={socio ? undefined : new Set(f.padrao ?? f.perms)} locked={!editavel} funcaoDeSocio={socio} />
 

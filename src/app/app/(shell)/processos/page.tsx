@@ -26,7 +26,7 @@ type SP = FiltrosSP & { novo?: string; lote?: string; varios?: string; pag?: str
 
 /** Aviso quando a planilha não sai (a rota /app/processos/exportar volta para cá com ?exportar=). */
 const ERRO_EXPORTAR: Record<string, string> = {
-  negado: "Sua função não permite baixar a planilha. Fale com um sócio.",
+  negado: "Sua função não permite baixar a planilha. Fale com um(a) sócio(a).",
   limite: "Muitas planilhas baixadas nesta hora. Tente de novo mais tarde.",
   falha: "Não foi possível gerar a planilha agora. Tente de novo em instantes.",
 };

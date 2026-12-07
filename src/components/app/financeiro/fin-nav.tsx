@@ -34,7 +34,7 @@ export function SemAcesso() {
     <div className="card mx-auto max-w-lg px-6 py-10 text-center">
       <Lock className="mx-auto text-muted" size={24} aria-hidden />
       <h1 className="mt-3 text-heading text-ink">Financeiro restrito</h1>
-      <p className="mt-2 text-body text-ink-2">Seu acesso ao financeiro está desligado. Se precisar, peça a um sócio para liberar em Financeiro › Configurações.</p>
+      <p className="mt-2 text-body text-ink-2">Seu acesso ao financeiro está desligado. Se precisar, peça a um(a) sócio(a) para liberar em Financeiro › Configurações.</p>
       <Link href="/app/hoje" className="btn-primary mt-5">Voltar para Hoje</Link>
     </div>
   );

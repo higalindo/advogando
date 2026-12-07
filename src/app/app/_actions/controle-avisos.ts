@@ -19,7 +19,7 @@ type Fail = { ok: false; error: string };
 type R = { ok: true } | Fail;
 const fail = (error: string): Fail => ({ ok: false, error });
 const BLOCKED = "Seu escritório está em modo leitura. Assine um plano para continuar editando.";
-const negado = (oque: string): Fail => fail(`Sua função não permite ${oque}. Fale com um sócio.`);
+const negado = (oque: string): Fail => fail(`Sua função não permite ${oque}. Fale com um(a) sócio(a).`);
 
 async function ctxEscrita(perm: Perm | null, oque: string) {
   try {

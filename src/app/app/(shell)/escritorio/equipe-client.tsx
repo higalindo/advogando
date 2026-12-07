@@ -327,7 +327,7 @@ function AccessDrawer({ dref, m, funcoes, editavel, motivo }: {
     });
   };
   return (
-    <Drawer dref={dref} title={`Acessos de ${m.name}`} eyebrow={<>Função: <span className="normal-case tracking-normal text-ink">{m.role === "owner" ? "Sócia (titular)" : fn?.name ?? "—"}</span></>}
+    <Drawer dref={dref} title={`Acessos de ${m.name}`} eyebrow={<>Função: <span className="normal-case tracking-normal text-ink">{m.role === "owner" ? "Sócio(a) (titular)" : fn?.name ?? "—"}</span></>}
       footer={<>
         <Msg m={msg} />
         {podeEditar && <button type="button" className="btn-ghost mr-auto" disabled={pending || chaves.every((p) => sel.has(p) === base.has(p))} onClick={() => setSel(new Set(base))}>Voltar ao padrão da função</button>}
@@ -335,7 +335,7 @@ function AccessDrawer({ dref, m, funcoes, editavel, motivo }: {
         {podeEditar && <button type="button" className="btn-primary" disabled={pending || !mudou.length} onClick={salvar}>{pending ? "Salvando…" : mudou.length ? `Salvar acessos (${mudou.length})` : "Salvar acessos"}</button>}
       </>}>
       {socio
-        ? <p className="mb-4 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-ink-2">A sócia tem todos os acessos. Isso não muda.{m.role === "owner" ? " Só o titular pode, além disso, começar do zero." : " Para limitar, mude a função da pessoa."}</p>
+        ? <p className="mb-4 rounded-lg border border-line bg-sunken px-3 py-2 text-sm text-ink-2">Sócio(a) tem todos os acessos. Isso não muda.{m.role === "owner" ? " Só o titular pode, além disso, começar do zero." : " Para limitar, mude a função da pessoa."}</p>
         : podeEditar
           ? <p className="mb-4 text-sm text-muted">Comece pela função; ligue ou desligue só o que for diferente para esta pessoa. O que difere da função aparece como &quot;ajustado&quot;.</p>
           : motivo && <p className="mb-4 rounded-lg bg-sunken px-3 py-2 text-sm text-ink-2">{motivo}</p>}

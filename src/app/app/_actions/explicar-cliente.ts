@@ -113,7 +113,7 @@ async function carregar(ctx: Ctx, alvo: AlvoExplicacao, opts: { material: boolea
   let temPrazo = false;
 
   if (pubId) {
-    if (!opts.verPubs) return fail("Sua função não permite ver publicações. Fale com um sócio.");
+    if (!opts.verPubs) return fail("Sua função não permite ver publicações. Fale com um(a) sócio(a).");
     const { data: p, error } = await ctx.supabase.from("publications")
       .select("id, process_id, numero_processo_mask, tribunal, tipo_comunicacao, tipo_documento, data_disponibilizacao, ai_title, ai_summary, ai_ato, texto, destinatarios, ai_json")
       .eq("id", pubId).eq("office_id", ctx.office.id).maybeSingle();
@@ -200,7 +200,7 @@ async function contexto() {
 export async function gerarExplicacao(alvo: AlvoExplicacao): Promise<Rascunho | Fail> {
   try {
     const { ctx, whats, verPubs, verCliente, bloqueado } = await contexto();
-    if (!whats) return fail("Sua função não permite avisar o cliente. Fale com um sócio.");
+    if (!whats) return fail("Sua função não permite avisar o cliente. Fale com um(a) sócio(a).");
     if (bloqueado) return fail(ctx.preview ? PREVIEW_BLOCKED_MSG : BLOQUEADO);
     const r = await carregar(ctx, alvo, { material: true, verPubs });
     if (!r.ok) return r;
@@ -252,7 +252,7 @@ export async function aprovarExplicacao(input: z.infer<typeof AprovarSchema>): P
   if (!v.ok) return fail(v.erro);
   try {
     const { ctx, whats, verPubs, verCliente, bloqueado } = await contexto();
-    if (!whats) return fail("Sua função não permite avisar o cliente. Fale com um sócio.");
+    if (!whats) return fail("Sua função não permite avisar o cliente. Fale com um(a) sócio(a).");
     if (bloqueado) return fail(ctx.preview ? PREVIEW_BLOCKED_MSG : BLOQUEADO);
     const r = await carregar(ctx, { publicationId: parsed.data.publicationId, processId: parsed.data.processId }, { material: false, verPubs });
     if (!r.ok) return r;

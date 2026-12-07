@@ -32,7 +32,7 @@ async function pode(ctx: Ctx, perm: Perm) {
   return isSocio(ctx) || (await can(ctx, perm));
 }
 
-const SEM_EDITAR = "Sua função não cria nem muda fluxos de trabalho. Fale com um sócio.";
+const SEM_EDITAR = "Sua função não cria nem muda fluxos de trabalho. Fale com um(a) sócio(a).";
 const SEM_MIGRACAO = "Os fluxos de trabalho ainda não estão disponíveis neste escritório. Tente de novo mais tarde.";
 
 /** Executa a ação devolvendo { ok:false } em vez de lançar. */

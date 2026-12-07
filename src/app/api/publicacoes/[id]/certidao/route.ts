@@ -36,7 +36,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   if (!pub) return NextResponse.json({ error: "Publicação não encontrada." }, { status: 404 });
   // P1-2: ser membro não basta; a função precisa permitir ver publicações.
   if (!(await can({ supabase, office: { id: String(pub.office_id) }, user }, "pub.ver"))) {
-    return NextResponse.json({ error: "Sua função não permite ver publicações. Peça acesso a um sócio." }, { status: 403 });
+    return NextResponse.json({ error: "Sua função não permite ver publicações. Peça acesso a um(a) sócio(a)." }, { status: 403 });
   }
 
   const hash = String(pub.hash ?? "");

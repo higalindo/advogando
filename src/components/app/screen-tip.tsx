@@ -10,8 +10,8 @@ import { dismissTip, resetTipsAction } from "@/app/app/_actions/shell";
 const TIPS: Record<string, { title: string; text: string; link?: [string, string] }> = {
   hoje: { title: "Comece pelo que vence", text: "Aqui ficam os prazos da semana, os sugeridos para confirmar e as publicações para ler. Vencidos e meta interna vencida aparecem primeiro." },
   publicacoes: { title: "Cada publicação já vem lida", text: "Abra uma publicação para ver o resumo, o prazo sugerido e a conta dia a dia em “Como contamos”." },
-  agenda: { title: "Tracejado = a confirmar", text: "Prazos sugeridos ficam tracejados até um sócio confirmar. Para um prazo que não veio do DJEN, use + Novo › Lançar prazo." },
-  board: { title: "Do prazo ao protocolo", text: "Cada prazo confirmado vira cartão. Quem prepara a peça move para Revisão; o sócio leva para Feito, o que dá baixa no prazo." },
+  agenda: { title: "Tracejado = a confirmar", text: "Prazos sugeridos ficam tracejados até um(a) sócio(a) confirmar. Para um prazo que não veio do DJEN, use + Novo › Lançar prazo." },
+  board: { title: "Do prazo ao protocolo", text: "Cada prazo confirmado vira cartão. Quem prepara a peça move para Revisão; o(a) sócio(a) leva para Feito, o que dá baixa no prazo." },
   processos: { title: "Processos chegam sozinhos", text: "Quando sai publicação de um processo novo, ele é cadastrado pelo número. Abra a ficha para ligar o cliente." },
   clientes: { title: "Busca por qualquer pedaço", text: "Procure por parte do nome, do CPF/CNPJ ou do telefone. Os filtros mostram quem tem prazo na semana ou valor vencido." },
   financeiro: { title: "Honorários e despesas", text: "Lance o que o escritório tem a receber e a pagar. O que está em aberto também aparece na ficha do cliente." },

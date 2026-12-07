@@ -25,7 +25,7 @@ export async function aceitarRegrasIndicacao(input: { aceito: boolean }): Promis
     const ctx = await requireOffice();
     if (ctx.preview) return fail(PREVIEW_BLOCKED_MSG);
     const socio = ctx.role === "owner" || ctx.role === "admin";
-    if (!socio && !(await can(ctx, "plano.ver"))) return fail("Peça a um sócio para aceitar as regras do programa.");
+    if (!socio && !(await can(ctx, "plano.ver"))) return fail("Peça a um(a) sócio(a) para aceitar as regras do programa.");
     const admin = createAdminClient(); // permissão conferida acima; grava só no próprio escritório
     const agora = new Date().toISOString();
     const { error } = await admin.from("offices")

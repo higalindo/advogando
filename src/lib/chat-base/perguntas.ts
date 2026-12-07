@@ -439,7 +439,7 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["meta", "interno", "folga", "antecedencia"],
     resposta: () =>
       "É uma data alguns dias úteis antes do vencimento, para revisar e protocolar com folga. " +
-      "Por padrão fica 2 dias úteis antes, e o sócio muda o número em Escritório (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
+      "Por padrão fica 2 dias úteis antes, e o(a) sócio(a) muda o número em Escritório (de 0 a 10 dias úteis); os prazos em aberto são recalculados. " +
       "A meta interna também gera lembrete.",
     relacionadas: ["lembretes-prazo", "como-prazo-e-calculado", "fluxos-trabalho"],
   },
@@ -854,9 +854,9 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["permissoes", "acesso", "funcoes", "perfil", "restringir"],
     resposta: () =>
       "Sim. Cada pessoa tem uma função, com permissões prontas que o escritório ajusta em Escritório › Funções:\n" +
-      "• Sócia: comanda o escritório e tem todos os acessos.\n" +
-      "• Advogada: confirma prazos, decide as publicações, confere e protocola as peças.\n" +
-      "• Estagiária: faz a triagem, lança prazos para alguém confirmar e registra os cumpridos.\n" +
+      "• Sócio(a): comanda o escritório e tem todos os acessos.\n" +
+      "• Advogado(a): confirma prazos, decide as publicações, confere e protocola as peças.\n" +
+      "• Estagiário(a): faz a triagem, lança prazos para alguém confirmar e registra os cumpridos.\n" +
       "• Secretaria: cadastra processos e clientes, cuida da agenda e envia documentos.\n" +
       "• Financeiro: cuida de honorários, recebimentos e repasses, sem mexer em prazos.\n" +
       "Dá também para criar funções e abrir exceções por pessoa.",
@@ -906,7 +906,7 @@ export const PERGUNTAS: ChatItem[] = [
     resposta: () =>
       "Enviamos à IA só o necessário para cada tarefa, como o texto da publicação, por meio do OpenRouter, que pode usar diferentes provedores de modelo. " +
       "Quando o provedor oferece a opção, configuramos para que os dados não sejam usados no treinamento de modelos. " +
-      "Se preferir, o sócio desliga a IA em Escritório › IA. Os detalhes estão na Política de privacidade.",
+      "Se preferir, o(a) sócio(a) desliga a IA em Escritório › IA. Os detalhes estão na Política de privacidade.",
     relacionadas: ["desligar-ia", "e-seguro", "lgpd"],
   },
 
@@ -1134,7 +1134,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["trocar", "mudar", "upgrade", "downgrade", "plano"],
     resposta: () =>
-      "Sim, em Escritório › Plano (quem troca é um sócio). Com a assinatura ativa, o novo plano começa quando o pagamento dele, cobrado integralmente na hora, é confirmado; os dias restantes do plano anterior não são devolvidos. " +
+      "Sim, em Escritório › Plano (quem troca é um(a) sócio(a)). Com a assinatura ativa, o novo plano começa quando o pagamento dele, cobrado integralmente na hora, é confirmado; os dias restantes do plano anterior não são devolvidos. " +
       "O app mostra o que será cobrado antes de você confirmar.",
     relacionadas: ["qual-plano-escolher", "mensal-para-anual", "oab-adicional"],
   },
@@ -1253,7 +1253,7 @@ export const PERGUNTAS: ChatItem[] = [
     ],
     palavras: ["cancelar", "cancelamento", "encerrar", "assinatura"],
     resposta: () =>
-      "Em Escritório › Plano, em 1 clique, sem multa e sem precisar falar com ninguém (quem cancela é um sócio). " +
+      "Em Escritório › Plano, em 1 clique, sem multa e sem precisar falar com ninguém (quem cancela é um(a) sócio(a)). " +
       "Antes de confirmar, o app mostra exatamente o que acontece: no teste, nada é cobrado; depois de uma cobrança, não há novas cobranças e o acesso continua até o fim do período já pago. " +
       "Dá para reativar no mesmo lugar.",
     destaque: 6,

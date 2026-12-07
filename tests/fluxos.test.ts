@@ -216,7 +216,7 @@ test("textos: rótulos de dias e gatilho", () => {
   assert.equal(tipoDaTarefa("Protocolar o recurso"), "peca");
 });
 
-test("permissão fluxos.editar: sócia tem; demais funções padrão não", () => {
+test("permissão fluxos.editar: sócio(a) tem; demais funções padrão não", () => {
   assert.ok(ALL_PERMS.includes("fluxos.editar"));
   for (const f of FUNCOES_PADRAO) assert.equal(f.perms.includes("fluxos.editar"), f.key === "socio", f.key);
   assert.ok(resolvePerms({ role: "admin", functionPerms: null }).has("fluxos.editar"));

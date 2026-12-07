@@ -22,7 +22,7 @@ test("sócio (admin) pode tudo menos o que é só do titular; função e exceç�
   assert.equal(s.size, ALL_PERMS.length - OWNER_ONLY_PERMS.length);
 });
 
-test("membro sem função gravada: padrão Advogada", () => {
+test("membro sem função gravada: padrão Advogado(a)", () => {
   const s = resolvePerms({ role: "member", functionPerms: null });
   assert.deepEqual([...s].sort(), [...funcaoPadrao("advogado")!.perms].sort());
   assert.equal(s.has("fin.ver"), false);
@@ -52,7 +52,7 @@ test("membro nunca recebe permissão de sócio nem do titular, nem por função 
 
 test("funcoesDoEscritorio: ajuste de função padrão mantém a base; função nova entra depois, sem dados.zerar", () => {
   const fs = funcoesDoEscritorio([
-    { key: "estagiario", name: "Estagiária", description: null, base_role: "admin", perms: ["pub.ver"] },
+    { key: "estagiario", name: "Estagiário(a)", description: null, base_role: "admin", perms: ["pub.ver"] },
     { key: "controladoria", name: "Controladoria", description: "Prazos", base_role: "member", perms: ["prazo.lancar", "dados.zerar", "xx"] },
   ]);
   const est = fs.find((f) => f.key === "estagiario")!;

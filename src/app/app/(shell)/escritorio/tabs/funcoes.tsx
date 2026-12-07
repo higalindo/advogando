@@ -15,7 +15,7 @@ export async function FuncoesTab({ ctx }: { ctx: EscCtx }) {
     supabase.from("office_members").select("*").eq("office_id", office.id),
   ]);
   const membros = (membersRes.data ?? []) as { role: string; function_key?: string | null }[];
-  // o titular conta como Sócia
+  // o titular conta como Sócio(a)
   const conta = (k: string) => membros.filter((m) => (m.role === "owner" ? "socio" : m.function_key || defaultFunctionKey(m.role)) === k).length;
   const funcoes: Editavel[] = funcoesDoEscritorio(rolesRes.error ? [] : ((rolesRes.data ?? []) as CustomRoleRow[]))
     .map((f) => ({

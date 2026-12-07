@@ -104,7 +104,7 @@ export default async function Divisao({ searchParams }: { searchParams: Promise<
           <Empty ilustracao={<Quadro size={112} />} title="O relatório não saiu.">Não foi possível montar a divisão. Tente um período menor ou recarregue.</Empty>
         ) : !rel.disponivel ? (
           <Empty ilustracao={<Quadro size={112} />} title="Divisão de honorários indisponível.">
-            {ctx.isSocio ? "Falta aplicar a migração do financeiro (veja o aviso acima)." : "Peça a um sócio para ligar a divisão de honorários."}
+            {ctx.isSocio ? "Falta aplicar a migração do financeiro (veja o aviso acima)." : "Peça a um(a) sócio(a) para ligar a divisão de honorários."}
           </Empty>
         ) : !linhas.length ? (
           <Empty ilustracao={<Quadro size={120} />} title={rel.semRegra && ampla ? "Nenhuma divisão configurada." : "Nada neste período."}>

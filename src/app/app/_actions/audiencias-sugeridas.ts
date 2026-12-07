@@ -34,7 +34,7 @@ async function contexto(): Promise<{ ok: true; ctx: Ctx } | Fail> {
   if (ctx.preview) return fail(PREVIEW_BLOCKED_MSG);
   if (!officeHasAccess(ctx.office)) return fail("Seu escritório está em modo leitura. Assine um plano para continuar editando.");
   const socio = ctx.role === "owner" || ctx.role === "admin";
-  if (!socio && !(await can(ctx, "agenda.editar"))) return fail("Sua função não permite criar compromissos. Peça a um sócio para ajustar em Escritório → Equipe.");
+  if (!socio && !(await can(ctx, "agenda.editar"))) return fail("Sua função não permite criar compromissos. Peça a um(a) sócio(a) para ajustar em Escritório → Equipe.");
   return { ok: true, ctx };
 }
 

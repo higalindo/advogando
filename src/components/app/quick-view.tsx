@@ -241,7 +241,7 @@ async function PrazoView({ ctx, id, opcoes, membros }: ViewProps): Promise<View>
           </div>
         )}
         {aberto && ((status === "sugerido" && !podeConfirmar) || (status === "confirmado" && !podeBaixar)) && (
-          <p className="text-caption text-muted">{status === "sugerido" ? "Confirmar" : "Dar baixa"} depende de permissão. Peça a um sócio.</p>
+          <p className="text-caption text-muted">{status === "sugerido" ? "Confirmar" : "Dar baixa"} depende de permissão. Peça a um(a) sócio(a).</p>
         )}
 
         {(ex.resumo || ex.steps?.length) && (
@@ -375,7 +375,7 @@ async function PubView({ ctx, id, base, membros }: ViewProps): Promise<View> {
   if (!(await can({ supabase, office, user: ctx.user }, "pub.ver"))) {
     return {
       title: "Sem acesso às publicações",
-      body: <p className="text-body text-muted">Sua função não permite ver publicações. Peça acesso a um sócio.</p>,
+      body: <p className="text-body text-muted">Sua função não permite ver publicações. Peça acesso a um(a) sócio(a).</p>,
     };
   }
   const { data: p } = await supabase.from("publications")

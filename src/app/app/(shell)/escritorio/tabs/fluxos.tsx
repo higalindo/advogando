@@ -65,7 +65,7 @@ export async function FluxosTab({ ctx }: { ctx: EscCtx }) {
           <li>Se o prazo mudar de data ou for dispensado, o Board pergunta o que fazer com as tarefas ainda abertas.</li>
           <li>As tarefas são normais: dá para mover, editar, passar para outra pessoa ou arquivar.</li>
         </ul>
-        {!podeEditar && <p className="mt-3 text-small text-muted">Sua função só vê os fluxos. Para mudar, fale com um sócio.</p>}
+        {!podeEditar && <p className="mt-3 text-small text-muted">Sua função só vê os fluxos. Para mudar, fale com um(a) sócio(a).</p>}
       </aside>
     </div>
   );

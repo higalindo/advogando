@@ -249,7 +249,7 @@ export function PrazoForm({ processos, membros, userId, socio, defaults = {}, do
             <span>Já conferi: confirmar agora (vai para a Agenda e o Board).{!podeConfirmar && " Escolha o processo para confirmar na hora."}</span>
           </label>
         ) : (
-          <p className="text-xs text-muted sm:col-span-2">O prazo entra a confirmar e um sócio é avisado para conferir.</p>
+          <p className="text-xs text-muted sm:col-span-2">O prazo entra a confirmar e um(a) sócio(a) é avisado para conferir.</p>
         )}
 
         <div className="flex flex-wrap items-center gap-3 sm:col-span-2">

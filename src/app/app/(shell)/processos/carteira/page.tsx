@@ -42,7 +42,7 @@ export default async function CarteiraPelaOab({ searchParams }: { searchParams: 
     return (
       <>
         <PageHeader title={titulo} sub={sub}>{voltar}</PageHeader>
-        <Empty ilustracao={<Pasta size={120} />} title="Sua função não cadastra processos.">Peça a um sócio para trazer a carteira ou para liberar &quot;Cadastrar processo&quot; na sua função.</Empty>
+        <Empty ilustracao={<Pasta size={120} />} title="Sua função não cadastra processos.">Peça a um(a) sócio(a) para trazer a carteira ou para liberar &quot;Cadastrar processo&quot; na sua função.</Empty>
       </>
     );
   }

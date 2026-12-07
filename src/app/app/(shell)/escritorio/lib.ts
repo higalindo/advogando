@@ -225,7 +225,7 @@ export function auditOrFilter(group: string | null | undefined): string | null {
   return ps.length ? ps.map((p) => `action.like.${p}.*`).join(",") : null;
 }
 
-const FUNCAO_NOME: Record<string, string> = { socio: "Sócia", advogado: "Advogada", estagiario: "Estagiária", secretaria: "Secretaria", financeiro: "Financeiro", admin: "Sócio", member: "Membro" };
+const FUNCAO_NOME: Record<string, string> = { socio: "Sócio(a)", advogado: "Advogado(a)", estagiario: "Estagiário(a)", secretaria: "Secretaria", financeiro: "Financeiro", admin: "Sócio(a)", member: "Membro" };
 
 export function auditTitle(action: string) {
   return AUDIT_ACTIONS[action] ?? action;

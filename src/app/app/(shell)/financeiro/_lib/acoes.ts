@@ -22,12 +22,12 @@ const fail = (error: string, field?: string): Fail => (field ? { ok: false, erro
 
 const ERRO = "Não foi possível salvar. Tente de novo.";
 const SEM_MIGRACAO: Fail = { ok: false, error: `Recurso indisponível: falta aplicar a migração ${MIGRACAO_ENCARGOS} no banco. Avise o administrador.` };
-const NO_ACCESS: Fail = { ok: false, error: "Você não tem acesso ao financeiro. Peça a um sócio." };
+const NO_ACCESS: Fail = { ok: false, error: "Você não tem acesso ao financeiro. Peça a um(a) sócio(a)." };
 const SEM_PERM: Partial<Record<keyof FinPerms, Fail>> = {
-  lancar: { ok: false, error: "Sua função não permite lançar no financeiro. Peça a um sócio." },
-  baixar: { ok: false, error: "Sua função não permite registrar pagamentos. Peça a um sócio." },
-  contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um sócio." },
-  configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um sócio." },
+  lancar: { ok: false, error: "Sua função não permite lançar no financeiro. Peça a um(a) sócio(a)." },
+  baixar: { ok: false, error: "Sua função não permite registrar pagamentos. Peça a um(a) sócio(a)." },
+  contratos: { ok: false, error: "Sua função não permite cuidar de contratos de honorários. Peça a um(a) sócio(a)." },
+  configurar: { ok: false, error: "Sua função não permite configurar o financeiro. Peça a um(a) sócio(a)." },
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;

@@ -36,7 +36,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
   const sp = await searchParams;
   const filtros = lerFiltros(sp);
   const ctx = await requireOffice();
-  if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um sócio." />;
+  if (!(await can(ctx, "pub.ver"))) return <SemAcesso titulo="Sem acesso às publicações" texto="Sua função não permite ver publicações. Peça acesso a um(a) sócio(a)." />;
   const [lista, celular, podeTriar, possiveis, semPublicar, podeColar] = await Promise.all([
     carregarLista(ctx, filtros), ehCelular(), can(ctx, "pub.triar"),
     // Possíveis publicações pendentes (tabela da migração 20261208000700_1; sem ela, 0)

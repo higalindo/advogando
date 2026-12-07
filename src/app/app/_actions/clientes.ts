@@ -191,7 +191,7 @@ async function gravarVigiar(ctx: Ctx, id: string, form: FormData, novo: boolean)
 
 export async function createClientV2(form: FormData): Promise<{ ok: true; id: string; aviso?: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não cadastra clientes. Peça a um sócio.");
+  if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não cadastra clientes. Peça a um(a) sócio(a).");
   const p = parseClientForm(form);
   if (!p.ok) return p;
   const dup = await duplicado(ctx, p.data.document);
@@ -208,7 +208,7 @@ export async function createClientV2(form: FormData): Promise<{ ok: true; id: st
 
 export async function updateClientV2(id: string, form: FormData): Promise<{ ok: true; aviso?: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um sócio.");
+  if (!(await can(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um(a) sócio(a).");
   if (!uuid.safeParse(id).success) return fail("Cliente não encontrado.");
   const { data: atual } = await ctx.supabase.from("clients").select("id").eq("id", id).eq("office_id", ctx.office.id).maybeSingle();
   if (!atual) return fail("Cliente não encontrado.");
@@ -254,7 +254,7 @@ function revalidarFicha(id: string) {
 /** Nova anotação interna (só a equipe vê; fica fora da exportação do titular). */
 export async function addClientNoteV2(clientId: string, body: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await pode(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um sócio.");
+  if (!(await pode(ctx, "cliente.editar"))) return fail("Sua função não edita clientes. Peça a um(a) sócio(a).");
   const texto = String(body ?? "").replace(/\r\n/g, "\n").trim();
   if (!texto) return fail("Escreva a anotação.", "body");
   if (texto.length > 4000) return fail("Anotação muito longa (máx. 4.000 caracteres).", "body");
@@ -272,7 +272,7 @@ export async function addClientNoteV2(clientId: string, body: string): Promise<R
 /** Apaga uma anotação (quem escreveu, ou quem tem "Remover anotação de outra pessoa"; a RLS confere de novo). */
 export async function deleteClientNoteV2(noteId: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await pode(ctx, "cliente.editar")) && !(await pode(ctx, "anotacao.remover_outros"))) return fail("Sua função não edita clientes. Peça a um sócio.");
+  if (!(await pode(ctx, "cliente.editar")) && !(await pode(ctx, "anotacao.remover_outros"))) return fail("Sua função não edita clientes. Peça a um(a) sócio(a).");
   if (!uuid.safeParse(noteId).success) return fail("Anotação não encontrada.");
   const { data, error } = await ctx.supabase.from("client_notes").delete().eq("id", noteId).eq("office_id", ctx.office.id).select("id, client_id");
   if (error) return fail(tabelaFaltando(error) ? AVISO_BANCO : "Não foi possível apagar a anotação.");
@@ -291,7 +291,7 @@ const CANAIS_BLOQUEAVEIS: CanalLgpd[] = ["whatsapp", "email", "ligacao"];
  */
 export async function setChannelBlockV2(clientId: string, canal: string, bloquear: boolean, motivo = ""): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await pode(ctx, "cliente.consentimento"))) return fail("Sua função não registra autorização de contato. Peça a um sócio.");
+  if (!(await pode(ctx, "cliente.consentimento"))) return fail("Sua função não registra autorização de contato. Peça a um(a) sócio(a).");
   if (!CANAIS_BLOQUEAVEIS.includes(canal as CanalLgpd)) return fail("Canal inválido.");
   if (!uuid.safeParse(clientId).success) return fail("Cliente não encontrado.");
   const { data: atual, error: e1 } = await ctx.supabase.from("clients").select("id, preferred_channel, canais_bloqueados")
@@ -325,13 +325,13 @@ async function apagarArquivos(officeId: string, paths: unknown[]) {
  */
 export async function anonymizeClientV2(clientId: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await pode(ctx, "cliente.anonimizar"))) return fail("Sua função não permite anonimizar clientes. Peça a um sócio.");
+  if (!(await pode(ctx, "cliente.anonimizar"))) return fail("Sua função não permite anonimizar clientes. Peça a um(a) sócio(a).");
   if (!(await clienteDoEscritorio(ctx, clientId))) return fail("Cliente não encontrado.");
   const { data, error } = await ctx.supabase.rpc("anonymize_client", { p_office: ctx.office.id, p_client: clientId });
   if (error) {
     if (funcaoFaltando(error)) return fail(AVISO_BANCO);
     if (error.hint === "processo" || /processo ligado/i.test(error.message ?? "")) return fail("Este cliente tem processo ligado. Os dados servem à defesa e não podem ser anonimizados enquanto o processo estiver ligado.");
-    if (error.code === "42501") return fail("Sua função não permite anonimizar clientes. Peça a um sócio.");
+    if (error.code === "42501") return fail("Sua função não permite anonimizar clientes. Peça a um(a) sócio(a).");
     return fail("Não foi possível anonimizar agora.");
   }
   const paths = ((data as { paths?: unknown[] } | null)?.paths ?? []) as unknown[];
@@ -370,14 +370,14 @@ export async function searchClientsForMergeV2(q: string, exceptId: string): Prom
  */
 export async function mergeClientsV2(keepId: string, absorbId: string): Promise<{ ok: true; nome: string } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
-  if (!(await pode(ctx, "cliente.juntar"))) return fail("Sua função não junta cadastros de clientes. Peça a um sócio.");
+  if (!(await pode(ctx, "cliente.juntar"))) return fail("Sua função não junta cadastros de clientes. Peça a um(a) sócio(a).");
   if (keepId === absorbId) return fail("Escolha outro cadastro.");
   const [k, a] = await Promise.all([clienteDoEscritorio(ctx, keepId), clienteDoEscritorio(ctx, absorbId)]);
   if (!k || !a) return fail("Cliente não encontrado.");
   const { data, error } = await ctx.supabase.rpc("merge_clients", { p_office: ctx.office.id, p_keep: keepId, p_absorb: absorbId });
   if (error) {
     if (funcaoFaltando(error)) return fail(AVISO_BANCO);
-    if (error.code === "42501") return fail("Sua função não junta cadastros de clientes. Peça a um sócio.");
+    if (error.code === "42501") return fail("Sua função não junta cadastros de clientes. Peça a um(a) sócio(a).");
     return fail("Não foi possível juntar os cadastros agora.");
   }
   const d = (data ?? {}) as { movidos?: number; descartados?: number };
@@ -390,7 +390,7 @@ export async function mergeClientsV2(keepId: string, absorbId: string): Promise<
 export async function deleteClientDocumentV2(docId: string): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   const [enviar, gerirOutros] = await Promise.all([pode(ctx, "documento.enviar"), pode(ctx, "documento.gerir_outros")]);
-  if (!enviar && !gerirOutros) return fail("Sua função não mexe em documentos. Peça a um sócio.");
+  if (!enviar && !gerirOutros) return fail("Sua função não mexe em documentos. Peça a um(a) sócio(a).");
   if (!uuid.safeParse(docId).success) return fail("Documento não encontrado.");
   // Lê pela sessão (RLS: membro com "Ver clientes"), confere a regra aqui e apaga pelo servidor, como o envio.
   // (A função padrão no banco, perm_preset, pode não ter "documento.enviar" ainda; a regra do app vale.)

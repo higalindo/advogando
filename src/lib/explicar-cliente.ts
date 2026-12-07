@@ -255,7 +255,7 @@ export type ContatoExplicacao = {
 /** Frase curta explicando por que um canal não aparece (para a tela). */
 export function motivoSemCanal(c: ContatoExplicacao): string | null {
   if (!c.temCliente) return "Não há cliente ligado ao processo. Você pode copiar o texto e enviar por onde preferir.";
-  if (!c.verCliente) return "Sua função não vê os dados dos clientes. Copie o texto ou peça a um sócio para enviar.";
+  if (!c.verCliente) return "Sua função não vê os dados dos clientes. Copie o texto ou peça a um(a) sócio(a) para enviar.";
   if (c.naoContatar) return "O cliente pediu para não ser contatado. Confira a aba Privacidade do cliente antes de enviar por qualquer canal.";
   if (!c.whatsapp && !c.email) {
     if (c.whatsappBloqueado && c.emailBloqueado) return "O cliente bloqueou o WhatsApp e o e-mail (LGPD).";

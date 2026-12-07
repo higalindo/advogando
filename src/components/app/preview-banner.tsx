@@ -5,7 +5,7 @@ import { Eye } from "lucide-react";
 import { sairDaVisualizacao } from "@/app/app/_actions/visualizacao";
 
 /**
- * Faixa fixa enquanto um sócio vê o app como outra função (Escritório › Funções).
+ * Faixa fixa enquanto um(a) sócio(a) vê o app como outra função (Escritório › Funções).
  * Montada pelo layout do app quando requireOffice devolve `preview`.
  */
 export function PreviewBanner({ name, expiresAt }: { name: string; expiresAt: string }) {

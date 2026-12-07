@@ -13,4 +13,4 @@ export type EscSearch = {
 export const quando = (ts?: string | null) =>
   ts ? new Date(ts).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) : null;
 
-export const NEGADO = "Sua função não dá acesso a esta parte. Fale com um sócio se precisar.";
+export const NEGADO = "Sua função não dá acesso a esta parte. Fale com um(a) sócio(a) se precisar.";

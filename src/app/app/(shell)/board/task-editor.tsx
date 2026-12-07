@@ -60,7 +60,7 @@ export function TaskEditor({ task, col, cols, membros, processos, clientes, etiq
   return (
     <div className="space-y-6">
       {!podeEditar && (
-        <p className="rounded-xl border border-line bg-sunken px-3 py-2 text-sm">Sua função no escritório não permite mudar esta tarefa. Fale com um sócio.</p>
+        <p className="rounded-xl border border-line bg-sunken px-3 py-2 text-sm">Sua função no escritório não permite mudar esta tarefa. Fale com um(a) sócio(a).</p>
       )}
       {task.archived && podeEditar && (
         <p className="rounded-xl border border-warn/40 bg-warn-50 px-3 py-2 text-sm">Tarefa arquivada. Restaure para editar ou mover.</p>

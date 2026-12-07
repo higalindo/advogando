@@ -45,7 +45,7 @@ const isSocio = (ctx: Ctx) => ctx.role === "owner" || ctx.role === "admin";
 async function pode(ctx: Ctx, perm: Perm) {
   return isSocio(ctx) || (await can(ctx, perm));
 }
-const SEM_PERMISSAO = "Sua função não permite isso. Peça a um sócio.";
+const SEM_PERMISSAO = "Sua função não permite isso. Peça a um(a) sócio(a).";
 
 /** Meta interna do escritório em dias úteis (offices.meta_dias; padrão 2). */
 function metaDias(ctx: Ctx) {
@@ -641,7 +641,7 @@ export async function createFinancialAction(form: FormData): Promise<R> {
   return { ok: true };
 }
 
-const SEM_FINANCEIRO = "Você não tem acesso ao financeiro. Peça a um sócio.";
+const SEM_FINANCEIRO = "Você não tem acesso ao financeiro. Peça a um(a) sócio(a).";
 
 /**
  * Baixa total do lançamento. Com o financeiro completo (20261206000001), paid_at/paid_cents só mudam
