@@ -13,7 +13,7 @@ function hojeBrasilia() {
 
 /**
  * Calculadora de atualização de débitos judiciais. Ferramenta de consulta: não grava nada no banco
- * (o último cálculo fica só no navegador), então qualquer pessoa do escritório pode usar.
+ * (o rascunho fica só no navegador e é apagado ao sair da tela), então qualquer pessoa do escritório pode usar.
  */
 export default async function CalculadoraPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
   await requireOffice();

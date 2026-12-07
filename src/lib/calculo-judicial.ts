@@ -475,6 +475,7 @@ const csvCell = (s: string) => (/[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` 
 export function memoriaCSV(e: EntradaCalculo, r: ResultadoCalculo): string {
   const linhas: string[][] = [];
   linhas.push(["Memória de cálculo — atualização de débito judicial"]);
+  linhas.push(["Gerado pelo advogando.io"]);
   linhas.push(["Data final", dataBR(e.dataFinal)]);
   linhas.push(["Correção", INDICE_LABEL[e.indice]]);
   linhas.push(["Juros", r.jurosAplicados ? JUROS_LABEL[e.juros.tipo] : "Não aplicados"]);
@@ -534,5 +535,6 @@ export function resumoTexto(e: EntradaCalculo, r: ResultadoCalculo): string {
   out.push("");
   for (const a of r.avisos) out.push(`Obs.: ${a}`);
   out.push(AVISO_GERAL);
+  out.push("Gerado pelo advogando.io");
   return out.join("\n");
 }

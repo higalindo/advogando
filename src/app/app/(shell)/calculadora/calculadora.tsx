@@ -112,10 +112,15 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
     return () => { vivo = false; };
   }, [res, hoje]);
 
-  // Último cálculo salvo neste navegador (nada vai para o servidor).
+  // O rascunho só vive enquanto a pessoa está na calculadora: aguenta recarregar a página (sessionStorage),
+  // mas é apagado ao sair para outra área, para o próximo cálculo começar em branco. Nada vai para o servidor.
+  useEffect(() => {
+    try { localStorage.removeItem(CHAVE_LOCAL); } catch { /* versão antiga guardava aqui */ }
+    return () => { try { sessionStorage.removeItem(CHAVE_LOCAL); } catch { /* nada */ } };
+  }, []);
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(CHAVE_LOCAL);
+      const raw = sessionStorage.getItem(CHAVE_LOCAL);
       if (!raw) return;
       const salvo = JSON.parse(raw) as Partial<Form>;
       if (salvo && Array.isArray(salvo.lancamentos)) {
@@ -173,7 +178,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
       const entrada = { ...previa, series };
       const r = calcular(entrada);
       setRes({ entrada, r, info, referencia: f.referencia.trim() });
-      try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(f)); } catch { /* sem espaço: segue */ }
+      try { sessionStorage.setItem(CHAVE_LOCAL, JSON.stringify(f)); } catch { /* sem espaço: segue */ }
       requestAnimationFrame(() => resultadoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
       setRes(null);
@@ -187,7 +192,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
     setF(formInicial(hoje, ""));
     setRes(null);
     setErro(null);
-    try { localStorage.removeItem(CHAVE_LOCAL); } catch { /* nada */ }
+    try { sessionStorage.removeItem(CHAVE_LOCAL); } catch { /* nada */ }
   }
 
   function exportarCSV() {
@@ -412,7 +417,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
             <Calculator size={16} aria-hidden />{carregando ? "Buscando índices…" : "Calcular"}
           </button>
           <button type="button" className="btn-ghost" onClick={limpar}><RotateCcw size={16} aria-hidden />Limpar</button>
-          <p className="text-small text-muted">O último cálculo fica salvo só neste navegador.</p>
+          <p className="text-small text-muted">Ao sair da calculadora, os campos são apagados. Salve o PDF antes.</p>
         </div>
       </form>
 
@@ -578,7 +583,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
               );
             })}
           </div>
-          <p className="hidden text-caption text-muted print:block">Gerado pelo Advogando em {dataBR(hoje)}. Arredondamento em centavos apenas no total.</p>
+          <p className="hidden text-caption text-muted print:block">Gerado pelo advogando.io em {dataBR(hoje)}. Arredondamento em centavos apenas no total.</p>
         </section>
       ) : null}
     </div>

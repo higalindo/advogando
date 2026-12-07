@@ -342,8 +342,8 @@ export async function gerarPdfCalculo(i: {
   const titulo = `Atualização de débito até ${dataBR(e.dataFinal)}`;
   doc.setTitle(textoPdf(titulo));
   doc.setSubject(textoPdf(i.referencia?.trim() || "Calculadora judicial"));
-  doc.setCreator("Advogando");
-  doc.setProducer("Advogando");
+  doc.setCreator("advogando.io");
+  doc.setProducer("advogando.io");
   const c: Ctx = {
     doc, page: doc.addPage(A4), y: A4[1] - M,
     f: await doc.embedFont(StandardFonts.Helvetica), fb: await doc.embedFont(StandardFonts.HelveticaBold),
@@ -367,7 +367,7 @@ export async function gerarPdfCalculo(i: {
   const paginas = doc.getPages();
   paginas.forEach((pg, n) => {
     pg.drawLine({ start: { x: M, y: 32 }, end: { x: A4[0] - M, y: 32 }, thickness: 0.6, color: COR.linha });
-    const esq = textoPdf(`Gerado pelo Advogando em ${dataBR(i.geradoEm)} · Arredondamento em centavos apenas no total.`);
+    const esq = textoPdf(`Gerado pelo advogando.io em ${dataBR(i.geradoEm)} · Arredondamento em centavos apenas no total.`);
     pg.drawText(esq, { x: M, y: 20, size: 7.5, font: c.f, color: COR.suave });
     const dir = textoPdf(`Página ${n + 1} de ${paginas.length}`);
     pg.drawText(dir, { x: A4[0] - M - c.fb.widthOfTextAtSize(dir, 7.5), y: 20, size: 7.5, font: c.fb, color: COR.brandEscuro });
