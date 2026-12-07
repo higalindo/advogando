@@ -13,6 +13,8 @@
  *    prorroga para o 1º dia útil.
  */
 
+import type { Rito } from "@/lib/prazos-legais";
+
 export type Contagem = "uteis" | "corridos";
 
 /** `gerado`: veio da regra (feriadosNacionaisDoAno), não da tabela cadastrada. */
@@ -129,6 +131,9 @@ export function calcularPrazo(input: PrazoInput): PrazoResult {
     while (true) {
       if (suspende && isRecesso(x)) {
         steps.push({ date: toISO(x), label: "Não conta", detail: "suspensão de prazos (CPP art. 798-A, 20/12 a 20/01)", kind: "pulado" });
+      } else if (counted === 0 && calExp.reason(x)) {
+        // Retomada depois da suspensão em dia sem expediente: o 1º dia é o útil seguinte (Súmula 310 do STF)
+        steps.push({ date: toISO(x), label: "Não conta", detail: `${calExp.reason(x)!} (o prazo começa no 1º dia útil, Súmula 310 do STF)`, kind: "pulado" });
       } else {
         counted++;
         if (!first) first = x;
@@ -323,11 +328,28 @@ export const isParaQuem = (v: unknown): v is ParaQuem => typeof v === "string" &
  *    eletrônico (padrão, pois a publicação veio do DJEN) não dobra.
  *  - Juizados Especiais da Fazenda e Federais: não há prazo diferenciado (Lei 12.153/09, art. 7º; Lei 10.259/01, art. 9º).
  */
-export function regraDobro(paraQuem: ParaQuem, opts?: { autosEletronicos?: boolean; juizado?: boolean }): {
+export function regraDobro(paraQuem: ParaQuem, opts?: { autosEletronicos?: boolean; juizado?: boolean; rito?: Rito; recurso?: boolean }): {
   emDobro: boolean; fundamento: string | null; aviso: string | null;
 } {
   const r = PARA_QUEM[paraQuem] ?? PARA_QUEM.comum;
   if (!r.dobro) return { emDobro: false, fundamento: null, aviso: null };
+  const rito = opts?.rito;
+  // Processo penal e JECRIM: só a Defensoria tem prazo em dobro (LC 80/94); MP, Fazenda e litisconsortes não.
+  if (rito === "penal" || rito === "jecrim") {
+    if (paraQuem === "defensoria") return { emDobro: true, fundamento: "LC 80/94, arts. 44, I, 89, I, e 128, I", aviso: "Prazo em dobro para a Defensoria Pública (LC 80/94). Não vale para advogado dativo." };
+    return { emDobro: false, fundamento: "CPP art. 798", aviso: "No processo penal só a Defensoria Pública tem prazo em dobro: MP, Fazenda e litisconsortes contam o prazo simples." };
+  }
+  // ECA art. 152, §2º: vedado o dobro para a Fazenda Pública e o Ministério Público.
+  if (rito === "eca" && paraQuem !== "defensoria") {
+    return { emDobro: false, fundamento: "ECA art. 152, §2º", aviso: "Nos procedimentos do ECA não há prazo em dobro para a Fazenda Pública nem para o Ministério Público (art. 152, §2º)." };
+  }
+  if (rito === "trabalhista") {
+    if (paraQuem === "litisconsortes") return { emDobro: false, fundamento: "OJ 310 da SDI-1 do TST", aviso: "Na Justiça do Trabalho litisconsortes não têm prazo em dobro (OJ 310 da SDI-1 do TST)." };
+    if (paraQuem === "fazenda" || paraQuem === "inss") {
+      if (opts?.recurso === false) return { emDobro: false, fundamento: "Decreto-Lei 779/69, art. 1º, III", aviso: "Na Justiça do Trabalho a Fazenda Pública só tem prazo em dobro para recorrer (Decreto-Lei 779/69, art. 1º, III)." };
+      return { emDobro: true, fundamento: "Decreto-Lei 779/69, art. 1º, III", aviso: "Prazo em dobro da Fazenda na Justiça do Trabalho vale só para recurso (Decreto-Lei 779/69, art. 1º, III). Confira se é recurso." };
+    }
+  }
   if (paraQuem === "litisconsortes" && opts?.autosEletronicos !== false) {
     return { emDobro: false, fundamento: "CPC art. 229, §2º", aviso: "Litisconsortes com advogados diferentes não têm prazo em dobro em processo eletrônico (CPC art. 229, §2º)." };
   }
@@ -359,7 +381,7 @@ export function calcularPrazoComDobro(
 
 /** Processo de Juizado Especial (pela classe ou pelo órgão): Fazenda e INSS não têm prazo em dobro. */
 export function ehJuizado(classe?: string | null, orgao?: string | null): boolean {
-  return /juizado|\bje[cf]\b|turma recursal/i.test(`${classe ?? ""} ${orgao ?? ""}`);
+  return /juizado|\bje(c|f|crim|faz)\b|turma recursal/i.test(`${classe ?? ""} ${orgao ?? ""}`);
 }
 
 // ---------------------------------------------------------------------

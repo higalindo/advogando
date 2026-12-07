@@ -11,6 +11,7 @@ import {
   isParaQuem, regraDobro, ehJuizado, type Holiday,
   completarFeriados, anosEntre,
 } from "@/lib/prazos";
+import { ATOS_RECURSO, avisoPrazoTabela } from "@/lib/prazos-legais";
 import { sendPush } from "@/lib/push";
 import { planOabLimit } from "@/lib/plans";
 import { resolvePerms, funcaoPadrao, defaultFunctionKey, type MemberRole, type Perm } from "@/lib/permissions";
@@ -1049,7 +1050,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
     }
     iniciadas.add(p.id);
     try {
-      const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, officeId: p.office_id });
+      const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, orgao: p.orgao, officeId: p.office_id });
       // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
       const vaiTerPrazo = !!(ai.exige_providencia && ai.prazo_dias && ai.prazo_confianca !== "baixa");
       // Título do prazo: providência já validada (sem palavra cortada) ou o ato, sempre cortado no fim de palavra
@@ -1067,15 +1068,20 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
         // Dobro decidido pelo motor a partir de "para quem corre" (a publicação veio do DJEN: autos eletrônicos).
         // Sem motivo conhecido, vale o que a IA leu.
         const motivo = ai.em_dobro && isParaQuem(ai.dobro_motivo) && ai.dobro_motivo !== "comum" ? ai.dobro_motivo : null;
-        const regra = motivo ? regraDobro(motivo, { autosEletronicos: true, juizado: ehJuizado(p.classe, p.orgao) }) : null;
+        const regra = motivo ? regraDobro(motivo, {
+          autosEletronicos: true, juizado: ehJuizado(p.classe, p.orgao), rito: ai.rito,
+          recurso: ai.prazo_ato ? ATOS_RECURSO.has(ai.prazo_ato) : undefined,
+        }) : null;
         const emDobro = regra ? regra.emDobro : !!ai.em_dobro;
         // calcularPrazo recebe a DISPONIBILIZAÇÃO e deriva publicação (dia útil seguinte) e início (dia útil após a publicação)
         const calc = calcularPrazo({
           dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10), dias: ai.prazo_dias,
-          contagem: ai.contagem ?? "uteis", emDobro, holidays,
+          contagem: ai.contagem ?? "uteis", emDobro, holidays, reuPreso: !!ai.reu_preso,
           metaDiasUteis: metaDias.get(p.office_id) ?? 2,
         });
-        const avisos = regra?.aviso ? [regra.aviso, ...calc.avisos] : calc.avisos;
+        const avisos = regra?.aviso ? [regra.aviso, ...calc.avisos] : [...calc.avisos];
+        const tabela = avisoPrazoTabela(ai.prazo_tabela, ai.prazo_dias, ai.contagem, ai.fundamento);
+        if (tabela) avisos.push(tabela);
         // A mesma intimação pode já ter sido colada (PJe, eproc…) com prazo: avisa para não confirmar duas vezes
         const colada = await intimacaoColadaParecida(sb, p.office_id, p.numero_processo, String(p.data_disponibilizacao).slice(0, 10));
         if (colada) avisos.unshift(avisoPossivelDuplicata("externa", colada));
@@ -1109,6 +1115,8 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
             steps: calc.steps, resumo: calc.resumo, avisos, trecho: ai.trecho_prazo,
             // mesma versão das regras que "Ajustar o prazo" grava (publicacoes/_lib/dobro.ts), para "Como contamos"
             versao: MOTOR_VERSAO, calculado_em: new Date().toISOString(),
+            ...(ai.rito ? { rito: ai.rito } : {}), ...(ai.reu_preso ? { reu_preso: true } : {}),
+            ...(ai.prazo_tabela ? { prazo_tabela: ai.prazo_tabela } : {}),
             ...(motivo ? { dobro_motivo: motivo, dobro_fundamento: regra?.fundamento ?? null, dobro_afastado: !emDobro } : {}),
           },
           fundamento: ai.fundamento, status: "sugerido",

@@ -149,6 +149,8 @@ export type ConferenciaPrazo = { confianca: "alta" | "baixa"; motivos: string[] 
 export function conferirPrazo(i: {
   texto: string; prazo_dias: number | null; prazo_origem: "texto" | "lei" | null;
   contagem: "uteis" | "corridos" | null; em_dobro: boolean; area?: string | null;
+  /** Rito penal, JECRIM ou ECA reconhecido pela classe/órgão (prazos-legais.ts): a contagem é sempre em dias corridos. */
+  ritoCorrido?: boolean;
 }): ConferenciaPrazo {
   const motivos: string[] = [];
   if (pareceInjecao(i.texto)) motivos.push("O texto tem frases que parecem instruções para a IA. Confira a publicação.");
@@ -172,7 +174,7 @@ export function conferirPrazo(i: {
   if (i.contagem !== "corridos" && /\bdias\s+corridos\b/.test(t) && !/\bnao\s+(em\s+)?(dias\s+)?corridos\b/.test(t)) {
     motivos.push("O texto fala em dias corridos. Confira a contagem.");
   }
-  const penal = /\b(penal|criminal|infracional)\b/.test(area);
+  const penal = !!i.ritoCorrido || /\b(penal|criminal|infracional)\b/.test(area);
   if (i.contagem !== "corridos" && penal) {
     motivos.push("Matéria penal costuma contar em dias corridos. Confira a contagem.");
   }

@@ -5,6 +5,7 @@
  * tarefa a partir da publicação e cadastro do processo com formulário completo.
  * Todas devolvem { ok } e nunca lançam.
  */
+import { isRito } from "@/lib/prazos-legais";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -300,11 +301,13 @@ export async function recalcularPrazo(id: string, input: { dias: number; contage
 
     const exp = (d.explanation && typeof d.explanation === "object" && !Array.isArray(d.explanation) ? d.explanation : {}) as Record<string, unknown>;
     // Mesma regra do sync: processo eletrônico (DJEN) e exceção dos Juizados
-    const regra = dobro ? regraDobro(dobro, { autosEletronicos: true, juizado: ehJuizado(pub.classe, pub.orgao) }) : null;
+    // Rito e réu preso gravados pela leitura (sync): o dobro do penal/ECA/CLT e a suspensão do CPP 798-A seguem valendo
+    const rito = isRito(exp.rito) ? exp.rito : undefined;
+    const regra = dobro ? regraDobro(dobro, { autosEletronicos: true, juizado: ehJuizado(pub.classe, pub.orgao), rito }) : null;
     const emDobro = regra ? regra.emDobro : !!d.em_dobro;
     const calc = calcularPrazo({
       dataDisponibilizacao: String(pub.data_disponibilizacao).slice(0, 10), dias: p.data.dias, contagem: p.data.contagem,
-      emDobro, holidays: await holidaysFor(pub.tribunal), metaDiasUteis: metaDias(ctx),
+      emDobro, holidays: await holidaysFor(pub.tribunal), metaDiasUteis: metaDias(ctx), reuPreso: exp.reu_preso === true,
     });
     const mudouData = String(d.data_fim ?? "").slice(0, 10) !== calc.dataFim;
     const motivo = dobro ?? normalizarDobro(exp.dobro_motivo) ?? null;

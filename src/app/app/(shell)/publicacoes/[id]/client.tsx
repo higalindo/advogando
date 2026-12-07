@@ -4,6 +4,7 @@ import { Check, ChevronDown, Copy, Quote, ShieldCheck } from "lucide-react";
 import { setManualDeadline } from "../../../actions";
 import { recalcularPrazo, marcarConferido, definirCategoria, marcarSegundaConferencia } from "@/app/app/_actions/publicacoes";
 import { regraDobro } from "@/lib/prazos";
+import type { Rito } from "@/lib/prazos-legais";
 import { DOBRO, DOBRO_ORDEM, dobroResumo, type DobroMotivo } from "../_lib/dobro";
 import { CATEGORIAS, CATEGORIA_ORDEM, isCategoria, type Categoria } from "../_lib/categorias";
 
@@ -44,8 +45,10 @@ export function ConferidoToggle({ id, value, em, porMim, porNome }: { id: string
  * "Ajustar o prazo" (item 35): dias, contagem e para quem corre (6 opções), com recálculo pelo motor.
  * O rótulo resume a escolha atual.
  */
-export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado = false }: {
+export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado = false, rito }: {
   id: string; dias: number; contagem: "uteis" | "corridos"; emDobro: boolean; dobroMotivo: DobroMotivo | null; juizado?: boolean;
+  /** Rito lido na publicação (penal, trabalhista…): muda quem tem prazo em dobro. */
+  rito?: Rito;
 }) {
   const inicial: DobroMotivo | null = dobroMotivo ?? (emDobro ? null : "comum");
   // Texto livre no campo (dá para apagar e redigitar); o número sai dele
@@ -59,7 +62,7 @@ export function RecalcForm({ id, dias, contagem, emDobro, dobroMotivo, juizado =
   const changed = d !== dias || c !== contagem || dobro !== inicial;
   const valido = Number.isInteger(d) && d >= 1 && d <= 365;
   // Mesma regra do servidor (prazos.ts): processo eletrônico do DJEN e exceção dos Juizados
-  const regra = dobro ? regraDobro(dobro, { autosEletronicos: true, juizado }) : null;
+  const regra = dobro ? regraDobro(dobro, { autosEletronicos: true, juizado, rito }) : null;
   const dobra = regra ? regra.emDobro : emDobro;
   const efetivos = valido ? d * (dobra ? 2 : 1) : null;
   return (

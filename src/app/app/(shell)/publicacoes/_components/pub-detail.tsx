@@ -1,4 +1,5 @@
 import { rotuloOab } from "@/lib/oab-formato";
+import { isRito } from "@/lib/prazos-legais";
 import Link from "next/link";
 import { CATEGORIAS } from "../_lib/categorias";
 import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
@@ -47,7 +48,7 @@ const SITUACAO_PUB: Record<string, string> = { lida: "Lida", arquivada: "Sem pro
 type AiJson = {
   partes?: string[]; valores?: string[]; datas_citadas?: string[]; area?: string | null; fundamento?: string | null; ato?: string | null;
   pontos_chave?: string[]; prazo_dias?: number | null; contagem?: string | null; trecho_prazo?: string | null; prazo_origem?: string | null;
-  citacoes?: { campo?: string; trecho?: string }[]; _meta?: { modelo?: string; gerado_em?: string; versao?: string };
+  citacoes?: { campo?: string; trecho?: string }[]; rito?: string | null; _meta?: { modelo?: string; gerado_em?: string; versao?: string };
   prazo_confianca?: string; prazo_alertas?: unknown;
 };
 
@@ -166,6 +167,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const proximoHref = proximoId ? `/app/publicacoes/${proximoId}${suf}` : null;
   const Titulo = embutido ? "h2" : "h1";
   const juizado = ehJuizado(p.classe, p.orgao);
+  const rito = isRito(ai.rito) ? ai.rito : undefined;
   /** Chamado de suporte já com categoria "prazo", assunto, referência (prazo ou publicação) e a página de origem (item 86). */
   const suporteHref = (assunto: string, ref: string) => `/app/ajuda/suporte?${new URLSearchParams({
     novo: "1", categoria: "prazo", assunto: assunto.slice(0, 120), ref, de: `/app/publicacoes/${id}`,
@@ -542,7 +544,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                           </div>
                         )}
                         {podeRecalcSugerido && ex.steps?.length ? (
-                          <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
+                          <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} rito={rito} />
                         ) : null}
                         {podeDescartar && (
                           <div className="[&>span]:flex [&>span]:w-full">
@@ -562,7 +564,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                         )}
                         {podeBaixar && semProc && <p id={legendaId} className="text-caption text-muted">Cadastre o processo antes de dar baixa.</p>}
                         {podeAjustar && ex.steps?.length ? (
-                          <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} />
+                          <RecalcForm id={d.id} dias={d.prazo_dias ?? 15} contagem={d.contagem === "corridos" ? "corridos" : "uteis"} emDobro={!!d.em_dobro} dobroMotivo={motivo} juizado={juizado} rito={rito} />
                         ) : null}
                         {podeDescartar && (
                           <ActionButton action={discardDeadline.bind(null, d.id)} className="btn-ghost w-full text-danger"

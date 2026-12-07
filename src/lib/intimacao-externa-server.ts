@@ -14,6 +14,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { analisarPublicacao, type AiPublicacao } from "@/lib/ai-publicacao";
 import { cortarNaPalavra } from "@/lib/ai-guard";
 import { categoriaPelaLeitura, ehJuizado, isParaQuem, regraDobro } from "@/lib/prazos";
+import { ATOS_RECURSO, avisoPrazoTabela } from "@/lib/prazos-legais";
 import { hojeBR, holidaysFor, membrosComPermissao } from "@/lib/sync";
 import { colunaAutoAusente, modoEfetivo, motivoNaoAuto } from "@/lib/prazos-modo";
 import { sendPush } from "@/lib/push";
@@ -118,12 +119,15 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
   const vaiTerPrazo = !!(ai && ai.exige_providencia && ai.prazo_dias && ai.prazo_confianca !== "baixa");
   // Dobro decidido pelo motor a partir de "para quem corre" (intimação de portal = autos eletrônicos)
   const motivo = ai && ai.em_dobro && isParaQuem(ai.dobro_motivo) && ai.dobro_motivo !== "comum" ? ai.dobro_motivo : null;
-  const regra = motivo ? regraDobro(motivo, { autosEletronicos: true, juizado: ehJuizado(ai?.classe ?? null, ai?.orgao ?? null) }) : null;
+  const regra = motivo ? regraDobro(motivo, {
+    autosEletronicos: true, juizado: ehJuizado(ai?.classe ?? null, ai?.orgao ?? null), rito: ai?.rito,
+    recurso: ai?.prazo_ato ? ATOS_RECURSO.has(ai.prazo_ato) : undefined,
+  }) : null;
   const emDobro = regra ? regra.emDobro : !!ai?.em_dobro;
   // A conta sempre sai (mesmo sem prazo): dá a data de "publicação" (ciência efetiva) gravada na publicação
   const calc = calcularPrazoExterno({
     modo: i.modo, dataInformada: i.dataInformada, dias: ai?.prazo_dias ?? 1,
-    contagem: ai?.contagem ?? "uteis", emDobro, holidays, metaDiasUteis: i.metaDias,
+    contagem: ai?.contagem ?? "uteis", emDobro, holidays, reuPreso: !!ai?.reu_preso, metaDiasUteis: i.metaDias,
   });
 
   const agora = new Date().toISOString();
@@ -174,6 +178,8 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
       ...(parecida ? [avisoPossivelDuplicata("djen", parecida.data)] : []),
       ...(regra?.aviso ? [regra.aviso] : []), ...calc.avisos,
     ];
+    const tabela = avisoPrazoTabela(ai.prazo_tabela, ai.prazo_dias, ai.contagem, ai.fundamento);
+    if (tabela) avisos.push(tabela);
     // Modo automático (src/lib/prazos-modo.ts): só agenda sozinho o prazo sem nenhuma dúvida e quando quem colou
     // pode confirmar prazos; o resto fica "sugerido", como sempre.
     let auto = false;
@@ -203,6 +209,8 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
         steps: calc.steps, resumo: calc.resumo, avisos, trecho: ai.trecho_prazo,
         versao: MOTOR_VERSAO, calculado_em: agora, publicacao: calc.dataPublicacao, tribunal, meta_dias: i.metaDias,
         lancado_por: i.userId, externa: { modo: i.modo, data_informada: i.dataInformada },
+        ...(ai.rito ? { rito: ai.rito } : {}), ...(ai.reu_preso ? { reu_preso: true } : {}),
+        ...(ai.prazo_tabela ? { prazo_tabela: ai.prazo_tabela } : {}),
         ...(motivo ? { dobro_motivo: motivo, dobro_fundamento: regra?.fundamento ?? null, dobro_afastado: !emDobro } : {}),
       },
       fundamento: ai.fundamento, status: "sugerido",
