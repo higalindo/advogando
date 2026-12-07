@@ -2,16 +2,13 @@ import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { ActionButton, ActionForm } from "@/components/app/action";
 import { Tabs } from "@/components/app/bits";
-import { saveFaq, deleteFaq, saveHoliday, deleteHoliday } from "../actions";
+import { saveHoliday, deleteHoliday } from "../actions";
 import { H1 } from "../ui";
 import { hojeBR } from "@/lib/sync";
 import { TrackingForm, AiForm, DjenForm } from "./forms";
-import { PLANS, EXTRA_OAB_CENTS, EXTRA_OAB_PLAN, TRIAL_DAYS, brl } from "@/lib/plans";
-import { respostaChatSegura } from "@/lib/ai-guard";
-
-/** Preços oficiais (centavos) que uma resposta pronta pode citar: os mesmos do filtro da IA no chat. */
-const PRECOS_OFICIAIS = [...Object.values(PLANS).map((p) => p.priceCents), EXTRA_OAB_CENTS];
-const PRECOS_TEXTO = `${Object.values(PLANS).map((p) => `${p.name} ${brl(p.priceCents)}/mês`).join(", ")}; OAB extra no plano ${PLANS[EXTRA_OAB_PLAN].name} ${brl(EXTRA_OAB_CENTS)}; teste grátis de ${TRIAL_DAYS} dias com cartão (1ª cobrança no 8º dia)`;
+import { PERGUNTAS } from "@/lib/chat-base/perguntas";
+import { sugestoesIniciais, textoDe } from "@/lib/chat-base/motor";
+import { CATEGORIA_ROTULO, type ChatCategoria } from "@/lib/chat-base/tipos";
 
 export const metadata = { title: "Configurações" };
 
@@ -54,42 +51,29 @@ export default async function Configuracoes({ searchParams }: { searchParams: Pr
     </>
   );
 
-  async function ChatFaq() {
-    const { data: faq } = await sb.from("chat_faq").select("*").order("position");
-    const Form = ({ f }: { f?: NonNullable<typeof faq>[number] }) => (
-      <ActionForm action={saveFaq} className="grid gap-2 sm:grid-cols-2" submitLabel={f ? "Salvar" : "Adicionar"}>
-        <input type="hidden" name="id" value={f?.id ?? ""} />
-        <label className="text-ui text-ink sm:col-span-2">Pergunta<input name="question" defaultValue={f?.question} required className="input mt-1.5" /></label>
-        <label className="text-ui text-ink sm:col-span-2">Resposta<textarea name="answer" defaultValue={f?.answer} required rows={3} className="input mt-1.5" /><span className="hint block">Preços e dias de teste precisam bater com os planos: {PRECOS_TEXTO}.</span></label>
-        <label className="text-ui text-ink sm:col-span-2">Palavras-chave (separadas por vírgula)<input name="keywords" defaultValue={f?.keywords?.join(", ")} className="input mt-1.5" /></label>
-        <label className="text-ui text-ink">Botão
-          <select name="cta" defaultValue={f?.cta ?? ""} className="input mt-1.5"><option value="">Nenhum</option><option value="trial">Começar teste grátis</option><option value="pricing">Ver planos</option></select>
-        </label>
-        <div className="flex items-end gap-3">
-          <label className="text-ui text-ink">Ordem<input name="position" type="number" defaultValue={f?.position ?? 0} className="input mt-1.5 w-24" /></label>
-          <label className="flex items-center gap-2 pb-3 text-ui text-ink"><input type="checkbox" name="active" defaultChecked={f?.active ?? true} />Ativa</label>
-        </div>
-      </ActionForm>
-    );
+  function ChatFaq() {
+    // O chat do site responde só com o banco em src/lib/chat-base/perguntas.ts (sem IA). Esta aba só mostra o banco.
+    const destaques = new Set(sugestoesIniciais(5).map((s) => s.id));
+    const porCategoria = new Map<ChatCategoria, typeof PERGUNTAS>();
+    for (const p of PERGUNTAS) porCategoria.set(p.categoria, [...(porCategoria.get(p.categoria) ?? []), p]);
     return (
-      <div className="space-y-4">
-        <p className="max-w-3xl text-body text-ink-2">O chat da landing responde primeiro por estas respostas prontas (custo zero). Só quando nada combina ele usa a IA, até o limite por conversa definido na aba IA.</p>
-        <p className="rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Preços e dias de teste citados nas respostas precisam bater com os planos atuais: {PRECOS_TEXTO}. Ao mudar um plano, revise as respostas.</p>
-        <details className="card p-5" open={!faq?.length}><summary className="cursor-pointer text-ui font-semibold text-ink">Nova resposta</summary><div className="mt-3"><Form /></div></details>
-        {(faq ?? []).map((f) => {
-          // Mesmo filtro aplicado às respostas da IA: preço fora da lista, desconto/porcentagem ou outro número de dias de teste.
-          const divergente = respostaChatSegura(f.answer ?? "", PRECOS_OFICIAIS, TRIAL_DAYS) === null;
-          return (
-          <details key={f.id} className="card p-5" open={divergente && f.active ? true : undefined}>
-            <summary className="flex cursor-pointer items-center gap-3"><span className="text-ui font-semibold text-ink">{f.question}</span>
-              {divergente && <span className="badge border-warn/30 bg-warn-50 text-warn">Confira preço/teste</span>}
-              <span className="ml-auto text-caption text-muted"><span className="tabular">{f.hits}</span> usos{f.active ? "" : " · inativa"}</span></summary>
-            {divergente && <p role="alert" className="mt-3 rounded-lg border border-warn/25 bg-warn-50 p-3 text-small text-ink">Esta resposta cita preço, desconto ou dias de teste que não batem com os planos atuais. Corrija antes de deixá-la ativa.</p>}
-            <div className="mt-3"><Form f={f} /></div>
-            <div className="mt-2"><ActionButton action={deleteFaq.bind(null, f.id)} confirm="Excluir esta resposta?" className="btn-link text-danger">Excluir</ActionButton></div>
+      <div className="max-w-3xl space-y-4">
+        <p className="text-body text-ink-2">O chat do site não usa IA: identifica a pergunta do visitante (inclusive com erros de digitação e sinônimos) neste banco de {PERGUNTAS.length} perguntas e sempre termina convidando para o teste grátis. Quando não encontra uma resposta segura, diz que ainda não tem a resposta pronta e indica o e-mail de contato. As perguntas sem resposta aparecem em Leads e chat.</p>
+        <p className="rounded-lg border border-line bg-sunken p-3 text-small text-ink-2">O banco fica no código (src/lib/chat-base/perguntas.ts) e os preços vêm dos planos (src/lib/plans.ts), então mudam junto com eles. As marcadas como “sugestão inicial” aparecem quando o chat abre.</p>
+        {[...porCategoria].map(([cat, itens]) => (
+          <details key={cat} className="card p-5">
+            <summary className="flex cursor-pointer items-center gap-3"><span className="text-ui font-semibold text-ink">{CATEGORIA_ROTULO[cat] ?? cat}</span><span className="ml-auto text-caption text-muted"><span className="tabular">{itens.length}</span> perguntas</span></summary>
+            <ul className="mt-3 space-y-3">
+              {itens.map((p) => (
+                <li key={p.id} className="border-t border-line pt-3 text-small">
+                  <p className="font-medium text-ink">{p.pergunta}{destaques.has(p.id) && <span className="badge ml-2 border-brand/30 bg-brand-50 text-brand-700">sugestão inicial</span>}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-ink-2">{textoDe(p) || "(erro ao montar esta resposta: o chat mostra \"sem resposta\" no lugar dela)"}</p>
+                  {p.variacoes.length > 0 && <p className="mt-1 text-caption text-muted">Também entende: {p.variacoes.slice(0, 6).join(" · ")}{p.variacoes.length > 6 ? " …" : ""}</p>}
+                </li>
+              ))}
+            </ul>
           </details>
-          );
-        })}
+        ))}
       </div>
     );
   }

@@ -25,10 +25,7 @@ async function getAiSettings() {
   // Falha ao ler a configuração não pode virar "orçamento padrão" por cima do teto que o admin salvou (fail-closed).
   // Linha ausente (data null sem erro) segue a regra do resolverOrcamento: padrão.
   if (error) throw new Error("Orçamento de IA indisponível (falha ao ler a configuração)");
-  return (data?.value ?? {}) as {
-    model_summary?: string; model_chat?: string; monthly_budget_usd?: number | string | null;
-    chat_ai_enabled?: boolean; chat_max_ai_calls_per_session?: number;
-  };
+  return (data?.value ?? {}) as { model_summary?: string; monthly_budget_usd?: number | string | null };
 }
 
 /** Soma gasto do mês para respeitar o orçamento definido no admin. Falha ao somar = não gasta (fail-closed). */
@@ -45,13 +42,11 @@ export async function aiChat(opts: AiCallOptions) {
   if (!key) throw new Error("OPENROUTER_API_KEY ausente");
   const settings = await getAiSettings();
   // Orçamento ausente/inválido usa o padrão; 0 pausa a IA; nunca vira "ilimitado" (ver resolverOrcamento).
-  // O chat do site (chat_landing) para antes, deixando uma reserva para os escritórios.
+  // (O chat do site não usa IA: responde pelo banco de perguntas em lib/chat-base.)
   const budget = resolverOrcamento(settings.monthly_budget_usd);
-  if (!orcamentoPermite(opts.feature, budget > 0 ? await monthSpend() : 0, budget)) {
-    throw new Error(opts.feature === "chat_landing" ? "Orçamento de IA do chat atingido" : "Orçamento mensal de IA atingido");
-  }
+  if (!orcamentoPermite(budget > 0 ? await monthSpend() : 0, budget)) throw new Error("Orçamento mensal de IA atingido");
   const model = opts.model
-    ?? (opts.feature === "chat_landing" ? settings.model_chat : settings.model_summary)
+    ?? settings.model_summary
     ?? process.env.OPENROUTER_DEFAULT_MODEL
     ?? AI_DEFAULT_MODEL;
 

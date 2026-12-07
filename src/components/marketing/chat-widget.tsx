@@ -6,12 +6,17 @@ import { track, COOKIE_BANNER_EVENT } from "@/components/tracking";
 import { SITE } from "@/lib/site";
 import { TRIAL_DAYS } from "@/lib/plans";
 
-type Msg = { role: "user" | "assistant"; content: string; cta?: string | null };
+type Sugestao = { id: string; pergunta: string };
+type Cta = { href: string; rotulo: string };
+type Msg = { role: "user" | "assistant"; content: string; cta?: Cta | null; sugestoes?: Sugestao[]; sugestoesTitulo?: string | null };
 
-const CTA: Record<string, { href: string; label: string }> = {
-  trial: { href: "/comecar", label: `Testar ${TRIAL_DAYS} dias grátis` },
-  pricing: { href: "/planos", label: "Ver planos" },
+/** Só caminhos internos do site viram link (a API manda "/comecar"). */
+const ctaValido = (c: unknown): Cta | null => {
+  const x = c as Partial<Cta> | null;
+  return x && typeof x.href === "string" && /^\/[a-z0-9/-]*$/i.test(x.href) && !x.href.startsWith("//") && typeof x.rotulo === "string" ? { href: x.href, rotulo: x.rotulo } : null;
 };
+const sugestoesValidas = (v: unknown): Sugestao[] =>
+  Array.isArray(v) ? v.filter((x): x is Sugestao => !!x && typeof x.id === "string" && typeof x.pergunta === "string").slice(0, 5) : [];
 
 function visitorId() {
   try {
@@ -35,7 +40,7 @@ export function ChatWidget() {
   const [msgs, setMsgs] = useState<Msg[]>([
     { role: "assistant", content: `Oi! Sou o assistente do ${SITE.name}. Posso tirar dúvidas sobre publicações, prazos, planos e o teste grátis.` },
   ]);
-  const [suggestions, setSuggestions] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<Sugestao[]>([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [bannerUp, setBannerUp] = useState(false);
@@ -47,7 +52,7 @@ export function ChatWidget() {
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    if (open && !suggestions.length) fetch("/api/chat").then((r) => r.json()).then((d) => setSuggestions(d.suggestions ?? [])).catch(() => {});
+    if (open && !suggestions.length) fetch("/api/chat").then((r) => r.json()).then((d) => setSuggestions(sugestoesValidas(d?.sugestoes))).catch(() => {});
   }, [open, suggestions.length]);
   useEffect(() => {
     const semMovimento = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -75,7 +80,7 @@ export function ChatWidget() {
     return () => window.removeEventListener(COOKIE_BANNER_EVENT, onBanner);
   }, []);
 
-  async function send(text: string) {
+  async function send(text: string, perguntaId?: string) {
     const message = text.trim().slice(0, 600);
     if (!message || loading) return;
     setMsgs((m) => [...m, { role: "user", content: message }]);
@@ -84,16 +89,21 @@ export function ChatWidget() {
     try {
       const r = await fetch("/api/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitorId: visitorId(), sessionId: sessionId.current, message }),
+        body: JSON.stringify({ visitorId: visitorId(), sessionId: sessionId.current, message, ...(perguntaId ? { perguntaId } : {}) }),
       });
-      let d: { sessionId?: string; answer?: string; error?: string; cta?: string | null } = {};
+      let d: { sessionId?: string; resposta?: string; error?: string; cta?: unknown; sugestoes?: unknown; sugestoesTitulo?: string | null } = {};
       try { d = await r.json(); } catch { /* resposta sem JSON */ }
       if (d.sessionId) sessionId.current = d.sessionId;
       // 403 = bloqueio de origem (ex.: www x domínio sem www); não mostra a mensagem técnica
       const content = r.status === 403
         ? `Não consegui responder por aqui. Recarregue a página ou escreva para ${SITE.email}.`
-        : friendly(d.answer ?? d.error);
-      setMsgs((m) => [...m, { role: "assistant", content, cta: r.ok ? d.cta : null }]);
+        : friendly(d.resposta ?? d.error);
+      setMsgs((m) => [...m, {
+        role: "assistant", content,
+        cta: r.ok ? ctaValido(d.cta) : null,
+        sugestoes: r.ok ? sugestoesValidas(d.sugestoes).slice(0, 4) : [],
+        sugestoesTitulo: r.ok && typeof d.sugestoesTitulo === "string" ? d.sugestoesTitulo : null,
+      }]);
       sentCount.current += 1;
       if (sentCount.current === 1) track("Contact");
     } catch {
@@ -130,7 +140,7 @@ export function ChatWidget() {
         >
           <header className="border-b border-line bg-ink px-4 py-3 text-sheet">
             <h2 id="chat-titulo" className="text-ui font-semibold">Dúvidas antes de assinar?</h2>
-            <p className="text-caption opacity-80">Respostas na hora · 7 dias grátis</p>
+            <p className="text-caption opacity-80">Respostas na hora · {TRIAL_DAYS} dias grátis</p>
           </header>
           <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite" aria-relevant="additions" aria-busy={loading}>
             {msgs.map((m, i) => (
@@ -138,19 +148,19 @@ export function ChatWidget() {
                 <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-small ${m.role === "user" ? "bg-brand-700 text-on-brand" : "bg-sunken text-ink"}`}>
                   <span className="sr-only">{m.role === "user" ? "Você: " : "Assistente: "}</span>
                   <p className="whitespace-pre-wrap">{m.content}</p>
-                  {m.cta && CTA[m.cta] && (
-                    <Link href={CTA[m.cta].href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-[0.8125rem]">{CTA[m.cta].label}</Link>
+                  {m.cta && (
+                    <Link href={m.cta.href} onClick={() => track("Lead", { source: "chat" })} className="btn-primary mt-2 w-full py-2 text-[0.8125rem]">{m.cta.rotulo}</Link>
                   )}
                 </div>
+                {/* Chips só depois da última resposta (as anteriores já foram respondidas) */}
+                {i === msgs.length - 1 && !loading && m.role === "assistant" && !!m.sugestoes?.length && (
+                  <Chips titulo={m.sugestoesTitulo} itens={m.sugestoes} onEscolher={(s) => send(s.pergunta, s.id)} />
+                )}
               </div>
             ))}
             {loading && <p className="text-caption text-muted">Digitando…</p>}
             {msgs.length === 1 && suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-2 pt-1">
-                {suggestions.map((s) => (
-                  <button type="button" key={s} onClick={() => send(s)} className="rounded-lg border border-line-strong/50 bg-sheet px-3 py-1.5 text-left text-small text-ink-2 hover:bg-sunken">{s}</button>
-                ))}
-              </div>
+              <Chips titulo="Perguntas frequentes" itens={suggestions} onEscolher={(s) => send(s.pergunta, s.id)} />
             )}
             <div ref={endRef} />
           </div>
@@ -163,5 +173,18 @@ export function ChatWidget() {
         </section>
       )}
     </>
+  );
+}
+
+function Chips({ titulo, itens, onEscolher }: { titulo?: string | null; itens: Sugestao[]; onEscolher: (s: Sugestao) => void }) {
+  return (
+    <div className="pt-2" role="group" aria-label={titulo ?? "Sugestões de perguntas"}>
+      {titulo && <p className="mb-1.5 text-caption text-muted" aria-hidden>{titulo}</p>}
+      <div className="flex flex-wrap gap-2">
+        {itens.map((s) => (
+          <button type="button" key={s.id} onClick={() => onEscolher(s)} className="rounded-lg border border-line-strong/50 bg-sheet px-3 py-1.5 text-left text-small text-ink-2 hover:bg-sunken">{s.pergunta}</button>
+        ))}
+      </div>
+    </div>
   );
 }

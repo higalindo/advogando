@@ -54,35 +54,27 @@ export async function saveTracking(input: { meta_pixel_id: string; google_tag_id
   return { ok: true };
 }
 
-export async function saveAiSettings(input: {
-  model_summary: string; model_chat: string; monthly_budget_usd: number; chat_ai_enabled: boolean; chat_max_ai_calls_per_session: number;
-  chat_ai_calls_per_ip_day?: number; chat_ai_calls_per_day?: number; chat_daily_budget_usd?: number;
-}): Promise<R> {
+/** Chaves antigas do chat com IA (o chat do site não usa mais IA): saem da configuração ao salvar. */
+const CHAVES_CHAT_IA = ["model_chat", "chat_ai_enabled", "chat_max_ai_calls_per_session", "chat_ai_calls_per_ip_day", "chat_ai_calls_per_day", "chat_daily_budget_usd"];
+
+export async function saveAiSettings(input: { model_summary: string; monthly_budget_usd: number }): Promise<R> {
   const g = await adminGuard();
   if (!g) return fail(SEM_PERMISSAO);
   const { ctx, sb } = g;
-  const modelo = (rotulo: string) => z.string({ required_error: `${rotulo}: campo obrigatório.`, invalid_type_error: `${rotulo}: campo obrigatório.` })
-    .trim().min(1, `${rotulo}: campo obrigatório.`).max(120, `${rotulo}: no máximo 120 caracteres.`)
-    .regex(/^[\w.-]+\/[\w.:-]+$/, `${rotulo}: use o formato provedor/modelo.`);
   const p = z.object({
-    model_summary: modelo("Modelo dos resumos"),
-    model_chat: modelo("Modelo do chat"),
+    model_summary: z.string({ required_error: "Modelo dos resumos: campo obrigatório.", invalid_type_error: "Modelo dos resumos: campo obrigatório." })
+      .trim().min(1, "Modelo dos resumos: campo obrigatório.").max(120, "Modelo dos resumos: no máximo 120 caracteres.")
+      .regex(/^[\w.-]+\/[\w.:-]+$/,"Modelo dos resumos: use o formato provedor/modelo."),
     // 0 pausa a IA (resolverOrcamento em lib/ai-guard). Vazio é recusado (z.number não aceita "").
     monthly_budget_usd: num("Orçamento mensal", 0, 100000, false),
-    chat_ai_enabled: z.boolean({ invalid_type_error: "Opção de IA no chat inválida.", required_error: "Opção de IA no chat inválida." }),
-    chat_max_ai_calls_per_session: num("Máximo de respostas com IA por conversa", 0, 50),
-    // Cota própria do chat do site (api/chat/route.ts). Opcionais: se não vierem, fica o valor salvo antes.
-    chat_ai_calls_per_ip_day: num("Respostas com IA por visitante (IP) por dia", 0, 200).optional(),
-    chat_ai_calls_per_day: num("Respostas com IA por dia (todos os visitantes)", 0, 1000).optional(),
-    chat_daily_budget_usd: num("Gasto diário do chat (US$)", 0, 100, false).optional(),
   }).safeParse(input ?? {});
   if (!p.success) return fail(p.error.issues[0].message);
-  // Preserva as chaves que o formulário não envia (ex.: cotas do chat gravadas antes ou por outra tela).
+  // Preserva as chaves que o formulário não envia; tira as do antigo chat com IA.
   const { data: atual, error: eLer } = await sb.from("site_settings").select("value").eq("key", "ai").maybeSingle();
   if (eLer) return fail("Não foi possível ler a configuração atual. Tente de novo.");
   const anterior = atual?.value && typeof atual.value === "object" && !Array.isArray(atual.value) ? (atual.value as Record<string, unknown>) : {};
-  const novos = Object.fromEntries(Object.entries(p.data).filter(([, v]) => v !== undefined));
-  const value = { ...anterior, ...novos };
+  const mantidas = Object.fromEntries(Object.entries(anterior).filter(([k]) => !CHAVES_CHAT_IA.includes(k)));
+  const value = { ...mantidas, ...p.data };
   const { error } = await sb.from("site_settings").upsert({ key: "ai", value, is_public: false, updated_by: ctx.user.id, updated_at: new Date().toISOString() });
   if (error) return fail("Não foi possível salvar.");
   await log(null, ctx.user.id, "admin.ai.updated", "site_settings", "ai", value);
@@ -104,51 +96,6 @@ export async function saveDjenSettings(input: { enabled: boolean; backfill_days:
   const { error } = await sb.from("site_settings").upsert({ key: "djen", value: p.data, is_public: false, updated_by: ctx.user.id, updated_at: new Date().toISOString() });
   if (error) return fail("Não foi possível salvar.");
   await log(null, ctx.user.id, "admin.djen.updated", "site_settings", "djen", p.data);
-  revalidatePath("/admin/configuracoes");
-  return { ok: true };
-}
-
-export async function saveFaq(form: FormData): Promise<R> {
-  const g = await adminGuard();
-  if (!g) return fail(SEM_PERMISSAO);
-  const { ctx, sb } = g;
-  const p = z.object({
-    id: z.string().regex(idRe, "Resposta inválida.").optional().or(z.literal("")),
-    question: z.string().trim().min(3, "Pergunta: de 3 a 200 caracteres.").max(200, "Pergunta: de 3 a 200 caracteres."),
-    answer: z.string().trim().min(3, "Resposta: de 3 a 2.000 caracteres.").max(2000, "Resposta: de 3 a 2.000 caracteres."),
-    keywords: z.string().max(500, "Palavras-chave: no máximo 500 caracteres.").optional().default(""),
-    cta: z.enum(["", "trial", "pricing"], { errorMap: () => ({ message: "Botão inválido." }) }).optional().default(""),
-    position: z.coerce.number({ invalid_type_error: "Ordem: informe um número." }).int("Ordem: use um número inteiro.").min(0, "Ordem: de 0 a 999.").max(999, "Ordem: de 0 a 999."),
-    active: z.string().optional(),
-  }).safeParse(Object.fromEntries(form));
-  if (!p.success) return fail(p.error.issues[0].message);
-  const row = {
-    question: p.data.question, answer: p.data.answer, cta: p.data.cta || null, position: p.data.position, active: p.data.active === "on",
-    keywords: p.data.keywords.split(",").map((k) => k.trim().toLowerCase()).filter(Boolean).slice(0, 30),
-  };
-  if (p.data.id) {
-    const { data, error } = await sb.from("chat_faq").update(row).eq("id", p.data.id).select("id");
-    if (error) return fail("Não foi possível salvar.");
-    if (!data?.length) return fail("Resposta não encontrada. Atualize a página.");
-    await log(null, ctx.user.id, "admin.faq.updated", "chat_faq", p.data.id);
-  } else {
-    const { data, error } = await sb.from("chat_faq").insert(row).select("id").single();
-    if (error || !data) return fail("Não foi possível salvar.");
-    await log(null, ctx.user.id, "admin.faq.created", "chat_faq", data.id);
-  }
-  revalidatePath("/admin/configuracoes");
-  return { ok: true };
-}
-
-export async function deleteFaq(id: string): Promise<R> {
-  const g = await adminGuard();
-  if (!g) return fail(SEM_PERMISSAO);
-  const { ctx, sb } = g;
-  if (typeof id !== "string" || !idRe.test(id)) return fail("Resposta inválida.");
-  const { data, error } = await sb.from("chat_faq").delete().eq("id", id).select("id");
-  if (error) return fail("Não foi possível excluir.");
-  if (!data?.length) return fail("Resposta não encontrada. Atualize a página.");
-  await log(null, ctx.user.id, "admin.faq.deleted", "chat_faq", id);
   revalidatePath("/admin/configuracoes");
   return { ok: true };
 }

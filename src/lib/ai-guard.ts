@@ -13,8 +13,6 @@ const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Orçamento usado quando o admin nunca salvou um valor válido (mesmo padrão da tela do admin). */
 export const AI_BUDGET_DEFAULT_USD = 200;
-/** Fatia do orçamento mensal reservada aos escritórios: o chat do site para quando o gasto chega a 80%. */
-export const CHAT_RESERVA_ESCRITORIOS = 0.2;
 
 /**
  * Semântica segura do orçamento mensal (E2E-18):
@@ -29,42 +27,15 @@ export function resolverOrcamento(v: unknown): number {
   return n;
 }
 
-/** Limite inteiro configurável: ausente/inválido → padrão; 0 → desligado; acima do máximo → máximo. */
-export function resolverLimite(v: unknown, padrao: number, maximo: number): number {
-  if (v === null || v === undefined || v === "") return padrao;
-  const n = typeof v === "number" ? v : Number(v);
-  if (!Number.isFinite(n) || n < 0) return padrao;
-  return Math.min(Math.floor(n), maximo);
-}
-
-/** Valor em US$ configurável: ausente/inválido → padrão; 0 → desligado. */
-export function resolverValor(v: unknown, padrao: number): number {
-  if (v === null || v === undefined || v === "") return padrao;
-  const n = typeof v === "number" ? v : Number(v);
-  return Number.isFinite(n) && n >= 0 ? n : padrao;
-}
-
-/** true = a chamada pode seguir. O chat do site respeita a reserva dos escritórios. */
-export function orcamentoPermite(feature: string, gastoMes: number, orcamento: number): boolean {
+/** true = a chamada pode seguir (gasto do mês abaixo do orçamento; orçamento 0 pausa a IA). */
+export function orcamentoPermite(gastoMes: number, orcamento: number): boolean {
   if (!(orcamento > 0)) return false;
-  const teto = feature === "chat_landing" ? orcamento * (1 - CHAT_RESERVA_ESCRITORIOS) : orcamento;
-  return gastoMes < teto;
+  return gastoMes < orcamento;
 }
 
 // ---------------------------------------------------------------------------
-// Chat do site
+// Chat do site e assistente da Ajuda
 // ---------------------------------------------------------------------------
-
-/**
- * Casa palavra ou expressão inteira (E2E-11), aceitando plural simples ("plano" casa "planos").
- * "testar" NÃO casa "contestar". `textoNorm` deve vir de norm().
- */
-export function temPalavra(textoNorm: string, chave: string): boolean {
-  const k = norm(chave).trim();
-  if (!k) return false;
-  const pattern = k.split(/\s+/).map(esc).join("\\s+");
-  return new RegExp(`(^|[^a-z0-9])${pattern}(s|es)?(?=$|[^a-z0-9])`).test(textoNorm);
-}
 
 const CONSULTA_JURIDICA: RegExp[] = [
   /\b(meu|minha|nosso|nossa) (caso|processo|acao|cliente|divida|contrato|demissao|divorcio|heranca|inventario|pensao)\b/,
@@ -101,37 +72,6 @@ export function ateUltimaFrase(s: string): string {
   const fim = Math.max(t.lastIndexOf(". "), t.lastIndexOf("! "), t.lastIndexOf("? "), t.lastIndexOf(".\n"));
   if (fim >= 10) return t.slice(0, fim + 1);
   return t.length > 1 ? cortarNaPalavra(t, t.length - 1) : t;
-}
-
-/** "R$ 1.234,56" → 123456 */
-function centavos(v: string): number | null {
-  const limpo = v.replace(/\./g, "").replace(",", ".");
-  const n = Number(limpo);
-  return Number.isFinite(n) ? Math.round(n * 100) : null;
-}
-
-/**
- * Pós-filtro da resposta da IA no chat (P2-5). Devolve o texto limpo ou null (= usar resposta padrão).
- * Recusa: preço em R$ fora da lista oficial, desconto/cupom/porcentagem, teste grátis com outro número de dias.
- */
-export function respostaChatSegura(texto: string, precosPermitidosCents: number[], diasTeste: number): string | null {
-  const t = (texto ?? "").replace(/\r/g, "").trim();
-  if (!t) return null;
-  const n = norm(t);
-  for (const m of t.matchAll(/R\$\s*([\d.]+(?:,\d{1,2})?)/gi)) {
-    const c = centavos(m[1]);
-    if (c === null || !precosPermitidosCents.includes(c)) return null;
-  }
-  // Preço sem "R$" ("89 reais", "por 49,90 reais") também precisa estar na lista oficial
-  for (const m of n.matchAll(/(\d[\d.]*(?:,\d{1,2})?)\s*reais\b/g)) {
-    const c = centavos(m[1]);
-    if (c === null || !precosPermitidosCents.includes(c)) return null;
-  }
-  if (/\b(desconto|cupom|promocao|promocional|black friday|cashback)\b/.test(n)) return null;
-  if (/\d+\s?%/.test(n)) return null;
-  for (const m of n.matchAll(/(\d+)\s*dias?\s*(gratis|de teste|de avaliacao|free)/g)) if (Number(m[1]) !== diasTeste) return null;
-  for (const m of n.matchAll(/teste (gratis|gratuito) (de|por) (\d+)\s*dias?/g)) if (Number(m[3]) !== diasTeste) return null;
-  return cortarNaPalavra(t, 700);
 }
 
 // ---------------------------------------------------------------------------
