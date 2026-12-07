@@ -71,6 +71,9 @@ export async function aiChat(opts: AiCallOptions) {
       usage: { include: true },
       // Só provedores que não guardam nem treinam com o conteúdo (o que a política de privacidade promete).
       provider: { data_collection: "deny" },
+      // Sem "raciocínio" antes da resposta: no Claude Haiku ele consumia todo o max_tokens e a resposta vinha vazia
+      // ("Resposta da IA incompleta"). Nos modelos da OpenAI que exigem raciocínio, usa o mínimo.
+      reasoning: /^openai\/(gpt-5|o\d)/.test(m) ? { effort: "minimal" } : { enabled: false },
       ...(opts.json ? { response_format: { type: "json_object" } } : {}),
     }),
     signal: AbortSignal.timeout(60_000),
