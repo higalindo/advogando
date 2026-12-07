@@ -1,5 +1,6 @@
 import "server-only";
 import { postponeSubscriptionBilling } from "@/lib/stripe";
+import { ehPagamentoDeMudanca } from "@/lib/plans";
 import type { createAdminClient } from "@/lib/supabase/server";
 
 /**
@@ -132,9 +133,11 @@ export async function applyCardReferralCredits(sb: SB, now = new Date()): Promis
     }
     // Passou do vencimento antigo sem adiar: a Stripe cobrou (ou tentou) na data antiga. Devolve o mês.
     if (Date.parse(u.old_period_end) + 2 * DAY > now.getTime()) continue; // espera o webhook da fatura
-    const { count } = await sb.from("payments").select("id", { count: "exact", head: true })
-      .eq("subscription_id", u.subscription_id).eq("status", "paid").gte("created_at", u.created_at);
-    const pago = (count ?? 0) > 0;
+    // Só conta a renovação: o proporcional de OABs adicionais (fatura de mudança) não paga o ciclo.
+    const { data: pagos, error: pgErr } = await sb.from("payments").select("raw")
+      .eq("subscription_id", u.subscription_id).eq("status", "paid").gte("created_at", u.created_at).limit(50);
+    if (pgErr) { erros.push(`pagamentos ${u.id}: ${pgErr.message}`); continue; }
+    const pago = ((pagos ?? []) as { raw: unknown }[]).some((p) => !ehPagamentoDeMudanca(p.raw));
     const { data: ok, error: rErr } = await sb.rpc("refund_referral_credit", {
       p_use: u.id, p_reason: "O adiamento da cobrança na Stripe não foi confirmado a tempo.", p_revert_period: !pago,
     });

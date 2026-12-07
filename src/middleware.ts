@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { safeNext } from "@/app/entrar/safe-next";
 import { decidirHost, ehRotaDoApp } from "@/lib/dominio";
+import { bloquearArquivoPwa } from "@/lib/pwa-host";
 
 const PROTECTED = ["/app", "/admin"];
 const IS_PROD = process.env.NODE_ENV === "production";
@@ -38,6 +39,10 @@ function buildCsp(nonce: string) {
 }
 
 export async function middleware(request: NextRequest) {
+  // PWA só no host do app: no site, manifesto e service worker respondem 404 (o site não oferece instalação).
+  if (bloquearArquivoPwa(request.headers.get("host") ?? request.nextUrl.host, request.nextUrl.pathname, process.env.NEXT_PUBLIC_APP_URL)) {
+    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+  }
   // Domínios: site (advogando.io) x painel (app.advogando.io). Só age com NEXT_PUBLIC_APP_URL definida;
   // localhost e *.vercel.app ficam como estão.
   const destino = decidirHost(
@@ -110,6 +115,8 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     "/app/:path*", "/admin/:path*", "/entrar", "/comecar", "/auth/:path*", "/convite/:path*",
+    // Arquivos da instalação (PWA): 404 no host do site (src/lib/pwa-host.ts).
+    "/manifest.webmanifest", "/sw.js",
     // Demais páginas (inclui "/"), só para os redirecionamentos de domínio. Fora: API (webhooks não seguem
     // redirecionamento), arquivos do Next e arquivos com extensão (imagens, sw.js, sitemap.xml...).
     "/((?!api/|_next/|.*\\.[a-zA-Z0-9]+$).*)",

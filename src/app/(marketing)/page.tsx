@@ -120,7 +120,7 @@ export default function Home() {
                 Ver funcionando <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" aria-hidden />
               </a>
             </div>
-            <p className="mt-5 text-small text-muted">1ª cobrança só no 8º dia · sem fidelidade · cancele quando quiser</p>
+            <p className="mt-5 text-small text-muted">7 dias grátis. Depois, a partir de {preco(cheapestPlan().priceCents)}/mês. Cancele quando quiser.</p>
           </div>
           <div className="min-w-0"><HeroDemo /></div>
         </section>

@@ -145,6 +145,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
     keywords: ["processo", "cnj", "cadastro", "ficha", "numero"],
   },
   {
+    id: "calculadora-judicial",
+    title: "Calculadora de atualização de débitos",
+    category: "Clientes e processos",
+    summary: "Correção (IPCA-E, INPC, IGP-M, IPCA, Selic), juros, multa e honorários, com memória mês a mês.",
+    body: [
+      "Em Calculadora, informe o valor e a data-base (ou várias parcelas), a data final e o índice. Os índices vêm do Banco Central (SGS) e são atualizados diariamente.",
+      "A correção aplica os índices do mês da data-base até o mês anterior ao final. Os juros de mora são simples, sobre o valor corrigido, a partir da data que você indicar (citação, evento), pro rata die ou por mês cheio.",
+      "Com a Selic, correção e juros já estão juntos (EC 113/2021): os juros de mora não são somados, salvo se você marcar que a decisão manda.",
+      "Multa e honorários incidem sobre o saldo atualizado (os honorários sem a multa, como entende o STJ; dá para incluir a multa se a decisão mandar). Pagamentos parciais são atualizados e abatidos. Exporte em CSV, imprima ou copie o resumo.",
+      "Confira com a decisão judicial; índices e critérios variam por tribunal e por tema. Mês ainda não publicado repete o último índice e aparece com aviso.",
+    ],
+    refs: ["EC 113/2021, art. 3º", "CPC, art. 523, § 1º", "CC, art. 406 (Lei 14.905/2024)", "STJ, Tema 678"],
+    keywords: ["calculo", "calculadora", "atualizacao", "correcao", "juros", "ipca", "inpc", "igpm", "selic", "multa", "honorarios", "debito", "cumprimento"],
+  },
+  {
     id: "lembretes",
     title: "Lembretes de prazo e resumo da manhã",
     category: "Avisos",
@@ -169,6 +184,21 @@ export const HELP_ARTICLES: HelpArticle[] = [
       "Depois, em Avisos › Preferências (menu da conta, no canto de cima), toque em “Ativar avisos neste aparelho”. A lista mostra cada aparelho ativo, e “Enviar aviso de teste” confere se está chegando.",
     ],
     keywords: ["celular", "pwa", "instalar", "iphone", "android", "push", "aparelho"],
+  },
+  {
+    id: "entrar-e-senha",
+    title: "Entrar, senha e conta do Google",
+    category: "Conta e dados",
+    summary: "Entre com a conta do Google ou com e-mail e senha. Esqueceu a senha? Peça um link na tela de entrar.",
+    body: [
+      "Há dois jeitos de entrar: com a conta do Google ou com e-mail e senha.",
+      "Esqueceu a senha (ou entrava pelo código por e-mail, que saiu)? Na tela de entrar, clique em Esqueci a senha. Enviamos um link para criar uma nova.",
+      "Para trocar a senha estando dentro do app, use o menu da sua conta, em Senha e acesso.",
+      "Para criar a conta não é preciso confirmar o e-mail: você digita o e-mail duas vezes e segue direto. Depois, confirme que o e-mail é seu pelo link que enviamos; enquanto isso, um aviso discreto aparece no app, com a opção de pedir o link. Nada fica bloqueado.",
+      "Para trocar o e-mail de acesso, vá em Senha e acesso › E-mail de acesso e, se a conta tiver senha, confirme a senha atual. O e-mail muda na hora: enviamos um link para confirmar o novo endereço e um aviso de segurança para o antigo.",
+      "Alguém criou uma conta com o seu e-mail? Entre com o Google desse e-mail, use Esqueci a senha ou, no e-mail de confirmação que chegou, escolha Não fui eu: a senha criada por outra pessoa é descartada, as outras formas de entrar dela são removidas e as sessões dela são encerradas.",
+    ],
+    keywords: ["senha", "login", "entrar", "google", "esqueci", "codigo", "acesso", "conta", "email", "e-mail", "trocar e-mail", "confirmar e-mail", "verificar"],
   },
   {
     id: "equipe-plano",

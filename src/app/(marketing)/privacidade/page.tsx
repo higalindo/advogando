@@ -34,9 +34,8 @@ export default function Privacidade() {
 
       <h2>Quais dados tratamos</h2>
       <ul>
-        <li><strong>Cadastro no site (etapa 1):</strong> nome, e-mail, celular e se você é advogado. Guardamos esses dados assim que você clica em Continuar, mesmo que não conclua o cadastro, junto com a origem da visita (parâmetros de campanha, como utm) e um código irreversível (hash) do endereço IP, para prevenir fraude e abuso do teste.</li>
-        <li><strong>Cadastro no site (etapa 2):</strong> inscrição na OAB, nome do escritório, plano escolhido, aceite dos termos e, se você marcar, o consentimento para receber novidades.</li>
-        <li><strong>Primeiro acesso ao app:</strong> dados do escritório informados por você, como a cidade.</li>
+        <li><strong>Criação da conta:</strong> e-mail e senha (a senha é guardada só em forma irreversível, pelo provedor de autenticação) ou os dados da conta do Google, se você escolher essa opção; a data e a versão do aceite dos termos; e a origem da visita (parâmetros de campanha, como utm, e código de indicação).</li>
+        <li><strong>Primeiro acesso ao app:</strong> seu nome, celular, se você é advogado, nome e cidade do escritório, inscrição na OAB, plano escolhido e, se você marcar, o consentimento para receber novidades, junto com um código irreversível (hash) do endereço IP, para prevenir fraude e abuso do teste.</li>
         <li><strong>Conteúdo processual:</strong> comunicações públicas do DJEN destinadas às OABs monitoradas, processos, clientes, prazos e lançamentos financeiros que o escritório cadastrar.</li>
         <li><strong>Chat do site:</strong> as mensagens que você escreve e um identificador aleatório de visitante guardado no seu navegador (localStorage). As perguntas podem ser enviadas ao provedor de IA para gerar a resposta. Não escreva dados de clientes no chat.</li>
         <li><strong>Notificações:</strong> se você permitir, o endereço técnico de notificação do seu navegador, para enviar avisos de publicação e de prazo.</li>
@@ -58,20 +57,20 @@ export default function Privacidade() {
       <p>Para gerar resumos, o texto das publicações é enviado a provedores de IA por meio do OpenRouter, que podem processar os dados fora do Brasil. Não autorizamos o uso dos dados para treinar modelos. O sócio pode desligar a IA em Escritório › IA. As perguntas feitas no chat do site também podem ser processadas por IA.</p>
 
       <h2>Com quem compartilhamos</h2>
-      <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Stripe, Inc. e Stripe Brasil, que podem processar os dados fora do Brasil), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional. Não vendemos dados.</p>
+      <p>Operadores necessários ao serviço: hospedagem (Vercel), banco de dados e autenticação (Supabase), pagamentos (Stripe, Inc. e Stripe Brasil, que podem processar os dados fora do Brasil), IA (OpenRouter e os provedores de modelo acessados por ele) e e-mail transacional (Resend, que recebe o seu e-mail e o conteúdo das mensagens da conta, como boas-vindas, confirmação do e-mail, nova senha e avisos de segurança). Não vendemos dados.</p>
       <p>Também usamos:</p>
       <ul>
         <li><strong>Cloudflare Turnstile:</strong> verificação contra robôs nas telas de entrada e cadastro. A Cloudflare recebe dados técnicos do navegador e da conexão (como o endereço IP) só para confirmar que o acesso é de uma pessoa (legítimo interesse: segurança e prevenção de abuso).</li>
         <li><strong>Entrar com o Google:</strong> só se você escolher essa opção. O Google confirma a sua identidade e nos informa nome e e-mail da conta; não recebemos a sua senha do Google.</li>
         <li><strong>WhatsApp:</strong> os botões de WhatsApp do app abrem o aplicativo com uma mensagem pronta (links wa.me); a mensagem só é enviada se você confirmar no próprio WhatsApp, que a trata conforme as regras dele. Se você consentir no cadastro, nossa equipe também pode mandar novidades e ofertas por WhatsApp e e-mail; você pode pedir para parar a qualquer momento.</li>
       </ul>
-      <p>Alguns desses fornecedores (como Vercel, Supabase, Cloudflare, Google, OpenRouter e WhatsApp) podem tratar dados fora do Brasil. Nesses casos, a transferência internacional segue o art. 33 da LGPD, com base em cláusulas contratuais e nas garantias oferecidas por esses fornecedores.</p>
+      <p>Alguns desses fornecedores (como Vercel, Supabase, Cloudflare, Google, OpenRouter, Resend e WhatsApp) podem tratar dados fora do Brasil. Nesses casos, a transferência internacional segue o art. 33 da LGPD, com base em cláusulas contratuais e nas garantias oferecidas por esses fornecedores.</p>
 
       <h2>Segurança</h2>
       <p>Isolamento por escritório no banco de dados (Row Level Security), criptografia em trânsito (TLS) e em repouso, controle de acesso por função e registro de atividades. Veja mais em <Link href="/seguranca">Segurança e LGPD</Link>.</p>
 
       <h2>Retenção</h2>
-      <p>Dados do app: enquanto a conta estiver ativa e por pelo menos 90 dias após o encerramento, para exportação, salvo obrigação legal de guarda. Cadastros não concluídos e conversas do chat: pelo tempo necessário para atendimento e prevenção de fraude, e não mais que 12 meses. Registros de acesso: 6 meses, como exige o Marco Civil da Internet.</p>
+      <p>Dados do app: enquanto a conta estiver ativa e por pelo menos 90 dias após o encerramento, para exportação, salvo obrigação legal de guarda. Cadastros não concluídos: pelo tempo necessário para atendimento e prevenção de fraude, e não mais que 12 meses. Conversas do chat do site: apagadas automaticamente 180 dias após a última mensagem. Registros técnicos de segurança e operação (contadores de limite de tentativas: 30 dias; avisos de pagamento recebidos da Stripe e histórico das buscas no DJEN: 90 dias) são apagados automaticamente por uma rotina diária. Registros de acesso: 6 meses, como exige o Marco Civil da Internet.</p>
 
       <h2>Seus direitos</h2>
       <p>Confirmação, acesso, correção, portabilidade, eliminação, informação sobre compartilhamento e revogação de consentimento, pelo e-mail <a href={`mailto:${SITE.legal.dpoEmail}`}>{SITE.legal.dpoEmail}</a>. O sócio do escritório também pode exportar os dados em Escritório › Exportar.</p>

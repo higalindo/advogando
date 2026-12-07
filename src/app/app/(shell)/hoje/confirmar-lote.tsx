@@ -95,7 +95,7 @@ export function LoteBarra() {
           <div className="p-5">
             <div className="mb-3 flex items-start gap-3">
               <h2 id={titleId} className="text-heading text-ink">Confirmar {selecionados.length === 1 ? "1 prazo" : `${selecionados.length} prazos`}</h2>
-              <button type="button" className="ml-auto text-muted hover:text-ink" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
+              <button type="button" className="-my-2 -mr-2 ml-auto grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:-my-1 sm:-mr-1.5 sm:size-9" aria-label="Fechar" onClick={fechar}><X size={18} /></button>
             </div>
             <p className="mt-1 text-body text-ink-2">Marque &quot;Conferi&quot; em cada um depois de checar a data e a contagem. Confirmados, vão para a Agenda e o Board.</p>
             <ul className="mt-3 max-h-[50dvh] divide-y divide-line overflow-y-auto rounded-lg border border-line">

@@ -6,6 +6,7 @@ import { revokeUnpaidOffices } from "@/lib/auth";
 import { applyCardReferralCredits } from "@/lib/indicacao-credito";
 import { sendPush } from "@/lib/push";
 import { CARD_RENEWAL_TOLERANCE_DAYS, trialNoticeDue, trialNoticeText, trialDates } from "@/lib/plans";
+import { comAlertaDeFalha } from "@/lib/alerta-plataforma";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -25,7 +26,7 @@ const DAY = 86_400_000;
  * Todas as checagens de acesso do app (officeHasAccess, office_has_access no banco, hasAccess dos crons)
  * usam offices.status; o acesso é tirado aqui (diário) e em requireOffice (na hora, ao abrir o app).
  */
-export async function GET(req: Request) {
+async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const sb = createAdminClient();
   const now = new Date();
@@ -143,3 +144,6 @@ async function sendTrialNotices(sb: SB, now: number) {
   }
   return n;
 }
+
+/** Exceção não tratada: responde 500 e avisa os admins da plataforma (1 alerta por cron a cada 6 h). */
+export const GET = comAlertaDeFalha("billing", executar);

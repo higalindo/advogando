@@ -7,6 +7,7 @@ import { createClient, createAdminClient } from "@/lib/supabase/server";
 import { isUserBlocked, sha256 } from "@/lib/security";
 import { logActivity } from "@/lib/auth";
 import { funcoesDoEscritorio, resolvePerms, type CustomRoleRow } from "@/lib/permissions";
+import { ACEITE_VERSAO } from "@/lib/cadastro";
 
 export const metadata: Metadata = { title: "Convite", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -21,10 +22,11 @@ type Invite = {
  * Aceite de convite. Regras: token válido (hash confere), não expirado, não cancelado, não usado,
  * e a pessoa precisa estar logada com o MESMO e-mail convidado.
  * Ao aceitar: entra com a função do convite, OAB informada e nome (se o perfil ainda não tiver).
+ * Quem entra por convite não passa pelo primeiro acesso: se o perfil ainda não tem o aceite dos termos, pede aqui.
  */
-export default async function Convite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string }> }) {
+export default async function Convite({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ ok?: string; termos?: string }> }) {
   const { token } = await params;
-  const { ok } = await searchParams;
+  const { ok, termos } = await searchParams;
   if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) return <Msg title="Convite inválido" text="O link está incompleto. Peça um novo convite a quem convidou você." />;
 
   const sb = await createClient();
@@ -43,6 +45,40 @@ export default async function Convite({ params, searchParams }: { params: Promis
   if (new Date(inv.expires_at) < new Date()) return <Msg title="Convite expirado" text="Convites valem 7 dias. Peça a quem convidou você para reenviar." />;
   if ((user.email ?? "").toLowerCase() !== inv.email.toLowerCase()) {
     return <Msg title="E-mail diferente" text="Este convite foi enviado para outro e-mail. Saia e entre com o e-mail convidado para aceitar." />;
+  }
+
+  // Aceite dos termos no perfil (data e versão). Sem a migração 20261213000100_1 (coluna ausente), não bloqueia.
+  const { data: perfil, error: perfilErr } = await admin.from("profiles").select("accepted_terms_at").eq("id", user.id).maybeSingle();
+  if (!perfilErr && !perfil?.accepted_terms_at) {
+    const conviteToken = token;
+    async function aceitarTermos(form: FormData) {
+      "use server";
+      const s = await createClient();
+      const { data: { user: u } } = await s.auth.getUser();
+      if (!u) redirect(`/entrar?next=${encodeURIComponent(`/convite/${conviteToken}`)}`);
+      if (form.get("aceite") !== "on") redirect(`/convite/${conviteToken}?termos=1`);
+      await createAdminClient().from("profiles").update({ accepted_terms_at: new Date().toISOString(), terms_version: ACEITE_VERSAO })
+        .eq("id", u.id).is("accepted_terms_at", null);
+      redirect(`/convite/${conviteToken}`);
+    }
+    return (
+      <main className="grid min-h-dvh place-items-center bg-canvas px-4 py-10">
+        <div className="w-full max-w-md">
+          <div className="mb-6 flex justify-center"><Logo /></div>
+          <form action={aceitarTermos} className="card p-8">
+            <p className="eyebrow">Convite para o escritório</p>
+            <h1 className="mt-2 text-title text-ink">Entrar em {officeName}</h1>
+            <p className="mt-3 text-body text-ink-2">Antes de entrar na equipe, confirme que leu e aceita os termos.</p>
+            {termos && <p role="alert" className="mt-4 rounded-lg bg-danger-50 px-3 py-2 text-small text-danger">Marque o aceite para continuar.</p>}
+            <label className="mt-5 flex items-start gap-3 text-small text-ink-2">
+              <input type="checkbox" name="aceite" className="mt-1" required />
+              <span>Li e aceito os <Link href="/termos" target="_blank" rel="noopener" className="font-semibold underline">termos de uso</Link> e a <Link href="/privacidade" target="_blank" rel="noopener" className="font-semibold underline">política de privacidade</Link>.</span>
+            </label>
+            <button className="btn-primary mt-6 w-full py-3">Aceitar e entrar na equipe</button>
+          </form>
+        </div>
+      </main>
+    );
   }
 
   // Marca como aceito antes de vincular (evita uso duplo em requisições simultâneas)

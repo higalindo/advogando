@@ -48,7 +48,7 @@ export function Modal({ titulo, sub, onClose, children, largura = "max-w-md", al
             <h2 id={`${uid}-t`} className="text-title-3 text-ink">{titulo}</h2>
             {sub && <p id={`${uid}-s`} className="mt-1 text-small text-ink-2">{sub}</p>}
           </div>
-          <button type="button" data-fechar className="btn-ghost shrink-0 px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} aria-hidden /></button>
+          <button type="button" data-fechar className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={onClose}><X size={16} aria-hidden /></button>
         </div>
         <div className="mt-4">{children}</div>
       </div>

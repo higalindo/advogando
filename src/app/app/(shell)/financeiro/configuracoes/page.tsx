@@ -7,6 +7,10 @@ import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { SettingsForm, type FinSettingsData } from "../_ui/settings-form";
 import { PIX_KEY_LABEL, type PixKeyType } from "@/lib/pix";
 import { setMemberFinanceAction } from "@/app/app/_actions/financeiro";
+import { PadroesFinanceirosForm } from "../_ui/encargos";
+import { AvisoMigracaoEncargos } from "../_ui/avisos";
+import { lerConfigFinanceira } from "../_lib/dados";
+import { pctTexto } from "../_lib/encargos";
 
 export const metadata: Metadata = { title: "Configurações do financeiro" };
 
@@ -32,18 +36,24 @@ export default async function Configuracoes() {
     const r2 = await supabase.from("fin_settings").select(BASE).eq("office_id", office.id).maybeSingle();
     return { st: r2.data as Record<string, unknown> | null, novas: false };
   };
-  const [{ st, novas }, { data: ms, error: msErr }] = await Promise.all([
+  const [{ st, novas }, { data: ms, error: msErr }, cfgEnc] = await Promise.all([
     lerSettings(),
     supabase.from("office_members").select("user_id, role, can_finance, profiles(full_name, email)").eq("office_id", office.id).order("created_at"),
+    lerConfigFinanceira(supabase, office.id),
   ]);
   const s: FinSettingsData = { ...PADRAO, ...((st ?? {}) as Partial<FinSettingsData>) };
   s.remind_transfer_days = Number(s.remind_transfer_days ?? 5);
   s.remind_after_days = Array.isArray(s.remind_after_days) ? s.remind_after_days.map(Number) : PADRAO.remind_after_days;
   const membros = (ms ?? []) as Membro[];
+  const opcoesMembros = membros.map((m) => {
+    const p = Array.isArray(m.profiles) ? m.profiles[0] : m.profiles;
+    return { user_id: m.user_id, nome: p?.full_name || p?.email || "Pessoa" };
+  });
 
   return (
     <>
       <PageHeader title="Financeiro" overline="Configurações" sub={<>Pix, recibo, mensagem de cobrança, avisos e quem acessa o financeiro. <span className="font-voice">Ajuste uma vez, vale para todo o escritório.</span></>} />
+      <AvisoMigracaoEncargos ctx={ctx} />
       <FinNav current="configuracoes" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0">
@@ -54,7 +64,16 @@ export default async function Configuracoes() {
               <p className="font-semibold text-ink">Sua função não permite alterar estas configurações.</p>
               <p className="text-ink-2">Pix: {s.pix_key ? `${PIX_KEY_LABEL[(s.pix_key_type ?? "aleatoria") as PixKeyType] ?? "Chave"} configurada` : "não configurado"}.</p>
               <p className="text-ink-2">Avisos diários: {s.reminders_enabled ? "ligados" : "desligados"}.</p>
+              {cfgEnc.disponivel && <p className="text-ink-2">Atraso: multa {pctTexto(cfgEnc.encargos.multaPct, 2)}% e juros {pctTexto(cfgEnc.encargos.jurosMesPct, 2)}% ao mês.</p>}
             </div>
+          )}
+          {/* Juros/multa por atraso e divisão de honorários (migração 20261214000400_1; sem ela, o aviso do topo explica) */}
+          {cfgEnc.disponivel && ctx.fin.configurar && (
+            <section className="card mt-6 p-5" aria-labelledby="fin-encargos">
+              <h2 id="fin-encargos" className="text-title-3 text-ink">Atrasos e divisão de honorários</h2>
+              <p className="hint mb-4 mt-1">Padrões do escritório. Cada contrato pode ter os seus em Contratos › Encargos e divisão. <Link href="/app/financeiro/divisao" className="btn-link">Ver a divisão por pessoa</Link></p>
+              <PadroesFinanceirosForm encargos={cfgEnc.encargos} divisao={cfgEnc.divisao} membros={opcoesMembros} />
+            </section>
           )}
         </div>
         <aside className="card h-fit min-w-0 p-5" aria-labelledby="fin-acesso">

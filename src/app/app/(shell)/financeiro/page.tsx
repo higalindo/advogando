@@ -24,6 +24,10 @@ import {
 import { deleteExpenseAction, deleteLevantamentoAction, setExpensePaidAction, setRepasseAction, type FinOption } from "@/app/app/_actions/financeiro";
 import { ContaPagarModal, DespesaModal, LevantamentoModal, NovoLancamentoModal } from "./_ui/modais";
 import { ComprovanteLevantamentoUpload, DesfazerLevantamentoButton, MarcarPagaButton, VencimentoFiltro } from "./_ui/acoes";
+import { ReceberComEncargos } from "./_ui/encargos";
+import { AvisoMigracaoEncargos, AvisoReajustesPendentes, LinkMinhaParte } from "./_ui/avisos";
+import { calcularEncargos } from "./_lib/encargos";
+import { encargosDoTitulo, lerConfigFinanceira, lerContratosConfig } from "./_lib/dados";
 
 export const metadata: Metadata = { title: "Financeiro" };
 
@@ -100,7 +104,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const ctx = await finContext();
   // Só "fin.despesas" (sem "fin.ver"): vê e lança as próprias despesas de processo, sem o resto do financeiro.
   if (!ctx.canFinance && ctx.fin.despesas) return <MinhasDespesas ctx={ctx} sp={sp} />;
-  if (!ctx.canFinance) return <SemAcesso />;
+  // Sem acesso ao financeiro: ainda pode ver a própria parte na divisão de honorários, se houver.
+  if (!ctx.canFinance) return <><SemAcesso /><LinkMinhaParte officeId={ctx.office.id} userId={ctx.user.id} /></>;
   const { supabase, office } = ctx;
 
   const hoje = hojeBR();
@@ -161,6 +166,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       {semMigracao && (
         <p role="alert" className="mb-4 rounded-[14px] border border-warn/40 bg-warn-50 px-4 py-3 text-small text-warn-700">O banco ainda não tem as tabelas novas do financeiro. Aplique a migração 20261206000001_financeiro.sql.</p>
       )}
+      {!semMigracao && <AvisoMigracaoEncargos ctx={ctx} />}
+      {!semMigracao && <AvisoReajustesPendentes ctx={ctx} />}
       <FinNav current={tab} badges={{ receber: resumo.vencido_qtd, levantamentos: resumo.repasses_pendentes }} />
       {tab === "mes" && <VisaoDoMes mes={mes} mesAtual={mesAtual} ini={ini} fim={fim} resumo={resumo} ctx={ctx} />}
       {(tab === "receber" || tab === "pagar") && (
@@ -408,6 +415,12 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
     paysBy.set(p.entry_id, l);
   }
   const st = settings;
+  // Multa e juros (migração 20261214000400_1): regra do contrato ou do escritório, para as parcelas vencidas desta página.
+  const temAtrasado = kind === "receita" && rows.some((r) => r.open_cents > 0 && r.status !== "cancelado" && !!r.due_date && r.due_date < hoje);
+  const cfgEncargos = temAtrasado ? await lerConfigFinanceira(supabase, office.id) : null;
+  const contratosCfg = cfgEncargos?.disponivel
+    ? await lerContratosConfig(supabase, office.id, rows.map((r) => r.contract_id ?? "").filter(Boolean))
+    : new Map();
   const novoAberto = !!sp.novo;
   const filtrosAtivos = !!(processoOpt || clienteOpt || contratoOpt || tipo || vence || q || situacao !== "abertos");
   // Campos do filtro não são controlados: a chave remonta o formulário quando a URL muda (Limpar, paginação, links)
@@ -505,6 +518,11 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                     fromLevantamento: !!e.levantamento_id, payments: paysBy.get(e.id) ?? [],
                   };
                   const podeCobrar = kind === "receita" && e.open_cents > 0 && ctx.fin.baixar;
+                  // Parcela vencida a receber: o "Receber" abre o formulário com multa e juros calculados.
+                  const regraAtraso = kind === "receita" && late && e.status !== "cancelado" && cfgEncargos?.disponivel
+                    ? encargosDoTitulo(cfgEncargos, e.contract_id ? contratosCfg.get(e.contract_id) : null) : null;
+                  const encargosHoje = regraAtraso && (regraAtraso.multaPct > 0 || regraAtraso.jurosMesPct > 0)
+                    ? calcularEncargos({ principalCents: e.open_cents, vencimento: e.due_date, pagamento: hoje, regra: regraAtraso }) : null;
                   const pix = podeCobrar && st?.pix_key
                     ? tryPixPayload({ key: st.pix_key, name: st.pix_name ?? office.name, city: st.pix_city ?? office.city ?? "", amountCents: e.open_cents, txid: e.id.replace(/-/g, "").slice(0, 25) })
                     : null;
@@ -527,6 +545,9 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                       <td className="text-data whitespace-nowrap p-3 text-right align-top font-medium">
                         {brl(e.amount_cents)}
                         {e.status === "parcial" && <span className="block text-small font-normal text-muted">falta {brl(e.open_cents)}</span>}
+                        {encargosHoje && encargosHoje.totalCents > e.open_cents && (
+                          <span className="block text-small font-normal text-danger" title={encargosHoje.memoria.join(" ")}>com encargos hoje {brl(encargosHoje.totalCents)}</span>
+                        )}
                       </td>
                       <td className="p-3 align-top">
                         <div className="flex flex-wrap items-center justify-end gap-1">
@@ -547,7 +568,14 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                                 assinatura: st?.charge_signature ?? "",
                               })} />
                           )}
-                          <EntryActions e={rowData} hoje={hoje} fin={ctx.fin} />
+                          {regraAtraso && encargosHoje && ctx.fin.baixar ? (
+                            <>
+                              <ReceberComEncargos e={{ id: e.id, description: e.description, open_cents: e.open_cents, paid_cents: e.paid_cents, due_date: e.due_date }} hoje={hoje} regra={regraAtraso} />
+                              {/* O "Receber" simples (1º botão de EntryActions) dá lugar ao de cima; o detalhe (lápis) continua igual,
+                                  com o histórico de pagamentos, o desfazer e a baixa sem encargos. */}
+                              <span className="contents [&>div>button:first-child]:hidden"><EntryActions e={rowData} hoje={hoje} fin={ctx.fin} /></span>
+                            </>
+                          ) : <EntryActions e={rowData} hoje={hoje} fin={ctx.fin} />}
                         </div>
                       </td>
                     </tr>

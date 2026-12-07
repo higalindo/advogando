@@ -19,7 +19,7 @@ export default async function Leads() {
 
   return (
     <>
-      <H1 desc="Quem começou o cadastro em /comecar e as conversas do chat da página inicial.">Leads e chat do site</H1>
+      <H1 desc="Cadastros concluídos no primeiro acesso (antes de 13/12/2026, também quem parou no meio do cadastro antigo) e as conversas do chat da página inicial.">Leads e chat do site</H1>
       <LoadError show={leadsErr || chatsErr || faqErr} />
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Leads (últimos 200)" value={total} />

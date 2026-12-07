@@ -105,7 +105,7 @@ function Gaveta({ fechar, dados, gaveta }: { fechar: () => void; dados: Processo
             {ok?.numero && ok.numero !== ok.titulo && <p className="mt-0.5 text-data text-muted">{ok.numero}</p>}
           </div>
           {ok && <Link href={`/app/processos/${ok.id}`} className="btn-ghost px-3 py-1.5 text-small"><ExternalLink size={14} aria-hidden />Abrir completo</Link>}
-          <button type="button" className="btn-ghost px-2 py-1.5" aria-label="Fechar (Esc)" onClick={fechar}><X size={16} /></button>
+          <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar (Esc)" onClick={fechar}><X size={16} /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">
           {!dados ? (

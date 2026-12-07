@@ -337,3 +337,222 @@ export function cardFingerprint(c: { first_six_digits?: string | null; last_four
 
 /** Motivos do cancelamento (opcional; vão para o registro de atividades). */
 export const MOTIVOS_CANCELAMENTO = ["Preço", "Faltou função", "Vou usar outro", "Outro"] as const;
+
+/* ---------------- Catálogo na Stripe (um produto por plano; preços por lookup_key) ---------------- */
+
+/** Produto da Stripe de cada plano (id fixo, criado antes pelo script do catálogo). */
+export const stripeProdutoPlano = (plan: PlanCode) => ({ id: `advogando_plano_${plan}`, name: `Advogando — Plano ${PLANS[plan].name}` });
+/** Produto da Stripe da OAB adicional. */
+export const STRIPE_PRODUTO_OAB_EXTRA = { id: "advogando_oab_extra", name: "Advogando — OAB adicional" } as const;
+/** lookup_key do preço do plano no ciclo (o valor entra na chave: mudou o preço, nasce outro). */
+export function lookupKeyPlano(plan: PlanCode, cycle: BillingCycle = "monthly") {
+  const cents = PLANS[plan].priceCents * (cycle === "annual" ? ANNUAL_MONTHS_CHARGED : 1);
+  return `advogando_${plan}_${cents}${cycle === "annual" ? "_ano" : ""}`;
+}
+/** lookup_key do preço da OAB adicional no ciclo. */
+export function lookupKeyOabExtra(cycle: BillingCycle = "monthly") {
+  return `advogando_oab_extra_${extraOabCycleCents(cycle)}${cycle === "annual" ? "_ano" : ""}`;
+}
+
+/* ---------------- OABs adicionais na assinatura viva (sem passar pelo checkout) ---------------- */
+
+/** Máximo de OABs adicionais aceitas no formulário. */
+export const MAX_EXTRA_OABS = 90;
+/** Valor de 1 OAB adicional por cobrança do ciclo (mensal R$ 39,90; anual 10×: R$ 399,00). */
+export const extraOabCycleCents = (cycle: BillingCycle = "monthly") => EXTRA_OAB_CENTS * (cycle === "annual" ? ANNUAL_MONTHS_CHARGED : 1);
+
+/** Item de assinatura da Stripe (só o que importa para achar a OAB adicional). */
+export type ItemStripeOab = { quantity?: number | null; price?: { lookup_key?: string | null; product?: string | { id?: string } | null } | null };
+
+/**
+ * Quantas OABs adicionais a assinatura da Stripe tem, pelos itens (preço advogando_oab_extra_* ou produto
+ * advogando_oab_extra). Null se algum item não é reconhecido (nem plano nem OAB adicional): aí não dá para
+ * afirmar a quantidade e nada deve ser sincronizado.
+ */
+export function oabsExtrasNosItens(items: readonly ItemStripeOab[] | null | undefined): number | null {
+  if (!items?.length) return null;
+  let extra = 0;
+  for (const it of items) {
+    const lk = it.price?.lookup_key ?? "";
+    const prod = typeof it.price?.product === "string" ? it.price.product : it.price?.product?.id ?? "";
+    if (lk.startsWith("advogando_oab_extra_") || prod === STRIPE_PRODUTO_OAB_EXTRA.id) { extra += Math.max(0, Math.trunc(it.quantity ?? 0)); continue; }
+    if (/^advogando_[a-z]+_\d+(_ano)?$/.test(lk) || prod.startsWith("advogando_plano_") || prod === "advogando_assinatura") continue;
+    return null;
+  }
+  return extra;
+}
+
+/** Assinatura local, só os campos que decidem o caminho da mudança de OABs adicionais. */
+export type SubOabExtra = {
+  status: string; plan: string; payment_method: string | null; stripe_subscription_id: string | null;
+  amount_cents: number; current_period_end: string | null;
+};
+
+/**
+ * Por onde muda a quantidade de OABs adicionais:
+ *  - "indisponivel": o plano não aceita OAB adicional;
+ *  - "teste": assinatura no cartão em teste grátis → muda na própria assinatura, nada é cobrado agora;
+ *  - "ativa": assinatura no cartão ativa e já paga → aumentar cobra hoje o proporcional; diminuir vale na renovação;
+ *  - "checkout": cortesia, sem cartão, mais de uma assinatura viva, pagamento pendente etc. → formulário do plano.
+ */
+export type ModoOabExtra = "indisponivel" | "teste" | "ativa" | "checkout";
+
+export function modoOabExtra(i: {
+  officePlan: string; officeStatus: string; trialEndsAt: string | null;
+  /** Assinaturas do escritório (todas; só as vivas contam). */
+  subs: readonly SubOabExtra[];
+  /** A assinatura viva já teve pagamento pago? */
+  jaCobrou: (s: SubOabExtra) => boolean;
+}, now = Date.now()): { modo: ModoOabExtra; sub: SubOabExtra | null } {
+  if (!allowsExtraOabs(i.officePlan)) return { modo: "indisponivel", sub: null };
+  const vivas = i.subs.filter((s) => (LIVE_SUB_STATUSES as readonly string[]).includes(s.status));
+  if (vivas.length !== 1) return { modo: "checkout", sub: null };
+  const s = vivas[0];
+  if (!allowsExtraOabs(s.plan)) return { modo: "checkout", sub: null };
+  // Cortesia (valor 0, sem forma de pagamento) e assinatura sem cartão na Stripe: formulário do plano.
+  if (s.payment_method !== "credit_card" || !s.stripe_subscription_id || !(s.amount_cents > 0)) return { modo: "checkout", sub: null };
+  if (s.status === "trialing") {
+    const emTeste = i.officeStatus === "trialing" && !!i.trialEndsAt && Date.parse(i.trialEndsAt) > now;
+    return emTeste ? { modo: "teste", sub: s } : { modo: "checkout", sub: null };
+  }
+  if ((s.status === "active" || s.status === "paid") && i.officeStatus === "active" && i.jaCobrou(s)
+    && !!s.current_period_end && Date.parse(s.current_period_end) > now) return { modo: "ativa", sub: s };
+  return { modo: "checkout", sub: null };
+}
+
+export type MudancaOabExtra =
+  | { kind: "invalido" }
+  | { kind: "igual" }
+  | { kind: "pausar_antes"; excedentes: number; limite: number }  // diminuir exige pausar OABs antes
+  | { kind: "teste"; delta: number }                              // no teste: entra na 1ª cobrança
+  // ativa, aumentar: proporcional hoje só das que passam das já pagas no período (`jaPagas` delas não são cobradas)
+  | { kind: "cobrar_agora"; delta: number; jaPagas?: number }
+  // ativa, aumentar sem cobrança hoje: voltar até as já pagas neste período, ou faltam poucas horas para a renovação
+  | { kind: "incluir_sem_cobranca"; delta: number; motivo: "ja_pagas" | "fim_do_periodo" }
+  | { kind: "reduzir"; delta: number };                           // ativa, diminuir: vale na renovação (delta < 0)
+
+/**
+ * O que acontece ao mudar de `atual` para `novo` OABs adicionais.
+ * Diminuir só é aceito se as OABs ativas já cabem no novo limite (a pessoa pausa antes): assim o limite nunca cai
+ * abaixo do que está em uso. `pagas`: quantas já foram pagas no período atual (diminuiu sem estorno e quer voltar):
+ * até esse número não se cobra de novo.
+ */
+export function mudancaOabExtra(modo: "teste" | "ativa", plan: string, atual: number, novo: unknown, ativas: number, pagas = atual): MudancaOabExtra {
+  if (typeof novo !== "number" || !Number.isInteger(novo) || novo < 0 || novo > MAX_EXTRA_OABS) return { kind: "invalido" };
+  if (novo === atual) return { kind: "igual" };
+  const delta = novo - atual;
+  if (delta < 0) {
+    const limite = planOabLimit(plan, novo);
+    if (ativas > limite) return { kind: "pausar_antes", excedentes: ativas - limite, limite };
+  }
+  if (modo === "teste") return { kind: "teste", delta };
+  if (delta < 0) return { kind: "reduzir", delta };
+  const jaPagas = Math.max(0, Math.min(novo, pagas) - atual);
+  if (jaPagas >= delta) return { kind: "incluir_sem_cobranca", delta, motivo: "ja_pagas" };
+  return jaPagas > 0 ? { kind: "cobrar_agora", delta, jaPagas } : { kind: "cobrar_agora", delta };
+}
+
+/** OABs cobradas hoje num aumento (as já pagas no período não entram). */
+export const oabsCobradasHoje = (m: MudancaOabExtra) => (m.kind === "cobrar_agora" ? m.delta - (m.jaPagas ?? 0) : 0);
+
+/**
+ * Menor cobrança proporcional feita na hora. Abaixo disso (fim do período) a Stripe não cobra o cartão: joga o valor
+ * na próxima fatura, que sairia diferente do contratado. Margem sobre o mínimo da Stripe em BRL (R$ 0,50).
+ */
+export const MIN_COBRANCA_OAB_CENTS = 100;
+
+/** Aumento cuja cobrança de hoje ficaria abaixo do mínimo: entra sem cobrança e vale na renovação. */
+export function ajustarCobrancaMinima(m: MudancaOabExtra, hojeEstimadoCents: number): MudancaOabExtra {
+  if (m.kind === "cobrar_agora" && hojeEstimadoCents < MIN_COBRANCA_OAB_CENTS) return { kind: "incluir_sem_cobranca", delta: m.delta, motivo: "fim_do_periodo" };
+  return m;
+}
+
+/**
+ * Quantas OABs adicionais já foram pagas no período atual. Ao diminuir sem estorno, guardamos nos metadados da
+ * assinatura da Stripe a quantidade paga (`oabs_pagas`) e o fim do período (`oabs_pagas_fim`); vale só nesse período.
+ */
+export function oabsPagasNoPeriodo(meta: Record<string, string> | null | undefined, fimPeriodo: string | null, atual: number): number {
+  const n = Number(meta?.oabs_pagas);
+  const fim = meta?.oabs_pagas_fim;
+  if (!fimPeriodo || !fim || !Number.isInteger(n) || n < 0) return atual;
+  if (Date.parse(fim) !== Date.parse(fimPeriodo)) return atual;
+  return Math.max(atual, n);
+}
+
+/**
+ * Como a assinatura da Stripe recebe a mudança, conferindo com o modo calculado aqui:
+ *  - teste aqui e trialing lá: "teste";
+ *  - ativa aqui e active lá: "ativa";
+ *  - ativa aqui e trialing lá: cobrança adiada (crédito de indicação, adiamento do admin). Se a próxima cobrança é
+ *    em até 45 dias: "adiada" (sem cobrança hoje; entra na próxima). Mais longe (troca para o anual): "checkout";
+ *  - qualquer outra coisa: "checkout".
+ */
+export function modoNaStripe(modo: "teste" | "ativa", st: { status: string; trial_end?: number | null }, now = Date.now()): "teste" | "ativa" | "adiada" | "checkout" {
+  if (modo === "teste") return st.status === "trialing" ? "teste" : "checkout";
+  if (st.status === "active") return "ativa";
+  if (st.status === "trialing" && st.trial_end && st.trial_end * 1000 > now && st.trial_end * 1000 - now <= 45 * 86_400_000) return "adiada";
+  return "checkout";
+}
+
+/** Linha de fatura da Stripe (só o que importa para a quantidade cobrada numa mudança). */
+export type LinhaFaturaOab = { amount?: number | null; quantity?: number | null };
+/** Maior quantidade cobrada nas linhas positivas de uma fatura de mudança (a nova quantidade de OABs). Null se não há. */
+export function quantidadeCobradaNaMudanca(lines: readonly LinhaFaturaOab[] | null | undefined): number | null {
+  const qs = (lines ?? []).filter((l) => (l.amount ?? 0) > 0 && typeof l.quantity === "number").map((l) => l.quantity as number);
+  return qs.length ? Math.max(...qs) : null;
+}
+
+/** Pagamento do proporcional de OABs adicionais (fatura de mudança): não é renovação. */
+export const ehPagamentoDeMudanca = (raw: unknown) => {
+  const r = (raw ?? {}) as { billing_reason?: unknown; motivo?: unknown };
+  return r.billing_reason === "subscription_update" || r.motivo === "oabs_adicionais";
+};
+
+/**
+ * Proporcional de `delta` OABs adicionais pelo restante do período pago (estimativa; a cobrança real é a da Stripe).
+ * Restante = (fim − agora) / (fim − início), entre 0 e 1. Arredonda para o centavo.
+ */
+export function proporcionalOabExtraCents(p: { delta: number; cycle: BillingCycle; inicio: string | number; fim: string | number; agora?: number }) {
+  const ini = typeof p.inicio === "number" ? p.inicio : Date.parse(p.inicio);
+  const fim = typeof p.fim === "number" ? p.fim : Date.parse(p.fim);
+  const agora = p.agora ?? Date.now();
+  if (!(p.delta > 0) || !Number.isFinite(ini) || !Number.isFinite(fim) || fim <= ini) return 0;
+  const frac = Math.min(1, Math.max(0, (fim - agora) / (fim - ini)));
+  return Math.round(p.delta * extraOabCycleCents(p.cycle) * frac);
+}
+
+/** Início do período pago a partir do fim (quando a Stripe não informa): 1 mês ou 12 meses antes. */
+export const inicioDoPeriodo = (fim: string, cycle: BillingCycle) => addMonths(new Date(fim), cycle === "annual" ? -12 : -1).toISOString();
+
+/** Texto mostrado antes de confirmar a mudança de OABs adicionais. */
+export function textoPreviaOabExtra(m: MudancaOabExtra, cycle: BillingCycle, p: { hojeCents?: number; fimPeriodo?: string | null; proximaCobranca?: string | null } = {}) {
+  const suf = cycleSuffix(cycle);
+  switch (m.kind) {
+    case "teste":
+      if (p.proximaCobranca) {
+        // Cobrança adiada (crédito, adiamento): nada hoje; entra na próxima cobrança.
+        const valor = `${m.delta > 0 ? "+" : "−"}${brl(Math.abs(m.delta) * extraOabCycleCents(cycle))}${suf}`;
+        return `Sem cobrança hoje. Entra na próxima cobrança, em ${ddmm(brDay(p.proximaCobranca))}: ${valor}`;
+      }
+      return m.delta > 0
+        ? `Entra no fim do teste: +${brl(m.delta * extraOabCycleCents(cycle))}${suf}`
+        : `Entra no fim do teste: −${brl(-m.delta * extraOabCycleCents(cycle))}${suf}`;
+    case "cobrar_agora": {
+      const ate = p.fimPeriodo ? ` (proporcional até ${ddmm(brDay(p.fimPeriodo))})` : "";
+      return `Cobrança hoje: ${brl(p.hojeCents ?? 0)}${ate} e depois +${brl(m.delta * extraOabCycleCents(cycle))}${suf} junto com o plano`;
+    }
+    case "incluir_sem_cobranca": {
+      const porque = m.motivo === "ja_pagas" ? "elas já foram pagas neste período" : "o período já está no fim";
+      const em = p.fimPeriodo ? ` a partir de ${ddmm(brDay(p.fimPeriodo))}` : "";
+      return `Sem cobrança hoje (${porque}). Depois +${brl(m.delta * extraOabCycleCents(cycle))}${suf} junto com o plano${em}`;
+    }
+    case "reduzir":
+      return `Sem cobrança hoje. ${p.fimPeriodo ? `A partir da renovação em ${ddmm(brDay(p.fimPeriodo))}` : "A partir da próxima renovação"}: −${brl(-m.delta * extraOabCycleCents(cycle))}${suf}`;
+    case "pausar_antes":
+      return `Há OABs ativas demais para esse número. Pause ${m.excedentes === 1 ? "1 OAB" : `${m.excedentes} OABs`} em Escritório › Captura antes de diminuir.`;
+    case "igual":
+      return "Nada muda.";
+    default:
+      return `Escolha um número de 0 a ${MAX_EXTRA_OABS}.`;
+  }
+}

@@ -188,7 +188,7 @@ function Dialogo({ publicationId, numeroMask, tribunal, classe, orgao, area, par
             <h2 id={id("titulo")} className="text-heading text-ink">Cadastrar processo</h2>
             <p id={id("desc")} className="hint">Os dados da publicação já vêm preenchidos. Confira e complete o que souber.</p>
           </div>
-          <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => fechar.current()}><X size={16} /></button>
+          <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={() => fechar.current()}><X size={16} /></button>
         </div>
 
         <form ref={formRef} className="mt-4 grid gap-3 sm:grid-cols-2" noValidate

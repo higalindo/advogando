@@ -15,6 +15,8 @@ import { PreviewBanner } from "@/components/app/preview-banner";
 import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
 import { permsFor, type Perm } from "@/lib/permissions";
 import { ProcessoDrawer } from "@/components/app/processo-drawer";
+import { VerificarEmailAviso } from "@/components/app/verificar-email-aviso";
+import { emailConfigurado } from "@/lib/email";
 import { passosJuridicos, motivoAguardando } from "./hoje/passos";
 
 export const metadata: Metadata = { title: { default: "App", template: "%s · Advogando" }, robots: { index: false, follow: false } };
@@ -192,6 +194,9 @@ export default async function AppShell({ children }: { children: React.ReactNode
           </div>
         )}
         {access && <CaptureStrip falhas={falhas} atrasadas={atrasadas} />}
+        {/* Verificação do e-mail não bloqueante: só com a coluna (migração 20261213000100_1; null = ainda não confirmado)
+            e com o envio de e-mails configurado (sem RESEND_API_KEY o link nunca chegaria). */}
+        {!ctx.preview && emailConfigurado() && (profile as Record<string, unknown> | null)?.email_verificado_em === null && <VerificarEmailAviso userId={user.id} email={user.email ?? ""} />}
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
           <MobileNavButton />
           <div className="flex min-w-0 flex-1 items-center gap-2">

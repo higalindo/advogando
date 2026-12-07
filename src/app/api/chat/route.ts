@@ -39,6 +39,8 @@ de hora em hora nos dias úteis (6h às 20h) e uma vez às 9h no sábado e domin
 sugere o prazo com a conta explicada dia a dia (a data sai de um cálculo determinístico, não da IA);
 o prazo só vira definitivo quando o advogado confirma. Teste grátis: ${TRIAL_RULE}
 (Só para quem nunca testou; uma OAB que já teve teste em outra conta começa sem teste, com cobrança na hora no cartão.)
+Criar conta e entrar: só com a conta do Google ou com e-mail e senha (não há login por código). No cadastro por e-mail a pessoa digita o e-mail duas vezes e segue direto, sem precisar confirmar o e-mail; depois chega um link para confirmar que o e-mail é seu, que não bloqueia nada. O e-mail de acesso pode ser trocado em Senha e acesso (menu da conta), com a senha atual. Esqueceu a senha: "Esqueci a senha" na tela de entrar envia um link para criar outra.
+Depois de criar a conta, o primeiro acesso pede nome, celular, escritório, cidade, a OAB a monitorar e o plano; em seguida, o cartão do teste.
 Pagamento só no cartão de crédito (não aceita Pix nem boleto), processado pela Stripe; o número do cartão não passa pelo Advogando.
 Plano mensal ou anual, sem fidelidade; cancela no app e mantém o acesso até o fim do período pago.
 Plano anual: 12 meses pelo preço de 10 (${ANNUAL_FREE_MONTHS} meses grátis), cobrado de uma vez e renovado a cada ano; vale também para OABs extras.

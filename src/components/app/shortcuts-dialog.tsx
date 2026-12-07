@@ -160,7 +160,7 @@ export function ShortcutsDialog({ enabled = true, hidden = [] }: { enabled?: boo
         onKeyDown={(e) => { if (e.key === "Tab") { e.preventDefault(); closeRef.current?.focus(); } }}>
         <div className="flex items-center justify-between">
           <h2 id={titleId} className="text-heading text-ink">Atalhos de teclado</h2>
-          <button ref={closeRef} className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => setOpen(false)}><X size={16} /></button>
+          <button ref={closeRef} className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={() => setOpen(false)}><X size={16} /></button>
         </div>
         <p className="hint">
           {enabled

@@ -24,6 +24,7 @@ import { QrCode } from "./qr";
 import { VisitaButton, HojeAoVivo } from "./hoje-client";
 import { LoteProvider, LoteBarra, SelecionarPrazo, type ItemLote } from "./confirmar-lote";
 import { DobroDuvida } from "@/components/app/dobro-duvida";
+import { InstalarApp } from "@/components/app/instalar-app";
 import { DocumentoSelo, CaixaEntrada, Calendario, Escudo, Lupa } from "@/components/illustrations";
 
 export const metadata: Metadata = { title: "Hoje" };
@@ -305,7 +306,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           <span className="min-w-0 flex-1"><strong className="font-semibold text-ink">{proximoPasso.label}.</strong> <span className="text-ink-2">{proximoPasso.detalhe}</span></span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {proximoPasso.acao === "instalar"
-              ? <VerComoInstalar />
+              ? <><InstalarApp compacto /><VerComoInstalar /></>
               : <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(base) ? false : undefined} className="btn-ghost">{proximoPasso.cta} <ArrowRight size={14} strokeWidth={1.75} aria-hidden /></Link>}
             <VerTodosPassos />
           </span>
@@ -655,7 +656,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         {texto}
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                           {s.acao === "instalar"
-                            ? <VerComoInstalar className="btn-ghost px-3 py-1 text-small" />
+                            ? <><InstalarApp className="btn-brand px-3 py-1 text-small" compacto /><VerComoInstalar className="btn-ghost px-3 py-1 text-small" /></>
                             : <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className="btn-ghost px-3 py-1 text-small">{s.cta}</Link>}
                           {s.extra && <Link href={s.extra.href} className="btn-link text-small">{s.extra.label}</Link>}
                         </div>
@@ -683,7 +684,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 <h2 id="h-celular" className="flex items-center gap-2 text-title-3 text-ink"><Smartphone size={17} strokeWidth={1.5} aria-hidden className="text-brand" />Leve com você</h2>
                 <ActionButton action={ocultarLeveComVoce} className="btn-link text-small font-medium text-muted" title="Some daqui. Dá para instalar depois pelo menu ?, Instalar no celular.">Agora não</ActionButton>
               </div>
-              <div className="mt-2"><VerComoInstalar className="btn-ghost px-3 py-1.5 text-small" /></div>
+              <div className="mt-2 flex flex-wrap items-center gap-2"><InstalarApp className="btn-brand px-3 py-1.5 text-small" /><VerComoInstalar className="btn-ghost px-3 py-1.5 text-small" /></div>
               <p className="mt-2 text-small text-ink-2">Aponte a câmera do celular para o código ou envie o endereço para você. No celular, escolha &quot;Adicionar à tela de início&quot; e ative os avisos para receber o lembrete do prazo na véspera.</p>
               <div className="mt-3 hidden justify-center sm:flex">
                 <QrCode text={appUrl("/app/hoje")} label={`Código QR com o endereço ${appUrl("/app/hoje")}`} className="size-36 rounded-lg border border-line" />

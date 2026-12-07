@@ -10,6 +10,12 @@ import { FinNav, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { ContratoModal } from "../_ui/modais";
 import { TIPO_CONTRATO, brl } from "@/components/app/financeiro/money";
 import { deleteContractAction, setContractStatusAction } from "@/app/app/_actions/financeiro";
+import { ContratoConfigButton, type MembroOpcao } from "../_ui/encargos";
+import { AvisoMigracaoEncargos } from "../_ui/avisos";
+import { aplicarReajusteAction, descartarReajusteAction } from "../_lib/acoes";
+import { lerConfigFinanceira, lerContratosConfig, reajustesPendentes, type ContratoConfig } from "../_lib/dados";
+import { INDICES, pctTexto, textoReajuste } from "../_lib/encargos";
+import type { RegraDivisao } from "../_lib/divisao";
 
 export const metadata: Metadata = { title: "Contratos de honorários" };
 
@@ -73,6 +79,36 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
     }
   }
 
+  // Encargos, reajuste anual e divisão (migração 20261214000400_1; sem ela, nada disso aparece).
+  const cfg = await lerConfigFinanceira(supabase, office.id);
+  const podeConfigurar = cfg.disponivel && ctx.fin.lancar && ctx.fin.contratos;
+  const [cfgContratos, pendentes, historico, membrosRes] = cfg.disponivel ? await Promise.all([
+    lerContratosConfig(supabase, office.id, ids),
+    reajustesPendentes(supabase, office.id),
+    ids.length
+      ? supabase.from("fin_adjustments").select("contract_id, ref_month, index_key, pct, status, decided_at")
+        .eq("office_id", office.id).in("contract_id", ids.slice(0, 300)).neq("status", "pendente").order("ref_month", { ascending: false }).limit(600)
+        .then((r: { data: unknown }) => (r.data ?? []) as { contract_id: string; ref_month: string; index_key: string; pct: number | string; status: string }[])
+      : Promise.resolve([] as { contract_id: string; ref_month: string; index_key: string; pct: number | string; status: string }[]),
+    podeConfigurar ? supabase.from("office_members").select("user_id, profiles(full_name, email)").eq("office_id", office.id) : Promise.resolve({ data: [] }),
+  ]) : [new Map<string, ContratoConfig>(), [], [], { data: [] }] as const;
+  const ultimoReajuste = new Map<string, { ref_month: string; index_key: string; pct: number | string; status: string }>();
+  for (const h of historico) if (!ultimoReajuste.has(h.contract_id)) ultimoReajuste.set(h.contract_id, h);
+  type MembroRow = { user_id: string; profiles: { full_name: string | null; email: string } | { full_name: string | null; email: string }[] | null };
+  const membros: MembroOpcao[] = ((membrosRes.data ?? []) as MembroRow[]).map((m) => {
+    const p = one(m.profiles);
+    return { user_id: m.user_id, nome: p?.full_name || p?.email || "Pessoa" };
+  }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  const nomeDe = new Map(membros.map((m) => [m.user_id, m.nome]));
+  const textoDivisao = (r: RegraDivisao | null) => {
+    if (!r) return "sem divisão";
+    if (!r.membros.length) return "não dividir";
+    const pessoas = r.membros.map((m) => `${nomeDe.get(m.user_id)?.split(" ")[0] ?? "pessoa"} ${pctTexto(m.pct, 2)}%`).join(", ");
+    return `${r.escritorio_pct ? `escritório ${pctTexto(r.escritorio_pct, 2)}% + ` : ""}${pessoas}`;
+  };
+  const divisaoPadraoTexto = cfg.divisao ? `Padrão do escritório: ${textoDivisao(cfg.divisao)}.` : "O escritório ainda não tem divisão padrão (Financeiro › Configurações): sem divisão.";
+  const mesAno = (ref: string) => `${ref.slice(5, 7)}/${ref.slice(0, 4)}`;
+
   const valorTexto = (c: C) =>
     c.kind === "exito" ? `${String(c.success_pct ?? "").replace(".", ",")}% ${c.success_base ? `sobre ${c.success_base}` : "do que entrar"}`
       : c.kind === "mensal" ? `${brl(c.monthly_cents ?? 0)}/mês${c.end_date ? ` até ${dmy(c.end_date)}` : ""}`
@@ -83,8 +119,51 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Financeiro" overline="Contratos de honorários"
         sub={<>As parcelas entram sozinhas em A receber. <span className="font-voice">Combine uma vez, cobre todo mês.</span></>} />
+      <AvisoMigracaoEncargos ctx={ctx} />
       <FinNav current="contratos" />
       <div className="space-y-4">
+        {pendentes.length > 0 && (
+          <section id="reajustes" aria-labelledby="reaj-titulo" className="card border-tag-sky-line p-5">
+            <h2 id="reaj-titulo" className="text-title-3 text-ink">Reajustes anuais aguardando confirmação</h2>
+            <p className="hint mt-1">Calculados no aniversário de cada contrato com o índice acumulado em 12 meses. Só parcelas futuras em aberto e sem pagamento mudam; confirme para aplicar.</p>
+            <ul className="mt-3 divide-y divide-line">
+              {pendentes.map((a) => {
+                const itens = a.items ?? [];
+                return (
+                  <li key={a.id} className="flex flex-wrap items-start gap-3 py-3 text-sm">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-ink">{one(a.fin_contracts)?.description ?? "Contrato"}</p>
+                      <p className="text-small text-ink-2">
+                        {INDICES[a.index_key as keyof typeof INDICES] ?? a.index_key} <span className="mono">{pctTexto(Number(a.pct))}%</span>
+                        {a.index_period ? ` (${a.index_period})` : ""} · aniversário {mesAno(a.ref_month)}
+                      </p>
+                      <p className="text-small text-muted">
+                        {itens.length ? <>{itens.length} {itens.length === 1 ? "parcela" : "parcelas"}: <span className="mono">{brl(a.total_before)}</span> → <span className="mono text-ink">{brl(a.total_after)}</span></> : "Nenhuma parcela futura em aberto agora."}
+                        {a.monthly_before != null && a.monthly_after != null && <> · mensalidade <span className="mono">{brl(a.monthly_before)}</span> → <span className="mono text-ink">{brl(a.monthly_after)}</span></>}
+                      </p>
+                      {itens.length > 0 && (
+                        <details className="mt-1 text-small">
+                          <summary className="cursor-pointer text-muted hover:text-ink">Ver parcelas</summary>
+                          <ul className="mt-1 space-y-0.5">
+                            {itens.slice(0, 60).map((i) => <li key={i.entry_id} className="mono text-ink-2">{dmy(i.due_date)}: {brl(i.antes)} → {brl(i.depois)}</li>)}
+                          </ul>
+                        </details>
+                      )}
+                    </div>
+                    {ctx.fin.lancar && ctx.fin.contratos && (
+                      <span className="flex flex-wrap gap-1">
+                        <ActionButton action={aplicarReajusteAction.bind(null, a.id)} className="btn-primary px-3 py-1.5 text-small"
+                          confirm={`Aplicar o reajuste de ${pctTexto(Number(a.pct))}%? As parcelas futuras em aberto mudam de valor (as pagas não mudam).`}>Aplicar reajuste</ActionButton>
+                        <ActionButton action={descartarReajusteAction.bind(null, a.id)} className="btn-ghost px-3 py-1.5 text-small"
+                          confirm="Descartar este reajuste? Nenhuma parcela muda; ele fica no histórico como descartado.">Descartar</ActionButton>
+                      </span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
         <div className="flex flex-wrap items-center gap-3">
           <nav className={segTrilho} aria-label="Situação do contrato">
             {([["todos", "Todos"], ["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"]] as [string, string][]).map(([k, l]) => (
@@ -100,6 +179,15 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
             {contratos.map((c) => {
               const cl = one(c.clients), pr = one(c.processes), p = parc.get(c.id);
               const [stLabel, stCls] = STATUS[c.status] ?? STATUS.ativo;
+              const cc = cfgContratos.get(c.id) ?? null;
+              const ult = ultimoReajuste.get(c.id);
+              const extras = cfg.disponivel && cc ? [
+                cc.late_fee_pct != null || cc.late_interest_pct != null
+                  ? `atraso: multa ${pctTexto(cc.late_fee_pct ?? cfg.encargos.multaPct, 2)}% e juros ${pctTexto(cc.late_interest_pct ?? cfg.encargos.jurosMesPct, 2)}% a.m.` : null,
+                textoReajuste(cc.adjust_index, cc.adjust_month, cc.adjust_fixed_pct) ? `reajuste: ${textoReajuste(cc.adjust_index, cc.adjust_month, cc.adjust_fixed_pct)}` : null,
+                ult ? `último reajuste ${mesAno(ult.ref_month)}: ${pctTexto(Number(ult.pct))}% (${ult.status})` : null,
+                cc.split_rules ? `divisão: ${textoDivisao(cc.split_rules)}` : null,
+              ].filter(Boolean) as string[] : [];
               return (
                 <li key={c.id} className="card p-5">
                   <div className="flex flex-wrap items-start gap-3">
@@ -110,6 +198,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                         {cl && <> · <Link href={`/app/clientes/${cl.id}`} className="hover:text-ink">{cl.name}</Link></>}
                         {pr && <> · <Link href={`/app/processos/${pr.id}`} className="mono hover:text-ink">{pr.numero_mask ?? pr.numero}</Link></>}
                       </p>
+                      {extras.length > 0 && <p className="mt-0.5 text-small text-muted">{extras.join(" · ")}</p>}
                     </div>
                     {c.kind !== "exito" && p && (
                       <dl className="grid grid-cols-3 gap-x-5 text-right text-caption">
@@ -130,6 +219,11 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
                     <span className="ml-auto flex flex-wrap gap-1">
                       {c.kind !== "exito" && <Link href={`/app/financeiro?tab=receber&situacao=todos&contrato=${c.id}`} className="btn-ghost px-2 py-1 text-small">Ver parcelas</Link>}
                       {c.kind === "exito" && pr && <Link href={`/app/financeiro?tab=levantamentos&novo=1&processo=${pr.id}`} className="btn-ghost px-2 py-1 text-small">Registrar levantamento</Link>}
+                      {podeConfigurar && cc && c.status !== "cancelado" && (
+                        <ContratoConfigButton membros={membros} padrao={cfg.encargos} divisaoPadraoTexto={divisaoPadraoTexto}
+                          c={{ id: c.id, descricao: c.description, kind: c.kind, late_fee_pct: cc.late_fee_pct, late_interest_pct: cc.late_interest_pct,
+                            adjust_index: cc.adjust_index, adjust_month: cc.adjust_month, adjust_fixed_pct: cc.adjust_fixed_pct, split_rules: cc.split_rules }} />
+                      )}
                       {ctx.fin.lancar && ctx.fin.contratos && c.status === "ativo" && (
                         <>
                           {c.kind === "mensal" && (

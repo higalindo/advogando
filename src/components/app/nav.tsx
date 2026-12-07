@@ -5,7 +5,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type Keyboa
 import {
   Sun, Newspaper, CalendarDays, KanbanSquare, FolderOpen, Users, Wallet, Building2, LifeBuoy, Search, Plus, Menu, X, Bell,
   Check, Circle, TriangleAlert, Hourglass, Gavel, ListTodo, UserPlus, FilePlus2, Receipt, BookOpen, Keyboard, Compass, Clock,
-  Handshake, MapPin, Files, type LucideIcon,
+  Handshake, MapPin, Files, Calculator, type LucideIcon,
 } from "lucide-react";
 import { normalizeBusca } from "@/lib/doc";
 import { cnjDigits, maskCNJ } from "@/lib/cnj";
@@ -23,6 +23,7 @@ import { paletteSearchV2 } from "@/app/app/_actions/paleta";
 import { processoJaCadastrado } from "@/app/app/_actions/paleta-cnj";
 import { buscaValida, dicaBuscaCurta } from "@/components/app/busca-regras";
 import { InstalarPainel } from "@/components/app/instalar-painel";
+import { InstalarApp, iniciarCapturaInstalacao } from "@/components/app/instalar-app";
 
 export const NAV = [
   { href: "/app/hoje", label: "Hoje", icon: Sun },
@@ -32,6 +33,7 @@ export const NAV = [
   { href: "/app/processos", label: "Processos", icon: FolderOpen },
   { href: "/app/clientes", label: "Clientes", icon: Users },
   { href: "/app/financeiro", label: "Financeiro", icon: Wallet },
+  { href: "/app/calculadora", label: "Calculadora", icon: Calculator },
   { href: "/app/escritorio", label: "Escritório", icon: Building2 },
   { href: "/app/ajuda", label: "Ajuda", icon: LifeBuoy },
 ];
@@ -125,6 +127,8 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
   const [stepsView, setStepsView] = useState<StepsView>("lista");
   const drawerRef = useRef<HTMLElement>(null);
   useEffect(() => setOpen(false), [path]);
+  // Guarda o pedido de instalação do navegador (beforeinstallprompt) desde a primeira tela do app.
+  useEffect(() => iniciarCapturaInstalacao(), []);
   useRestoreFocus(open);
   useEffect(() => {
     if (open) drawerRef.current?.querySelector<HTMLElement>("button, a")?.focus();
@@ -183,10 +187,10 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>
           <div className="absolute inset-0 bg-scrim" onClick={() => setOpen(false)} />
-          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto bg-canvas px-4 py-5 shadow-overlay">
+          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto overscroll-contain bg-canvas px-4 py-5 shadow-overlay">
             <div className="flex items-center justify-between px-2">
               <Logo href="/app/hoje" size="sm" />
-              <button className="btn-ghost px-2 py-1" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.5} /></button>
+              <button className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.5} /></button>
             </div>
             {card}
             {links}
@@ -262,11 +266,12 @@ function StepsDrawer({ steps, view, onView, onClose }: {
               : <p className="eyebrow"><span className="font-mono tabular-nums tracking-normal">{done} de {total}</span> passos feitos</p>}
             <h2 id={titleId} className="mt-1 text-title-2 text-ink">{instalar ? "Receba os avisos no celular" : "Primeiros passos"}</h2>
           </div>
-          <button className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={onClose}><X size={16} strokeWidth={1.5} /></button>
+          <button className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={onClose}><X size={16} strokeWidth={1.5} /></button>
         </div>
         {instalar ? (
           <>
             <p className="font-voice text-[1.0625rem] leading-6">Instale o app no telefone e ligue os avisos: prazo e publicação nova chegam mesmo com ele fechado.</p>
+            <InstalarApp className="btn-brand self-start" />
             <InstalarPainel onDone={onClose} />
           </>
         ) : steps ? (
@@ -373,7 +378,7 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
             </button>
           )}
         </div>
-        <ul className="max-h-96 overflow-y-auto">
+        <ul className="max-h-[min(24rem,calc(100dvh-10rem))] overflow-y-auto">
           {items.map((n) => {
             const lido = !!n.read_at || readLocal.has(n.id);
             const onOpen = () => {
@@ -686,8 +691,8 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
       </button>
       <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10vh]" onClick={() => setOpen(false)}>
-          <div ref={dialogRef} className="card flex max-h-[75vh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10dvh]" onClick={() => setOpen(false)}>
+          <div ref={dialogRef} className="card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
             <div className="flex items-center gap-2 px-2">
               <Search size={17} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />

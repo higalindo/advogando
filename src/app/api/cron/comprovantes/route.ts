@@ -3,6 +3,7 @@ import { isCronAuthorized } from "@/lib/security";
 import { createAdminClient } from "@/lib/supabase/server";
 import { fetchAllRows } from "@/components/app/financeiro/guard";
 import { BUCKET_COMPROVANTES as BUCKET, momentoDoArquivo } from "@/components/app/financeiro/comprovante-path";
+import { comAlertaDeFalha } from "@/lib/alerta-plataforma";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -22,7 +23,7 @@ type Item = { name: string; id: string | null; created_at?: string | null };
  * Estrutura do bucket: `${officeId}/${expenseId}/${timestamp}.${ext}`.
  * Se a lista de comprovantes em uso não puder ser lida inteira, não apaga nada.
  */
-export async function GET(req: Request) {
+async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const sb = createAdminClient();
   const inicio = Date.now();
@@ -97,3 +98,6 @@ export async function GET(req: Request) {
   if (errors.length) console.error("cron comprovantes", errors.slice(0, 20));
   return NextResponse.json({ verificados, apagados, interrompido, errors: errors.length }, { status: errors.length ? 500 : 200 });
 }
+
+/** Exceção não tratada: responde 500 e avisa os admins da plataforma (1 alerta por cron a cada 6 h). */
+export const GET = comAlertaDeFalha("comprovantes", executar);

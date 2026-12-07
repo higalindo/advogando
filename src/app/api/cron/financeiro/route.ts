@@ -7,6 +7,8 @@ import { funcaoPadrao, resolvePerms } from "@/lib/permissions";
 import { fetchAllRows } from "@/components/app/financeiro/guard";
 import { CONTRACT_COLS, HORIZONTE_MENSAL_DIAS, gerarParcelas, type ContractRow } from "@/components/app/financeiro/contracts";
 import { addDaysISO, brl } from "@/components/app/financeiro/money";
+import { rodarReajustesEDivisao } from "./reajuste";
+import { comAlertaDeFalha } from "@/lib/alerta-plataforma";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -50,13 +52,22 @@ function chunks<T>(arr: T[], size: number) {
   return out;
 }
 
-export async function GET(req: Request) {
+async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  let base: Record<string, unknown> | null = null;
+  let erro: string | null = null;
   try {
-    return NextResponse.json(await run());
+    base = await run();
   } catch (e) {
-    return NextResponse.json({ error: (e as Error).message.slice(0, 300) }, { status: 500 });
+    erro = (e as Error).message.slice(0, 300);
   }
+  // 4) Reajuste anual e 5) divisão de honorários (reajuste.ts): independentes da régua; falha aqui não derruba o resto.
+  const extra = await rodarReajustesEDivisao(createAdminClient(), hojeBR()).catch((e) => ({ reajustes: `falhou: ${(e as Error).message.slice(0, 200)}` }));
+  // 5xx faz o comAlertaDeFalha avisar os admins (a exceção já foi capturada aqui).
+  const r = (extra as { reajustes?: unknown }).reajustes;
+  const reajusteFalhou = typeof r === "string" && r.startsWith("falhou");
+  if (erro || reajusteFalhou) return NextResponse.json({ ...(erro ? { error: erro } : {}), ...extra }, { status: 500 });
+  return NextResponse.json({ ...base, ...extra });
 }
 
 async function run() {
@@ -251,3 +262,6 @@ async function run() {
   }
   return { hoje, parcelas, falhasContrato, escritorios: officeIds.length, avisos: notes.length };
 }
+
+/** Exceção não tratada: responde 500 e avisa os admins da plataforma (1 alerta por cron a cada 6 h). */
+export const GET = comAlertaDeFalha("financeiro", executar);

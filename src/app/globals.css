@@ -57,8 +57,8 @@
   --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #0a0a0a;          /* painel escuro (seções pretas do site, /entrar, /comecar) */
-  --color-panel-accent: #7fe3d4;   /* destaque sobre o painel escuro */
+  --color-panel: #1c1e21;          /* painel grafite (seções escuras do site, /entrar, /comecar) */
+  --color-panel-accent: #6cc2aa;   /* verde sóbrio sobre o painel grafite — 8:1 */
 
   /* Prazos: crítico (vence hoje/vencido), próximo (poucos dias), ok (folga). bg + texto (+ borda) */
   --color-deadline-critical: #b42318;
@@ -128,28 +128,28 @@
 
 html.dark {
   color-scheme: dark;
-  /* Preto neutro (referências: Vercel/Geist, Linear, X "Apagar luzes"): fundo quase preto, folhas grafite,
-     bordas finas cinza e o verde como único destaque. Sombras quase não aparecem no preto, então a elevação
+  /* Grafite (referência: modo escuro do Facebook/Instagram): fundo cinza-chumbo, folhas um tom acima,
+     bordas cinza e um verde-petróleo sóbrio como único destaque. Sombras quase não aparecem no preto, então a elevação
      usa um aro claro de 1px + sombra profunda. */
-  --color-ink: #ededed;          /* 16.9:1 no sheet */
-  --color-ink-2: #b5b5b5;        /* 9.6:1 no sheet */
-  --color-muted: #8f8f8f;        /* 6.1:1 no sheet, 5.6:1 no sunken */
-  --color-line: #262626;
-  --color-line-strong: #7d7d7d;  /* 4.6:1 no sheet; com a /80 do .input fica 3.3:1 (borda de controle ≥ 3:1) */
+  --color-ink: #e4e6eb;          /* 13.6:1 no sheet */
+  --color-ink-2: #b0b3b8;        /* 7.8:1 no sheet */
+  --color-muted: #9a9da2;        /* 5.9:1 no sheet, 5.1:1 no sunken */
+  --color-line: #3a3b3c;
+  --color-line-strong: #8a8d91;  /* 4.6:1 no sheet; com a /80 do .input fica ≥ 3:1 (borda de controle) */
   --color-scrim: rgb(0 0 0 / 0.6);
-  --color-canvas: #0a0a0a;
-  --color-sheet: #111111;
-  --color-sunken: #171717;
-  --color-primary: #ededed;      /* no escuro o botão principal fica claro com texto preto */
+  --color-canvas: #18191a;
+  --color-sheet: #242526;
+  --color-sunken: #2d2e30;
+  --color-primary: #e4e6eb;      /* no escuro o botão principal fica claro com texto preto */
   --color-primary-hover: #ffffff;
-  --color-on-primary: #0a0a0a;
-  --color-brand: #2fb8a5;        /* 7.6:1 como texto no sheet */
-  --color-brand-400: #2fb8a5;
-  --color-brand-600: #45c7b5;
-  --color-brand-700: #5fd4c3;
-  --color-brand-50: #0b2421;
-  --color-brand-100: #123a35;
-  --color-on-brand: #04201c;     /* texto escuro sobre o verde claro */
+  --color-on-primary: #18191a;
+  --color-brand: #3a9e86;        /* 4.7:1 como texto no sheet; texto escuro por cima (on-brand) */
+  --color-brand-400: #3a9e86;
+  --color-brand-600: #46ad94;
+  --color-brand-700: #5bb89f;    /* texto verde pequeno — 6.2:1 no sheet */
+  --color-brand-50: #1f2e2a;
+  --color-brand-100: #2a433c;
+  --color-on-brand: #0c1c18;     /* texto escuro sobre o verde — 5.4:1 */
   --color-warn: #f2a541;
   --color-warn-700: #f5b766;
   --color-warn-50: #2a1f0a;
@@ -164,7 +164,7 @@ html.dark {
   --color-on-success: #06200f;
   --color-info: #8ea6ff;
   --color-info-50: #141a2e;
-  --color-panel: #000000;
+  --color-panel: #1c1e21;
   --color-deadline-critical: #ff8a7e;
   --color-deadline-critical-bg: #2e1311;
   --color-deadline-critical-line: #4d211c;
@@ -172,8 +172,8 @@ html.dark {
   --color-deadline-soon-bg: #261f12;
   --color-deadline-soon-line: #3f3420;
   --color-deadline-ok: #b5b5b5;
-  --color-deadline-ok-bg: #1a1a1a;
-  --color-deadline-ok-line: #2b2b2b;
+  --color-deadline-ok-bg: #2d2e30;
+  --color-deadline-ok-line: #3e4042;
   --color-tag-rose: #33171e;    --color-tag-rose-line: #552833;    --color-tag-rose-ink: #f7c3cf;
   --color-tag-amber: #2d220b;   --color-tag-amber-line: #4f3c15;   --color-tag-amber-ink: #f3d79c;
   --color-tag-lime: #1d2610;    --color-tag-lime-line: #36461c;    --color-tag-lime-ink: #d3e7a8;
@@ -181,7 +181,7 @@ html.dark {
   --color-tag-sky: #0e2131;     --color-tag-sky-line: #1c3c58;     --color-tag-sky-ink: #b5daf5;
   --color-tag-indigo: #171a3a;  --color-tag-indigo-line: #2a3166;  --color-tag-indigo-ink: #c8cdf7;
   --color-tag-violet: #241633;  --color-tag-violet-line: #412859;  --color-tag-violet-ink: #dcc5f3;
-  --color-tag-stone: #1f1f1f;   --color-tag-stone-line: #383838;   --color-tag-stone-ink: #dcdcdc;
+  --color-tag-stone: #303134;   --color-tag-stone-line: #45474a;   --color-tag-stone-ink: #dcdcdc;
   --shadow-sheet: 0 0 0 1px rgb(255 255 255 / 0.03);
   --shadow-raised: 0 0 0 1px rgb(255 255 255 / 0.06), 0 8px 24px -6px rgb(0 0 0 / 0.7);
   --shadow-overlay: 0 0 0 1px rgb(255 255 255 / 0.08), 0 24px 56px -12px rgb(0 0 0 / 0.85);
@@ -229,8 +229,8 @@ html.dark .force-light {
   --color-on-success: #ffffff;
   --color-info: #3651c4;
   --color-info-50: #eef1fd;
-  --color-panel: #0a0a0a;
-  --color-panel-accent: #7fe3d4;
+  --color-panel: #1c1e21;
+  --color-panel-accent: #6cc2aa;
   --color-deadline-critical: #b42318;
   --color-deadline-critical-bg: #fbeeec;
   --color-deadline-critical-line: #f2c9c3;

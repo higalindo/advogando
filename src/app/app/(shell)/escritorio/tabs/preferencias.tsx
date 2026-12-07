@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MetaDiasForm, ThemePicker, PushToggle, PersonalPrefsForm, ResumoHoraForm } from "../client";
+import { MetaDiasForm, ThemePicker, PersonalPrefsForm, ResumoHoraForm } from "../client";
 import { readProfilePrefs } from "../lib";
 import { horaDoEscritorio } from "@/lib/lembretes";
 import type { EscCtx } from "./types";
@@ -93,9 +93,11 @@ export async function PreferenciasTab({ ctx }: { ctx: EscCtx }) {
         </div>
         <div className="card p-5">
           <h3 className="font-display text-[1.0625rem] font-semibold leading-6 text-ink">Avisos no celular</h3>
-          <p className="mt-1 text-sm text-muted">Receba aviso de publicação nova e de prazo. No iPhone, instale o app na tela inicial antes (veja em Ajuda).</p>
-          <PushToggle vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
-          <p className="mt-3 text-sm text-muted">Quais avisos receber, horários e lembretes de prazo: <Link className="underline" href="/app/notificacoes?aba=preferencias">preferências de avisos</Link>.</p>
+          <p className="mt-1 text-sm text-muted">Receba aviso de publicação nova e de prazo. Em Notificações você ativa os avisos neste aparelho, vê os aparelhos cadastrados e manda um aviso de teste. No iPhone, instale o app na tela inicial antes (veja em Ajuda).</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Link href="/app/notificacoes" className="btn-ghost">Ativar avisos no celular</Link>
+            <Link href="/app/notificacoes?aba=preferencias" className="btn-link text-small">Escolher o que avisar</Link>
+          </div>
         </div>
         <form action="/auth/sair" method="post"><button className="btn-ghost">Sair da conta</button></form>
       </section>

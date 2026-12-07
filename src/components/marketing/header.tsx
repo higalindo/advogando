@@ -14,6 +14,10 @@ const NAV = [
   { href: "/blog", label: "Blog" },
 ];
 
+/** No celular, o menu mostra só o que NÃO está na página inicial (publicações, prazos, segurança, planos,
+ *  perguntas e blog já são seções dela — o logo leva até lá). */
+const NAV_CELULAR = NAV.filter((n) => n.href === "/calculadora-de-prazo-processual");
+
 export function MarketingHeader() {
   const path = usePathname();
   const [open, setOpen] = useState(false);
@@ -72,14 +76,13 @@ export function MarketingHeader() {
         className="border-t border-line bg-canvas px-4 pb-5 pt-2 lg:hidden"
       >
         <ul className="mx-auto max-w-6xl divide-y divide-line">
-          {NAV.map((n) => (
+          {NAV_CELULAR.map((n) => (
             <li key={n.href}>
               <Link href={n.href} aria-current={isCurrent(n.href) ? "page" : undefined} className={`block py-3 text-base ${isCurrent(n.href) ? "font-semibold text-ink" : "text-ink-2"}`}>
                 {n.label}
               </Link>
             </li>
           ))}
-          <li><Link href="/perguntas-frequentes" className="block py-3 text-base text-ink-2">Perguntas frequentes</Link></li>
         </ul>
         <div className="mx-auto mt-3 grid max-w-6xl gap-2 sm:grid-cols-2">
           <Link href="/entrar" className="btn-ghost py-3">Entrar na minha conta</Link>

@@ -96,7 +96,7 @@ export function Modal({ aberto, titulo, sub, onFechar, children, largo = false }
           <h2 id={tid} className="text-title-2 text-ink">{titulo}</h2>
           {sub && <p className="mt-0.5 text-small text-ink-2">{sub}</p>}
         </div>
-        <button type="button" className="-mr-1 ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label="Fechar" onClick={() => void tentarFechar()}><X size={18} /></button>
+        <button type="button" className="-my-2 -mr-2 ml-auto grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:-my-1 sm:-mr-1.5 sm:size-9" aria-label="Fechar" onClick={() => void tentarFechar()}><X size={18} /></button>
       </div>
       <div ref={corpo} className="px-6 py-5">{aberto && children}</div>
       {dialogo}

@@ -12,6 +12,7 @@ import { createAdminClient } from "@/lib/supabase/server";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { sha256 } from "@/lib/security";
 import { appUrl } from "@/lib/site";
+import { caminhoDeRetorno } from "@/lib/cadastro";
 import { validarOab } from "@/lib/oab";
 import { decidirInclusaoOab, encerrarTesteECobrarAgora, reservarTesteOab, liberarTesteOab, OAB_CORRIDA_MSG } from "@/lib/teste-oab";
 import { onlyDigits } from "@/lib/doc";
@@ -408,12 +409,28 @@ const inviteSchema = z.object({
   oab_number: z.string().trim().max(14).regex(/^[0-9A-Za-z.\-\/ ]*$/, "OAB: use só números e letras.").optional(),
 });
 
-async function avisarSeTemConta(email: string, officeId: string, officeName: string, link: string) {
+/**
+ * Como o convite chegou à pessoa (a tela sempre mostra "Copiar link do convite"):
+ *  - "enviado": e-mail do convite aceito pelo Supabase Auth OU, se a pessoa já tem conta, aviso no app (e push);
+ *  - "falhou": o e-mail não saiu (SMTP do Supabase não configurado, limite de envio etc.): mande o link.
+ * A resposta NÃO diferencia "tem conta" de "não tem": senão o convite viraria um jeito de descobrir quem tem
+ * conta no Advogando (o cadastro e o login respondem de forma neutra de propósito).
+ */
+export type EntregaConvite = "enviado" | "falhou";
+
+async function avisarSeTemConta(email: string, officeId: string, officeName: string, link: string): Promise<"email" | "app" | "falhou"> {
   const admin = createAdminClient();
   const { data: existing } = await admin.from("profiles").select("id").eq("email", email).maybeSingle();
   if (!existing) {
-    await admin.auth.admin.inviteUserByEmail(email, { redirectTo: link }).catch(() => null);
-    return;
+    // O link do e-mail passa pelo /auth/callback (confirma o convite, pede a senha) e volta ao convite.
+    try {
+      const { error } = await admin.auth.admin.inviteUserByEmail(email, { redirectTo: appUrl(caminhoDeRetorno(new URL(link).pathname, undefined, "email")) });
+      if (error) { console.error("convite e-mail", error.message); return "falhou"; }
+      return "email";
+    } catch (e) {
+      console.error("convite e-mail", (e as Error).message);
+      return "falhou";
+    }
   }
   try {
     const title = `Convite para ${officeName}`;
@@ -423,9 +440,10 @@ async function avisarSeTemConta(email: string, officeId: string, officeName: str
   } catch (e) {
     console.error("convite aviso", (e as Error).message);
   }
+  return "app";
 }
 
-export async function inviteMember(form: FormData): Promise<{ ok: true; link: string } | Fail> {
+export async function inviteMember(form: FormData): Promise<{ ok: true; link: string; entrega: EntregaConvite } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "equipe.convidar"))) return NEGADO("convidar pessoas");
   const p = inviteSchema.safeParse({
@@ -466,15 +484,15 @@ export async function inviteMember(form: FormData): Promise<{ ok: true; link: st
     if (basic.error) return fail("Não foi possível criar o convite.");
   }
   const link = appUrl(`/convite/${token}`);
-  await avisarSeTemConta(email, ctx.office.id, ctx.office.name, link);
+  const entrega: EntregaConvite = (await avisarSeTemConta(email, ctx.office.id, ctx.office.name, link)) === "falhou" ? "falhou" : "enviado";
   await setOnboardingStep(ctx.office.id, "equipe");
   await logActivity(ctx.office.id, ctx.user.id, "member.invited", "invite", email, { role: row.role, function_key: f.key });
   revalidateEscritorio();
-  return { ok: true, link };
+  return { ok: true, link, entrega };
 }
 
 /** Gera um novo link (o anterior deixa de valer) e renova a validade por 7 dias. */
-export async function resendInvite(inviteId: string): Promise<{ ok: true; link: string } | Fail> {
+export async function resendInvite(inviteId: string): Promise<{ ok: true; link: string; entrega: EntregaConvite } | Fail> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "equipe.convidar"))) return NEGADO("convidar pessoas");
   if (!uuid.safeParse(inviteId).success) return fail("Convite não encontrado.");
@@ -489,10 +507,10 @@ export async function resendInvite(inviteId: string): Promise<{ ok: true; link: 
   }).eq("id", inviteId).eq("office_id", ctx.office.id);
   if (error) return fail("Não foi possível gerar o novo link.");
   const link = appUrl(`/convite/${token}`);
-  await avisarSeTemConta(String(inv.email), ctx.office.id, ctx.office.name, link);
+  const entrega: EntregaConvite = (await avisarSeTemConta(String(inv.email), ctx.office.id, ctx.office.name, link)) === "falhou" ? "falhou" : "enviado";
   await logActivity(ctx.office.id, ctx.user.id, "member.invite_resent", "invite", String(inv.email), { function_key: inv.function_key ?? null });
   revalidateEscritorio();
-  return { ok: true, link };
+  return { ok: true, link, entrega };
 }
 
 export async function revokeInvite(inviteId: string): Promise<R> {

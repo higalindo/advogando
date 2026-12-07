@@ -5,10 +5,10 @@ import { createAdminClient } from "@/lib/supabase/server";
 /**
  * Indique um colega (item 136).
  *  - Cada escritório tem um código (offices.referral_code). O link é /comecar?parceiro=<código>;
- *    o cadastro já guarda o parâmetro em signup_leads.utm.parceiro.
+ *    o parâmetro fica guardado desde /comecar e é gravado em signup_leads.utm.parceiro no primeiro acesso (/api/onboarding).
  *  - No 1º pagamento do escritório indicado (webhook da Stripe), `qualifyReferral` registra a indicação
  *    e dá 1 mês de crédito para cada lado (offices.referral_credit_months), com as travas abaixo.
- *  - A indicação só vale pelo lead consumido no onboarding (mesmo navegador e e-mail da conta).
+ *  - A indicação só vale pelo registro consumido no onboarding (gravado pela própria conta, com o e-mail dela).
  *  - O cron de cobrança usa o crédito sozinho na próxima renovação (1 mês por ciclo; src/lib/indicacao-credito.ts).
  *    Sem a migração 20261208000600_1 nada é consumido e a cobrança segue normal.
  */
@@ -87,8 +87,8 @@ export async function qualifyReferral(officeId: string): Promise<void> {
     const email = String(prof?.email ?? "").trim().toLowerCase();
     if (!email) return;
 
-    // Só vale o lead CONSUMIDO no onboarding deste escritório (mesmo navegador e mesmo e-mail da conta,
-    // conferidos em /api/onboarding). Lead criado depois por terceiro com o e-mail da vítima não conta.
+    // Só vale o registro CONSUMIDO no onboarding deste escritório (gravado pelo /api/onboarding da própria conta,
+    // com o e-mail dela, na hora de criar o escritório). Registro de fora dessa janela não conta.
     const criado = new Date(String(office.created_at)).getTime();
     const { data: leads } = await sb.from("signup_leads").select("utm, oab_uf, oab_number, ip_hash, consumed_at")
       .eq("email", email).not("consumed_at", "is", null)

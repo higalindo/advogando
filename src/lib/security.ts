@@ -23,9 +23,9 @@ export async function clientIp() {
 
 /**
  * Nomes de limite que bloqueiam quando o banco do rate limit falha (fluxos caros ou abusáveis:
- * envio de arquivos, código por e-mail, criação de escritório/teste, chat com IA).
+ * envio de arquivos, entrada/cadastro/nova senha, criação de escritório/teste, chat com IA).
  */
-const FAIL_CLOSED_PREFIXES = ["fin-upload:", "otp-", "otp:", "onboarding", "chat"];
+const FAIL_CLOSED_PREFIXES = ["fin-upload:", "auth-", "onboarding", "chat"];
 const isSensitive = (name: string) => FAIL_CLOSED_PREFIXES.some((p) => name.startsWith(p));
 
 /** Rate limit no Postgres (função atômica), por IP. true = liberado. */

@@ -8,7 +8,7 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = pageMeta({
   title: "Entrar",
-  description: `Entre no ${SITE.name} com o Google ou com um código enviado ao seu e-mail.`,
+  description: `Entre no ${SITE.name} com a sua conta do Google ou com e-mail e senha.`,
   path: "/entrar",
   noindex: true,
 });

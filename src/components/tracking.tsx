@@ -29,7 +29,7 @@ export function track(event: "Lead" | "CompleteRegistration" | "InitiateCheckout
  * Os IDs vêm do painel admin (site_settings.tracking). Nada carrega antes do consentimento.
  */
 /**
- * Renderizado só no layout do site público (src/app/(marketing)/layout.tsx). Páginas dinâmicas sob a CSP
+ * Renderizado no layout do site público (src/app/(marketing)/layout.tsx), em /comecar e em /app/onboarding. Páginas dinâmicas sob a CSP
  * do middleware podem passar `nonce` (lido de headers().get("x-nonce")); nas estáticas fica sem nonce.
  */
 export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { metaPixelId?: string; googleTagId?: string; adsConversion?: string; nonce?: string }) {
@@ -55,7 +55,8 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
     if (ultimoPath.current !== path) { ultimoPath.current = path; window.fbq?.("track", "PageView"); }
   }, [path, consent]);
 
-  const fora = !!(path?.startsWith("/admin") || path?.startsWith("/app"));
+  // Exceção: o primeiro acesso (/app/onboarding) fecha o funil de cadastro (CompleteRegistration).
+  const fora = !!(path?.startsWith("/admin") || (path?.startsWith("/app") && path !== "/app/onboarding"));
   const bannerVisivel = !fora && !!(metaPixelId || googleTagId) && consent === null;
   // Avisa o chat quando o banner aparece/some, sem que ele precise observar o DOM inteiro.
   useEffect(() => {
@@ -66,7 +67,7 @@ export function Tracking({ metaPixelId, googleTagId, adsConversion, nonce }: { m
     } catch { /* ok */ }
   }, [bannerVisivel]);
 
-  // Painel admin e app logado nunca carregam pixel (defesa extra; o layout já não o renderiza lá)
+  // Painel admin e app logado nunca carregam pixel (defesa extra; o layout já não o renderiza lá), fora o primeiro acesso
   if (fora) return null;
 
   const decide = (v: "granted" | "denied") => {

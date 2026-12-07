@@ -101,7 +101,7 @@ export function FinModal({ label, title, intro, children, triggerClass = "btn-pr
                   <h2 id={titleId} className="text-title-3 text-ink">{title}</h2>
                   {intro && <p className="mt-1 text-small text-ink-2">{intro}</p>}
                 </div>
-                <button type="button" className="-mr-1 ml-auto rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label="Fechar" onClick={pedirFechar}><X size={18} aria-hidden /></button>
+                <button type="button" className="-my-2 -mr-2 ml-auto grid size-11 shrink-0 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink sm:-my-1 sm:-mr-1.5 sm:size-9" aria-label="Fechar" onClick={pedirFechar}><X size={18} aria-hidden /></button>
               </div>
               <div ref={body} inert={confirmando || undefined}
                 onInput={() => { tocado.current = true; }}

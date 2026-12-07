@@ -10,9 +10,9 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/app/hoje?source=pwa",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
-    background_color: "#0a0a0a",
-    theme_color: "#0a0a0a",
+    orientation: "any",
+    background_color: "#18191a",
+    theme_color: "#18191a",
     lang: "pt-BR",
     categories: ["business", "productivity"],
     icons: [

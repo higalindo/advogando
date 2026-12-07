@@ -2,10 +2,11 @@ import "server-only";
 import type { createAdminClient } from "@/lib/supabase/server";
 import {
   getInvoice, getCharge, getDispute, getSubscription, getPaymentIntent, cancelSubscription, refundPaymentIntent, postponeSubscriptionBilling,
-  invoiceSubscriptionId, invoicePaymentIntentId, invoicePeriodEnd, invoicePaidAt, type StInvoice,
+  invoiceSubscriptionId, invoicePaymentIntentId, invoicePeriodEnd, invoicePaidAt, oabsExtrasDaAssinatura, setSubscriptionMetadata,
+  type StInvoice, type StSubscription,
 } from "@/lib/stripe";
 import { enforceBillingAccess } from "@/lib/cobranca";
-import { addCycle, parseCycle, LIVE_SUB_STATUSES, BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS, normalizePlan, allowsExtraOabs } from "@/lib/plans";
+import { addCycle, parseCycle, LIVE_SUB_STATUSES, BILLING_GRACE_DAYS, CARD_RENEWAL_TOLERANCE_DAYS, normalizePlan, allowsExtraOabs, extraOabCycleCents, quantidadeCobradaNaMudanca } from "@/lib/plans";
 import { qualifyReferral } from "@/lib/indicacao";
 import { enforceOabLimit, recordBillingIssue } from "@/lib/billing";
 
@@ -72,6 +73,70 @@ async function subPorStripe(sb: SB, stSubId: string) {
   return must(await sb.from("subscriptions").select(SUB_COLS).eq("stripe_subscription_id", stSubId).maybeSingle(), "subscriptions.byStripe") as LocalSub | null;
 }
 
+/**
+ * OABs adicionais: copia para a nossa assinatura (e para o escritório) a quantidade que está na assinatura da
+ * Stripe, com o valor do ciclo ajustado pelas OABs que mudaram. Só para assinatura viva do plano que aceita OAB adicional, sem mudança
+ * pendente de pagamento e com todos os itens reconhecidos. Diminuiu: aplica o limite (o painel só deixa diminuir
+ * quando as ativas já cabem, então normalmente nada é pausado). Devolve a quantidade aplicada ou null (nada feito).
+ * Erro de banco lança.
+ */
+export async function sincronizarOabsExtras(sb: SB, st: StSubscription): Promise<number | null> {
+  if (st.pending_update) return null; // aumento ainda não pago: nada muda
+  const sub = await subPorStripe(sb, st.id);
+  if (!sub || !(LIVE_SUB_STATUSES as readonly string[]).includes(sub.status)) return null;
+  const plan = normalizePlan(sub.plan);
+  if (!allowsExtraOabs(plan)) return null;
+  const extra = oabsExtrasDaAssinatura(st);
+  if (extra === null) { console.error("stripe: itens da assinatura não reconhecidos (OABs adicionais)", st.id); return null; }
+  // Valor: o atual mais (ou menos) as OABs que mudaram. Assim um preço antigo do plano (contratado antes de um
+  // reajuste) não é trocado pelo de hoje, e a conferência da renovação continua batendo com a Stripe.
+  const amount = Math.max(0, sub.amount_cents + (extra - sub.extra_oabs) * extraOabCycleCents(parseCycle(sub.billing_cycle)));
+  if (extra !== sub.extra_oabs) {
+    must(await sb.from("subscriptions").update({ extra_oabs: extra, amount_cents: amount, updated_at: nowISO() }).eq("id", sub.id), "subscriptions.extraOabs");
+  }
+  // O limite do escritório acompanha (no teste e com o plano ativo/em atraso; não reativa nada).
+  must(await sb.from("offices").update({ extra_oabs: extra }).eq("id", sub.office_id).eq("plan", plan)
+    .in("status", ["active", "trialing", "past_due"]), "offices.extraOabs");
+  if (extra < sub.extra_oabs) await enforceOabLimit(sb, sub.office_id, plan, extra);
+  if (st.metadata?.extra_oabs !== String(extra)) {
+    await setSubscriptionMetadata(st.id, { extra_oabs: String(extra) }).catch((e) => console.error("stripe: metadados das OABs adicionais", st.id, (e as Error).message));
+  }
+  return extra;
+}
+
+/**
+ * Fatura de MUDANÇA na assinatura (billing_reason subscription_update): o proporcional das OABs adicionais
+ * incluídas no meio do período (ou uma fatura zerada de adiamento). Não é 1ª cobrança nem assinatura nova:
+ * registra o pagamento, sincroniza as OABs e NÃO ativa, não estende o período e não cancela nenhuma outra.
+ */
+async function onInvoiceMudanca(sb: SB, inv: StInvoice, sub: LocalSub, stSubId: string): Promise<string> {
+  if (inv.amount_paid > 0) {
+    must(await sb.from("payments").upsert({
+      office_id: sub.office_id, subscription_id: sub.id, stripe_invoice_id: inv.id, stripe_payment_intent_id: invoicePaymentIntentId(inv),
+      amount_cents: inv.amount_paid, method: "credit_card", status: "paid", paid_at: invoicePaidAt(inv), raw: { ...rawDe(inv), motivo: "oabs_adicionais" },
+    }, { onConflict: "stripe_invoice_id", ignoreDuplicates: true }), "payments.update");
+  }
+  if (sub.status === "canceled") {
+    if (inv.amount_paid > 0) {
+      await recordBillingIssue(sb, { kind: "pago_apos_cancelamento", ref: inv.id, officeId: sub.office_id, subscriptionId: sub.id, amountCents: inv.amount_paid,
+        detail: `Fatura ${inv.id} (mudança de OABs adicionais) paga com a assinatura já cancelada aqui. Conferir e estornar.` });
+    }
+    return "mudança paga em assinatura cancelada: revisar";
+  }
+  const st = await getSubscription(stSubId);
+  const extra = await sincronizarOabsExtras(sb, st);
+  // Pago, mas a assinatura não ficou com as OABs cobradas (a mudança pendente venceu antes do pagamento, por ex.):
+  // a pessoa pagou e não recebeu. Fica registrado para o admin estornar ou aplicar.
+  const cobradas = quantidadeCobradaNaMudanca(inv.lines?.data);
+  const naStripe = oabsExtrasDaAssinatura(st);
+  if (inv.amount_paid > 0 && !st.pending_update && cobradas !== null && naStripe !== null && naStripe < cobradas) {
+    await recordBillingIssue(sb, { kind: "oabs_pagas_sem_aplicar", ref: inv.id, officeId: sub.office_id, subscriptionId: sub.id, amountCents: inv.amount_paid,
+      detail: `Fatura ${inv.id} (inclusão de OABs adicionais, ${cobradas} no total) paga, mas a assinatura ${stSubId} está com ${naStripe}. Conferir e estornar ou aplicar.` });
+    return "mudança paga sem aplicar: revisar";
+  }
+  return extra === null ? "mudança na assinatura: nada a sincronizar" : `OABs adicionais: ${extra}`;
+}
+
 /** Fatura paga ou recusada (cartão). */
 export async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "failed"): Promise<string> {
   const inv = await getInvoice(invoiceId);
@@ -92,6 +157,9 @@ export async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "faile
 
   if (kind === "failed") {
     if (inv.status === "paid") return "fatura já paga";
+    // Aumento de OABs adicionais recusado (ou à espera do 3DS): a mudança fica pendente e expira sozinha; a
+    // assinatura continua como estava. Não é renovação recusada: nada vira past_due.
+    if (inv.billing_reason === "subscription_update") return "mudança na assinatura não paga: nada muda";
     if (sub.status === "pending" || sub.status === "future") {
       // Aguardando o 3DS no navegador (a Stripe também avisa "falhou" nesse caso): não encerra ainda.
       const piId = invoicePaymentIntentId(inv);
@@ -123,6 +191,8 @@ export async function onInvoice(sb: SB, invoiceId: string, kind: "paid" | "faile
   }
 
   if (inv.status !== "paid") return `fatura ${inv.status}`;
+  // Mudança no meio do período (OABs adicionais): tratada à parte, antes de tudo o que é de 1ª cobrança/renovação.
+  if (inv.billing_reason === "subscription_update") return onInvoiceMudanca(sb, inv, sub, stSubId);
   // Fatura zerada (início do teste, adiamento): não é pagamento.
   if (!(inv.amount_paid > 0)) return "fatura sem valor";
   const piId = invoicePaymentIntentId(inv);
@@ -252,10 +322,35 @@ async function pagamentoPorPi(sb: SB, piId: string | null | undefined) {
   return must(await sb.from("payments").select(PAY_COLS).eq("stripe_payment_intent_id", piId).maybeSingle(), "payments.byPi") as LocalPay | null;
 }
 
-/** Estorno total feito na Stripe (pelo painel ou pelo suporte): só marca o pagamento. */
+/**
+ * Estorno parcial: não muda o pagamento nem a assinatura (o período continua pago), só fica registrado no
+ * activity_log (visível em /admin/atividade). Um registro por valor estornado acumulado da cobrança (reenvio do
+ * mesmo evento não duplica). Falha ao registrar não lança (o efeito é só informativo).
+ */
+async function registrarEstornoParcial(sb: SB, ch: { id: string; payment_intent?: string | null; amount_refunded?: number; amount?: number }, row: LocalPay | null) {
+  try {
+    const acao = "billing.partial_refund";
+    const { data: ja, error: jErr } = await sb.from("activity_log").select("meta").eq("action", acao).eq("entity_id", ch.id);
+    if (jErr) { console.error("stripe: estorno parcial (consulta)", jErr.message); return; }
+    if (((ja ?? []) as { meta: { amount_refunded?: number } | null }[]).some((r) => r.meta?.amount_refunded === (ch.amount_refunded ?? null))) return;
+    const { error } = await sb.from("activity_log").insert({
+      office_id: row?.office_id ?? null, user_id: null, action: acao, entity: "charge", entity_id: ch.id,
+      meta: { payment_id: row?.id ?? null, subscription_id: row?.subscription_id ?? null, payment_intent: ch.payment_intent ?? null,
+        amount_refunded: ch.amount_refunded ?? null, amount: ch.amount ?? row?.amount_cents ?? null },
+    });
+    if (error) console.error("stripe: estorno parcial (registro)", error.message);
+  } catch (e) {
+    console.error("stripe: estorno parcial", ch.id, (e as Error).message);
+  }
+}
+
+/** Estorno total feito na Stripe (pelo painel ou pelo suporte): só marca o pagamento. Parcial: só registra. */
 export async function onChargeRefunded(sb: SB, chargeId: string): Promise<string> {
   const ch = await getCharge(chargeId);
-  if (!ch.refunded) return "estorno parcial";
+  if (!ch.refunded) {
+    await registrarEstornoParcial(sb, ch, await pagamentoPorPi(sb, ch.payment_intent));
+    return "estorno parcial";
+  }
   const row = await pagamentoPorPi(sb, ch.payment_intent);
   if (!row) return "cobrança desconhecida";
   must(await sb.from("payments").update({ status: "refunded", stripe_charge_id: ch.id }).eq("id", row.id), "payments.refunded");

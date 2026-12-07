@@ -13,7 +13,7 @@ import { useCartaoStripe, CartaoStripe, concluirAutenticacao, postJson, STRIPE_P
 import { CidadeUf } from "@/components/cidade-uf";
 import { separarCidadeUf } from "@/lib/municipios";
 import { isValidCPF, isValidCNPJ, maskCPF, maskCNPJ, onlyDigits } from "@/lib/doc";
-import { savePushSubscription, updateMetaDias } from "../../actions";
+import { updateMetaDias } from "../../actions";
 import { updateOfficeProfile, setOabOwner, updateAiSettings, updateProfilePrefs, buscarPublicacoesAgora, updateOfficeSettingsBlock } from "../../_actions/escritorio";
 import type { AiSettings, ProfilePrefs } from "./lib";
 
@@ -724,33 +724,4 @@ export function ThemePicker() {
   );
 }
 
-export function PushToggle({ vapidKey }: { vapidKey: string }) {
-  const [state, setState] = useState<"idle" | "on" | "denied" | "unsupported" | "busy">("idle");
-  useEffect(() => {
-    if (!("serviceWorker" in navigator) || !("PushManager" in window)) { setState("unsupported"); return; }
-    navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((s) => s && setState("on")).catch(() => {});
-  }, []);
-  if (!vapidKey || state === "unsupported") return <p className="mt-3 text-sm text-muted">Avisos não disponíveis neste navegador. No iPhone, instale o app na tela inicial primeiro.</p>;
-  return (
-    <button type="button" className="btn-ghost mt-3" disabled={state === "on" || state === "busy"} onClick={async () => {
-      setState("busy");
-      try {
-        const perm = await Notification.requestPermission();
-        if (perm !== "granted") { setState("denied"); return; }
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(vapidKey) });
-        const j = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-        const r = await savePushSubscription({ endpoint: j.endpoint, keys: j.keys });
-        setState(r.ok ? "on" : "idle");
-      } catch { setState("idle"); }
-    }}>
-      {state === "on" ? "Avisos ativados neste aparelho" : state === "denied" ? "Permissão negada no navegador" : "Ativar avisos neste aparelho"}
-    </button>
-  );
-}
-
-function urlB64(b64: string) {
-  const pad = "=".repeat((4 - (b64.length % 4)) % 4);
-  const raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
+// Avisos no celular: o antigo PushToggle saiu; a ativação fica em /app/notificacoes (EnablePush).

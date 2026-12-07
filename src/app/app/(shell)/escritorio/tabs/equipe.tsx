@@ -122,6 +122,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
       {canInvite && invites.length > 0 && (
         <section aria-labelledby="h-conv">
           <SectionHeader id="h-conv" title="Convites pendentes" count={invites.length} />
+          <p className="mb-2 text-small text-muted">O e-mail do convite pode não chegar. Para mandar o link você mesmo, use &quot;Novo link&quot; e depois &quot;Copiar link do convite&quot;.</p>
           <ul className="card divide-y divide-line">
             {invites.map((i) => (
               <li key={i.id} className="flex flex-wrap items-start gap-3 px-4 py-3.5 text-sm">

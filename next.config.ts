@@ -8,6 +8,8 @@ const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
 // Vale para todas as rotas. As páginas públicas são estáticas (sem nonce possível), por isso o
 // 'unsafe-inline' fica aqui. Nas rotas do middleware (app, admin, entrar, comecar, auth, convite)
 // src/middleware.ts acrescenta uma CSP com nonce e 'strict-dynamic' (manter as listas em sincronia).
+// Captcha ALTCHA (/entrar, /comecar): o desafio vem de /api/altcha/desafio ('self') e o worker da prova de trabalho é
+// um arquivo do próprio site (src/components/altcha-worker.ts), então "worker-src 'self'" basta: NÃO liberar blob:.
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""} https://www.googletagmanager.com https://connect.facebook.net https://js.stripe.com https://*.js.stripe.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com`,

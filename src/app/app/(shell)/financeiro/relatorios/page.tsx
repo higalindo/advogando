@@ -14,6 +14,11 @@ export const metadata: Metadata = { title: "Relatórios financeiros" };
 
 const dmy = (iso: string) => iso.split("-").reverse().join("/");
 
+const RELATORIOS_EXTRAS = [
+  { href: "/app/financeiro/relatorios/composicao", titulo: "Recebimentos com encargos", desc: "Valor original, multa, juros e desconto de cada recebimento, e o total que entrou." },
+  { href: "/app/financeiro/divisao", titulo: "Divisão de honorários", desc: "A parte de cada sócio ou advogado: recebido no período e a receber." },
+];
+
 export default async function Relatorios({ searchParams }: { searchParams: Promise<{ r?: string; relatorio?: string; de?: string; ate?: string }> }) {
   const sp = await searchParams;
   const ctx = await finContext();
@@ -46,6 +51,14 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                 <h3 className="text-title-3 text-ink">{v.titulo}</h3>
                 <p className="mt-1 flex-1 text-small text-ink-2">{v.desc}</p>
                 <div className="mt-4"><Link href={q(k, de, ate)} className="btn-ghost px-3 py-1.5 text-small" aria-label={`Abrir ${v.titulo}`}>Abrir</Link></div>
+              </li>
+            ))}
+            {/* Relatórios de encargos e divisão (páginas próprias; dependem da migração 20261214000400_1) */}
+            {RELATORIOS_EXTRAS.map((v) => (
+              <li key={v.href} className="card flex flex-col p-5">
+                <h3 className="text-title-3 text-ink">{v.titulo}</h3>
+                <p className="mt-1 flex-1 text-small text-ink-2">{v.desc}</p>
+                <div className="mt-4"><Link href={`${v.href}?de=${de}&ate=${ate}`} className="btn-ghost px-3 py-1.5 text-small" aria-label={`Abrir ${v.titulo}`}>Abrir</Link></div>
               </li>
             ))}
           </ul>
@@ -82,6 +95,11 @@ export default async function Relatorios({ searchParams }: { searchParams: Promi
                   className={`block rounded-lg border px-3 py-2.5 text-ui transition-quick ${tipo === k ? "border-line bg-sheet text-ink shadow-sheet" : "border-transparent text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
                   {v.titulo}
                 </Link>
+              </li>
+            ))}
+            {RELATORIOS_EXTRAS.map((v) => (
+              <li key={v.href}>
+                <Link href={`${v.href}?de=${de}&ate=${ate}`} className="block rounded-lg border border-transparent px-3 py-2.5 text-ui text-ink-2 transition-quick hover:bg-sheet/60 hover:text-ink">{v.titulo}</Link>
               </li>
             ))}
           </ul>

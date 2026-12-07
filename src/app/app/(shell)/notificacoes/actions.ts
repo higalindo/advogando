@@ -49,3 +49,28 @@ export async function saveAvisosExtras(input: AvisosExtras): Promise<R> {
   revalidatePath("/app/notificacoes");
   return { ok: true };
 }
+
+/**
+ * "Receber o resumo da manhã por e-mail" (profiles.prefs.resumo_email, lido pelo cron de lembretes).
+ * Sem escolha gravada, o padrão é ligado para quem não tem push ativo (src/lib/resumo-email.ts).
+ */
+export async function saveResumoEmail(ligado: boolean): Promise<R> {
+  if (typeof ligado !== "boolean") return { ok: false, error: "Confira a opção." };
+  const ctx = await requireOffice();
+  const patch = { resumo_email: ligado };
+  const erro: R = { ok: false, error: "Não foi possível salvar a preferência agora." };
+  try {
+    const { error } = await ctx.supabase.rpc("profile_prefs_merge", { p_patch: patch, p_tip: null });
+    if (error) {
+      const { data: cur, error: e1 } = await ctx.supabase.from("profiles").select("prefs").eq("id", ctx.user.id).maybeSingle();
+      if (e1) return erro;
+      const next = { ...asObj((cur as { prefs?: unknown } | null)?.prefs), ...patch };
+      const { error: e2 } = await ctx.supabase.from("profiles").update({ prefs: next }).eq("id", ctx.user.id);
+      if (e2) return erro;
+    }
+  } catch {
+    return erro;
+  }
+  revalidatePath("/app/notificacoes");
+  return { ok: true };
+}

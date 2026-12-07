@@ -65,7 +65,9 @@ export async function enforceOabLimit(sb: SB, officeId: string, plan: string, ex
 
 export type BillingIssueKind = "valor_divergente" | "pago_apos_cancelamento" | "assinatura_desconhecida" | "cobranca_sem_registro" | "bonus_anual_pendente"
   /** Assinatura que devia ter sido cancelada na Stripe e não foi (a Stripe não confirmou): cancelar no painel. */
-  | "cancelamento_pendente";
+  | "cancelamento_pendente"
+  /** Inclusão de OABs adicionais paga que não ficou na assinatura (mudança pendente vencida): estornar ou aplicar. */
+  | "oabs_pagas_sem_aplicar";
 /** Pendências que não são "pagamento recebido": o escritório não recebe o aviso "Recebemos seu pagamento". */
 const SEM_AVISO_DE_PAGAMENTO: readonly BillingIssueKind[] = ["cancelamento_pendente"];
 

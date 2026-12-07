@@ -8,7 +8,10 @@ import { markAllNotificationsRead, clearReadNotifications } from "@/app/app/_act
 import { agendaPrefs, avisaSuporte, horaDoEscritorio } from "@/lib/lembretes";
 import { CheckCheck } from "lucide-react";
 import { InstalarPainel } from "@/components/app/instalar-painel";
+import { InstalarApp } from "@/components/app/instalar-app";
 import { NotifOpen, PrefsForm, EnablePush, TestPushButton, RemoveDevice, type ExtraPrefs } from "./client";
+import { prefResumoEmail, resumoEmailAtivo, resumoEmailEfetivo } from "@/lib/resumo-email";
+import { ResumoEmailPref } from "./resumo-email";
 
 export const metadata: Metadata = { title: "Avisos" };
 
@@ -79,6 +82,9 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
     const d1 = await supabase.from("push_subscriptions").select("id, created_at, endpoint, device_label, last_seen_at").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20);
     const d2 = d1.error ? await supabase.from("push_subscriptions").select("id, created_at, endpoint").eq("user_id", user.id).order("created_at", { ascending: false }).limit(20) : null;
     const devices = ((d2 ? d2.data : d1.data) ?? []) as Device[];
+    // Resumo da manhã por e-mail: sem escolha gravada, ligado para quem não tem push ativo (mesma regra do cron).
+    const temPush = devices.length > 0 && !!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !!process.env.VAPID_PRIVATE_KEY;
+    const prefEmail = prefResumoEmail(p.prefs);
 
     return (
       <>
@@ -93,6 +99,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
               <p className="hint">No celular ou no computador.</p>
             </div>
             <EnablePush vapidKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ""} />
+            <InstalarApp className="btn-ghost" semDicaIOS />
             {devices.length > 0 ? (
               <>
                 <ul className="divide-y divide-line rounded-lg border border-line">
@@ -117,6 +124,9 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                 Nenhum aparelho recebe avisos ainda: por enquanto, tudo aparece só no sino. Ligue acima neste aparelho.
               </div>
             )}
+            <ResumoEmailPref inicial={resumoEmailEfetivo(prefEmail, temPush)} escolhido={prefEmail !== null}
+              email={typeof p.email === "string" ? p.email : null} disponivel={temPrefsJson}
+              ativo={resumoEmailAtivo({ EMAIL_RESUMO_ATIVO: process.env.EMAIL_RESUMO_ATIVO, RESEND_API_KEY: process.env.RESEND_API_KEY })} />
           </section>
         </div>
       </>
@@ -227,6 +237,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
         <section className="card p-5" aria-labelledby="receba-celular">
           <h2 id="receba-celular" className="text-heading text-ink">Receba no celular</h2>
           <p className="mb-4 mt-0.5 font-voice text-[1.0625rem] leading-6">Abra no telefone e ligue os avisos.</p>
+          <div className="mb-4 empty:hidden"><InstalarApp /></div>
           <InstalarPainel />
         </section>
       </div>

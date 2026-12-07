@@ -185,7 +185,7 @@ function Janela({ userId, hoje, amanha, membros, processos, clientes, etiquetas,
             <h2 id="nova-tarefa-titulo" className="text-title-2 text-ink">Nova tarefa</h2>
             <p id="nova-tarefa-sub" className="mt-0.5 text-small text-muted">Toda tarefa tem alguém responsável e, se quiser, uma data. O resto é opcional.</p>
           </div>
-          <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={fechar}><X size={16} aria-hidden /></button>
+          <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={fechar}><X size={16} aria-hidden /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto px-6 py-5">

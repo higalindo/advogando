@@ -3,13 +3,14 @@ import {
   PLANS, brl, planOabLimit, planTotalCents, LIVE_SUB_STATUSES, allowsExtraOabs, normalizePlan,
   cancellationOutcome, cancellationMessage, canceledState, canceledStateText, reactivationStart, trialDates, brDay, ddmm,
   parseCycle, cycleName, cycleSuffix, annualSavingsCents, subscriptionGrantsAccess, subscriptionStartDate,
+  modoOabExtra, extraOabCycleCents,
 } from "@/lib/plans";
 import { cardPreauthEnabled } from "@/lib/stripe";
 import { TrocarParaAnual } from "@/components/app/stripe-cartao";
 import { dmy, SectionHeader } from "@/components/app/bits";
 import { Moeda } from "@/components/illustrations";
 import { Checkout } from "../client";
-import { CancelarAssinatura, ReativarAssinatura } from "../plano-client";
+import { CancelarAssinatura, ReativarAssinatura, OabsExtrasAssinatura } from "../plano-client";
 import { NEGADO, type EscCtx } from "./types";
 
 const STATUS_PG: Record<string, string> = { paid: "pago", pending: "aguardando", failed: "recusado", canceled: "cancelado", refunded: "estornado", chargedback: "contestado", processing: "processando" };
@@ -133,6 +134,13 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
   const planoSub = sub ? normalizePlan(sub.plan) : office.plan;
   const extraSub = sub && allowsExtraOabs(planoSub) ? sub.extra_oabs : 0;
   const planoTeste = subTeste ? normalizePlan(subTeste.plan) : office.plan;
+  // OABs adicionais direto na assinatura do cartão (teste ou ativa e paga). Cortesia, sem cartão etc.: formulário.
+  const oabExtra = modoOabExtra({
+    officePlan: office.plan, officeStatus: office.status, trialEndsAt: office.trial_ends_at, subs,
+    jaCobrou: (s) => cobrou.has((s as SubView).id),
+  }, now);
+  const subOab = oabExtra.sub as SubView | null;
+  const oabsDireto = (oabExtra.modo === "teste" || oabExtra.modo === "ativa") && !!subOab && socio && gerencia;
 
   return (
     <div className="space-y-6">
@@ -179,6 +187,11 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
         <TrocarParaAnual valorAnoCents={planTotalCents(planoSub, extraSub, "annual")} economiaCents={annualSavingsCents(planoSub, extraSub)} final={sub?.card_last4 ?? null} />
       )}
 
+      {oabsDireto && subOab ? (
+        <OabsExtrasAssinatura atual={subOab.extra_oabs} incluidas={PLANS[normalizePlan(subOab.plan)].oabs} ativas={ativas ?? 0}
+          unitCents={extraOabCycleCents(parseCycle(subOab.billing_cycle))} sufixo={cycleSuffix(parseCycle(subOab.billing_cycle))} teste={oabExtra.modo === "teste"} />
+      ) : allowsExtraOabs(office.plan) ? <span id="oabs-adicionais" className="block scroll-mt-24" aria-hidden /> : null}
+
       {/* Teste grátis com cartão: começar (reservado ou teste antigo sem cartão) ou trocar cartão/plano durante o teste. */}
       {podeComecarTeste && (
         <div id="trocar-plano" className="scroll-mt-24 space-y-3">
@@ -217,7 +230,7 @@ export async function PlanoTab({ ctx, semTeste }: { ctx: EscCtx; semTeste: boole
         <p id={!gerencia ? "trocar-plano" : undefined} className="card scroll-mt-24 p-4 text-sm">
           Todas as OABs do plano estão em uso.{" "}
           {gerencia
-            ? <>Para incluir mais, <a className="underline" href="#trocar-plano">{allowsExtraOabs(office.plan) ? "inclua OABs adicionais" : "troque de plano"}</a>.</>
+            ? <>Para incluir mais, <a className="underline" href={oabsDireto ? "#oabs-adicionais" : "#trocar-plano"}>{allowsExtraOabs(office.plan) ? "inclua OABs adicionais" : "troque de plano"}</a>.</>
             : "Para incluir mais, peça a um sócio para trocar de plano."}
         </p>
       )}

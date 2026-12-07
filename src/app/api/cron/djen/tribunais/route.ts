@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { isCronAuthorized } from "@/lib/security";
 import { atualizarTribunaisDjen, conferirCadernos } from "@/lib/djen-monitor";
+import { comAlertaDeFalha } from "@/lib/alerta-plataforma";
 
 export const runtime = "nodejs";
 export const preferredRegion = "gru1"; // DJEN bloqueia IPs fora do Brasil
@@ -16,10 +17,13 @@ const ORCAMENTO_MS = 280_000;
  *     reconsulta aquele dia para as OABs dos escritórios que recebem daquele tribunal.
  * Agenda (vercel.json, UTC): "30 5 * * *" (2h30 BRT).
  */
-export async function GET(req: Request) {
+async function executar(req: Request): Promise<Response> {
   if (!isCronAuthorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const t0 = Date.now();
   const tribunais = await atualizarTribunaisDjen();
   const cadernos = await conferirCadernos({ budgetMs: ORCAMENTO_MS - (Date.now() - t0) - 10_000 });
   return NextResponse.json({ tribunais, cadernos });
 }
+
+/** Exceção não tratada: responde 500 e avisa os admins da plataforma (1 alerta por cron a cada 6 h). */
+export const GET = comAlertaDeFalha("djen/tribunais", executar);

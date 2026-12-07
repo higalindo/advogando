@@ -55,7 +55,7 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
             {eyebrow && <p className="eyebrow">{eyebrow}</p>}
             <h2 id="gaveta-titulo" className="mt-0.5 break-words text-title-2 text-ink">{title}</h2>
           </div>
-          <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={close}><X size={16} aria-hidden /></button>
+          <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={close}><X size={16} aria-hidden /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
       </div>

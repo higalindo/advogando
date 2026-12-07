@@ -1,5 +1,8 @@
 import "server-only";
-import { PLANS, EXTRA_OAB_CENTS, ANNUAL_MONTHS_CHARGED, allowsExtraOabs, normalizePlan, type PlanCode, type BillingCycle } from "@/lib/plans";
+import {
+  PLANS, ANNUAL_MONTHS_CHARGED, allowsExtraOabs, normalizePlan, lookupKeyPlano, lookupKeyOabExtra, extraOabCycleCents,
+  stripeProdutoPlano, STRIPE_PRODUTO_OAB_EXTRA, oabsExtrasNosItens, type PlanCode, type BillingCycle,
+} from "@/lib/plans";
 import { sha256 } from "@/lib/security";
 
 /**
@@ -93,15 +96,22 @@ export type StInvoice = {
   parent?: { subscription_details?: { subscription?: string | null } | null } | null; // versões novas
   payment_intent?: string | null; // versões antigas
   payments?: { data?: { payment?: { payment_intent?: string | null; charge?: string | null } | null; status?: string }[] } | null;
-  lines?: { data?: { period?: { start?: number; end?: number } | null; parent?: unknown; subscription?: string | null }[] } | null;
+  lines?: { data?: { period?: { start?: number; end?: number } | null; parent?: unknown; subscription?: string | null; amount?: number | null; quantity?: number | null }[] } | null;
   status_transitions?: { paid_at?: number | null } | null;
 };
 export type StSubscription = {
   id: string; status: string; customer: string; trial_end?: number | null; cancel_at_period_end?: boolean;
   metadata?: Record<string, string>; default_payment_method?: string | null;
   latest_invoice?: string | StInvoice | null;
-  items?: { data?: { id: string; current_period_end?: number; price?: { id: string } }[] };
+  items?: { data?: StSubItem[] };
   current_period_end?: number; // versões antigas
+  current_period_start?: number; // versões antigas
+  /** Mudança aguardando pagamento (payment_behavior=pending_if_incomplete). */
+  pending_update?: { expires_at?: number } | null;
+};
+export type StSubItem = {
+  id: string; quantity?: number; current_period_start?: number; current_period_end?: number;
+  price?: { id: string; lookup_key?: string | null; product?: string | { id?: string } | null };
 };
 export type StCharge = { id: string; payment_intent?: string | null; refunded?: boolean; amount_refunded?: number; amount?: number; status?: string; disputed?: boolean };
 export type StDispute = { id: string; charge: string; payment_intent?: string | null; status: string; amount: number };
@@ -124,41 +134,54 @@ export function invoicePaidAt(inv: StInvoice): string {
   return fromUnix(inv.status_transitions?.paid_at ?? null) ?? new Date().toISOString();
 }
 
-/* ---------------- Produto e preços (criados sozinhos, por lookup_key) ---------------- */
+/* ---------------- Produtos e preços (um produto por plano; preços achados por lookup_key) ---------------- */
 
-const PRODUCT_ID = "advogando_assinatura";
+type Produto = { id: string; name: string };
 const priceCache = new Map<string, string>();
+const produtoOk = new Set<string>();
 
-async function ensureProduct() {
+/** Produto com id fixo. Normalmente já existe (criado pelo script do catálogo); se faltar, é criado aqui. */
+async function ensureProduct(prod: Produto) {
+  if (produtoOk.has(prod.id)) return;
   try {
-    await call<{ id: string }>("GET", `/products/${PRODUCT_ID}`);
+    await call<{ id: string }>("GET", `/products/${safeId(prod.id)}`);
   } catch (e) {
     if (!(e instanceof StripeError) || e.status !== 404) throw e;
     try {
-      await call("POST", "/products", { id: PRODUCT_ID, name: "Advogando", statement_descriptor: "ADVOGANDO" }, `product-${PRODUCT_ID}`);
+      await call("POST", "/products", { id: prod.id, name: prod.name, statement_descriptor: "ADVOGANDO" }, `product-${prod.id}`);
     } catch (e2) {
       // Outra requisição criou ao mesmo tempo: segue.
       if (!(e2 instanceof StripeError) || e2.code !== "resource_already_exists") throw e2;
     }
   }
+  produtoOk.add(prod.id);
 }
 
-/** Preço recorrente em BRL com lookup_key estável (o valor e o ciclo entram na chave: mudou, nasce outro). */
-async function priceFor(lookupKey: string, cents: number, nickname: string, interval: "month" | "year") {
+/**
+ * Preço recorrente em BRL com lookup_key estável (o valor e o ciclo entram na chave: mudou, nasce outro).
+ * Normalmente só encontra o preço (o script do catálogo cria antes); se faltar, cria no produto certo.
+ */
+async function priceFor(lookupKey: string, cents: number, nickname: string, interval: "month" | "year", prod: Produto) {
   const hit = priceCache.get(lookupKey);
   if (hit) return hit;
   const list = await call<{ data: { id: string; unit_amount: number; active: boolean }[] }>("GET", "/prices", { "lookup_keys[]": lookupKey, active: "true", limit: 1 });
   let id = list.data?.find((p) => p.unit_amount === cents)?.id;
   if (!id) {
-    await ensureProduct();
+    await ensureProduct(prod);
     const p = await call<{ id: string }>("POST", "/prices", {
-      product: PRODUCT_ID, currency: "brl", unit_amount: cents, recurring: { interval },
+      product: prod.id, currency: "brl", unit_amount: cents, recurring: { interval },
       lookup_key: lookupKey, nickname,
     }, `price-${lookupKey}`);
     id = p.id;
   }
   priceCache.set(lookupKey, id);
   return id;
+}
+
+/** Preço da OAB adicional no ciclo (produto advogando_oab_extra). */
+export function extraOabPriceId(cycle: BillingCycle = "monthly") {
+  const anual = cycle === "annual";
+  return priceFor(lookupKeyOabExtra(cycle), extraOabCycleCents(cycle), `OAB adicional${anual ? " (anual)" : ""}`, anual ? "year" : "month", STRIPE_PRODUTO_OAB_EXTRA);
 }
 
 /**
@@ -169,17 +192,12 @@ export async function subscriptionItems(planCode: PlanCode, extraOabs: number, c
   const plan = normalizePlan(planCode);
   const extra = allowsExtraOabs(plan) ? Math.max(0, Math.floor(extraOabs)) : 0;
   const anual = cycle === "annual";
-  const mult = anual ? ANNUAL_MONTHS_CHARGED : 1;
-  const sufixo = anual ? "_ano" : "";
   const interval = anual ? "year" : "month";
-  const planCents = PLANS[plan].priceCents * mult;
+  const planCents = PLANS[plan].priceCents * (anual ? ANNUAL_MONTHS_CHARGED : 1);
   const items: { price: string; quantity: number }[] = [
-    { price: await priceFor(`advogando_${plan}_${planCents}${sufixo}`, planCents, `Plano ${PLANS[plan].name}${anual ? " (anual)" : ""}`, interval), quantity: 1 },
+    { price: await priceFor(lookupKeyPlano(plan, cycle), planCents, `Plano ${PLANS[plan].name}${anual ? " (anual)" : ""}`, interval, stripeProdutoPlano(plan)), quantity: 1 },
   ];
-  if (extra > 0) {
-    const oabCents = EXTRA_OAB_CENTS * mult;
-    items.push({ price: await priceFor(`advogando_oab_extra_${oabCents}${sufixo}`, oabCents, `OAB adicional${anual ? " (anual)" : ""}`, interval), quantity: extra });
-  }
+  if (extra > 0) items.push({ price: await extraOabPriceId(cycle), quantity: extra });
   return items;
 }
 
@@ -277,6 +295,65 @@ export async function createSubscription(p: {
 }
 
 export const getSubscription = (id: string) => call<StSubscription>("GET", `/subscriptions/${safeId(id)}`);
+
+/* ---------------- OABs adicionais na assinatura viva ---------------- */
+
+/** OABs adicionais na assinatura da Stripe (null se há item não reconhecido). */
+export const oabsExtrasDaAssinatura = (st: StSubscription) => oabsExtrasNosItens(st.items?.data);
+
+/** Período atual da assinatura (do item do plano nas versões novas; da assinatura nas antigas). */
+export function periodoDaAssinatura(st: StSubscription): { inicio: string | null; fim: string | null } {
+  const it = st.items?.data?.[0];
+  return { inicio: fromUnix(it?.current_period_start ?? st.current_period_start), fim: fromUnix(it?.current_period_end ?? st.current_period_end) };
+}
+
+/** Item a mandar para a Stripe: o da OAB adicional com a nova quantidade (removido se zerar; criado se faltar). */
+export type ItemMudanca = { id: string; quantity?: number; deleted?: boolean } | { price: string; quantity: number };
+
+export async function itensMudancaOabExtra(st: StSubscription, cycle: BillingCycle, novo: number): Promise<ItemMudanca[]> {
+  const item = st.items?.data?.find((i) => (i.price?.lookup_key ?? "").startsWith("advogando_oab_extra_")
+    || (typeof i.price?.product === "string" ? i.price.product : i.price?.product?.id) === STRIPE_PRODUTO_OAB_EXTRA.id);
+  if (item) return [novo > 0 ? { id: item.id, quantity: novo } : { id: item.id, deleted: true }];
+  return novo > 0 ? [{ price: await extraOabPriceId(cycle), quantity: novo }] : [];
+}
+
+/**
+ * Muda as OABs adicionais SEM cobrança agora (proration_behavior=none): no teste (a 1ª fatura já vem com elas) e
+ * para diminuir (vale a partir da próxima renovação, sem estorno). `metaExtra`: outros metadados gravados junto
+ * (ex.: oabs_pagas/oabs_pagas_fim ao diminuir, para não cobrar de novo se a pessoa voltar no mesmo período).
+ */
+export const mudarOabsExtrasSemCobranca = (subId: string, items: ItemMudanca[], extra: number, idempotencyKey: string, metaExtra: Record<string, string> = {}) =>
+  call<StSubscription>("POST", `/subscriptions/${safeId(subId)}`, {
+    items, proration_behavior: "none", metadata: { ...metaExtra, extra_oabs: String(extra) },
+  }, idempotencyKey);
+
+/**
+ * Aumenta as OABs adicionais cobrando AGORA o proporcional ao restante do período já pago
+ * (proration_behavior=always_invoice). payment_behavior=pending_if_incomplete: a mudança só vale se o pagamento
+ * passar; recusado ou à espera do 3DS, a assinatura fica como estava (pending_update) e a fatura em aberto.
+ * Metadados não são aceitos numa mudança pendente: são gravados depois (best effort).
+ */
+export const mudarOabsExtrasCobrandoAgora = (subId: string, items: ItemMudanca[], prorationDate: number, idempotencyKey: string) =>
+  call<StSubscription>("POST", `/subscriptions/${safeId(subId)}`, {
+    items, proration_behavior: "always_invoice", proration_date: prorationDate, payment_behavior: "pending_if_incomplete",
+    "expand[]": "latest_invoice",
+  }, idempotencyKey);
+
+/** Grava os metadados da assinatura (sem efeito em cobrança). */
+export const setSubscriptionMetadata = (subId: string, metadata: Record<string, string>) =>
+  call<StSubscription>("POST", `/subscriptions/${safeId(subId)}`, { metadata });
+
+/**
+ * Prévia (sem criar nada) do que a Stripe cobraria hoje ao aumentar as OABs adicionais com cobrança imediata.
+ * Devolve o valor em centavos.
+ */
+export async function previaMudancaOabExtra(p: { customerId: string; subId: string; items: ItemMudanca[]; prorationDate: number }) {
+  const inv = await call<{ amount_due?: number; total?: number }>("POST", "/invoices/create_preview", {
+    customer: safeId(p.customerId), subscription: safeId(p.subId),
+    subscription_details: { items: p.items, proration_behavior: "always_invoice", proration_date: p.prorationDate },
+  });
+  return Math.max(0, inv.amount_due ?? inv.total ?? 0);
+}
 
 /** Cancela já (sem rateio e sem fatura final). Já cancelada: não é erro. */
 export async function cancelSubscription(id: string) {

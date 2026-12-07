@@ -2,64 +2,47 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { SITE } from "@/lib/site";
+import { ESQUECI_COOKIE, emailOk, mensagemDaUrl } from "@/lib/cadastro";
+import { Altcha, type AltchaControle } from "@/components/altcha";
 import { safeNext, DEFAULT_NEXT } from "./safe-next";
 import { Turnstile, TURNSTILE_SITE_KEY } from "./turnstile";
+import { GoogleIcon, Ou, comPrazo, gravarCookie, retornoPara } from "./auth-ui";
+import { entrarComSenha, pedirNovaSenha as pedirNovaSenhaServidor, reenviarConfirmacao as reenviarServidor } from "./auth-actions";
 
-type Mode = "email" | "code" | "password";
-type Pending = null | "google" | "send" | "verify" | "password";
+type Mode = "login" | "esqueci";
+type Pending = null | "google" | "password" | "reset" | "resend";
 type Msg = { type: "error" | "info"; text: string } | null;
 
-const RESEND_SECONDS = 60;
 const SLOW_MS = 8_000;
-const TIMEOUT_MS = 25_000;
+const RESEND_SECONDS = 60;
 
-function initialMsg(sp: URLSearchParams): Msg {
-  if (sp.get("bloqueado")) return { type: "error", text: "Acesso bloqueado. Fale com o suporte." };
-  const erro = sp.get("erro");
-  if (erro === "oauth") return { type: "error", text: "Não foi possível entrar com o Google. Tente de novo ou receba um código por e-mail." };
-  if (erro) return { type: "error", text: "Não foi possível entrar. Tente de novo." };
-  return null;
-}
-
-/** Corta pedidos que ficam pendurados (rede ruim) para o botão não ficar preso. */
-function withTimeout<T>(p: Promise<T>): Promise<T> {
-  return Promise.race([p, new Promise<T>((_, rej) => setTimeout(() => rej(new Error("timeout")), TIMEOUT_MS))]);
-}
-
-/** Limite do app (por e-mail e IP), conferido no servidor antes de falar com o Supabase. */
-async function gate(action: "send" | "verify" | "password", email: string): Promise<string | null> {
-  try {
-    const r = await fetch("/auth/otp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, email }) });
-    if (r.ok) return null;
-    const j = (await r.json().catch(() => ({}))) as { error?: string };
-    return j.error ?? "Não foi possível continuar. Tente de novo.";
-  } catch {
-    return "Sem conexão. Confira sua internet e tente de novo.";
-  }
-}
-
-/** Login sem Clerk: Supabase Auth com Google, código de 6 dígitos por e-mail ou senha. */
+/**
+ * Entrar: só conta do Google ou e-mail e senha (Supabase Auth). Sem login por código.
+ * E-mail e senha, "Esqueci a senha" e o reenvio do link vão por server actions (./auth-actions.ts), que conferem o
+ * captcha ALTCHA e os limites por e-mail e IP antes de falar com o Supabase; a sessão volta gravada nos cookies.
+ * O Google continua no navegador (signInWithOAuth). O Turnstile, se configurado, segue como camada extra.
+ */
 export function LoginForm() {
   const sb = createClient();
   const sp = useSearchParams();
   // Destino validado no navegador (mesma origem, sem caracteres de controle). Até lá, o padrão.
   const [next, setNext] = useState(DEFAULT_NEXT);
-  const isNew = sp.get("novo") === "1";
-
-  const [mode, setMode] = useState<Mode>("email");
+  const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
+  const [ver, setVer] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [slow, setSlow] = useState(false);
-  const [msg, setMsg] = useState<Msg>(() => initialMsg(sp));
+  const [msg, setMsg] = useState<Msg>(() => mensagemDaUrl(sp));
+  const [naoConfirmado, setNaoConfirmado] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaReset, setCaptchaReset] = useState(0);
   const slowTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const altcha = useRef<AltchaControle | null>(null);
 
   const busy = pending !== null;
   const needCaptcha = !!TURNSTILE_SITE_KEY;
@@ -68,7 +51,7 @@ export function LoginForm() {
 
   useEffect(() => {
     setNext(safeNext(sp.get("next"), window.location.origin));
-    try { const e = sessionStorage.getItem("adv-login-email"); if (e) setEmail(e); } catch { /* ok */ }
+    if (sp.get("esqueci")) setMode("esqueci");
   }, [sp]);
 
   useEffect(() => {
@@ -79,8 +62,7 @@ export function LoginForm() {
 
   useEffect(() => () => { if (slowTimer.current) clearTimeout(slowTimer.current); }, []);
 
-  // Voltar do navegador depois do login pode restaurar a página do cache (bfcache) ainda em "Entrando…":
-  // libera os botões de novo.
+  // Voltar do navegador depois do login pode restaurar a página do cache (bfcache) ainda em "Entrando…": libera os botões.
   useEffect(() => {
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) { setPending(null); setSlow(false); } };
     window.addEventListener("pageshow", onShow);
@@ -96,18 +78,13 @@ export function LoginForm() {
     setPending(null); setSlow(false);
     if (slowTimer.current) clearTimeout(slowTimer.current);
   }
+  /** Solução do ALTCHA (uso único; o componente já prepara a próxima). */
+  const pegarAltcha = () => altcha.current?.pegar() ?? Promise.resolve(null);
   /** Token do captcha é de uso único: pede outro depois de cada envio. */
   function takeCaptcha() {
     const t = captcha ?? undefined;
     if (needCaptcha) setCaptchaReset((n) => n + 1);
     return t;
-  }
-  function goNext() {
-    // Mantém o botão em "Entrando…" até a próxima tela abrir. Navegação completa (não router.replace +
-    // refresh): o cookie de sessão recém-gravado vai no pedido e não depende da transição do App Router,
-    // que podia ficar presa por dezenas de segundos esperando o RSC da próxima tela.
-    try { sessionStorage.removeItem("adv-login-email"); } catch { /* ok */ }
-    window.location.assign(next);
   }
 
   async function google() {
@@ -115,7 +92,7 @@ export function LoginForm() {
     try {
       const { error } = await sb.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${location.origin}/auth/callback?next=${encodeURIComponent(next)}`, queryParams: { login_hint: cleanEmail } },
+        options: { redirectTo: retornoPara(next, DEFAULT_NEXT), queryParams: cleanEmail ? { login_hint: cleanEmail } : undefined },
       });
       if (error) { setMsg({ type: "error", text: "Não foi possível abrir o Google. Tente de novo." }); stop(); }
     } catch {
@@ -123,59 +100,55 @@ export function LoginForm() {
     }
   }
 
-  async function sendCode(e?: React.FormEvent) {
-    e?.preventDefault();
-    if (busy || cooldown > 0) return;
-    if (!cleanEmail.includes("@")) return setMsg({ type: "error", text: "Informe o e-mail do cadastro." });
-    if (!captchaOk) return setMsg({ type: "error", text: "Confirme a verificação anti-robô." });
-    start("send");
-    const blocked = await gate("send", cleanEmail);
-    if (blocked) { stop(); return setMsg({ type: "error", text: blocked }); }
-    try {
-      const { error } = await withTimeout(sb.auth.signInWithOtp({ email: cleanEmail, options: { shouldCreateUser: true, captchaToken: takeCaptcha() } }));
-      stop();
-      if (error) {
-        return setMsg({ type: "error", text: error.status === 429 ? "Muitos pedidos de código. Aguarde alguns minutos e tente de novo." : /captcha/i.test(error.message) ? "Confirme a verificação anti-robô e tente de novo." : "Não foi possível enviar o código. Tente de novo." });
-      }
-      setMode("code"); setCode(""); setCooldown(RESEND_SECONDS);
-      setMsg({ type: "info", text: `Enviamos um código de 6 dígitos para ${cleanEmail}. Confira também a caixa de spam. O código expira em poucos minutos.` });
-    } catch {
-      stop();
-      setMsg({ type: "error", text: "A conexão está lenta. Tente de novo em instantes." });
-    }
-  }
-
-  async function verify(e: React.FormEvent) {
-    e.preventDefault();
-    if (busy) return;
-    start("verify");
-    const blocked = await gate("verify", cleanEmail);
-    if (blocked) { stop(); return setMsg({ type: "error", text: blocked }); }
-    try {
-      const { error } = await withTimeout(sb.auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: "email" }));
-      if (error) { stop(); return setMsg({ type: "error", text: error.status === 429 ? "Muitas tentativas. Aguarde alguns minutos e peça um código novo." : "Código inválido ou expirado." }); }
-      goNext();
-    } catch {
-      stop();
-      setMsg({ type: "error", text: "A conexão está lenta. Tente de novo em instantes." });
-    }
-  }
-
   async function withPassword(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!cleanEmail.includes("@") || !password) return setMsg({ type: "error", text: "Informe o e-mail e a senha." });
+    setNaoConfirmado(false);
+    if (!emailOk(cleanEmail) || !password) return setMsg({ type: "error", text: "Informe o e-mail e a senha." });
     if (!captchaOk) return setMsg({ type: "error", text: "Confirme a verificação anti-robô." });
     start("password");
-    const blocked = await gate("password", cleanEmail);
-    if (blocked) { stop(); return setMsg({ type: "error", text: blocked }); }
     try {
-      const { error } = await withTimeout(sb.auth.signInWithPassword({ email: cleanEmail, password, options: { captchaToken: takeCaptcha() } }));
-      if (error) {
+      const r = await comPrazo((async () => entrarComSenha({ email: cleanEmail, senha: password, altcha: await pegarAltcha(), captchaToken: takeCaptcha() ?? null }))());
+      if (!r.ok) {
         stop();
-        return setMsg({ type: "error", text: error.status === 429 ? "Muitas tentativas. Aguarde alguns minutos." : /captcha/i.test(error.message) ? "Confirme a verificação anti-robô e tente de novo." : "E-mail ou senha incorretos." });
+        if (r.naoConfirmado) setNaoConfirmado(true);
+        return setMsg({ type: "error", text: r.error });
       }
-      goNext();
+      // Navegação completa (não router.replace): o cookie de sessão recém-gravado vai no pedido.
+      window.location.assign(next);
+    } catch {
+      stop();
+      setMsg({ type: "error", text: "A conexão está lenta. Tente de novo em instantes." });
+    }
+  }
+
+  async function reenviarConfirmacao() {
+    if (busy || cooldown > 0) return;
+    if (!captchaOk) return setMsg({ type: "error", text: "Confirme a verificação anti-robô." });
+    start("resend");
+    try {
+      const r = await comPrazo((async () => reenviarServidor({ email: cleanEmail, next: next === DEFAULT_NEXT ? "/app/onboarding" : next, altcha: await pegarAltcha(), captchaToken: takeCaptcha() ?? null }))());
+      if (!r.ok) { stop(); return setMsg({ type: "error", text: r.error }); }
+    } catch { /* resposta neutra */ }
+    stop(); setCooldown(RESEND_SECONDS);
+    setMsg({ type: "info", text: `Se o cadastro de ${cleanEmail} ainda não foi confirmado, enviamos um novo link. Confira também o spam.` });
+  }
+
+  async function pedirNovaSenha(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy || cooldown > 0) return;
+    if (!emailOk(cleanEmail)) return setMsg({ type: "error", text: "Informe o e-mail da sua conta." });
+    if (!captchaOk) return setMsg({ type: "error", text: "Confirme a verificação anti-robô." });
+    start("reset");
+    // Marca que o pedido saiu deste navegador: só assim o link no modelo padrão (?code) abre a tela de nova senha.
+    gravarCookie(ESQUECI_COOKIE, "1", 3600);
+    try {
+      const r = await comPrazo((async () => pedirNovaSenhaServidor({ email: cleanEmail, altcha: await pegarAltcha(), captchaToken: takeCaptcha() ?? null }))());
+      stop();
+      if (!r.ok) return setMsg({ type: "error", text: r.error });
+      // Resposta neutra: não revela se o e-mail tem conta.
+      setCooldown(RESEND_SECONDS);
+      setMsg({ type: "info", text: `Se houver uma conta com ${cleanEmail}, enviamos um link para criar uma nova senha. Confira também o spam. O link vale por pouco tempo.` });
     } catch {
       stop();
       setMsg({ type: "error", text: "A conexão está lenta. Tente de novo em instantes." });
@@ -183,68 +156,68 @@ export function LoginForm() {
   }
 
   const spin = <Loader2 className="h-4 w-4 animate-spin" aria-hidden />;
+  const criarConta = `/comecar${next !== DEFAULT_NEXT ? `?next=${encodeURIComponent(next)}` : ""}`;
 
   return (
     <div className="rounded-[20px] border border-line bg-sheet p-6 shadow-landing sm:p-9">
-      <p className="overline-rule text-overline text-muted">{isNew ? "Etapa 3 de 3 · Criar acesso" : "Bem-vindo de volta"}</p>
-      <h1 className="mt-4 font-display text-[1.875rem] leading-[2.25rem] font-semibold tracking-[-0.02em] text-ink">{isNew ? "Falta criar o seu acesso." : `Entrar no ${SITE.name}`}</h1>
+      <p className="overline-rule text-overline text-muted">{mode === "esqueci" ? "Nova senha" : "Bem-vindo de volta"}</p>
+      <h1 className="mt-4 font-display text-[1.875rem] leading-[2.25rem] font-semibold tracking-[-0.02em] text-ink">{mode === "esqueci" ? "Esqueceu a senha?" : `Entrar no ${SITE.name}`}</h1>
       {msg && <p role={msg.type === "error" ? "alert" : "status"} className={`mt-5 rounded-lg border px-3.5 py-2.5 text-small ${msg.type === "error" ? "border-danger/25 bg-danger-50 text-danger" : "border-brand/20 bg-brand-50 text-ink"}`}>{msg.text}</p>}
       {slow && <p role="status" className="mt-3 text-small text-muted">Ainda conectando… a conexão parece lenta, aguarde mais um pouco.</p>}
 
-      {mode !== "code" && (
-        <div className="mt-6">
-          <label className="label" htmlFor="email">E-mail do cadastro</label>
-          {/* form="login-form": o campo fica fora do <form> no layout, mas pertence a ele (Enter envia; gerenciador de senha associa) */}
-          <input id="email" name="email" form="login-form" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
+      {mode === "login" && (
+        <div className="mt-6 space-y-4">
+          <button type="button" onClick={google} disabled={busy} aria-busy={pending === "google"} className="btn-primary w-full py-3">
+            {pending === "google" ? spin : <GoogleIcon />}
+            {pending === "google" ? "Abrindo o Google…" : "Continuar com o Google"}
+          </button>
+          <Ou />
+          <form onSubmit={withPassword} className="space-y-3">
+            <div>
+              <label className="label" htmlFor="email">E-mail</label>
+              <input id="email" name="email" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
+            </div>
+            <div>
+              <div className="flex items-baseline justify-between gap-3">
+                <label className="label" htmlFor="pw">Senha</label>
+                <button type="button" disabled={busy} onClick={() => { setMsg(null); setNaoConfirmado(false); setMode("esqueci"); }} className="btn-link text-small">Esqueci a senha</button>
+              </div>
+              <div className="relative">
+                <input id="pw" name="password" type={ver ? "text" : "password"} autoComplete="current-password" className="input pr-11" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
+                <button type="button" onClick={() => setVer((v) => !v)} className="absolute right-1.5 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted hover:bg-sunken hover:text-ink" aria-label={ver ? "Esconder senha" : "Mostrar senha"} aria-pressed={ver}>
+                  {ver ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                </button>
+              </div>
+            </div>
+            <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-ghost w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar com e-mail e senha"}</button>
+            {naoConfirmado && (
+              <button type="button" disabled={busy || cooldown > 0 || !captchaOk} onClick={reenviarConfirmacao} className="btn-link w-full">
+                {pending === "resend" ? "Enviando…" : cooldown > 0 ? `Reenviar o link em ${cooldown}s` : "Reenviar o link de confirmação"}
+              </button>
+            )}
+          </form>
+          <p className="text-caption text-muted">Entrava com código por e-mail? Esse jeito saiu. Use o Google (se o e-mail for Google) ou clique em <strong>Esqueci a senha</strong> para criar uma senha.</p>
         </div>
       )}
 
-      {mode === "email" && (
-        <form id="login-form" onSubmit={sendCode} className="mt-4 space-y-3">
-          <button type="button" onClick={google} disabled={busy} aria-busy={pending === "google"} className="btn-primary w-full py-3">
-            {pending === "google" ? spin : (
-              <svg aria-hidden width="18" height="18" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>
-            )}
-            {pending === "google" ? "Abrindo o Google…" : "Continuar com o Google"}
-          </button>
-          <p aria-hidden className="flex items-center gap-3 text-caption text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">ou</p>
-          <button type="submit" disabled={busy || !cleanEmail.includes("@") || !captchaOk || cooldown > 0} aria-busy={pending === "send"} className="btn-ghost w-full py-3">
-            {pending === "send" ? <>{spin} Enviando código…</> : cooldown > 0 ? `Aguarde ${cooldown}s para pedir outro código` : "Receber código por e-mail"}
-          </button>
-          <button type="button" onClick={() => { setMsg(null); setMode("password"); }} disabled={busy} className="btn-link w-full pt-1">Já tenho uma senha cadastrada</button>
-          <p className="pt-2 text-center text-caption text-muted">
-            Ao continuar, você concorda com os <Link href="/termos" target="_blank" rel="noopener" className="underline">Termos de uso</Link> e a <Link href="/privacidade" target="_blank" rel="noopener" className="underline">Política de privacidade</Link>.
-          </p>
-        </form>
-      )}
-
-      {mode === "code" && (
-        <form onSubmit={verify} className="mt-5 space-y-3">
-          <label className="label" htmlFor="code">Código de confirmação</label>
-          <input id="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className="input mono text-center text-2xl! tracking-[0.5em]" value={code} disabled={pending === "verify"} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-          <button disabled={busy || code.length !== 6} aria-busy={pending === "verify"} className="btn-primary w-full py-3">{pending === "verify" ? <>{spin} Entrando…</> : "Confirmar e entrar"}</button>
-          <div className="flex justify-between">
-            <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">Trocar e-mail</button>
-            <button type="button" disabled={busy || cooldown > 0 || !captchaOk} onClick={() => sendCode()} className="btn-link">
-              {pending === "send" ? "Enviando…" : cooldown > 0 ? `Reenviar em ${cooldown}s` : "Reenviar código"}
-            </button>
+      {mode === "esqueci" && (
+        <form onSubmit={pedirNovaSenha} className="mt-6 space-y-3">
+          <p className="text-small text-ink-2">Informe o e-mail da conta. Enviamos um link para você criar uma nova senha.</p>
+          <div>
+            <label className="label" htmlFor="email-r">E-mail</label>
+            <input id="email-r" name="email" type="email" autoComplete="email" className="input" value={email} disabled={busy} onChange={(e) => setEmail(e.target.value)} />
           </div>
+          <button disabled={busy || !captchaOk || cooldown > 0} aria-busy={pending === "reset"} className="btn-primary w-full py-3">
+            {pending === "reset" ? <>{spin} Enviando…</> : cooldown > 0 ? `Aguarde ${cooldown}s para pedir outro link` : "Enviar link de nova senha"}
+          </button>
+          <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("login"); }} className="btn-link">← Voltar para entrar</button>
         </form>
       )}
 
-      {mode === "password" && (
-        <form id="login-form" onSubmit={withPassword} className="mt-4 space-y-3">
-          <label className="label" htmlFor="pw">Senha</label>
-          <input id="pw" name="password" type="password" autoComplete="current-password" className="input" value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
-          <button disabled={busy || !captchaOk} aria-busy={pending === "password"} className="btn-primary w-full py-3">{pending === "password" ? <>{spin} Entrando…</> : "Entrar"}</button>
-          <p className="text-caption text-muted">Não tem senha ou esqueceu? Entre pelo código enviado ao e-mail (ou pelo Google) e crie uma nova no menu da conta, em Senha e acesso.</p>
-          <button type="button" disabled={busy} onClick={() => { setMsg(null); setMode("email"); }} className="btn-link">← Outras formas de entrar</button>
-        </form>
-      )}
-
+      <Altcha controle={altcha} className="mt-4 justify-center" />
       {needCaptcha && <Turnstile onToken={setCaptcha} resetKey={captchaReset} onError={() => setMsg({ type: "error", text: "A verificação anti-robô não carregou. Recarregue a página." })} />}
 
-      {!isNew && <p className="mt-6 border-t border-line pt-5 text-center text-small text-muted">Ainda não testou? <Link href="/comecar" className="font-semibold text-ink underline">Teste 7 dias grátis</Link></p>}
+      <p className="mt-6 border-t border-line pt-5 text-center text-small text-muted">Ainda não tem conta? <Link href={criarConta} className="font-semibold text-ink underline">Criar conta</Link></p>
     </div>
   );
 }

@@ -177,6 +177,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
           <p className="mt-1 text-sm text-muted">
             Conferimos a inscrição e mostramos o titular para você confirmar. Pode ser a OAB de qualquer advogado do escritório. Na primeira busca trazemos os últimos 30 dias.
             {activeCount >= limit && !allowsExtraOabs(office.plan) ? <> Seu plano chegou ao limite de OABs. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?aba=plano#trocar-plano">Troque de plano</Link> para incluir mais.</> : "Peça a quem gerencia o plano para trocá-lo."}</> : ""}
+            {activeCount >= limit && allowsExtraOabs(office.plan) ? <> Todas as OABs do plano estão em uso. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?aba=plano#oabs-adicionais">Inclua OABs adicionais</Link> para monitorar mais.</> : "Peça a quem gerencia o plano para incluir OABs adicionais."}</> : ""}
           </p>
           <FocoInicial id="oab-uf" />
           <ActionForm action={addOabWithOwner} submitLabel="Conferir e incluir" className="mt-3 space-y-2">

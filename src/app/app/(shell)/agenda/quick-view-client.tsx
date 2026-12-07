@@ -134,7 +134,7 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
               {nextHref ? <Link href={nextHref} scroll={false} onClick={viaLink(nextHref)} className="btn-ghost px-2 py-1.5" aria-label="Próximo item (j)"><ChevronRight size={15} /></Link> : <span className="btn-ghost px-2 py-1.5 opacity-40" aria-hidden><ChevronRight size={15} /></span>}
             </div>
           )}
-          <Link href={closeHref} scroll={false} className="btn-ghost px-2 py-1.5" aria-label="Fechar (Esc)"><X size={16} /></Link>
+          <Link href={closeHref} scroll={false} className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar (Esc)"><X size={16} /></Link>
         </div>
         <div className={`flex-1 overflow-y-auto px-6 py-5 transition-opacity ${navegando ? "opacity-60" : ""}`}>{children}</div>
         <p className="border-t border-line bg-sunken px-6 py-2.5 text-caption text-muted">

@@ -99,7 +99,7 @@ function TarefaRapida({ origem, tituloSugerido, membros, eu, processId, descrica
       <div ref={caixa} role="dialog" aria-modal="true" aria-labelledby={`${uid}-t`} className="card w-full max-w-[480px] p-6 shadow-overlay" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between">
           <h2 id={`${uid}-t`} className="text-heading text-ink">Criar tarefa</h2>
-          <button type="button" className="btn-ghost px-2 py-1" aria-label="Fechar" onClick={() => onClose(false)}><X size={16} /></button>
+          <button type="button" className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar" onClick={() => onClose(false)}><X size={16} /></button>
         </div>
         <form className="mt-3 space-y-3" onSubmit={(e) => {
           e.preventDefault();

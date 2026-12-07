@@ -1,6 +1,7 @@
 "use server";
 import { PREVIEW_BLOCKED_MSG } from "@/lib/preview";
 import { appUrl } from "@/lib/site";
+import { caminhoDeRetorno } from "@/lib/cadastro";
 import { revalidatePath } from "next/cache";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -842,7 +843,8 @@ export async function inviteMemberAction(form: FormData): Promise<{ ok: true; li
   const { error } = await admin.from("office_invites").insert({ office_id: ctx.office.id, email, role: p.data.role, token_hash: sha256(token), invited_by: ctx.user.id });
   if (error) return { ok: false, error: "Não foi possível criar o convite." };
   const link = appUrl(`/convite/${token}`);
-  if (!existing) await admin.auth.admin.inviteUserByEmail(email, { redirectTo: link }).catch(() => null);
+  // O link do e-mail passa pelo /auth/callback (confirma o convite, pede a senha) e volta ao convite.
+  if (!existing) await admin.auth.admin.inviteUserByEmail(email, { redirectTo: appUrl(caminhoDeRetorno(`/convite/${token}`, undefined, "email")) }).catch(() => null);
   await setOnboardingStep(ctx.office.id, "equipe");
   await logActivity(ctx.office.id, ctx.user.id, "member.invited", "invite", email, { role: p.data.role });
   revalidatePath("/app/escritorio");
@@ -892,12 +894,4 @@ export async function searchAll(q: string): Promise<SearchHit[]> {
   }
 }
 
-export async function savePushSubscription(sub: { endpoint: string; keys: { p256dh: string; auth: string } }): Promise<R> {
-  const ctx = await requireOffice();
-  const p = z.object({ endpoint: z.string().url().max(1000).startsWith("https://"), keys: z.object({ p256dh: z.string().max(200), auth: z.string().max(100) }) }).safeParse(sub);
-  if (!p.success) return fail("Assinatura de push inválida.");
-  const { error } = await ctx.supabase.from("push_subscriptions").upsert({ user_id: ctx.user.id, endpoint: p.data.endpoint, p256dh: p.data.keys.p256dh, auth: p.data.keys.auth }, { onConflict: "endpoint" });
-  if (error) return fail("Não foi possível ativar.");
-  await setOnboardingStep(ctx.office.id, "celular");
-  return { ok: true };
-}
+// Assinatura de push: agora em /app/notificacoes (savePushDevice). O antigo savePushSubscription saiu com o PushToggle.

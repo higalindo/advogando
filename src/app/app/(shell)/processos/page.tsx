@@ -167,6 +167,22 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     return d <= 0 ? "hoje" : d === 1 ? "ontem" : dm(dia);
   };
 
+  /** Próximo prazo (selo + situação), usado na coluna da tabela e no cartão do celular. */
+  const blocoPrazo = (p: Linha) => (
+    <>
+      {p.prox_fim ? (
+        <>
+          <SeloPrazo iso={p.prox_fim} hoje={hoje} />
+          <span className="mt-1 block text-caption text-muted">
+            {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
+            {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
+          </span>
+        </>
+      ) : <span className="text-muted" title="Sem prazo aberto">—<span className="sr-only">Sem prazo aberto</span></span>}
+      {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
+    </>
+  );
+
   /** Estado vazio de cada situação: desenho de traço, título curto em serifa, uma frase e a ação. */
   const vazio = () => {
     if (pagina > 1) return (
@@ -282,8 +298,8 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
         {f.desc && <input type="hidden" name="dir" value="desc" />}
-        <label className="text-small font-medium text-ink-2">Buscar
-          <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-72" placeholder="Número, parte, cliente, CPF ou classe" />
+        <label className="w-full text-small font-medium text-ink-2 sm:w-auto">Buscar
+          <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-full sm:w-72" placeholder="Número, parte, cliente, CPF ou classe" />
         </label>
         <label className="text-small font-medium text-ink-2">Tribunal
           <input name="trib" defaultValue={f.trib} className="input mt-1 w-24 uppercase" placeholder="TJSP" maxLength={20} />
@@ -327,7 +343,44 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           <BarraLote membros={membros} userId={user.id} podeEditar={podeEditar} podeTrocarResponsavel={podeTrocarResp} />
           <p className="mb-2 text-small text-muted" aria-live="polite"><span className="font-mono tabular-nums text-ink-2">{total}</span> processo{total === 1 ? "" : "s"}</p>
           <div className="card relative overflow-x-auto">
-            <table className="data-table">
+            {/* Celular (< md): um cartão por processo no lugar da tabela de 9 colunas. */}
+            <div className="flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-small text-ink-2 md:hidden">
+              <CheckboxTodos ids={linhas.map((p) => p.id)} /><span>Marcar todos</span>
+            </div>
+            <ul className="divide-y divide-line md:hidden" aria-label={`Processos: ${ABAS.find(([k]) => k === aba)?.[1] ?? ""}`}>
+              {linhas.map((p) => {
+                const numero = p.numero_mask ?? p.numero;
+                const resp = p.responsible_id ? nomeResp.get(p.responsible_id) ?? "fora da equipe" : null;
+                return (
+                  <li key={p.id} className="flex gap-3 px-4 py-3.5">
+                    <span className="pt-0.5"><CheckboxLinha id={p.id} rotulo={p.titulo ?? numero} /></span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link href={`/app/processos/${p.id}`} className="min-w-0 break-words text-ui font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.titulo ?? numero}</Link>
+                        {p.novas > 0 && (
+                          <span className="badge shrink-0 rounded-full border-info/30 bg-info-50 font-mono text-info" title="Publicações novas">
+                            {p.novas}<span className="sr-only"> publicaç{p.novas === 1 ? "ão nova" : "ões novas"}</span>
+                          </span>
+                        )}
+                      </div>
+                      {p.titulo && <span className="mt-0.5 block break-all font-mono text-caption text-ink-2">{numero}</span>}
+                      <p className="mt-1 text-small text-ink-2">
+                        {verClientes && p.client_name ? <span className="text-ink">{p.client_name}</span> : <span className="text-muted">Sem cliente</span>}
+                        {p.tribunal && <span className="text-muted"> · <span className="font-mono">{p.tribunal}</span></span>}
+                      </p>
+                      <div className="mt-2">{blocoPrazo(p)}</div>
+                      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
+                        {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
+                        {p.etapa && <span>{faseLabel(p.etapa)}</span>}
+                        {resp && <span>Resp.: <span className="text-ink-2">{resp}</span></span>}
+                        <span>{STATUS_LABEL[p.status] ?? p.status}</span>
+                      </p>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            <table className="data-table hidden md:table">
               <caption className="sr-only">Processos: {ABAS.find(([k]) => k === aba)?.[1]}</caption>
               <thead>
                 <tr>
@@ -373,18 +426,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                           ? <><span className="text-data">{dmy(um.dia)}</span><span className="mt-0.5 block text-caption text-muted">{um.fonte} · {parado !== null && parado <= 0 ? "hoje" : `há ${parado} dia${parado === 1 ? "" : "s"}`}</span></>
                           : <span className="text-muted">sem movimentação</span>}
                       </td>
-                      <td className="whitespace-nowrap">
-                        {p.prox_fim ? (
-                          <>
-                            <SeloPrazo iso={p.prox_fim} hoje={hoje} />
-                            <span className="mt-1 block text-caption text-muted">
-                              {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
-                              {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
-                            </span>
-                          </>
-                        ) : <span className="text-muted" title="Sem prazo aberto">—<span className="sr-only">Sem prazo aberto</span></span>}
-                        {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
-                      </td>
+                      <td className="whitespace-nowrap">{blocoPrazo(p)}</td>
                       <td className="text-right">{p.novas > 0 ? <span className="badge rounded-full border-info/30 bg-info-50 font-mono text-info">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
                       <td className="text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
                       <td className="pr-4">{STATUS_LABEL[p.status] ?? p.status}</td>

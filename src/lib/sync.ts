@@ -18,6 +18,7 @@ import { buscarProcessoDatajud, datajudDisponivel, normalizarAndamentos, resumoD
 import { tribunalFromCNJ } from "@/lib/cnj";
 import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
 import { consolidarPolo, inferirPoloRepresentado, normalizarNome, poloDeCodigo } from "@/lib/djen-regras";
+import { escritorioComCaptura, testeReservadoSemCartao } from "@/lib/djen-acesso";
 
 type SB = ReturnType<typeof createAdminClient>;
 
@@ -54,7 +55,14 @@ const chaveOab = (uf?: string | null, numero?: string | null) =>
   `${(uf ?? "").trim().toUpperCase()}:${(numero ?? "").replace(/\D/g, "").replace(/^0+/, "")}`;
 
 export type SyncTrigger = "cron" | "manual" | "admin" | "onboarding";
-export type SyncOpts = { oabId?: string; officeId?: string; budgetMs?: number };
+export type SyncOpts = {
+  oabId?: string; officeId?: string; budgetMs?: number;
+  /**
+   * Aceita também escritório com o teste grátis reservado e sem cartão (busca inicial após o cadastro e as
+   * buscas dos 3 primeiros dias: ver src/lib/djen-inicial.ts). Só vale com oabId.
+   */
+  semCartao?: boolean;
+};
 
 type OabRow = {
   id: string;
@@ -166,8 +174,7 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
   const now = Date.now();
   const ativos = oabs.filter((x) => {
     const f = x.offices as { status: string; trial_ends_at: string | null };
-    return f.status === "active" || f.status === "past_due" ||
-      (f.status === "trialing" && !!f.trial_ends_at && new Date(f.trial_ends_at).getTime() > now);
+    return escritorioComCaptura(f, now) || (!!o.semCartao && !!o.oabId && testeReservadoSemCartao(f));
   });
   // Limite do plano (downgrade sem pausar as OABs a mais): por escritório, só as mais antigas que cabem no plano.
   // Mesma ordem de enforceOabLimit (src/lib/billing.ts). Com oabId (sincronizar uma OAB), vale o mesmo corte.
@@ -835,13 +842,50 @@ export async function classificarSemCategoria(limit = 500): Promise<{ classifica
 // ---------------------------------------------------------------------
 
 /** Processa a fila de IA: resume, extrai prazo e cria prazo sugerido + pré-agendamento. */
-export async function processAiQueue(limit = 25) {
+/** Leitura por IA que passou disso em "processing" ficou presa (a função caiu no meio): volta para a fila. */
+const AI_PRESA_MIN = 10;
+/** Tentativas de leitura por IA de uma publicação (cada início de leitura conta, inclusive as que travaram). */
+const AI_MAX_TENTATIVAS = 3;
+
+/**
+ * Publicações presas em "processing" há mais de 10 min (a função que lia caiu por tempo ou erro) voltam para
+ * "error", que a fila retoma enquanto ai_attempts < 3. Cada início de leitura já soma 1 em ai_attempts, então
+ * uma publicação que trava sempre sai da fila na 3ª vez, para "Leia e decida" (sem laço).
+ * Usa ai_processing_at (migração 20261214000100_1). Sem a coluna, NÃO retoma: created_at não diz quando a
+ * leitura começou, e devolver uma publicação antiga que outra instância está lendo agora geraria leitura em
+ * dobro (custo) e gastaria tentativas. Os ids devolvidos ficam fora desta rodada, para não disputar com uma
+ * leitura ainda em andamento noutra instância (ela grava "done" por cima, se terminar).
+ */
+async function retomarPresas(sb: SB): Promise<{ ids: Set<string>; colunaOk: boolean }> {
+  const limite = new Date(Date.now() - AI_PRESA_MIN * 60_000).toISOString();
+  const base = () => sb.from("publications").select("id, ai_attempts").eq("ai_status", "processing");
+  // Marcadas antes da migração (ai_processing_at nulo): conta pela criação, só nessa transição.
+  const r = await base().or(`ai_processing_at.lt.${limite},and(ai_processing_at.is.null,created_at.lt.${limite})`).limit(500);
+  const ids = new Set<string>();
+  if (r.error) return { ids, colunaOk: false }; // migração pendente: sem retomada (ver acima)
+  for (const p of (r.data ?? []) as { id: string; ai_attempts: number | null }[]) {
+    const ultima = Number(p.ai_attempts ?? 0) >= AI_MAX_TENTATIVAS;
+    const { error } = await sb.from("publications")
+      .update(ultima ? { ai_status: "error", categoria: "leia_decida" } : { ai_status: "error" })
+      .eq("id", p.id).eq("ai_status", "processing");
+    if (!error) ids.add(p.id);
+  }
+  if (ids.size) console.warn(`[ai-queue] ${ids.size} publicação(ões) presa(s) em processing voltaram para a fila`);
+  return { ids, colunaOk: true };
+}
+
+export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
   const sb = createAdminClient();
-  const { data: pending } = await sb.from("publications")
+  // Orçamento de tempo: a função tem até 300 s; parar antes evita deixar publicações presas em "processing".
+  const deadline = Date.now() + (opts?.budgetMs ?? 240_000);
+  const presas = await retomarPresas(sb);
+  let colunaProcessing = presas.colunaOk;
+  const { data: lidas } = await sb.from("publications")
     .select("id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo_mask, ai_attempts, destinatarios")
-    .in("ai_status", ["pending", "error"]).lt("ai_attempts", 3).eq("ativo", true)
-    .order("created_at", { ascending: true }).limit(limit);
-  if (!pending?.length) return { processed: 0 };
+    .in("ai_status", ["pending", "error"]).lt("ai_attempts", AI_MAX_TENTATIVAS).eq("ativo", true)
+    .order("created_at", { ascending: true }).limit(limit + presas.ids.size);
+  const pending = (lidas ?? []).filter((p) => !presas.ids.has(p.id as string)).slice(0, limit);
+  if (!pending.length) return { processed: 0, retomadas: presas.ids.size };
 
   // Escritórios que desligaram a IA e meta interna (offices.meta_dias, padrão 2)
   const officeIds = [...new Set(pending.map((p) => p.office_id as string))];
@@ -867,6 +911,7 @@ export async function processAiQueue(limit = 25) {
 
   let processed = 0;
   for (const p of pending) {
+    if (Date.now() > deadline) break;
     // Data de publicação = 1º dia útil após a disponibilização (Lei 11.419/06, art. 4º, §3º)
     const holidays = await feriados(p.tribunal);
     const dataPublicacao = dataPublicacaoDJEN(String(p.data_disponibilizacao).slice(0, 10), holidays);
@@ -900,7 +945,13 @@ export async function processAiQueue(limit = 25) {
       }).eq("id", p.id);
       continue;
     }
-    await sb.from("publications").update({ ai_status: "processing", ai_attempts: p.ai_attempts + 1 }).eq("id", p.id);
+    const marca = { ai_status: "processing", ai_attempts: p.ai_attempts + 1 };
+    if (colunaProcessing) {
+      const { error: errMarca } = await sb.from("publications").update({ ...marca, ai_processing_at: new Date().toISOString() }).eq("id", p.id);
+      if (errMarca) { colunaProcessing = false; await sb.from("publications").update(marca).eq("id", p.id); }
+    } else {
+      await sb.from("publications").update(marca).eq("id", p.id);
+    }
     try {
       const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, officeId: p.office_id });
       // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
@@ -959,12 +1010,12 @@ export async function processAiQueue(limit = 25) {
     } catch (e) {
       // Última tentativa falhou: a publicação vai para "Leia e decida" em vez de ficar sem categoria
       console.error("[ai-queue] falha ao ler publicação", p.id, (e as Error).message);
-      const ultima = Number(p.ai_attempts) + 1 >= 3;
+      const ultima = Number(p.ai_attempts) + 1 >= AI_MAX_TENTATIVAS;
       await sb.from("publications").update(ultima ? { ai_status: "error", categoria: "leia_decida" } : { ai_status: "error" }).eq("id", p.id);
       if ((e as Error).message.includes("Orçamento")) break;
     }
   }
-  return { processed };
+  return { processed, retomadas: presas.ids.size };
 }
 
 /** Tribunais em que valem os feriados da Lei 5.010/66 (Justiça Federal e superiores da União). */

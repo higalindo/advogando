@@ -34,6 +34,7 @@ ${plansByPrice().map((p) => `- ${p.name}: ${brl(p.priceCents)}/mês — ${p.oabs
 - OAB adicional no plano ${plansByPrice()[plansByPrice().length - 1].name}: ${brl(EXTRA_OAB_CENTS)}/mês.
 - Teste grátis de 7 dias para quem nunca testou: cadastra o cartão e a primeira cobrança é só no 8º dia; cancela em 1 clique antes disso.
 - Pagamento só no cartão de crédito, processado pela Stripe. Plano mensal ou anual (12 meses pelo preço de 10).
+- Conta: criada com a conta do Google ou com e-mail e senha, sem precisar confirmar o e-mail para começar (a confirmação vem depois, por link, sem bloquear nada); depois, no primeiro acesso, o escritório informa cidade, celular, a OAB a monitorar e o plano.
 
 ## Limitações declaradas
 - Não captura o Domicílio Judicial Eletrônico nem intimações abertas apenas no portal do tribunal.

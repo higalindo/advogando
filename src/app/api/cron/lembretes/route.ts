@@ -9,6 +9,7 @@ import {
   avisoFeriado, feriadoAteOFatal, diaInteiroAvisa, avisoTarefa, HORA_DIA_INTEIRO, HORA_VESPERA_DIA_INTEIRO,
   TAREFA_VENCIDA_DIAS, type TarefaAviso,
 } from "@/lib/lembretes";
+import { enviarResumosEmail } from "./resumo-email";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -58,6 +59,10 @@ export const dynamic = "force-dynamic";
  *  - Tarefas: na rodada completa da manhã, aviso das tarefas abertas que vencem hoje, amanhã ou venceram há até
  *    5 dias, para o responsável (sem responsável, quem criou). Push conforme profiles.notify_tasks.
  *    Idempotência em task_reminders (sem a tabela, não avisa).
+ *
+ * Resumo da manhã por e-mail (./resumo-email.ts, migração 20261214000200_1): nas rodadas da manhã, para quem não tem
+ * push ativo ou escolheu receber por e-mail (profiles.prefs.resumo_email). Só com RESEND_API_KEY e EMAIL_RESUMO_ATIVO=1;
+ * no máximo 1 por pessoa por dia. Roda depois de tudo e nunca derruba o resto da rodada.
  */
 const HORA_LEMBRETES = 7; // hora (Brasília) dos lembretes individuais da manhã e resumo padrão
 const HORA_TARDE = 13; // hora (Brasília) da rodada completa da tarde; as de 14h a 20h só cuidam da agenda
@@ -697,8 +702,22 @@ async function run({ slot, hora, manual, soAgenda = false }: Rodada) {
       { ttl: p.urgent ? 6 * 3600 : 3 * 3600, urgency: p.urgent ? "high" : "normal" })));
   }
 
+  // 9) Resumo da manhã por e-mail (depois do push e do sino: uma falha aqui não afeta os outros avisos)
+  let resumoEmail: Awaited<ReturnType<typeof enviarResumosEmail>> | null = null;
+  if (slot === "manha" && !soAgenda) {
+    try {
+      resumoEmail = await enviarResumosEmail(sb, {
+        hoje, hora, manual, now, team, prefs: (u) => prefs.get(u), horaResumo,
+        deadlines, recipientsOf, events, eventRecipients,
+      });
+    } catch (e) {
+      resumoEmail = { emails: 0, erro: (e as Error).message.slice(0, 120) };
+    }
+  }
+
   return {
     slot, hora, completa, hoje, deadlines: deadlines.length, due: due.length, claimed: claimed.size, digests, alerts,
+    ...(resumoEmail && !resumoEmail.desligado ? { resumoEmail } : {}),
     events: events.length, eventAlerts, ...(eventsErro ? { eventsErro } : {}),
     taskAlerts, ...(tarefasErro ? { tarefasErro } : {}), ...(soAgenda ? { soAgenda } : {}),
   };

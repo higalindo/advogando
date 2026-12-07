@@ -13,8 +13,8 @@ SaaS para advogados: captura as publicações do DJEN pela OAB, resume com IA, s
 | Caminho | O que é |
 |---|---|
 | `src/app/(marketing)` | Site público: home, planos, landings de SEO, blog, FAQ, calculadora de prazo, termos, privacidade |
-| `src/app/comecar` | Cadastro em 3 passos (dados → plano + OAB → teste começou) |
-| `src/app/entrar` | Login: Google, código por e-mail ou senha |
+| `src/app/comecar` | Criar conta: Google ou e-mail e senha, com aceite dos termos. Escritório, cidade, celular, OAB e plano vêm no primeiro acesso (`/app/onboarding`) |
+| `src/app/entrar` | Entrar: Google ou e-mail e senha, "Esqueci a senha" e a tela de nova senha (`/entrar/nova-senha`) |
 | `src/app/app` | App logado: Hoje, Publicações, Agenda, Board, Processos, Clientes, Financeiro, Escritório, Ajuda |
 | `src/app/admin` | Painel da plataforma: métricas, escritórios, usuários, assinaturas, IA, captura, atividade, leads/chat, configurações (Pixel/Google Tag, modelos de IA, FAQ do chat, feriados) |
 | `src/app/api` | Crons (DJEN, fila de IA, cobrança), cadastro, onboarding, chat, checkout, webhook da Stripe, exportação |
@@ -68,11 +68,33 @@ npm run typecheck
    A `20261206000009` vale para as tabelas que já existem quando ela roda: se aplicar alguma migração de área depois dela, rode a `09` de novo.
    CPF/CNPJ único: se já houver clientes duplicados, a `07` só avisa (`notice`) e não cria o índice; resolva os duplicados e rode de novo.
 3. **Auth › Providers**
-   - *Email*: ligado. Em **Auth › Email Templates › Magic Link**, use `{{ .Token }}` no corpo para enviar o **código de 6 dígitos** (o login usa código, não link).
+   - *Email*: ligado, com **Confirm email DESLIGADO** (decisão do produto: o cadastro não exige confirmar o e-mail; o `signUp` devolve a sessão e a pessoa vai direto para `/app/onboarding`). No lugar, o formulário pede o e-mail duas vezes, e a posse do e-mail é verificada depois, sem bloquear nada (veja [Verificação do e-mail](#verificação-do-e-mail-não-bloqueante)). Não existe login por código nem link mágico (o modelo *Magic Link* não é usado).
+     Em **Auth › Email Templates**, troque o link dos modelos abaixo por (funciona em qualquer aparelho, não só no navegador do pedido):
+     - *Confirm signup* (só usado se o Confirm email voltar a ser ligado): `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=signup`
+     - *Reset password*: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=recovery`
+     - *Invite user*: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=invite`
+     - *Change email address*: `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email_change`
+     O `{{ .RedirectTo }}` já é `https://app.advogando.io/auth/callback?next=...&via=email` (o app manda). Com o modelo padrão (`{{ .ConfirmationURL }}`) o link só funciona no mesmo navegador do pedido, e o convite chega sem código (a pessoa cai em /entrar com a dica de usar o Google ou "Esqueci a senha").
+   - **Secure password change** (Auth › Providers › Email): ligado. Sem ele, uma sessão aberta troca a senha sem a atual pelo próprio cliente do Supabase.
+   - **Troca de e-mail** (Senha e acesso › E-mail de acesso): com o Confirm email DESLIGADO, o Supabase troca o e-mail **na hora, sem link** para nenhum dos endereços, e o *Secure email change* não tem efeito. Quem protege a troca é o app: pede a senha atual (contas com senha), limita as tentativas, marca o novo e-mail como não verificado, envia o link de verificação ao novo endereço e um aviso de segurança ao antigo. Para que ninguém pule isso chamando a API do Supabase Auth direto com uma sessão roubada, a migração cria o gatilho `on_auth_user_email_gate`: o banco recusa a troca de e-mail feita pelo Supabase Auth sem uma autorização recente gravada pelo servidor (`troca_email_autorizada`). Para trocar um e-mail pelo painel do Supabase, autorize antes no SQL Editor (exemplo no topo da migração).
    - *Google*: crie o OAuth Client no Google Cloud e cole Client ID/Secret. URI de redirecionamento: `https://<projeto>.supabase.co/auth/v1/callback`.
-4. **Auth › URL Configuration**: Site URL = `https://app.advogando.io` (o `NEXT_PUBLIC_APP_URL`); Redirect URLs = `https://app.advogando.io/**` e `https://advogando.io/**` (e `http://localhost:3000/**` para dev). Veja [Domínios](#domínios).
+4. **Auth › URL Configuration**: Site URL = `https://app.advogando.io` (o `NEXT_PUBLIC_APP_URL`); Redirect URLs = `https://app.advogando.io/auth/callback**`, `https://*-<time>.vercel.app/auth/callback**` (previews) e `http://localhost:3000/auth/callback**` (dev). Veja [Domínios](#domínios).
+   **Captcha ALTCHA (padrão)**: entrar com e-mail e senha, criar conta, "Esqueci a senha" e o reenvio do link agora rodam em *server actions* (`src/app/entrar/auth-actions.ts`, `src/app/comecar/actions.ts`) que conferem o ALTCHA (prova de trabalho, código aberto, sem conta em terceiros e sem cookie; desafio em `/api/altcha/desafio`, válido por 10 min, solução de uso único guardada em `rate_limits`) e os limites por e-mail e IP (`src/lib/auth-limite.ts`) antes de chamar o Supabase pelo cliente de servidor. O Google continua no navegador. Segredo: `ALTCHA_HMAC_KEY` (32+ caracteres aleatórios); **sem ela, o segredo é derivado de `SUPABASE_SERVICE_ROLE_KEY`** (funciona, mas defina a própria para poder girar uma sem a outra). Emergência: `ALTCHA_DESLIGADO=1` aceita pedidos sem a prova (os limites continuam).
+   **O ALTCHA não cobre quem chama a API do Supabase Auth direto** com a chave pública. Por isso: ligue o captcha do próprio Supabase em **Auth › Attack Protection** (Turnstile, junto com `NEXT_PUBLIC_TURNSTILE_SITE_KEY`; as server actions já repassam o token), que passa a valer também para chamadas diretas, e em **Auth › Rate Limits** baixe *Rate limit for sending emails* (ex.: 30 por hora). **Pré-requisito antes do deploy:** como os pedidos agora saem do servidor (IP da Vercel), o limite *por IP* do Supabase vale para todos juntos — **suba** os limites por IP de *sign-ups and sign-ins* e de *token verifications* para um valor que comporte o tráfego total da plataforma (os limites por IP de verdade ficam no app, em `src/lib/auth-limite.ts`). Se o Supabase responder 429 mesmo assim, os admins recebem um alerta (tipo `auth:429`).
+   **Auth › Attack Protection** (camada extra, opcional): *Enable Captcha protection* com **Turnstile** e a *Secret Key* do widget de `NEXT_PUBLIC_TURNSTILE_SITE_KEY` fecha também a API direta. As telas mandam o token do Turnstile junto e a server action o repassa ao Supabase. Ligue os dois juntos (só um deles quebra o login).
    Convites de equipe: o sócio gera um link (vale 7 dias); a pessoa entra com o e-mail convidado e aceita. Ninguém é incluído num escritório sem aceitar.
-5. **SMTP próprio** (Auth › SMTP): o envio padrão do Supabase tem limite baixo; use Resend, SES ou similar.
+5. **SMTP próprio** (Auth › SMTP): o envio padrão do Supabase tem limite baixo. Use o SMTP do Resend (`smtp.resend.com`, porta 465, usuário `resend`, senha = uma chave da API do Resend, remetente do domínio verificado). Nova senha, troca de e-mail e convite saem por ele; o app não reimplementa esses e-mails.
+   Os e-mails do próprio app (boas-vindas, "confirme que este e-mail é seu" e avisos de segurança) saem pela API do Resend, com `RESEND_API_KEY` e `EMAIL_FROM` (veja abaixo). Sem a chave, o app não envia esses e-mails (só registra um aviso) e nada quebra.
+
+### Verificação do e-mail (não bloqueante)
+
+Como qualquer pessoa pode criar uma conta com o e-mail de outra (sem confirmação obrigatória), o app protege o dono real:
+- **Rode `supabase/colar-cadastro.sql` ANTES de publicar o código e de desligar o Confirm email.** Sem ele o app não quebra, mas a proteção abaixo fica parcial (só no primeiro login pelo Google) e a troca de e-mail pela API não é barrada.
+- `profiles.email_verificado_em`: marcado quando a pessoa entra pelo Google com o mesmo e-mail, confirma pelo link de verificação (`/auth/verificar-email?t=...`, assinado no servidor, 7 dias, só para o e-mail atual; abrir o link não marca nada: a página pergunta "Sim, criei esta conta" ou "Não fui eu"), salva a nova senha pelo link de "Esqueci a senha"/convite ou conclui uma troca de e-mail por link. Vazio não bloqueia nada (nem o teste grátis, que continua protegido por `trial_registry` e pelo cartão): só mostra o aviso "Confirme seu e-mail" no app, com o botão para pedir o link (só com `RESEND_API_KEY`).
+- Login pelo Google com o e-mail de uma conta ainda não verificada (pré-cadastro): a senha é trocada por uma aleatória (marca `app_metadata.senha_descartada_em`, para o dono criar outra sem a "atual"), as identidades que não provam o e-mail (ex.: o Google de quem criou a conta e trocou o e-mail) e os fatores MFA são removidos (`proteger_conta_dono`), as outras sessões são encerradas, o e-mail fica verificado e o dono recebe um aviso de segurança. Se algum passo falhar, a entrada é recusada, todas as sessões caem e nada fica verificado: o próximo login refaz tudo. "Esqueci a senha" faz a mesma limpeza ao salvar a nova senha; "Não fui eu" no link de verificação descarta a senha e encerra todas as sessões.
+- Se a conta tem senha é conferido no banco (`conta_tem_senha`), nunca pelo `user_metadata` (que o próprio usuário grava com a sessão).
+- Boas-vindas: enviado uma vez quando o primeiro acesso termina (`profiles.boas_vindas_enviadas_em` e chave de idempotência do Resend); sem e-mail verificado, leva o link de verificação.
+- Sem a migração, o app funciona: o aviso de verificação não aparece e as boas-vindas usam só a chave de idempotência.
 6. Administrador da plataforma (dupla checagem proposital):
    ```sql
    update public.profiles set is_platform_admin = true where email = 'voce@dominio.com.br';
@@ -101,6 +123,9 @@ npm run typecheck
    | `NEXT_PUBLIC_APP_URL` | sim | Painel (`https://app.advogando.io`): links de convite e de e-mail do painel, redirecionamentos entre domínios. Vazia: tudo num domínio só |
    | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | sim | Banco e login (a service role só no servidor) |
    | `CRON_SECRET` | sim | Autoriza os crons (`Authorization: Bearer ...`) |
+   | `RESEND_API_KEY`, `EMAIL_FROM` | para e-mails do app | Boas-vindas, verificação do e-mail e avisos de segurança pela API do Resend (só no servidor). `EMAIL_FROM` padrão: `Advogando <nao-responda@advogando.io>`. Sem a chave, nada é enviado e nada quebra |
+   | `EMAIL_RESUMO_ATIVO`, `RESUMO_EMAIL_SEGREDO` | não | `"1"` liga o resumo da manhã por e-mail (precisa também de `RESEND_API_KEY` e da migração `20261214000200_1`). Vai para quem não tem push ativo ou escolheu "Receber o resumo da manhã por e-mail" em Avisos › Preferências; 1 por pessoa por dia, na hora do resumo. `RESUMO_EMAIL_SEGREDO` assina o link "deixar de receber" (padrão: a service role) |
+   | `ALTCHA_HMAC_KEY`, `ALTCHA_DESLIGADO` | recomendada | Segredo do captcha ALTCHA de /entrar e /comecar (sem ela, derivado da service role). `ALTCHA_DESLIGADO=1` só em emergência |
    | `OPENROUTER_API_KEY`, `OPENROUTER_DEFAULT_MODEL` | sim | IA |
    | `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_WEBHOOK_SECRET` | sim | Cobrança (cartão) |
    | `STRIPE_API_VERSION`, `STRIPE_CARD_PREAUTH` | não | Versão fixa da API da Stripe; `"1"` liga a autorização de R$ 1,00 que valida o cartão no teste grátis |
@@ -136,6 +161,26 @@ npm run typecheck
 2. **Webhook**: endpoint `https://advogando.io/api/webhooks/stripe`, eventos `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`, `customer.subscription.updated`, `charge.refunded`, `charge.dispute.created`. Copie o segredo de assinatura (`whsec_...`) para `STRIPE_WEBHOOK_SECRET`.
 3. Opcionais: `STRIPE_API_VERSION` (fixa a versão da API) e `STRIPE_CARD_PREAUTH` (`"1"` liga a autorização de R$ 1,00 que valida o cartão no teste grátis).
 4. Só cartão de crédito. Planos mensal e anual (o anual cobra 10 mensalidades por 12 meses). O número do cartão nunca passa pelo servidor do Advogando (o formulário é da Stripe).
+5. **Catálogo** (produtos e preços): `node scripts/stripe-catalogo.mjs` mostra o que falta (simulação, padrão); `--aplicar` cria/atualiza. É idempotente e segue `src/lib/plans.ts`: um produto por plano (`advogando_plano_<plano>`) e `advogando_oab_extra`, com preços achados por `lookup_key` (`advogando_<plano>_<centavos>`, `advogando_<plano>_<centavos×10>_ano`, `advogando_oab_extra_3990`, `advogando_oab_extra_39900_ano`). Mudou um preço em `plans.ts`: rode de novo (o preço antigo é arquivado; assinaturas existentes continuam nele). Estorno parcial não muda a assinatura: fica registrado em **Admin › Atividade** (`billing.partial_refund`).
+
+### Virar a Stripe para o modo real
+
+1. **Ativar a conta** no painel da Stripe (dados da empresa, CNPJ, conta bancária para os repasses). Até a ativação, só existem as chaves de teste.
+2. **Chaves live**: em **Desenvolvedores › Chaves de API**, com o seletor em modo real, copie `sk_live_...` e `pk_live_...`. Guarde só no gerenciador de senhas e na Vercel (nunca no repositório nem em `.env.example`).
+3. **Catálogo no modo real** (o catálogo de teste não é copiado):
+   ```bash
+   STRIPE_SECRET_KEY=sk_live_... node scripts/stripe-catalogo.mjs --live            # confere o que vai criar
+   STRIPE_SECRET_KEY=sk_live_... node scripts/stripe-catalogo.mjs --aplicar --live  # cria produtos e preços
+   ```
+   Sem `--live` o script recusa chave live. Rode de novo até aparecer "Catálogo em dia: nada a fazer".
+4. **Webhook live**: em **Desenvolvedores › Webhooks** (modo real), novo endpoint `https://advogando.io/api/webhooks/stripe`, **versão da API `2026-11-18.endive`** (a mesma de `STRIPE_API_VERSION`/do código), com os 6 eventos: `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`, `customer.subscription.updated`, `charge.refunded`, `charge.dispute.created`. Copie o segredo `whsec_...`.
+5. **Vercel** (Production): troque as 3 variáveis `STRIPE_SECRET_KEY` (`sk_live_`), `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (`pk_live_`) e `STRIPE_WEBHOOK_SECRET` (o `whsec_` do endpoint live). Preview/Development continuam com as de teste.
+6. **Redeploy** da produção (a chave pública entra no build): Deployments › último de produção › Redeploy, sem cache.
+7. **Painel da Stripe (modo real)**:
+   - **Cobranças › Assinaturas e e-mails › Gerenciar pagamentos com falha**: ligue o **Smart Retries** (novas tentativas automáticas; ao fim, cancelar a assinatura, o que dispara `customer.subscription.deleted`).
+   - **E-mails ao cliente**: ligue o recibo de pagamento bem-sucedido e o aviso de cartão recusado / a vencer (o Advogando também avisa no app).
+   - **Configurações › Dados públicos da empresa**: descritor na fatura do cartão **`ADVOGANDO`** (o script também o põe nos produtos), nome público, e-mail e site de suporte.
+8. **Conferir**: assinatura real de valor baixo (ou o plano mais barato com estorno em seguida) e veja no painel o evento `invoice.paid` entregue com 200; em **Admin**, o pagamento e o plano ativo.
 
 ## OpenRouter (IA)
 

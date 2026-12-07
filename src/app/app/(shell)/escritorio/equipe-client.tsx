@@ -58,15 +58,23 @@ function Rodape({ dref, children }: { dref: RefObject<HTMLDialogElement | null>;
   );
 }
 
-function CopyLink({ link, intro }: { link: string; intro: string }) {
+/** Texto sobre a entrega do convite. A tela sempre oferece "Copiar link do convite", com ou sem e-mail. */
+function textoEntrega(entrega: "enviado" | "falhou" | undefined, novo = false) {
+  const base = novo ? "Novo link gerado (o anterior não vale mais)." : "Convite criado. Vale 7 dias.";
+  if (entrega === "enviado") return `${base} Avisamos a pessoa; se não chegar em alguns minutos, mande o link abaixo: ela entra com o e-mail convidado e aceita.`;
+  return `${base} Mande o link abaixo: a pessoa entra com o e-mail convidado e aceita.`;
+}
+
+function CopyLink({ link, intro, alerta }: { link: string; intro: string; alerta?: string | null }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="rounded-lg bg-sunken p-3 text-sm">
+      {alerta && <p role="alert" className="mb-2 font-medium text-danger">{alerta}</p>}
       <p>{intro}</p>
       <code className="mono mt-2 block break-all text-xs">{link}</code>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" className="btn-ghost" onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); } catch { /* sem permissão */ } }}>
-          {copied ? "Copiado!" : "Copiar link"}
+          {copied ? "Copiado!" : "Copiar link do convite"}
         </button>
         <a className="btn-ghost" href={`https://wa.me/?text=${encodeURIComponent(`Convite para a equipe no Advogando: ${link}`)}`} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
       </div>
@@ -101,13 +109,14 @@ export function InviteForm({ funcoes, canInviteAdmin, dref }: { funcoes: FuncaoO
   const opts = funcoes.filter((f) => canInviteAdmin || f.base !== "admin");
   const [fk, setFk] = useState(opts.find((f) => f.key === "advogado")?.key ?? opts[0]?.key ?? "");
   const [pending, start] = useTransition();
-  const [res, setRes] = useState<{ link?: string; error?: string; field?: string } | null>(null);
+  const [res, setRes] = useState<{ link?: string; entrega?: "enviado" | "falhou"; error?: string; field?: string } | null>(null);
   const atual = opts.find((f) => f.key === fk);
   const err = (f: string) => (res?.field === f ? res.error : null);
   if (res?.link) {
     return (
       <div className="space-y-3">
-        <CopyLink link={res.link} intro="Convite criado e enviado por e-mail. Vale 7 dias. Se preferir, mande o link: a pessoa entra com o e-mail convidado e aceita." />
+        <CopyLink link={res.link} intro={textoEntrega(res.entrega)}
+          alerta={res.entrega === "falhou" ? "Não conseguimos enviar o e-mail do convite. Copie o link e mande para a pessoa (WhatsApp, e-mail)." : null} />
         <div className="flex justify-end gap-2">
           <button type="button" className="btn-ghost" onClick={() => setRes(null)}>Convidar outra pessoa</button>
           <button type="button" className="btn-primary" onClick={() => dref.current?.close()}>Pronto</button>
@@ -122,7 +131,7 @@ export function InviteForm({ funcoes, canInviteAdmin, dref }: { funcoes: FuncaoO
       if (!String(fd.get("full_name") ?? "").trim()) { setRes({ error: "Informe o nome da pessoa.", field: "full_name" }); return; }
       start(async () => {
         const r = await inviteMember(fd);
-        if (r.ok) { setRes({ link: r.link }); router.refresh(); }
+        if (r.ok) { setRes({ link: r.link, entrega: r.entrega }); router.refresh(); }
         else setRes({ error: r.error, field: r.field });
       });
     }}>
@@ -143,7 +152,7 @@ export function InviteForm({ funcoes, canInviteAdmin, dref }: { funcoes: FuncaoO
         <label className="label" htmlFor="cv-email">E-mail da pessoa <span aria-hidden className="text-danger">*</span></label>
         <input id="cv-email" name="email" type="email" required className="input" placeholder="nome@escritorio.com.br" autoComplete="off"
           aria-invalid={!!err("email")} aria-describedby={err("email") ? "cv-email-e cv-email-h" : "cv-email-h"} />
-        <p id="cv-email-h" className="hint">É com este e-mail que ela entra (Google ou e-mail e senha). O convite chega em poucos minutos.</p>
+        <p id="cv-email-h" className="hint">É com este e-mail que ela entra (Google ou e-mail e senha). Depois de convidar, você também pode copiar o link do convite e mandar por WhatsApp.</p>
         {err("email") && <p id="cv-email-e" className="mt-1 text-small text-danger">{err("email")}</p>}
       </div>
       <details className="rounded-lg border border-line px-3 py-2 text-sm">
@@ -166,13 +175,13 @@ export function InviteForm({ funcoes, canInviteAdmin, dref }: { funcoes: FuncaoO
 export function InviteActions({ id, email }: { id: string; email: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; entrega?: "enviado" | "falhou" } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   return (
     <div className="flex flex-col items-end gap-2">
       <div className="flex gap-2">
         <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
-          onClick={() => { setErr(null); start(async () => { const r = await resendInvite(id); if (r.ok) { setLink(r.link); router.refresh(); } else setErr(r.error); }); }}>
+          onClick={() => { setErr(null); start(async () => { const r = await resendInvite(id); if (r.ok) { setLink({ url: r.link, entrega: r.entrega }); router.refresh(); } else setErr(r.error); }); }}>
           Novo link
         </button>
         <button type="button" className="btn-ghost px-3 py-1.5 text-small text-danger" disabled={pending}
@@ -181,7 +190,8 @@ export function InviteActions({ id, email }: { id: string; email: string }) {
         </button>
       </div>
       {err && <span role="alert" className="text-small text-danger">{err}</span>}
-      {link && <div className="w-full max-w-sm"><CopyLink link={link} intro="Novo link gerado (o anterior não vale mais)." /></div>}
+      {link && <div className="w-full max-w-sm"><CopyLink link={link.url} intro={textoEntrega(link.entrega, true)}
+        alerta={link.entrega === "falhou" ? "Não conseguimos enviar o e-mail. Copie o link e mande para a pessoa." : null} /></div>}
     </div>
   );
 }
