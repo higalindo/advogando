@@ -1,7 +1,8 @@
 "use client";
 import { caminhoInterno } from "@/lib/dominio";
 import Link from "@/components/link";
-import { useRouter, usePainelPath } from "@/lib/nav-painel";
+import { useRouter, usePainelPath, usePrecarregar } from "@/lib/nav-painel";
+import { createPortal } from "react-dom";
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   Sun, Newspaper, CalendarDays, KanbanSquare, FolderOpen, Users, Wallet, Building2, LifeBuoy, Search, Plus, Menu, X, Bell,
@@ -433,6 +434,7 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
   const panelRef = useRef<HTMLDivElement>(null);
   useFitDetails(ref, panelRef);
   const close = () => { if (ref.current) ref.current.open = false; };
+  const precarregar = usePrecarregar();
   const extras = EXTRA_NEW_ITEMS.filter((n) => visivel(n.href, hidden));
   useEffect(() => {
     const show = () => {
@@ -468,7 +470,7 @@ export function NewMenu({ hidden = [] }: { hidden?: string[] }) {
             return (
               <div key={href} role="none">
                 {cabeca}
-                <Link href={href} onClick={close} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
+                <Link href={href} onClick={close} onMouseEnter={() => precarregar(href)} onFocus={() => precarregar(href)} onTouchStart={() => precarregar(href)} role="menuitem" data-menu-item className={item}><Icon size={16} strokeWidth={1.5} aria-hidden className="text-muted" />{label}</Link>
               </div>
             );
           });
@@ -650,6 +652,14 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   }, [q, results, recents, hiddenKey, loading, cnjStatus]);
 
   useEffect(() => { setActive((a) => (a >= items.length ? 0 : a)); }, [items.length]);
+  // A opção destacada (seta ou mouse) já vai carregando: o clique abre sem esperar a tela inteira.
+  const precarregar = usePrecarregar();
+  const hrefAtivo = open ? items[active]?.href : undefined;
+  useEffect(() => {
+    if (!hrefAtivo) return;
+    const t = setTimeout(() => precarregar(hrefAtivo), 120);
+    return () => clearTimeout(t);
+  }, [hrefAtivo, precarregar]);
   useEffect(() => {
     document.getElementById(`${listId}-opt-${active}`)?.scrollIntoView({ block: "nearest" });
   }, [active, listId]);
@@ -695,7 +705,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
         <kbd className="hidden shrink-0 rounded-md lg:inline border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted">Ctrl K</kbd>
       </button>
       <button onClick={() => setOpen(true)} className="btn-ghost shrink-0 px-2.5 md:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
-      {open && (
+      {open && createPortal(
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10dvh]" onClick={() => setOpen(false)}>
           <div ref={dialogRef} className="app-pop card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
@@ -743,7 +753,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
             </p>
           </div>
         </div>
-      )}
+      , document.body)}
     </>
   );
 }
