@@ -1,4 +1,5 @@
 "use client";
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "next/link";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -233,7 +234,7 @@ export function ListaCarteira({ jobId, itens, total, limite }: { jobId: string; 
                 <div id={`${idCampo}-d`} className="mt-0.5 space-y-0.5 text-small text-ink-2">
                   {i.partes && <p className="break-words">{i.partes}</p>}
                   <p className="text-muted">
-                    {[i.classe, i.assunto, i.orgao].filter(Boolean).join(" · ") || "Sem classe informada"}
+                    {[corrigirCaixaAlta(i.classe), corrigirCaixaAlta(i.assunto), corrigirCaixaAlta(i.orgao)].filter(Boolean).join(" · ") || "Sem classe informada"}
                   </p>
                   <p className="text-caption text-muted">
                     Última publicação em {dmy(i.ultimaPub)} · {i.qtdPubs} {i.qtdPubs === 1 ? "publicação" : "publicações"} no período

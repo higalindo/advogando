@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -495,7 +496,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
             <BotaoExplicarCliente ctx={ctx} processId={id} numero={numero} />
             <Detalhes>
               <dl className="space-y-2.5 text-small">
-                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "Não informada"}</dd></div>
+                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{corrigirCaixaAlta(p.classe) ?? "Não informada"}</dd></div>
                 <div><dt className="text-muted">Fase</dt><dd className="text-ink">{fase ?? "Não informada"}</dd></div>
                 <div><dt className="mb-1 text-muted">Contagem de prazos</dt><dd><CalendarioSelo cal={cal} compact /></dd></div>
                 {criadoEm && <div><dt className="text-muted">Cadastro</dt><dd className="text-ink">Criado{criadoPor ? ` por ${criadoPor}` : ""} em {dmy(diaBR(criadoEm))}</dd></div>}
@@ -583,7 +584,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
               <h2 id="trib-t" className="text-overline text-ink-2">Dados do tribunal</h2>
               <dl className="mt-3 space-y-2 text-small">
                 <div><dt className="text-muted">Tribunal</dt><dd className="font-mono text-ink">{p.tribunal ?? "—"}</dd></div>
-                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{p.classe ?? "—"}</dd></div>
+                <div><dt className="text-muted">Classe</dt><dd className="text-ink">{corrigirCaixaAlta(p.classe) ?? "—"}</dd></div>
                 {grauAtual && <div><dt className="text-muted">Grau</dt><dd className="text-ink">{GRAU_LABEL[grauAtual.toUpperCase()] ?? grauAtual}</dd></div>}
                 <div><dt className="text-muted">Consulta pública</dt><dd className="text-ink">
                   {consulta && p.tribunal

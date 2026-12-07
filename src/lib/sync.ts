@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
@@ -429,11 +430,11 @@ function paraLinha(it: DjenItem, officeId: string, oabId: string | null) {
     djen_id: it.id,
     hash: it.hash ?? String(it.id),
     tribunal: it.siglaTribunal ?? null,
-    orgao: it.nomeOrgao ?? null,
+    orgao: corrigirCaixaAlta(it.nomeOrgao ?? null),
     id_orgao: it.idOrgao ?? null,
     tipo_comunicacao: it.tipoComunicacao ?? null,
     tipo_documento: it.tipoDocumento ?? null,
-    classe: it.nomeClasse ?? null,
+    classe: corrigirCaixaAlta(it.nomeClasse ?? null),
     codigo_classe: it.codigoClasse != null && it.codigoClasse !== "" ? String(it.codigoClasse) : null,
     numero_comunicacao: it.numeroComunicacao != null && it.numeroComunicacao !== "" ? String(it.numeroComunicacao) : null,
     numero_processo: numero || null,

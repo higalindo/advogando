@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -130,7 +131,7 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
     if (data) {
       const p = data as { id: string; numero_mask: string | null; numero: string; classe: string | null; client_id: string | null; clients: { name: string } | { name: string }[] | null };
       const cl = one(p.clients);
-      processoOpt = { id: p.id, label: p.numero_mask ?? p.numero, sub: [p.classe, cl?.name].filter(Boolean).join(" · ") || null, clientId: p.client_id, clientName: cl?.name ?? null };
+      processoOpt = { id: p.id, label: p.numero_mask ?? p.numero, sub: [corrigirCaixaAlta(p.classe), cl?.name].filter(Boolean).join(" · ") || null, clientId: p.client_id, clientName: cl?.name ?? null };
     }
   }
   let clienteOpt: FinOption | null = null;
@@ -773,7 +774,7 @@ async function MinhasDespesas({ ctx, sp }: { ctx: Ctx; sp: SP }) {
     if (data) {
       const p = data as { id: string; numero_mask: string | null; numero: string; classe: string | null; client_id: string | null; clients: { name: string } | { name: string }[] | null };
       const cl = one(p.clients);
-      processoOpt = { id: p.id, label: p.numero_mask ?? p.numero, sub: [p.classe, cl?.name].filter(Boolean).join(" · ") || null, clientId: p.client_id, clientName: cl?.name ?? null };
+      processoOpt = { id: p.id, label: p.numero_mask ?? p.numero, sub: [corrigirCaixaAlta(p.classe), cl?.name].filter(Boolean).join(" · ") || null, clientId: p.client_id, clientName: cl?.name ?? null };
     }
   }
   const BASE = "id, description, category, amount_cents, spent_on, paid_by, receipt_path, receipt_name, processes(id, numero_mask, numero)";

@@ -210,7 +210,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
           <MobileNavButton />
           {/* No celular a busca vira só o ícone e não pode encolher (senão fica por baixo do Novo). */}
-          <div className="flex min-w-fit flex-1 items-center gap-2 sm:min-w-0 lg:justify-center">
+          <div className="flex min-w-fit flex-1 items-center gap-2 md:min-w-0 lg:justify-center">
             <CommandPalette hidden={novoEscondidos} />
           </div>
           <div className="flex shrink-0 items-center gap-1">

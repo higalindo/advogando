@@ -886,3 +886,42 @@ tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
 .app-movimento .bg-scrim > :is([role="dialog"], [role="alertdialog"]):not(.app-gaveta-dir, .app-gaveta-esq) {
   animation: app-pop 200ms var(--ease-settle) backwards;
 }
+
+/*
+ * Campos de data/hora no iPhone (Safari e app instalado): o controle nativo tem largura mínima própria e
+ * ignora width: 100%, estourando o cartão e alargando a página (o que também desarruma o topo).
+ * min-width: 0 deixa encolher; no iOS tira a aparência nativa (o seletor de data continua abrindo ao tocar)
+ * e mantém a altura de 44px mesmo vazio.
+ */
+@layer base {
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  @supports (-webkit-touch-callout: none) {
+    input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]) {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      min-height: 2.75rem;
+      min-width: min(9rem, 100%);
+    }
+    input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])::-webkit-date-and-time-value {
+      text-align: left;
+      margin: 0;
+    }
+  }
+}
+
+/* Resultado da calculadora judicial: faixa da marca, cartões que assentam e barra de composição que cresce. */
+.calc-faixa-deco {
+  background: repeating-linear-gradient(115deg, rgb(255 255 255 / 0.35) 0 10px, transparent 10px 26px);
+}
+.calc-cartao { animation: assenta 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.calc-total { animation: assenta 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) 0.05s both; }
+.calc-barra { transform-origin: left center; animation: calc-cresce 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes calc-cresce { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media print {
+  #calculo-impressao { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .calc-cartao, .calc-total, .calc-barra { animation: none !important; }
+}

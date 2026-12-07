@@ -1,11 +1,12 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { Calculator, Copy, Download, Info, Plus, Printer, RotateCcw, Trash2, TriangleAlert, Check } from "lucide-react";
+import { Calculator, Copy, Download, FileDown, Info, Plus, Printer, RotateCcw, Trash2, TriangleAlert, Check } from "lucide-react";
 import {
   AVISO_GERAL, CONVENCAO_LABEL, ErroCalculo, INDICE_LABEL, JUROS_LABEL, SERIES_SGS,
   brl, calcular, dataBR, mesBR, mesDe, memoriaCSV, parseValorBR, pct, resumoTexto, seriesNecessarias, validarEntrada,
   type ConvencaoJuros, type EntradaCalculo, type IndiceCorrecao, type ResultadoCalculo, type Serie, type SerieKey, type TipoJuros,
 } from "@/lib/calculo-judicial";
+import { CORES_TOTAL, composicaoTotal } from "@/lib/calculo-composicao";
 
 type Linha = { id: string; descricao: string; valor: string; data: string };
 type Form = {
@@ -78,13 +79,38 @@ function mesInicial(e: EntradaCalculo): string {
 export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referenciaInicial: string }) {
   const uid = useId();
   const [f, setF] = useState<Form>(() => formInicial(hoje, referenciaInicial));
-  const [res, setRes] = useState<{ entrada: EntradaCalculo; r: ResultadoCalculo; info: Partial<Record<SerieKey, InfoSerie>> } | null>(null);
+  const [res, setRes] = useState<{ entrada: EntradaCalculo; r: ResultadoCalculo; info: Partial<Record<SerieKey, InfoSerie>>; referencia: string } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(false);
   const [copiado, setCopiado] = useState(false);
   const [memoriaAberta, setMemoriaAberta] = useState<Record<string, boolean>>({});
   const cache = useRef(new Map<string, { meses: Serie; info: InfoSerie }>());
   const resultadoRef = useRef<HTMLElement>(null);
+  // PDF gerado logo depois do cálculo (no aparelho): o clique em "Salvar PDF" compartilha/baixa na hora,
+  // sem espera entre o toque e o compartilhamento (o Safari recusa navigator.share depois de uma espera longa).
+  const [pdfGerado, setPdf] = useState<{ file: File; de: object } | null>(null);
+  // Só vale o PDF do cálculo que está na tela (logo após recalcular, o efeito ainda não limpou o anterior)
+  const pdf = pdfGerado && pdfGerado.de === res ? pdfGerado : null;
+  const compartilhando = useRef(false);
+  const [pdfErro, setPdfErro] = useState(false);
+
+  useEffect(() => {
+    setPdf(null);
+    setPdfErro(false);
+    if (!res) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const { gerarPdfCalculo, nomeArquivoPdf } = await import("@/lib/calculo-pdf");
+        const bytes = await gerarPdfCalculo({ entrada: res.entrada, resultado: res.r, info: res.info, referencia: res.referencia, geradoEm: hoje });
+        const file = new File([new Uint8Array(bytes)], nomeArquivoPdf(res.entrada.dataFinal, res.referencia), { type: "application/pdf" });
+        if (vivo) setPdf({ file, de: res });
+      } catch {
+        if (vivo) setPdfErro(true);
+      }
+    })();
+    return () => { vivo = false; };
+  }, [res, hoje]);
 
   // Último cálculo salvo neste navegador (nada vai para o servidor).
   useEffect(() => {
@@ -146,7 +172,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
       const { series, info } = await obterSeries(seriesNecessarias(previa), mesInicial(previa));
       const entrada = { ...previa, series };
       const r = calcular(entrada);
-      setRes({ entrada, r, info });
+      setRes({ entrada, r, info, referencia: f.referencia.trim() });
       try { localStorage.setItem(CHAVE_LOCAL, JSON.stringify(f)); } catch { /* sem espaço: segue */ }
       requestAnimationFrame(() => resultadoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch (e) {
@@ -183,6 +209,38 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
     catch { setErro("O navegador não deixou copiar. Use Exportar CSV ou Imprimir."); }
   }
 
+  /**
+   * Salvar PDF: no celular e no app instalado abre o compartilhamento do sistema ("Salvar em Arquivos", Drive,
+   * WhatsApp, e-mail); no computador (ou se o compartilhamento não existir/falhar) baixa o arquivo.
+   */
+  async function salvarPdf() {
+    if (!pdf || compartilhando.current) return;
+    const { file } = pdf;
+    compartilhando.current = true;
+    try {
+      const toque = typeof window.matchMedia === "function" && window.matchMedia("(pointer: coarse)").matches;
+      if (toque && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: file.name }); return; }
+        catch (err) {
+          // Cancelado ou já havia um compartilhamento aberto: não baixa por cima (no app instalado do iPhone isso trava a tela)
+          const nome = (err as DOMException)?.name;
+          if (nome === "AbortError" || nome === "InvalidStateError") return;
+        }
+      }
+      const url = URL.createObjectURL(file);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } finally {
+      compartilhando.current = false;
+    }
+  }
+
   const imprimir = () => {
     // Na impressão, a memória de cada lançamento aparece inteira.
     window.print();
@@ -191,7 +249,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
   const linhasBloco = (lista: "lancamentos" | "pagamentos") => {
     const pag = lista === "pagamentos";
     return f[lista].map((l, i) => (
-      <div key={l.id} className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-sunken/40 p-3 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-end">
+      <div key={l.id} className="grid grid-cols-1 gap-3 rounded-lg border border-line bg-sunken/40 p-3 *:min-w-0 sm:grid-cols-[1.2fr_1fr_1fr_auto] sm:items-end">
         <div>
           <label className="label" htmlFor={`${uid}-${l.id}-d`}>{pag ? `Pagamento ${i + 1}` : `Descrição ${f.lancamentos.length > 1 ? i + 1 : ""}`}<span className="font-normal text-muted"> (opcional)</span></label>
           <input id={`${uid}-${l.id}-d`} className="input" value={l.descricao} maxLength={80}
@@ -216,11 +274,11 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
   };
 
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-6">
       <style>{`@media print { body * { visibility: hidden !important; } #calculo-impressao, #calculo-impressao * { visibility: visible !important; } #calculo-impressao { position: absolute; left: 0; top: 0; width: 100%; } #calculo-impressao .card { border: 0 !important; box-shadow: none !important; overflow: visible !important; } #calculo-impressao table { font-size: 9pt; } #calculo-impressao tr { break-inside: avoid; } @page { margin: 14mm; } }`}</style>
 
-      <form onSubmit={onCalcular} className="space-y-6 print:hidden" noValidate>
-        <section className="card space-y-4 p-5" aria-labelledby={`${uid}-val`}>
+      <form onSubmit={onCalcular} className="min-w-0 space-y-6 print:hidden" noValidate>
+        <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby={`${uid}-val`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id={`${uid}-val`} className="text-heading text-ink">Valores devidos</h2>
             <p className="text-small text-muted">Várias parcelas com datas diferentes são atualizadas uma a uma e somadas no fim.</p>
@@ -234,9 +292,9 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
           <button type="button" className="btn-ghost" onClick={() => addLinha("lancamentos")}><Plus size={16} aria-hidden />Adicionar parcela</button>
         </section>
 
-        <section className="card space-y-4 p-5" aria-labelledby={`${uid}-corr`}>
+        <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby={`${uid}-corr`}>
           <h2 id={`${uid}-corr`} className="text-heading text-ink">Correção monetária</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor={`${uid}-fim`}>Data final (atualizar até)</label>
               <input id={`${uid}-fim`} type="date" className="input" value={f.dataFinal} max={hoje} required onChange={(e) => set("dataFinal", e.target.value)} />
@@ -277,9 +335,9 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
           </div>
         </section>
 
-        <section className="card space-y-4 p-5" aria-labelledby={`${uid}-jur`}>
+        <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby={`${uid}-jur`}>
           <h2 id={`${uid}-jur`} className="text-heading text-ink">Juros de mora</h2>
-          <fieldset disabled={jurosIgnorados} className={`grid gap-4 sm:grid-cols-2 ${jurosIgnorados ? "opacity-60" : ""}`}>
+          <fieldset disabled={jurosIgnorados} className={`grid min-w-0 gap-4 *:min-w-0 sm:grid-cols-2 ${jurosIgnorados ? "opacity-60" : ""}`}>
             <div>
               <label className="label" htmlFor={`${uid}-jt`}>Taxa</label>
               <select id={`${uid}-jt`} className="input" value={f.jurosTipo} onChange={(e) => set("jurosTipo", e.target.value as TipoJuros)}>
@@ -318,7 +376,7 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
           <p className="text-small text-muted">Juros simples, sobre o valor já corrigido.</p>
         </section>
 
-        <section className="card space-y-4 p-5" aria-labelledby={`${uid}-pag`}>
+        <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby={`${uid}-pag`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id={`${uid}-pag`} className="text-heading text-ink">Pagamentos parciais</h2>
             <p className="text-small text-muted">Cada pagamento é atualizado pelos mesmos critérios e abatido do total.</p>
@@ -327,9 +385,9 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
           <button type="button" className="btn-ghost" onClick={() => addLinha("pagamentos")}><Plus size={16} aria-hidden />Adicionar pagamento</button>
         </section>
 
-        <section className="card space-y-4 p-5" aria-labelledby={`${uid}-mh`}>
+        <section className="card min-w-0 space-y-4 p-4 sm:p-5" aria-labelledby={`${uid}-mh`}>
           <h2 id={`${uid}-mh`} className="text-heading text-ink">Multa e honorários</h2>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor={`${uid}-mu`}>Multa (%)</label>
               <input id={`${uid}-mu`} className="input tabular" inputMode="decimal" value={f.multa} placeholder="Ex.: 10" onChange={(e) => set("multa", e.target.value)} />
@@ -361,52 +419,103 @@ export function Calculadora({ hoje, referenciaInicial }: { hoje: string; referen
       {res ? (
         <section id="calculo-impressao" ref={resultadoRef} aria-labelledby={`${uid}-res`} className="scroll-mt-24 space-y-4">
           <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <button type="button" className="btn-primary" onClick={salvarPdf} disabled={!pdf} aria-busy={!pdf && !pdfErro}>
+              <FileDown size={16} aria-hidden />{pdf ? "Salvar PDF" : pdfErro ? "PDF indisponível" : "Gerando PDF…"}
+            </button>
             <button type="button" className="btn-ghost" onClick={exportarCSV}><Download size={16} aria-hidden />Exportar CSV</button>
-            <button type="button" className="btn-ghost" onClick={imprimir}><Printer size={16} aria-hidden />Imprimir ou salvar em PDF</button>
+            <button type="button" className="btn-ghost" onClick={imprimir}><Printer size={16} aria-hidden />Imprimir</button>
             <button type="button" className="btn-ghost" onClick={copiarResumo} aria-live="polite">
               {copiado ? <Check size={16} aria-hidden /> : <Copy size={16} aria-hidden />}{copiado ? "Resumo copiado" : "Copiar resumo"}
             </button>
           </div>
 
-          <div className="card p-5">
-            <h2 id={`${uid}-res`} className="text-title-3 text-ink">Atualização até {dataBR(res.entrada.dataFinal)}</h2>
-            {f.referencia.trim() ? <p className="mt-1 text-body text-ink-2">{f.referencia.trim()}</p> : null}
-            <p className="mt-1 text-small text-muted">
-              Correção: {INDICE_LABEL[res.entrada.indice]}
-              {res.entrada.indice === "selic" ? (res.entrada.selicComposta ? " (composta)" : " (soma simples)") : ""}
-              {" · "}Juros: {res.r.jurosAplicados ? JUROS_LABEL[res.entrada.juros.tipo] : "não aplicados"}
-              {res.r.jurosAplicados && res.entrada.juros.desde ? ` desde ${dataBR(res.entrada.juros.desde)}` : ""}
-            </p>
-            <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1.5 text-body sm:grid-cols-2">
-              {([
-                ["Principal", res.r.principal],
-                ["Corrigido", res.r.corrigido],
-                ["Juros de mora", res.r.juros],
-                ...(res.r.pagamentos ? [["(−) Pagamentos atualizados", res.r.pagamentos] as const] : []),
-                ["Saldo atualizado", res.r.saldo],
-                ...(Number(res.entrada.multaPct) ? [[`Multa (${pct(Number(res.entrada.multaPct), 2)})`, res.r.multa] as const] : []),
-                ...(Number(res.entrada.honorariosPct) ? [[`Honorários (${pct(Number(res.entrada.honorariosPct), 2)})`, res.r.honorarios] as const] : []),
-              ] as const).map(([k, v]) => (
-                <div key={k} className="flex justify-between gap-3 border-b border-line/70 py-1">
-                  <dt className="text-ink-2">{k}</dt><dd className="tabular text-ink">{brl(v)}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="mt-4 flex items-baseline justify-between gap-3 rounded-lg bg-sunken px-4 py-3">
-              <span className="text-ui text-ink">Total</span>
-              <span className="tabular text-title-2 text-ink">{brl(res.r.totalCentavos)}</span>
-            </p>
+          <div className="card min-w-0 overflow-hidden">
+            {/* Faixa da marca com o total em destaque */}
+            <div className="calc-faixa relative overflow-hidden bg-[#075f55] px-5 py-5 text-white sm:px-6 sm:py-6">
+              <div aria-hidden className="calc-faixa-deco pointer-events-none absolute inset-y-0 right-0 w-40 opacity-20" />
+              <p className="text-overline text-white/80">Calculadora judicial</p>
+              <h2 id={`${uid}-res`} className="mt-1 text-title-3 text-white">Atualização até {dataBR(res.entrada.dataFinal)}</h2>
+              {res.referencia ? <p className="mt-1 text-body text-white/80 [overflow-wrap:anywhere]">{res.referencia}</p> : null}
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+                <span className="text-small font-semibold uppercase tracking-wide text-white/80">Total devido</span>
+                <span className="calc-total min-w-0 text-right font-semibold tabular text-[clamp(1.5rem,6vw,2.5rem)] leading-tight text-white [overflow-wrap:anywhere]">
+                  {brl(res.r.totalCentavos)}
+                </span>
+              </div>
+            </div>
 
-            <ul className="mt-4 space-y-1.5 text-small">
-              {res.r.avisos.map((a) => (
-                <li key={a} className="flex gap-2 text-warn-700"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />{a}</li>
-              ))}
-              <li className="flex gap-2 text-ink-2"><Info size={14} aria-hidden className="mt-0.5 shrink-0" />{AVISO_GERAL}</li>
-            </ul>
-            <p className="mt-3 text-caption text-muted">
-              Índices: Banco Central do Brasil (SGS).{" "}
-              {Object.entries(res.info).map(([k, v]) => `${SERIES_SGS[k as SerieKey].nome}: último publicado ${v?.ultimo ? mesBR(v.ultimo) : "—"} (${v?.fonte})`).join(" · ")}
-            </p>
+            <div className="space-y-5 p-4 sm:p-6">
+              <p className="flex flex-wrap gap-2 text-small">
+                <span className="rounded-full border border-brand-100 bg-brand-50 px-2.5 py-0.5 text-brand-700">
+                  Correção: {INDICE_LABEL[res.entrada.indice]}{res.entrada.indice === "selic" ? (res.entrada.selicComposta ? " (composta)" : " (soma simples)") : ""}
+                </span>
+                <span className="rounded-full border border-line bg-sunken px-2.5 py-0.5 text-ink-2">
+                  Juros: {res.r.jurosAplicados ? JUROS_LABEL[res.entrada.juros.tipo] : "não aplicados"}
+                  {res.r.jurosAplicados && res.entrada.juros.desde ? ` desde ${dataBR(res.entrada.juros.desde)}` : ""}
+                </span>
+              </p>
+
+              {/* Cartões com cada parte do valor */}
+              <dl className="grid grid-cols-1 gap-2.5 *:min-w-0 min-[420px]:grid-cols-2 lg:grid-cols-3">
+                {[
+                  { k: "Principal", v: brl(res.r.principal), cor: CORES_TOTAL.principal },
+                  { k: "Corrigido", v: brl(res.r.corrigido), cor: CORES_TOTAL.correcao },
+                  { k: "Juros de mora", v: brl(res.r.juros), cor: CORES_TOTAL.juros },
+                  ...(res.r.pagamentos ? [{ k: "Pagamentos abatidos", v: `− ${brl(Math.abs(res.r.pagamentos))}`, cor: CORES_TOTAL.pagamentos, neg: true }] : []),
+                  { k: "Saldo atualizado", v: brl(res.r.saldo), cor: "#075f55" },
+                  ...(Number(res.entrada.multaPct) ? [{ k: `Multa (${pct(Number(res.entrada.multaPct), 2)})`, v: brl(res.r.multa), cor: CORES_TOTAL.multa }] : []),
+                  ...(Number(res.entrada.honorariosPct) ? [{ k: `Honorários (${pct(Number(res.entrada.honorariosPct), 2)})`, v: brl(res.r.honorarios), cor: CORES_TOTAL.honorarios }] : []),
+                ].map((it, i) => (
+                  <div key={it.k} className="calc-cartao rounded-xl border border-line bg-sheet p-3.5" style={{ animationDelay: `${i * 50}ms` }}>
+                    <dt className="flex items-center gap-2 text-small text-muted">
+                      <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: it.cor }} />{it.k}
+                    </dt>
+                    <dd className={`mt-1 tabular text-heading font-semibold [overflow-wrap:anywhere] ${"neg" in it && it.neg ? "text-danger" : "text-ink"}`}>{it.v}</dd>
+                  </div>
+                ))}
+              </dl>
+
+              {/* Composição do total (barra colorida) */}
+              {(() => {
+                const partes = composicaoTotal(res.entrada, res.r).filter((p) => p.fracao > 0);
+                if (!partes.length) return null;
+                const fmt = (x: number) => `${(x * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+                return (
+                  <figure className="space-y-2">
+                    <figcaption className="text-ui text-ink">Composição do valor</figcaption>
+                    <div className="flex h-3.5 w-full overflow-hidden rounded-full bg-sunken" role="img"
+                      aria-label={partes.map((p) => `${p.rotulo} ${fmt(p.fracao)}`).join(", ")}>
+                      {partes.map((p, i) => (
+                        <span key={p.chave} className="calc-barra h-full" style={{ width: `${p.fracao * 100}%`, background: p.cor, animationDelay: `${120 + i * 90}ms` }} />
+                      ))}
+                    </div>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-small text-ink-2">
+                      {partes.map((p) => (
+                        <li key={p.chave} className="flex items-center gap-1.5">
+                          <span aria-hidden className="size-2.5 rounded-sm" style={{ background: p.cor }} />{p.rotulo}
+                          <span className="tabular text-muted">{fmt(p.fracao)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </figure>
+                );
+              })()}
+
+              {res.r.avisos.length ? (
+                <ul className="space-y-1.5 rounded-lg border border-warn/40 bg-warn-50 p-3 text-small">
+                  {res.r.avisos.map((a) => (
+                    <li key={a} className="flex gap-2 text-warn-700"><TriangleAlert size={14} aria-hidden className="mt-0.5 shrink-0" />{a}</li>
+                  ))}
+                </ul>
+              ) : null}
+              <div className="space-y-1">
+                <p className="flex gap-2 text-small text-ink-2"><Info size={14} aria-hidden className="mt-0.5 shrink-0" />{AVISO_GERAL}</p>
+                <p className="text-caption text-muted">
+                  Índices: Banco Central do Brasil (SGS).{" "}
+                  {Object.entries(res.info).map(([k, v]) => `${SERIES_SGS[k as SerieKey].nome}: último publicado ${v?.ultimo ? mesBR(v.ultimo) : "—"} (${v?.fonte})`).join(" · ")}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="card overflow-hidden">

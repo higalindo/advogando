@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Download, Upload, Plus, ArrowUp, ArrowDown, Sparkles } from "lucide-react";
@@ -423,7 +424,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                         {sub && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
                           {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
                           {p.etapa && <span>{faseLabel(p.etapa)}</span>}
-                          {p.classe && <span className="hidden xl:inline">· {p.classe}</span>}
+                          {p.classe && <span className="hidden xl:inline">· {corrigirCaixaAlta(p.classe)}</span>}
                         </span>}
                       </td>
                       <td className="max-w-52">

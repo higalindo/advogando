@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
@@ -753,7 +754,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
             <Coluna key={c.key} id={`proc-${c.key}`} label={c.label} count={items.length} oculta={c.oculta} dropKey={c.key}>
               {items.map((p) => (
                 <li key={p.id}>
-                  <ProcessCard id={p.id} numero={p.numero} titulo={p.titulo} tribunal={p.tribunal} classe={p.classe} cliente={p.cliente} area={areaLabel(p.area)}
+                  <ProcessCard id={p.id} numero={p.numero} titulo={p.titulo} tribunal={p.tribunal} classe={corrigirCaixaAlta(p.classe)} cliente={p.cliente} area={areaLabel(p.area)}
                     suspenso={p.status === "suspenso"} etapa={p.etapa} parado={diasDesde(p.etapaDesde)}
                     sugestao={p.sug ? labelEtapaProcesso(cfg, p.sug.etapa) : null} cols={visiveis} openHref={cardHref("p", p.id)} />
                 </li>
@@ -988,7 +989,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       <CardDrawer title={numero} eyebrow={`Processo · ${labelEtapaProcesso(cfg, etapa)}`} closeHref={closeHref}>
         <dl className="mb-4 grid grid-cols-2 gap-3">
           <Campo rotulo="Tribunal">{(p.tribunal as string | null) ?? "—"}</Campo>
-          <Campo rotulo="Classe">{(p.classe as string | null) ?? "—"}</Campo>
+          <Campo rotulo="Classe">{corrigirCaixaAlta(p.classe as string | null) ?? "—"}</Campo>
           <Campo rotulo="Órgão">{(p.orgao as string | null) ?? "—"}</Campo>
           <Campo rotulo="Cliente">{one<{ name: string }>(p.clients)?.name ?? "—"}</Campo>
           <Campo rotulo="Situação">{STATUS[String(p.status)] ?? String(p.status)}</Campo>

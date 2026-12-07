@@ -688,12 +688,12 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
   return (
     <>
       <button onClick={() => setOpen(true)} aria-haspopup="dialog" data-tour="busca"
-        className="hidden h-11 w-full max-w-[36rem] items-center gap-2.5 rounded-lg border border-line bg-sheet px-3.5 text-left text-body text-muted shadow-sheet transition-quick hover:border-line-strong/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand sm:flex">
+        className="hidden h-11 w-full min-w-0 max-w-[36rem] items-center gap-2.5 rounded-lg border border-line bg-sheet px-3.5 text-left text-body text-muted shadow-sheet transition-quick hover:border-line-strong/50 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand md:flex">
         <Search size={17} strokeWidth={1.5} aria-hidden className="shrink-0" />
         <span className="min-w-0 flex-1 truncate">Buscar processo, cliente, publicação ou comando…</span>
-        <kbd className="shrink-0 rounded-md border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted">Ctrl K</kbd>
+        <kbd className="hidden shrink-0 rounded-md lg:inline border border-line bg-canvas px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-muted">Ctrl K</kbd>
       </button>
-      <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
+      <button onClick={() => setOpen(true)} className="btn-ghost shrink-0 px-2.5 md:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10dvh]" onClick={() => setOpen(false)}>
           <div ref={dialogRef} className="app-pop card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}

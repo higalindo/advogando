@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import { rotuloOab } from "@/lib/oab-formato";
 import { isRito } from "@/lib/prazos-legais";
 import Link from "next/link";
@@ -241,7 +242,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const tipoTxt = p.tipo_comunicacao && p.tipo_documento ? `${p.tipo_comunicacao} (${p.tipo_documento})` : (p.tipo_comunicacao ?? p.tipo_documento ?? "");
   const citacaoTxt = [
     [p.tribunal, p.orgao].filter(Boolean).join(", "),
-    p.numero_processo_mask ? `Processo nº ${p.numero_processo_mask}${p.classe ? ` (${p.classe})` : ""}` : null,
+    p.numero_processo_mask ? `Processo nº ${p.numero_processo_mask}${p.classe ? ` (${corrigirCaixaAlta(p.classe)})` : ""}` : null,
     externa
       ? `${tipoTxt || "Intimação"} recebida pelo ${rotuloFonte(externa.fonte)}, ${externa.modo === "ciencia" ? "com ciência em" : "disponibilizada no Diário em"} ${dataBR(externa.data_informada) ?? "—"}`
       : `${tipoTxt || "Comunicação"} disponibilizada no DJEN em ${dataBR(p.data_disponibilizacao) ?? "—"}${dataBR(p.data_publicacao) ? `, considerada publicada em ${dataBR(p.data_publicacao)}` : ""}`,
@@ -342,7 +343,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           )}
           {p.numero_processo_mask && (
             <div><dt className="sr-only">Número do processo</dt><dd className="flex flex-wrap items-center gap-x-1.5">
-              <CopiarNumero numero={p.numero_processo_mask} />{p.classe ? <span className="text-muted">· {p.classe}</span> : null}
+              <CopiarNumero numero={p.numero_processo_mask} />{p.classe ? <span className="text-muted">· {corrigirCaixaAlta(p.classe)}</span> : null}
               {gavetaHref && <Link href={gavetaHref} scroll={false} className="btn-link text-small">Ver processo</Link>}
             </dd></div>
           )}

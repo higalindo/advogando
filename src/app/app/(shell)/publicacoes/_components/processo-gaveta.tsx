@@ -1,3 +1,4 @@
+import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ExternalLink } from "lucide-react";
@@ -83,7 +84,7 @@ export async function ProcessoGaveta({ ctx, id, closeHref }: { ctx: Ctx; id: str
     <DrawerShell title={numero || "Processo"} eyebrow="Processo" closeHref={closeHref}>
       <div className="space-y-6 text-small">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          {p.classe ? <p className="text-ink-2">{String(p.classe)}</p> : <span />}
+          {p.classe ? <p className="text-ink-2">{corrigirCaixaAlta(String(p.classe))}</p> : <span />}
           <Link href={`/app/processos/${id}`} className="btn-ghost py-1.5"><ExternalLink size={14} aria-hidden />Abrir completo</Link>
         </div>
         <dl className="divide-y divide-line">
