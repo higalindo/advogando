@@ -300,40 +300,47 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         })}
       </nav>
 
-      <form className="card mb-3 flex flex-wrap items-end gap-x-3 gap-y-2.5 p-3.5" action="/app/processos" role="search" aria-label="Filtrar processos">
+      <form className="card mb-3 p-4" action="/app/processos" role="search" aria-label="Filtrar processos">
         {f.abaPedida && <input type="hidden" name="aba" value={f.abaPedida} />}
         {f.ordem !== "prazo" && <input type="hidden" name="ordem" value={f.ordem} />}
         {f.desc && <input type="hidden" name="dir" value="desc" />}
-        <label className="w-full text-small font-medium text-ink-2 sm:w-auto">Buscar
-          <input name="q" type="search" defaultValue={f.busca} className="input mt-1 w-full sm:w-72" placeholder="Número, parte, cliente, CPF ou classe" />
+        {/* Rótulo em cima de cada campo, em grade: 1 coluna no celular, 2 no tablet, busca larga + 4 campos no desktop. */}
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(0,0.8fr)_repeat(3,minmax(0,1fr))]">
+        <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2 sm:col-span-2 lg:col-span-1">Buscar
+          <input name="q" type="search" defaultValue={f.busca} className="input w-full" placeholder="Número, parte, cliente, CPF ou classe" />
         </label>
-        <label className="text-small font-medium text-ink-2">Tribunal
-          <input name="trib" defaultValue={f.trib} className="input mt-1 w-24 uppercase" placeholder="TJSP" maxLength={20} />
+        <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">Tribunal
+          <input name="trib" defaultValue={f.trib} className="input w-full uppercase" placeholder="TJSP" maxLength={20} />
         </label>
-        <label className="text-small font-medium text-ink-2">Área
-          <select name="area" defaultValue={f.area} className="input mt-1 w-44">
+        <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">Área
+          <select name="area" defaultValue={f.area} className="input w-full">
             <option value="">Todas</option>
             {AREAS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        <label className="text-small font-medium text-ink-2">Fase
-          <select name="fase" defaultValue={f.fase} className="input mt-1 w-44">
+        <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">Fase
+          <select name="fase" defaultValue={f.fase} className="input w-full">
             <option value="">Todas</option>
             {FASES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
         </label>
-        <label className="text-small font-medium text-ink-2">Responsável
-          <select name="resp" defaultValue={f.respEu ? "eu" : f.resp} className="input mt-1 w-40">
+        <label className="flex min-w-0 flex-col gap-1.5 text-small font-medium text-ink-2">Responsável
+          <select name="resp" defaultValue={f.respEu ? "eu" : f.resp} className="input w-full">
             <option value="">Todos</option>
             <option value="eu">Só os meus</option>
             {membros.filter((m) => m.id !== user.id).map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}
           </select>
         </label>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/70 pt-3">
         <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-canvas px-3.5 text-ui text-ink-2 has-[:checked]:border-brand-100 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700"><input type="checkbox" name="sem" value="cliente" defaultChecked={f.semCliente} className="accent-[var(--color-brand)]" />Sem cliente</label>
         {/* Link do aviso semanal de processo parado (?parado=N): desmarque para ver todos */}
         {f.parado && <label className="flex min-h-11 items-center gap-2 rounded-full border border-line bg-canvas px-3.5 text-ui text-ink-2 has-[:checked]:border-brand-100 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700"><input type="checkbox" name="parado" value={f.parado} defaultChecked className="accent-[var(--color-brand)]" />Parados há {f.parado}+ dias</label>}
-        <button className="btn-ghost">Filtrar</button>
-        {f.temFiltro && <Link href={limpar} className="btn-link self-center text-sm">Limpar</Link>}
+        <div className="ml-auto flex items-center gap-3">
+          {f.temFiltro && <Link href={limpar} className="btn-link text-sm">Limpar</Link>}
+          <button className="btn-primary">Filtrar</button>
+        </div>
+        </div>
       </form>
       <nav className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Ordenar">
         <span className="text-overline text-muted">Ordenar por</span>
