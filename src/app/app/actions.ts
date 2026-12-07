@@ -16,6 +16,7 @@ import { validarDocumento, onlyDigits, normalizeBusca, formatDoc } from "@/lib/d
 import { UFS } from "@/lib/plans";
 import { sha256 } from "@/lib/security";
 import { setOnboardingStep } from "@/lib/onboarding";
+import { recusaPausarOab } from "@/lib/oab-permanencia-servidor";
 import { sendPush } from "@/lib/push";
 import { can, type Perm } from "@/lib/permissions";
 import { aplicarFluxoAoConfirmar } from "@/lib/fluxos-servidor";
@@ -735,6 +736,8 @@ export async function toggleOab(id: string, active: boolean): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await pode(ctx, "oab.gerenciar"))) return fail("Sua função não ativa nem pausa OABs.");
   if (!(await belongs(ctx, "oabs", id))) return fail("OAB não encontrada.");
+  // Regra de permanência: cada OAB fica pelo menos 1 mês depois de incluída ou reativada (src/lib/oab-permanencia.ts).
+  if (!active) { const recusa = await recusaPausarOab(ctx.office.id, id); if (recusa) return fail(recusa); }
   // RLS de oabs só deixa sócio gravar: depois da checagem, grava pela service role (o gatilho de limite do plano vale).
   const { data: upd, error } = await createAdminClient().from("oabs").update({ active: !!active }).eq("id", id).eq("office_id", ctx.office.id).select("id");
   if (error) return fail(error.message.includes("Limite") ? error.message : "Não foi possível alterar.");

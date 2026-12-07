@@ -19,6 +19,7 @@ import { onlyDigits } from "@/lib/doc";
 import { UFS } from "@/lib/plans";
 import { syncOabNowAction } from "@/app/app/actions";
 import { setOnboardingStep } from "@/lib/onboarding";
+import { recusaPausarOab } from "@/lib/oab-permanencia-servidor";
 import { iniciarCarteiraDaOabIncluida } from "@/lib/carteira-oab";
 import { sendPush } from "@/lib/push";
 import {
@@ -649,6 +650,8 @@ export async function setOabActive(oabId: string, active: boolean): Promise<R> {
   const ctx = await ctxWithAccess(); if (ctx.blocked) return bloqueio(ctx);
   if (!(await can(ctx, "oab.gerenciar"))) return NEGADO("pausar ou reativar OABs");
   if (!(await belongsOab(ctx, oabId))) return fail("OAB não encontrada.");
+  // Regra de permanência: cada OAB fica pelo menos 1 mês depois de incluída ou reativada (src/lib/oab-permanencia.ts).
+  if (!active) { const recusa = await recusaPausarOab(ctx.office.id, oabId); if (recusa) return fail(recusa); }
   const { data: upd, error } = await createAdminClient().from("oabs").update({ active: !!active }).eq("id", oabId).eq("office_id", ctx.office.id).select("id");
   if (error) return fail(error.message.includes("Limite") ? error.message : "Não foi possível alterar.");
   if (!upd?.length) return fail("OAB não encontrada.");

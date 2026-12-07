@@ -12,6 +12,7 @@ import { proximaConferencia, haQuanto } from "../lib";
 import { quando, type EscCtx } from "./types";
 import { CapturaFontes } from "./captura-fontes";
 import { ultimoHorarioPrevisto } from "../djen-saude";
+import { podeRemoverOab, rotuloLiberacao } from "@/lib/oab-permanencia";
 
 type OabRow = {
   id: string; uf: string; number: string; holder_name: string | null; verified: boolean; verified_source: string | null;
@@ -19,6 +20,7 @@ type OabRow = {
   // colunas das migrações 20261205000001/2; ausentes se ainda não aplicadas
   synced_until?: string | null; last_sync_trigger?: string | null; last_sync_error?: string | null;
   last_sync_ok_at?: string | null; last_manual_sync_at?: string | null;
+  created_at?: string | null; ativada_em?: string | null;
 };
 
 const GATILHO: Record<string, string> = { cron: "automática", manual: "manual", admin: "pelo suporte", onboarding: "no cadastro" };
@@ -155,7 +157,12 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                     {canManage && o.owner_id !== undefined && <OabOwnerSelect oabId={o.id} value={o.owner_id ?? null} people={people} />}
                     <div className="flex flex-wrap items-start gap-2">
                       {o.active && canBuscar && <SyncNowButton oabId={o.id} label="Buscar esta" small />}
-                      {canManage && <ActionButton action={setOabActive.bind(null, o.id, !o.active)} confirm={o.active ? `Pausar a OAB/${o.uf} ${o.number}? Publicações dela deixam de chegar até você reativar.` : undefined} className="btn-ghost px-3 py-1.5 text-small">{o.active ? "Pausar" : "Reativar"}</ActionButton>}
+                      {canManage && (() => {
+                        // Regra de 1 mês: antes disso a OAB ativa não pode ser pausada (o servidor também confere).
+                        const lib = podeRemoverOab(o);
+                        if (o.active && !lib.pode) return <span className="btn-ghost cursor-not-allowed px-3 py-1.5 text-small text-muted" title="Cada OAB fica pelo menos 1 mês no escritório depois de incluída ou reativada." aria-disabled="true">{rotuloLiberacao(lib.liberaEm)}</span>;
+                        return <ActionButton action={setOabActive.bind(null, o.id, !o.active)} confirm={o.active ? `Pausar a OAB/${o.uf} ${o.number}? Publicações dela deixam de chegar e a vaga do plano fica livre. Se reativar, ela volta a ficar pelo menos 1 mês.` : "Reativar esta OAB? Depois de reativada, ela fica pelo menos 1 mês antes de poder ser pausada de novo."} className="btn-ghost px-3 py-1.5 text-small">{o.active ? "Pausar" : "Reativar"}</ActionButton>;
+                      })()}
                     </div>
                   </div>
                 </li>
@@ -175,7 +182,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
         <div className="card h-fit p-5 lg:sticky lg:top-20">
           <h2 className="text-title-3 text-ink">Incluir OAB</h2>
           <p className="mt-1 text-sm text-muted">
-            Conferimos a inscrição e mostramos o titular para você confirmar. Pode ser a OAB de qualquer advogado do escritório. Na primeira busca trazemos os últimos 30 dias.
+            Conferimos a inscrição e mostramos o titular para você confirmar. Pode ser a OAB de qualquer advogado do escritório. Na primeira busca trazemos os últimos 30 dias. Cada OAB incluída fica pelo menos 1 mês antes de poder ser pausada para liberar a vaga.
             {activeCount >= limit && !allowsExtraOabs(office.plan) ? <> Seu plano chegou ao limite de OABs. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?aba=plano#trocar-plano">Troque de plano</Link> para incluir mais.</> : "Peça a quem gerencia o plano para trocá-lo."}</> : ""}
             {activeCount >= limit && allowsExtraOabs(office.plan) ? <> Todas as OABs do plano estão em uso. {perms.has("plano.ver") ? <><Link className="font-semibold underline" href="/app/escritorio?aba=plano#oabs-adicionais">Inclua OABs adicionais</Link> para monitorar mais.</> : "Peça a quem gerencia o plano para incluir OABs adicionais."}</> : ""}
           </p>
