@@ -11,6 +11,7 @@ import {
   sincronizarEmailDoPerfil,
 } from "@/lib/conta-avisos";
 import { logActivity } from "@/lib/auth";
+import { CONTA_ACESSO_PATH, VINCULO_COOKIE, conferirVinculo, motivoDoErro } from "@/lib/vinculo-google";
 
 /**
  * Retorno do Google (OAuth) e dos links de e-mail do Supabase Auth. Redireciona só para caminhos internos.
@@ -26,6 +27,8 @@ import { logActivity } from "@/lib/auth";
  * a conta com o e-mail de outra pessoa): a senha é descartada, identidades que não provam o e-mail e fatores MFA são
  * removidos, as outras sessões são encerradas e o dono recebe um aviso. Se a proteção falhar, a entrada é recusada
  * (todas as sessões encerradas) e o e-mail NÃO fica verificado: a próxima tentativa refaz tudo.
+ * Conectar o Google a uma conta existente (Senha e acesso): selo VINCULO_COOKIE + mesmo usuário já logado antes da
+ * troca do código = vínculo, não login; não passa pela proteção (quem está logado provou a conta e o Google).
  * Aceite dos termos e origem da visita NÃO vêm daqui (nem do user_metadata): o primeiro acesso os recebe do navegador.
  */
 export async function GET(req: Request) {
@@ -41,6 +44,16 @@ export async function GET(req: Request) {
   const jar = await cookies();
   const https = origin.startsWith("https:");
 
+  // Vínculo do Google iniciado de dentro da conta: quem estava logado antes da troca do código.
+  const seloVinculo = jar.get(VINCULO_COOKIE)?.value ?? null;
+  const antes = seloVinculo ? (await sb.auth.getUser()).data.user?.id ?? null : null;
+  const vinculoValido = (uid: string | null | undefined) => !!seloVinculo && !!uid && uid === antes && conferirVinculo(seloVinculo, uid, Date.now(), segredoRecuperacao());
+  const voltarConta = (motivo: string) => {
+    const res = NextResponse.redirect(new URL(`${CONTA_ACESSO_PATH}?google=${motivo}#formas-t`, origin));
+    res.cookies.delete(VINCULO_COOKIE);
+    return res;
+  };
+
   let tipo: TipoLink | null = null;
   let ok = false;
   if (tokenHash && tipoLinkValido(type)) {
@@ -55,12 +68,24 @@ export async function GET(req: Request) {
     return NextResponse.redirect(new URL(`/entrar?next=${encodeURIComponent(next)}&aviso=convite`, origin));
   }
 
+  if (!ok && vinculoValido(antes)) {
+    return voltarConta(motivoDoErro(url.searchParams.get("error"), url.searchParams.get("error_description"), url.searchParams.get("error_code")));
+  }
   if (!ok) {
     const erro = erroDoRetorno({ via: url.searchParams.get("via"), tokenHash, destinoPath });
     return NextResponse.redirect(new URL(`/entrar?erro=${erro}`, origin));
   }
 
   const { data: { user } } = await sb.auth.getUser();
+  if (user && !tipo && vinculoValido(user.id)) {
+    const g = (user.identities ?? []).find((i) => i.provider === "google");
+    if (!g) return voltarConta("falhou");
+    // Google com o mesmo e-mail da conta: o e-mail fica verificado (o Google comprovou a posse).
+    const emailG = String((g.identity_data as Record<string, unknown> | undefined)?.email ?? "").trim().toLowerCase();
+    if (user.email && emailG === user.email.trim().toLowerCase()) await marcarEmailVerificado(user.id).catch(() => null);
+    await logActivity(null, user.id, "conta.google_conectado", "user", user.id).catch(() => null);
+    return voltarConta("conectado");
+  }
   if (user) {
     const resultado = await protegerConta(user, tipo, sb).catch((e) => {
       console.error("callback: proteger conta", (e as Error)?.message);

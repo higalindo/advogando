@@ -6,10 +6,12 @@ import { EmailForm } from "@/components/app/email-form";
 import { VerificarEmailAviso } from "@/components/app/verificar-email-aviso";
 import { exigeSenhaAtual, senhaDescartada } from "@/lib/conta-avisos";
 import { emailConfigurado } from "@/lib/email";
+import { ConectarGoogle } from "@/components/app/conectar-google";
+import { MENSAGEM_VINCULO, motivoValido } from "@/lib/vinculo-google";
 
 export const metadata: Metadata = { title: "Senha e acesso" };
 
-export default async function SenhaPage({ searchParams }: { searchParams: Promise<{ email?: string }> }) {
+export default async function SenhaPage({ searchParams }: { searchParams: Promise<{ email?: string; google?: string }> }) {
   const [{ user, profile }, sp] = await Promise.all([requireUser(), searchParams]);
   const email = user.email ?? "";
   const provedores = (user.identities ?? []).map((i) => i.provider);
@@ -18,6 +20,9 @@ export default async function SenhaPage({ searchParams }: { searchParams: Promis
   const descartada = senhaDescartada(user);
   const marca = user.user_metadata?.senha_definida_em;
   const definidaEm = temSenha && marca ? new Date(String(marca)) : null;
+  const idGoogle = (user.identities ?? []).find((i) => i.provider === "google");
+  const emailGoogle = typeof idGoogle?.identity_data?.email === "string" ? idGoogle.identity_data.email : null;
+  const vinculo = motivoValido(sp.google) ? MENSAGEM_VINCULO[sp.google] : null;
   const soGoogle = provedores.includes("google") && !temSenha;
   // Verificação não bloqueante: só com a coluna (migração 20261213000100_1); sem ela, não mostra nada.
   const perfil = (profile ?? {}) as Record<string, unknown>;
@@ -31,7 +36,7 @@ export default async function SenhaPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="mx-auto max-w-[720px]">
-      <PageHeader overline="Sua conta" title="Senha e acesso" sub="Você entra com a conta do Google ou com e-mail e senha." />
+      <PageHeader overline="Sua conta" title="Senha e acesso" sub="Você entra com e-mail e senha ou com a sua conta do Google." />
       {aviso && <p role="status" className="mb-6 rounded-lg bg-success-50 px-4 py-3 text-small text-success-700">{aviso}</p>}
 
       <section className="card p-6" aria-labelledby="senha-t">
@@ -65,9 +70,11 @@ export default async function SenhaPage({ searchParams }: { searchParams: Promis
 
       <section className="card mt-6 p-6" aria-labelledby="formas-t">
         <h2 id="formas-t" className="text-title-3 text-ink">Formas de entrar</h2>
+        <p className="mt-1 text-small text-muted">Conecte a conta do Google para entrar com um clique, sem digitar a senha. Pode ser um Google com outro e-mail.</p>
+        {vinculo && <p role={vinculo.ok ? "status" : "alert"} className={`mt-4 rounded-lg px-4 py-3 text-small ${vinculo.ok ? "bg-success-50 text-success-700" : "bg-danger-50 text-danger"}`}>{vinculo.texto}</p>}
         <dl className="mt-4 divide-y divide-line border-y border-line text-ui">
           <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">E-mail</dt><dd className="mono text-ink">{email}</dd></div>
-          <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">Google</dt><dd className={provedores.includes("google") ? "text-brand-700" : "text-muted"}>{provedores.includes("google") ? "conectado" : "não usado"}</dd></div>
+          <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">Google</dt><dd><ConectarGoogle conectado={!!idGoogle} emailGoogle={emailGoogle} podeDesconectar={temSenha && provedores.length > 1} /></dd></div>
           <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">Senha</dt><dd className={temSenha ? "text-brand-700" : "text-muted"}>{temSenha ? "criada" : descartada ? "descartada por segurança" : "ainda não criada"}</dd></div>
         </dl>
         <p className="mt-4 text-small text-muted">Esqueceu a senha? Saia e, na tela de entrar, clique em Esqueci a senha: enviamos um link para criar outra.</p>
