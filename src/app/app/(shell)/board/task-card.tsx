@@ -1,7 +1,7 @@
 "use client";
 import Link from "@/components/link";
 import { useState, useTransition } from "react";
-import { Archive, ListChecks, PanelRight, Repeat, Workflow } from "lucide-react";
+import { Archive, FolderOpen, ListChecks, PanelRight, Repeat, Workflow } from "lucide-react";
 import { moveTaskV2, archiveTask } from "../../_actions/board";
 import { MoveButtons } from "./move-buttons";
 import { CardMenu } from "./card-menu";
@@ -13,26 +13,39 @@ export type Responsavel = { curto: string; nome: string } | null;
 export type LabelChip = { id: string; name: string; color: LabelColor };
 
 /** Cartão de tarefa. O título abre a gaveta de detalhe; mover por botões (acessível por teclado e no celular). */
-export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, responsavel, apoios, tipo, labels, checklist, parado, recorrente, cols, openHref, podeMexer = true, fluxo = null }: {
+export function TaskCard({ id, col, title, priority, due, hoje, processo, cliente, processoHref = null, clienteHref = null, responsavel, apoios, tipo, labels, checklist, parado, recorrente, cols, openHref, podeMexer = true, fluxo = null }: {
   id: string; col: TaskCol; title: string; priority: string; due: string | null; hoje: string; processo: string | null; cliente: string | null;
   responsavel: Responsavel; apoios: NonNullable<Responsavel>[]; tipo: string | null; labels: LabelChip[]; checklist: { feitos: number; total: number };
   parado: number; recorrente: boolean; cols: { key: TaskCol; label: string }[]; openHref: string;
   /** false: sem mover nem arquivar (função sem "tarefa.editar", ou tarefa de outra pessoa sem "tarefa.outros"). */
   podeMexer?: boolean;
+  /** Ficha do processo e do cliente (o do cliente só chega para quem pode ver clientes). */
+  processoHref?: string | null; clienteHref?: string | null;
   /** Tarefa criada por um fluxo de trabalho: prazo de origem (Escritório › Fluxos de trabalho). */
   fluxo?: { rotulo: string; titulo: string; href: string } | null;
 }) {
   const late = !!due && due < hoje && col !== "feito";
   const venceHoje = due === hoje && col !== "feito";
   const arr = useArrastavel({ id, from: col, title, desligado: !podeMexer });
+  // link dentro do cartão arrastável: draggable={false} deixa o arraste com o cartão; no celular o alvo tem 40px de altura
+  const ligacao = "inline-flex min-w-0 items-center hover:text-ink hover:underline max-sm:min-h-10";
   return (
     <article {...arr.props} className={`card app-cartao p-3.5 text-sm hover:shadow-raised ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
-      <Link href={openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${col === "feito" ? "text-muted line-through" : ""}`}>
+      <Link href={openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline max-sm:flex max-sm:min-h-10 max-sm:items-center ${col === "feito" ? "text-muted line-through" : ""}`}>
         {title}
       </Link>
       {(tipo || processo || cliente) && (
-        <p className="mt-0.5 truncate text-xs text-muted" title={[tipo, processo, cliente].filter(Boolean).join(" · ")}>
-          {[tipo, processo, cliente].filter(Boolean).join(" · ")}
+        <p className="mt-0.5 flex min-w-0 items-center gap-x-1.5 overflow-hidden text-xs text-muted" title={[tipo, processo, cliente].filter(Boolean).join(" · ")}>
+          {tipo && <span className="min-w-0 truncate">{tipo}</span>}
+          {tipo && (processo || cliente) && <span aria-hidden>·</span>}
+          {/* o número do processo não encolhe: o corte cai no tipo e no cliente */}
+          {processo && (processoHref
+            ? <Link href={processoHref} draggable={false} className="inline-flex shrink-0 items-center whitespace-nowrap hover:text-ink hover:underline max-sm:min-h-10">{processo}<span className="sr-only"> (abrir o processo)</span></Link>
+            : <span className="shrink-0 whitespace-nowrap">{processo}</span>)}
+          {processo && cliente && <span aria-hidden>·</span>}
+          {cliente && (clienteHref
+            ? <Link href={clienteHref} draggable={false} className={ligacao}><span className="truncate">{cliente}</span><span className="sr-only"> (abrir o cliente)</span></Link>
+            : <span className="min-w-0 truncate">{cliente}</span>)}
         </p>
       )}
       {fluxo && (
@@ -70,6 +83,7 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
           <CardMenu titulo={`tarefa ${title}`} rotuloMover="Mover para coluna…" cols={cols} current={col} mover={podeMexer ? (k) => moveTaskV2(id, k) : undefined}
             itens={[
               { tipo: "link", label: "Abrir a tarefa", href: openHref, scroll: false, icon: <PanelRight size={14} aria-hidden /> },
+              ...(processoHref ? [{ tipo: "link" as const, label: "Abrir o processo", href: processoHref, icon: <FolderOpen size={14} aria-hidden /> }] : []),
               ...(podeMexer ? [{ tipo: "acao" as const, label: "Arquivar", onSelect: () => archiveTask(id, true), icon: <Archive size={14} aria-hidden />, confirmar: "Arquivar esta tarefa? Ela sai do quadro e pode ser restaurada em Arquivadas." }] : []),
             ]} />
         </div>

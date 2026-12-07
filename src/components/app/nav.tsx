@@ -113,19 +113,25 @@ const SIDE_NAV = NAV.flatMap((n) => (n.href === "/app/ajuda" ? [{ href: "/app/no
 const MOBILE_NAV_EVENT = "advogando:menu-mobile";
 
 /** Botão do menu no celular (fica no cabeçalho; a gaveta é da SideNav). */
-export function MobileNavButton() {
+export function MobileNavButton({ pendentes = 0 }: { pendentes?: number }) {
   return (
-    <button type="button" className="btn-ghost px-2.5 lg:hidden" aria-label="Abrir menu" aria-haspopup="dialog"
+    <button type="button" className="btn-ghost relative px-2.5 lg:hidden" aria-haspopup="dialog"
+      aria-label={`Abrir menu${pendentes > 0 ? ` (${pendentes} ${pendentes === 1 ? "pendente" : "pendentes"})` : ""}`}
       onClick={() => window.dispatchEvent(new Event(MOBILE_NAV_EVENT))}>
       <Menu size={18} aria-hidden />
+      {/* Mesmo desenho do selo do sino, em verde: são pendências (publicações novas e prazos a revisar), não avisos. */}
+      {pendentes > 0 && <span className="app-pulso absolute -right-1 -top-1 min-w-4 rounded-full bg-brand px-1 [--app-aro:0_0_0_2px_var(--color-canvas)] text-center font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-brand ring-2 ring-canvas" aria-hidden>{fmtBadge(pendentes)}</span>}
     </button>
   );
 }
 
+/** Estado da captura para o pé do menu (só textos prontos, montados no layout). */
+export type SaudeCaptura = { quando: string; tom: "ok" | "warn" | "danger"; estado: string };
+
 /** Rotas escondidas para a pessoa (ex.: "/app/financeiro" sem acesso ao financeiro). */
 const visivel = (href: string, hidden: readonly string[]) => !hidden.some((h) => href === h || href.startsWith(`${h}?`) || href.startsWith(`${h}/`));
 
-export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[] }) {
+export function SideNav({ badges, steps, hidden = [], saude = null }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[]; saude?: SaudeCaptura | null }) {
   const path = usePainelPath();
   const [open, setOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
@@ -176,6 +182,16 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
       <nav className="mt-auto space-y-0.5 border-t border-line pt-3" aria-label="Ajuda">
         {SIDE_NAV.filter((n) => n.href === "/app/ajuda").map(navItem)}
       </nav>
+      {saude && (
+        <Link href="/app/escritorio?parte=captura"
+          className="-mt-2 flex min-h-10 items-start gap-2 rounded-lg px-3 py-2 text-caption text-muted transition-quick hover:bg-sheet/70 hover:text-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+          <span className={`mt-1.5 size-1.5 shrink-0 rounded-full ${saude.tom === "ok" ? "bg-brand" : saude.tom === "warn" ? "bg-warn" : "bg-danger"}`} aria-hidden />
+          <span className="min-w-0">
+            Publicações conferidas <span className="font-mono tabular-nums">{saude.quando}</span>
+            <span className={`block ${saude.tom === "ok" ? "" : saude.tom === "warn" ? "font-semibold text-warn" : "font-semibold text-danger"}`}>{saude.estado}</span>
+          </span>
+        </Link>
+      )}
     </>
   );
   const pending = steps?.items.filter((s) => !s.done).length ?? 0;
@@ -706,9 +722,10 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
       </button>
       <button onClick={() => setOpen(true)} className="btn-ghost shrink-0 px-2.5 md:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && createPortal(
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10dvh]" onClick={() => setOpen(false)}>
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-3 sm:pt-[10dvh]" onClick={() => setOpen(false)}>
           <div ref={dialogRef} className="app-pop card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
-            role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
+            role="dialog" aria-modal="true" aria-label="Buscar ou criar"
+            onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); setOpen(false); } trapTab(e, dialogRef.current); }}>
             <div className="flex items-center gap-2 px-2">
               <Search size={17} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
               <input ref={inputRef} className="input border-0 px-1 text-base focus:ring-0"
@@ -717,6 +734,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                 aria-activedescendant={items[active] ? `${listId}-opt-${active}` : undefined}
                 value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} onKeyDown={onKeyDown} />
               {loading && <span className="shrink-0 text-caption text-muted" aria-hidden>Buscando…</span>}
+              <button type="button" className="btn-ghost size-11 shrink-0 p-0 md:hidden" aria-label="Fechar a busca" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.5} aria-hidden /></button>
             </div>
             <p className="sr-only" aria-live="polite" role="status">{status}</p>
             <ul id={listId} role="listbox" aria-label="Resultados" className="mt-1 overflow-y-auto">
@@ -729,10 +747,13 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
                     {header && <p className="eyebrow px-3 pb-1 pt-3" role="presentation">{header}</p>}
                     <div id={`${listId}-opt-${i}`} role="option" aria-selected={i === active}
                       onMouseMove={() => setActive(i)} onClick={(e) => choose(c, e.shiftKey)}
-                      className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${i === active ? "bg-sunken" : ""}`}>
+                      className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 sm:min-h-0 sm:py-2 ${i === active ? "bg-sunken" : ""}`}>
                       <Icon size={16} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />
-                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{c.label}</span>
-                      {c.sub && <span className="ml-2 max-w-[45%] shrink-0 truncate text-small text-muted">{c.sub}</span>}
+                      {/* No telefone, rótulo e detalhe (partes, número) ficam um embaixo do outro; a partir de sm, lado a lado. */}
+                      <span className="flex min-w-0 flex-1 flex-col sm:flex-row sm:items-center sm:gap-5">
+                        <span className="min-w-0 truncate text-ui text-ink sm:flex-1">{c.label}</span>
+                        {c.sub && <span className="min-w-0 truncate text-small text-muted sm:max-w-[45%] sm:shrink-0">{c.sub}</span>}
+                      </span>
                       {i === active && quickRef(c) && <span className="hidden shrink-0 text-caption text-muted sm:inline">Shift Enter: gaveta</span>}
                     </div>
                   </li>
@@ -745,7 +766,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
               )}
               {dicaBuscaCurta(term) && <li role="presentation" className="px-3 py-3 text-small text-muted">{dicaBuscaCurta(term)}</li>}
             </ul>
-            <p className="hint flex flex-wrap gap-x-3 border-t border-line px-3 pt-2">
+            <p className="hint hidden flex-wrap gap-x-3 border-t border-line px-3 pt-2 md:flex">
               <span><kbd className="mono">↑</kbd> <kbd className="mono">↓</kbd> escolher</span>
               <span><kbd className="mono">Enter</kbd> abrir</span>
               <span className={quickRef(items[active]) ? "text-ink-2" : undefined}><kbd className="mono">Shift Enter</kbd> visão rápida (processos e publicações)</span>

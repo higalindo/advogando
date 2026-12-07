@@ -80,6 +80,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   const podeConsentimento = socio || perms.has("cliente.consentimento");
   const podeEnviarDoc = socio || perms.has("documento.enviar");
   const podeCriarProcesso = socio || perms.has("processo.criar");
+  const podeAgenda = socio || perms.has("agenda.editar");
 
   const base = "id, name, document, email, phone, notes, created_at";
   // Com a qualificação (20261208000500_1); sem ela, só com o canal preferido; sem ele, o básico.
@@ -145,7 +146,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   /* ---------------- Cabeçalho e abas ---------------- */
   const cabecalho = (
     <>
-      <Link href="/app/clientes" className="btn-link inline-flex items-center gap-1 text-ink-2"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Clientes</Link>
+      <Link href="/app/clientes" className="btn-link inline-flex items-center gap-1 text-ink-2 max-sm:min-h-10"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Clientes</Link>
       <header className="card flex flex-wrap items-start gap-4 p-6 max-sm:p-5">
         <span aria-hidden className="grid size-14 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 font-display text-xl font-semibold text-brand-700">{iniciais(c.name)}</span>
         <div className="min-w-0 flex-1 basis-64">
@@ -310,8 +311,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                 <ul className="card divide-y divide-line text-ui font-normal">
                   {contratos.map((k) => (
                     <li key={k.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate" title={k.description}>{k.description}</span>
+                      <span className="min-w-0 flex-1 basis-48">
+                        <span className="block [overflow-wrap:anywhere]">{k.description}</span>
                         <span className="text-caption text-muted">{TIPO_CONTRATO[k.kind] ?? k.kind}{k.status !== "ativo" ? ` · ${k.status}` : ""}</span>
                       </span>
                       <strong className="text-data font-semibold text-ink">{valorContrato(k)}</strong>
@@ -326,10 +327,11 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                 <ul className="card divide-y divide-line text-ui font-normal">
                   {fins.map((f) => {
                     const venc = !!f.due_date && f.due_date < hoje;
+                    const venceHoje = f.due_date === hoje;
                     return (
-                      <li key={f.id} className="flex min-h-11 items-center gap-3 px-5 py-2.5">
-                        <span className="min-w-0 flex-1 truncate" title={f.description}>{f.description}</span>
-                        <span className={`shrink-0 whitespace-nowrap text-caption ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? <>{venc ? "venceu" : "vence"} <span className="font-mono tabular-nums">{dmy(f.due_date)}</span></> : "sem vencimento"}</span>
+                      <li key={f.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
+                        <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{f.description}</span>
+                        <span className={`shrink-0 whitespace-nowrap text-caption ${venc ? "font-semibold text-danger" : venceHoje ? "font-semibold text-warn-700" : "text-muted"}`}>{venceHoje ? "vence hoje" : f.due_date ? <>{venc ? "venceu" : "vence"} <span className="font-mono tabular-nums">{dmy(f.due_date)}</span></> : "sem vencimento"}</span>
                         <strong className="text-data font-semibold text-ink">{brl(saldo(f))}</strong>
                       </li>
                     );
@@ -453,12 +455,12 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   const meta = [papel, areaLabel(p.area), p.tribunal, p.status !== "ativo" ? p.status : null].filter(Boolean).join(" · ");
                   return (
                     <li key={p.id} className="relative flex min-h-11 flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-sunken/60">
-                      <div className="min-w-0 flex-1">
-                        <Link href={`/app/processos/${p.id}`} className="block truncate text-ui font-semibold text-ink after:absolute after:inset-0 hover:underline" title={titulo ?? p.numero_mask ?? undefined}>{titulo ?? p.numero_mask}</Link>
+                      <div className="min-w-0 flex-1 basis-56">
+                        <Link href={`/app/processos/${p.id}`} className="block [overflow-wrap:anywhere] sm:truncate text-ui font-semibold text-ink after:absolute after:inset-0 hover:underline" title={titulo ?? p.numero_mask ?? undefined}>{titulo ?? p.numero_mask}</Link>
                         {titulo && <span className="mt-0.5 block text-data text-ink-2">{p.numero_mask}</span>}
                         <span className="mt-0.5 block text-caption text-muted">{meta}</span>
                       </div>
-                      <span className="flex flex-wrap items-center justify-end gap-1.5 text-small text-ink-2">
+                      <span className="flex flex-wrap items-center gap-1.5 text-small text-ink-2 sm:justify-end">
                         {d ? <><span className="max-w-[22ch] truncate" title={d.title}>{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}</> : <span className="text-muted">sem prazo aberto</span>}
                       </span>
                     </li>
@@ -479,10 +481,13 @@ export default async function ClienteDetalhe({ params, searchParams }: {
               <>
               <ul className="card divide-y divide-line text-ui font-normal">
                 {dls.slice(0, 20).map((d) => (
-                  <li key={d.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
-                    <span className="min-w-0 flex-1">
-                      {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="hover:underline">{d.title}</Link> : d.title}
-                      {d.process_id && <span className="mt-0.5 block text-data text-muted">{nomeProc.get(d.process_id)}</span>}
+                  <li key={d.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 max-sm:py-1.5">
+                    <span className="min-w-0 flex-1 basis-48">
+                      <Link href={`/app/agenda?abrir=prazo:${d.id}`} className="[overflow-wrap:anywhere] hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{d.title}</Link>
+                      <span className="flex flex-wrap items-center gap-x-3 text-data text-muted sm:mt-0.5">
+                        {d.process_id && <Link href={`/app/processos/${d.process_id}`} className="hover:text-ink hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{nomeProc.get(d.process_id)}</Link>}
+                        {d.publication_id && <Link href={`/app/publicacoes/${d.publication_id}`} className="btn-link text-caption max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">Ver publicação</Link>}
+                      </span>
                     </span>
                     <span className="flex items-center gap-1.5 text-small"><SeloPrazo iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}</span>
                   </li>
@@ -494,7 +499,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
           </section>
 
           <section aria-labelledby="cli-agenda">
-            <SectionHeader id="cli-agenda" title="Atendimentos e agenda" count={eventos.length} voice="O que já aconteceu nos últimos 6 meses e o que vem por aí." />
+            <SectionHeader id="cli-agenda" title="Atendimentos e agenda" count={eventos.length} voice="O que já aconteceu nos últimos 6 meses e o que vem por aí."
+              action={podeAgenda ? <Link href="/app/agenda?novo=atendimento#novo" className="btn-link max-sm:inline-flex max-sm:min-h-10 max-sm:items-center" title="Abre a agenda. Escolha este cliente no formulário para o atendimento aparecer aqui.">Marcar na agenda</Link> : undefined} />
             {eventos.length ? (
               <div className="card divide-y divide-line text-ui font-normal">
                 {[["Próximos", proximos], ["Anteriores", passados]].map(([rot, lista]) => (lista as Ev[]).length > 0 && (
@@ -508,7 +514,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                             <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="hover:underline">{e.title}</Link>
                             <span className="mt-0.5 block text-caption tabular text-muted">
                               {(TIPO_EVENTO[e.kind] ?? TIPO_EVENTO.outro).label} · <span className="font-mono">{dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` ${horaBR(e.starts_at)}`}</span>
-                              {e.process_id && nomeProc.get(e.process_id) ? <> · <span className="mono">{nomeProc.get(e.process_id)}</span></> : null}
+                              {e.process_id && nomeProc.get(e.process_id) ? <><span className="max-sm:hidden"> · </span><Link href={`/app/processos/${e.process_id}`} className="mono hover:text-ink hover:underline max-sm:flex max-sm:min-h-10 max-sm:items-center">{nomeProc.get(e.process_id)}</Link></> : null}
                             </span>
                           </span>
                         </li>
@@ -517,7 +523,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   </div>
                 ))}
               </div>
-            ) : <p className={VAZIO_LEVE}>Nada marcado com este cliente. Audiências e atendimentos ligados a ele ou aos processos dele aparecem aqui.</p>}
+            ) : <p className={VAZIO_LEVE}>Nada marcado com este cliente. Audiências e atendimentos ligados a ele ou aos processos dele aparecem aqui.{podeAgenda && <> <Link href="/app/agenda?novo=atendimento#novo" className="btn-link max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">Marcar na agenda</Link> Escolha este cliente no formulário para o atendimento aparecer aqui.</>}</p>}
           </section>
 
           <section aria-labelledby="cli-tarefas">
@@ -529,7 +535,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   <li key={t.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
                     <span className="min-w-0 flex-1">
                       <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="hover:underline">{t.title}</Link>
-                      {t.process_id && nomeProc.get(t.process_id) && <span className="mt-0.5 block text-data text-muted">{nomeProc.get(t.process_id)}</span>}
+                      {t.process_id && nomeProc.get(t.process_id) && <span className="block text-data text-muted sm:mt-0.5"><Link href={`/app/processos/${t.process_id}`} className="hover:text-ink hover:underline max-sm:inline-flex max-sm:min-h-10 max-sm:items-center">{nomeProc.get(t.process_id)}</Link></span>}
                     </span>
                     <span className="text-small">{t.due_date ? <SeloPrazo iso={t.due_date} hoje={hoje} /> : <span className="text-muted">sem data</span>}</span>
                   </li>

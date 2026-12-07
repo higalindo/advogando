@@ -1,7 +1,7 @@
 "use client";
 import Link from "@/components/link";
 import { useState, useTransition } from "react";
-import { CheckCircle2, FileText, PanelRight } from "lucide-react";
+import { CheckCircle2, FileText, FolderOpen, PanelRight } from "lucide-react";
 import { moveDeadlineEtapa, conferirPrazo } from "../../_actions/board";
 import { MoveButtons } from "./move-buttons";
 import { CardMenu, type ItemMenu } from "./card-menu";
@@ -25,6 +25,8 @@ export function DeadlineCard(p: {
   responsavel: Responsavel; conferidoPor: string | null; conferidoTribunal: boolean; parado: number;
   cols: { key: EtapaPrazo; label: string }[]; bloqueios: Partial<Record<EtapaPrazo, string>>; semVoltar: boolean;
   podeConferirAgora: boolean; openHref: string; publicacaoHref: string | null;
+  /** Ficha do processo: o número vira link e entra no menu "…". */
+  processoHref?: string | null;
   /** "A confirmar": confirmar ali mesmo (quem tem prazo.confirmar). null = só o link para conferir. */
   confirmar?: "confirmar" | "cadastrar" | null;
   /** Agendado automaticamente e ainda não revisado: selo discreto que leva ao Hoje (Manter ou Descartar). Não é provisório. */
@@ -38,15 +40,25 @@ export function DeadlineCard(p: {
   const itensMenu: ItemMenu[] = [
     { tipo: "link", label: "Abrir o prazo", href: p.openHref, scroll: false, icon: <PanelRight size={14} aria-hidden /> },
     ...(p.publicacaoHref ? [{ tipo: "link" as const, label: p.publicacaoHref.startsWith("/app/publicacoes") ? "Abrir a publicação" : "Abrir na Agenda", href: p.publicacaoHref, icon: <FileText size={14} aria-hidden /> }] : []),
+    ...(p.processoHref ? [{ tipo: "link" as const, label: "Abrir o processo", href: p.processoHref, icon: <FolderOpen size={14} aria-hidden /> }] : []),
   ];
   const arr = useArrastavel({ id: p.id, from: p.etapa, title: p.title, bloqueios: p.bloqueios, semVoltar: p.semVoltar, desligado: p.sugerido });
 
   return (
     <article {...arr.props} className={`card app-cartao p-3.5 text-sm hover:shadow-raised ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
-      <Link href={p.openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
+      <Link href={p.openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline max-sm:flex max-sm:min-h-10 max-sm:items-center ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
         {p.title}
       </Link>
-      <p className="mt-1 truncate text-data text-muted" title={p.processo ?? undefined}>{p.processo ?? "sem processo"}</p>
+      {p.processo && p.processoHref ? (
+        // draggable={false}: o arraste continua sendo do cartão, não do link
+        <p className="mt-1 flex min-w-0 text-data text-muted" title={p.processo}>
+          <Link href={p.processoHref} draggable={false} className="inline-flex min-w-0 items-center hover:text-ink hover:underline max-sm:min-h-10">
+            <span className="truncate">{p.processo}</span><span className="sr-only"> (abrir o processo)</span>
+          </Link>
+        </p>
+      ) : (
+        <p className="mt-1 truncate text-data text-muted" title={p.processo ?? undefined}>{p.processo ?? "sem processo"}</p>
+      )}
       {p.cliente && <p className="mt-0.5 truncate text-xs text-ink-2" title={p.cliente}>{p.cliente}</p>}
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption">
         <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${p.etapa === "concluido" ? "border-line bg-sunken text-muted" : p.situacao.tom === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : p.situacao.tom === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>Fatal {dm(p.fatal)}</span>

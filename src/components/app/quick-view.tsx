@@ -6,12 +6,12 @@
  */
 import Link from "@/components/link";
 import type { ReactNode } from "react";
-import { CalendarClock, ExternalLink, FileText, Link2, MapPin, Repeat, User } from "lucide-react";
+import { CalendarClock, ExternalLink, FileText, KanbanSquare, Link2, MapPin, Repeat, User } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { setOnboardingStep } from "@/lib/onboarding";
 import { hojeBR } from "@/lib/sync";
-import { fmtBR, type PrazoStep } from "@/lib/prazos";
+import { fmtBR, fromISO, type PrazoStep } from "@/lib/prazos";
 import { ActionButton } from "@/components/app/action";
 import { PrazoExplicacao } from "@/components/prazo-explicacao";
 import { SituacaoPrazo, Urgencia, dmy, feriadosDoTribunal, escoposDe, partesResumo, diaBR, addDiasISO } from "@/components/app/bits";
@@ -272,6 +272,7 @@ async function PrazoView({ ctx, id, opcoes, membros }: ViewProps): Promise<View>
           {pub && <Link href={`/app/publicacoes/${pub.id}`} className="btn-ghost"><FileText size={16} aria-hidden />Abrir a publicação</Link>}
           {proc && <Link href={`/app/processos/${proc.id}`} className="btn-ghost"><ExternalLink size={16} aria-hidden />Ficha do processo</Link>}
           {fim && <Link href={`/app/agenda?v=semana&d=${fim}`} className="btn-ghost"><CalendarClock size={16} aria-hidden />Ver na Agenda</Link>}
+          {status === "confirmado" && <Link href={`/app/board?tab=prazos&card=d.${d.id}`} className="btn-ghost"><KanbanSquare size={16} aria-hidden />Ver no Board</Link>}
           {membros && (
             <QuickTaskButton origem={`prazo:${id}`} tituloSugerido={String(d.title)} membros={membros} eu={user.id}
               processId={(d.process_id as string | null) ?? null}
@@ -313,6 +314,11 @@ async function EventoView(p: ViewProps): Promise<View> {
   const dia = diaBR(e.starts_at);
   const quando = `${extenso(dia)}${e.all_day ? " · dia inteiro" : ` · ${hmBR(e.starts_at)}${e.ends_at ? ` às ${hmBR(e.ends_at)}` : ""}`}`;
   const responsavel = await nomeDe(ctx, e.assigned_to);
+  // Quanto falta (dias corridos até o dia do compromisso) e duração, quando começa e termina no mesmo dia.
+  const faltam = Math.round((fromISO(dia).getTime() - fromISO(hojeBR()).getTime()) / 86_400_000);
+  const relativo = faltam === 0 ? "hoje" : faltam === 1 ? "amanhã" : faltam > 1 ? `em ${faltam} dias` : faltam === -1 ? "ontem" : `há ${-faltam} dias`;
+  const minutos = !e.all_day && e.ends_at && diaBR(e.ends_at) === dia ? Math.round((new Date(e.ends_at).getTime() - new Date(e.starts_at).getTime()) / 60_000) : 0;
+  const duracao = minutos > 0 ? [Math.floor(minutos / 60) ? `${Math.floor(minutos / 60)} h` : null, minutos % 60 ? `${minutos % 60} min` : null].filter(Boolean).join(" ") : null;
   const REC: Record<string, string> = { semanal: "Repete toda semana", quinzenal: "Repete a cada 2 semanas", mensal: "Repete todo mês", anual: "Repete todo ano" };
 
   return {
@@ -322,8 +328,12 @@ async function EventoView(p: ViewProps): Promise<View> {
       <div className="space-y-6 text-small text-ink-2">
         <div className="rounded-2xl border border-line bg-sunken p-5">
           <p className="flex items-center gap-2 text-ui text-ink first-letter:uppercase"><IconeTipo kind={e.kind} size={16} />{quando}</p>
+          <p className="mt-1 text-small text-muted">
+            <span className={faltam === 0 || faltam === 1 ? "font-semibold text-ink" : faltam < 0 ? "" : "text-ink-2"}>{relativo.charAt(0).toUpperCase() + relativo.slice(1)}</span>
+            {duracao && <> · duração de <span className="tabular-nums">{duracao}</span></>}
+          </p>
           <ul className="mt-2 space-y-1 text-ink-2">
-            {e.processes?.numero_mask && <li><Link href={`/app/processos/${e.processes.id}`} className="text-data text-ink hover:underline">{e.processes.numero_mask}</Link></li>}
+            {e.processes?.numero_mask && <li><Link href={`/app/processos/${e.processes.id}`} className="text-data text-ink underline decoration-line-strong underline-offset-2 hover:decoration-ink">{e.processes.numero_mask}</Link></li>}
             {e.location && <li className="flex items-center gap-1.5"><MapPin size={14} aria-hidden />{e.location}</li>}
             {e.link && <li className="flex items-center gap-1.5"><Link2 size={14} aria-hidden /><a href={e.link} target="_blank" rel="noopener noreferrer nofollow" className="btn-link truncate">{e.link.replace(/^https?:\/\//, "").slice(0, 60)}</a></li>}
             {responsavel && <li className="flex items-center gap-1.5"><User size={14} aria-hidden />{responsavel}</li>}
@@ -336,6 +346,7 @@ async function EventoView(p: ViewProps): Promise<View> {
           <AcaoEFecha action={deleteEventAction.bind(null, e.id, false)} closeHref={base} confirm={`Excluir "${e.title}"${e.series_id ? " (só esta vez)" : ""}?`}>{e.series_id ? "Excluir só esta" : "Excluir"}</AcaoEFecha>
           {e.series_id && <AcaoEFecha action={deleteEventAction.bind(null, e.id, true)} closeHref={base} confirm={`Excluir "${e.title}" desta data em diante?`}>Excluir esta e as próximas</AcaoEFecha>}
           {!opcoes && <Link href={abrirHref(`/app/agenda?v=semana&d=${dia}`, `evento:${e.id}`)} className="btn-ghost">Editar na Agenda</Link>}
+          {e.processes && <Link href={`/app/processos/${e.processes.id}`} className="btn-ghost"><ExternalLink size={16} aria-hidden />Ficha do processo</Link>}
           {p.membros && (
             <QuickTaskButton origem={`evento:${e.id}`} tituloSugerido={`Preparar: ${e.title}`} membros={p.membros} eu={user.id}
               processId={e.process_id}

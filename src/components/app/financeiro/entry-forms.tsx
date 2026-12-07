@@ -11,7 +11,7 @@ import { FinForm } from "./fin-form";
 import { MoneyInput } from "./money-input";
 import { FinCombobox } from "./combobox";
 import { FinDialog } from "./dialog";
-import { METODO, TIPO_RECEITA, brl, parseMoney } from "./money";
+import { METODO, STATUS_TITULO, TIPO_RECEITA, brl, diasEntre, parseMoney, situacaoTitulo, vencimentoRelativo } from "./money";
 
 const METODOS_MANUAIS = Object.entries(METODO).filter(([k]) => k !== "retencao");
 
@@ -206,10 +206,55 @@ export function EntryActions({ e, hoje, fin = TUDO }: { e: EntryRowData; hoje: s
   return (
     <div className="flex flex-wrap items-center justify-end gap-1">
       {fin.baixar && <PaymentButton e={e} hoje={hoje} />}
-      <FinDialog trigger={<Pencil size={14} aria-hidden />} triggerLabel={`Detalhes de ${e.description}`} title="Lançamento" wide>
+      <FinDialog trigger={<><Pencil size={14} aria-hidden className="shrink-0" /><span className="sm:hidden">Detalhes</span></>}
+        triggerClass="btn-ghost gap-1.5 px-2.5 py-1.5 text-xs max-sm:min-h-10" triggerLabel={`Detalhes de ${e.description}`} title="Lançamento" wide>
         {(close) => <EntryDetail e={e} hoje={hoje} close={close} fin={fin} />}
       </FinDialog>
     </div>
+  );
+}
+
+/* Selo de situação igual ao da lista (vencido no tom crítico, parcial no tom "próximo"). */
+const SITUACAO_CLS: Record<string, string> = {
+  vencido: "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical",
+  parcial: "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon",
+  pago: "border-brand-100 bg-brand-50 text-brand-700",
+};
+const dmy = (iso: string) => iso.slice(0, 10).split("-").reverse().join("/");
+
+/** Resumo no topo do detalhe: valor, situação, saldo, atraso e os vínculos do título. Só leitura. */
+function EntryResumo({ e, hoje }: { e: EntryRowData; hoje: string }) {
+  const receita = e.kind === "receita";
+  const s = situacaoTitulo(e.status, e.due_date, hoje);
+  const st = STATUS_TITULO[s];
+  const emAberto = (e.status === "aberto" || e.status === "parcial") && e.open_cents > 0;
+  const atraso = emAberto && e.due_date && e.due_date < hoje ? diasEntre(e.due_date, hoje) : 0;
+  const relativo = emAberto ? vencimentoRelativo(e.due_date, hoje) : null;
+  const selo = s === "parcial" && atraso > 0 ? "Parcial · vencido" : s === "pago" && receita ? "Recebido" : st.label;
+  const ultimo = e.payments.length ? e.payments[e.payments.length - 1] : null;
+  return (
+    <section aria-label="Resumo do lançamento" className="rounded-[14px] border border-line bg-sunken/50 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <p className={`mono min-w-0 text-[1.5rem] leading-8 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] ${e.status === "cancelado" ? "text-muted line-through" : s === "pago" && receita ? "text-brand-700" : "text-ink"}`}>{brl(e.amount_cents)}</p>
+        <span className={`badge rounded-md whitespace-nowrap ${SITUACAO_CLS[s] ?? st.cls}`}>{selo}</span>
+      </div>
+      <p className="mt-1 text-small text-ink-2">
+        {e.due_date ? <>Vencimento <span className="text-data">{dmy(e.due_date)}</span>{relativo && atraso === 0 ? <span className="text-muted"> ({relativo})</span> : null}</> : "Sem vencimento"}
+        {e.status === "parcial" && <> · <span className="whitespace-nowrap">falta <strong className="text-data font-semibold text-ink">{brl(e.open_cents)}</strong></span> <span className="whitespace-nowrap text-muted">({receita ? "recebido" : "pago"} {brl(e.paid_cents)})</span></>}
+        {e.status === "pago" && ultimo && <> · {receita ? "recebido" : "pago"} em <span className="text-data">{dmy(ultimo.paid_on)}</span></>}
+      </p>
+      {atraso > 0 && (
+        <p className="mt-3 rounded-lg border border-deadline-critical-line bg-deadline-critical-bg px-3 py-2 text-small text-deadline-critical">
+          Venceu há {atraso === 1 ? "1 dia" : `${atraso} dias`}. {receita ? "Vale um lembrete ao cliente." : "Confira se a conta já foi paga."}
+        </p>
+      )}
+      {(e.client || e.process) && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-small">
+          {e.client && <Link href={`/app/clientes/${e.client.id}`} className="btn-link inline-flex min-h-10 min-w-0 items-center sm:min-h-0"><span className="truncate">{e.client.label}</span></Link>}
+          {e.process && <Link href={`/app/processos/${e.process.id}`} className="mono inline-flex min-h-10 min-w-0 items-center text-muted hover:text-ink sm:min-h-0 [overflow-wrap:anywhere]">{e.process.label}</Link>}
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -217,6 +262,7 @@ function EntryDetail({ e, hoje, close, fin }: { e: EntryRowData; hoje: string; c
   const editavel = fin.lancar && !e.fromLevantamento && e.status !== "cancelado";
   return (
     <div className="space-y-5">
+      <EntryResumo e={e} hoje={hoje} />
       {editavel ? (
         <FinForm action={updateEntryAction.bind(null, e.id)} className="grid grid-cols-1 gap-3 sm:grid-cols-6 [&>*]:min-w-0" reset={false} okText="Alterações salvas.">
           <label className="text-sm sm:col-span-4">Descrição<input name="description" required maxLength={200} defaultValue={e.description} className="input mt-1" /></label>
@@ -243,7 +289,6 @@ function EntryDetail({ e, hoje, close, fin }: { e: EntryRowData; hoje: string; c
       ) : (
         <div className="text-sm text-ink-2">
           <p className="font-semibold text-ink">{e.description}</p>
-          <p className="text-data">{brl(e.amount_cents)}{e.due_date ? ` · vence ${e.due_date.split("-").reverse().join("/")}` : ""}</p>
           <p className="mt-1">
             {e.fromLevantamento ? "Honorário gerado por um levantamento. Para mudar, exclua e refaça o levantamento."
               : e.status === "cancelado" ? "Título cancelado. Reabra para editar." : "Sua função não permite editar lançamentos."}

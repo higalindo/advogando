@@ -63,13 +63,24 @@ export async function finContext(): Promise<FinCtx> {
   };
 }
 
-/** Selos das abas do financeiro (vencidos em "A receber", repasses pendentes em "Levantamentos"). Erro na leitura = sem selo. */
+/**
+ * Quantas contas do escritório estão vencidas (mesmo critério do filtro "Vencidos" de A pagar). Só a contagem,
+ * sem trazer linhas; chame apenas quando o resumo já indicou valor vencido. Erro na leitura = 0 (sem selo).
+ */
+export async function contasVencidasQtd(ctx: Ctx, hoje: string): Promise<number> {
+  const { count, error } = await ctx.supabase.from("financial_entries").select("id", { count: "exact", head: true })
+    .eq("office_id", ctx.office.id).eq("kind", "despesa").in("status", ["aberto", "parcial"]).lt("due_date", hoje);
+  return error ? 0 : count ?? 0;
+}
+
+/** Selos das abas do financeiro (vencidos em "A receber" e "A pagar", repasses pendentes em "Levantamentos"). Erro na leitura = sem selo. */
 export async function finBadges(ctx: Ctx): Promise<Record<string, number>> {
   const hoje = hojeBR();
   const [ini, fim] = monthRange(hoje.slice(0, 7));
   const { data } = await ctx.supabase.rpc("fin_resumo", { p_office: ctx.office.id, p_hoje: hoje, p_ini: ini, p_fim: fim });
-  const r = (data ?? {}) as { vencido_qtd?: number | string; repasses_pendentes?: number | string };
-  return { receber: Number(r.vencido_qtd ?? 0), levantamentos: Number(r.repasses_pendentes ?? 0) };
+  const r = (data ?? {}) as { vencido_qtd?: number | string; repasses_pendentes?: number | string; a_pagar_vencido?: number | string };
+  const pagar = Number(r.a_pagar_vencido ?? 0) > 0 ? await contasVencidasQtd(ctx, hoje) : 0;
+  return { receber: Number(r.vencido_qtd ?? 0), levantamentos: Number(r.repasses_pendentes ?? 0), pagar };
 }
 
 /** Lê todas as páginas de uma consulta (o PostgREST devolve no máximo 1000 linhas). Teto de segurança: 50 mil. */

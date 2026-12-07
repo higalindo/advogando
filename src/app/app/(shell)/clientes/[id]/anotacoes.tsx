@@ -63,7 +63,7 @@ export function Anotacoes({ clientId, notas, podeAnotar, userId, removerOutros, 
                 <div className="flex items-start gap-3">
                   <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-body text-ink">{n.body}</p>
                   {pode && (
-                    <button type="button" className="rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger" aria-label="Apagar anotação" disabled={apagando === n.id}
+                    <button type="button" className="shrink-0 rounded-md p-1.5 text-muted hover:bg-sunken hover:text-danger max-sm:-mr-2 max-sm:-mt-2 max-sm:grid max-sm:size-10 max-sm:place-items-center max-sm:p-0" aria-label="Apagar anotação" disabled={apagando === n.id}
                       onClick={async () => {
                         if (!(await confirmar("Apagar esta anotação?"))) return;
                         setApagando(n.id);

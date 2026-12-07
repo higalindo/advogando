@@ -28,7 +28,7 @@ export function CopiarNumero({ numero }: { numero: string }) {
   const [ok, setOk] = useState(false);
   useEffect(() => { if (!ok) return; const t = setTimeout(() => setOk(false), 2000); return () => clearTimeout(t); }, [ok]);
   return (
-    <button type="button" className="btn-ghost inline-flex items-center gap-1 px-2 py-1 text-xs" aria-label={`Copiar o número ${numero}`}
+    <button type="button" className="btn-ghost inline-flex items-center gap-1 px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3" aria-label={`Copiar o número ${numero}`}
       onClick={() => { void navigator.clipboard?.writeText(numero).then(() => setOk(true), () => {}); }}>
       {ok ? <Check size={12} aria-hidden /> : <Copy size={12} aria-hidden />}{ok ? "Copiado" : "Copiar"}
       <span role="status" className="sr-only">{ok ? "Número copiado" : ""}</span>
@@ -39,7 +39,7 @@ export function CopiarNumero({ numero }: { numero: string }) {
 /** "Buscar no site do tribunal": abre a consulta pública em nova aba e já copia o número para colar lá. */
 export function BuscarNoTribunal({ url, tribunal, numero }: { url: string; tribunal: string; numero: string }) {
   return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="btn-link inline-flex items-center gap-1 text-xs"
+    <a href={url} target="_blank" rel="noopener noreferrer" className="btn-link inline-flex items-center gap-1 text-xs max-sm:min-h-10"
       title="Abre a consulta do tribunal em outra aba; o número já vai copiado para você colar"
       onClick={() => { void navigator.clipboard?.writeText(numero).catch(() => {}); }}>
       Buscar no site do {tribunal}<ExternalLink size={12} aria-hidden />
@@ -146,7 +146,7 @@ export function MenuProcesso({ id, numero, dados, origem, clients, membros, user
 
   return (
     <div ref={ref} className="relative">
-      <button type="button" className="btn-ghost px-2.5" aria-label="Mais ações do processo" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
+      <button type="button" className="btn-ghost px-2.5 max-sm:min-h-10 max-sm:min-w-10" aria-label="Mais ações do processo" aria-haspopup="menu" aria-expanded={aberto} onClick={() => setAberto((a) => !a)}>
         <MoreHorizontal size={16} aria-hidden />
       </button>
       {aberto && (

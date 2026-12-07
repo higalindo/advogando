@@ -3,7 +3,7 @@ import { rotuloOab } from "@/lib/oab-formato";
 import { isRito } from "@/lib/prazos-legais";
 import Link from "@/components/link";
 import { CATEGORIAS } from "../_lib/categorias";
-import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
+import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2, ChevronLeft, ChevronRight, CalendarDays } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR, holidaysFor } from "@/lib/sync";
@@ -79,8 +79,12 @@ function dadosWhatsApp(phone: string | null | undefined, cliente: string, numero
  * Detalhe da publicação: cabeçalho com selos e ações, processo, prazos (com "Como contamos" e ajuste),
  * resumo da IA com pontos-chave, "De onde saiu esta leitura", texto integral e "De onde veio".
  * `embutido`: aparece ao lado da lista na tela /app/publicacoes (o título vira h2).
+ * `anteriorId`, `posicao` e `total`: barra "anterior / próxima" abaixo de 1280px, onde a lista ao lado some.
  */
-export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: { ctx: Ctx; id: string; qs: string; proximoId: string | null; embutido?: boolean }) {
+export async function PubDetalhe({ ctx, id, qs, proximoId, anteriorId = null, posicao = null, total = 0, embutido = false }: {
+  ctx: Ctx; id: string; qs: string; proximoId: string | null;
+  anteriorId?: string | null; posicao?: number | null; total?: number; embutido?: boolean;
+}) {
   const { supabase, office, user } = ctx;
   // Botões seguem a permissão da pessoa (sócio sempre pode; a ação confere de novo no servidor)
   const [podeVer, verCliente, podeConfirmar, podeBaixar, podeDescartar, podeTriar, podeDecidir, podeAjustar, podeAgenda, podeLancar] = await Promise.all([
@@ -134,8 +138,8 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
   const [{ data: deadlines }, { data: related }, holidays, { data: membrosRows }, audiencias] = await Promise.all([
     supabase.from("deadlines").select("*").eq("publication_id", id).eq("office_id", office.id).neq("status", "descartado").order("created_at"),
     p.numero_processo
-      ? supabase.from("publications").select("id, ai_title, tipo_comunicacao, data_disponibilizacao").eq("office_id", office.id).eq("numero_processo", p.numero_processo).neq("id", id).order("data_disponibilizacao", { ascending: false }).limit(5)
-      : Promise.resolve({ data: [] as { id: string; ai_title: string | null; tipo_comunicacao: string | null; data_disponibilizacao: string }[] }),
+      ? supabase.from("publications").select("id, ai_title, tipo_comunicacao, data_disponibilizacao, read_at").eq("office_id", office.id).eq("numero_processo", p.numero_processo).neq("id", id).order("data_disponibilizacao", { ascending: false }).limit(5)
+      : Promise.resolve({ data: [] as { id: string; ai_title: string | null; tipo_comunicacao: string | null; data_disponibilizacao: string; read_at: string | null }[] }),
     holidaysFor(p.tribunal).catch(() => []),
     supabase.from("office_members").select("user_id, profiles(full_name, email)").eq("office_id", office.id).order("created_at").limit(200),
     // Audiência lida nesta publicação (item 3.1); sem a tabela, null e a seção não aparece
@@ -257,7 +261,25 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
 
   return (
     <article className="@container space-y-6 [overflow-wrap:anywhere]" aria-labelledby="pub-titulo" data-pub-detalhe data-categoria={typeof p.categoria === "string" ? p.categoria : ""} data-status={status}>
-      <Link href={`/app/publicacoes${suf}`} className={`btn-link inline-flex items-center gap-1 ${embutido ? "hidden" : "xl:hidden"}`}><ArrowLeft size={14} aria-hidden />Publicações</Link>
+      {/* Barra do detalhe (celular e tablet): voltar, posição na lista, anterior e próxima */}
+      {!embutido && (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 xl:hidden">
+          <Link href={`/app/publicacoes${suf}`} className="btn-link inline-flex min-h-10 items-center gap-1"><ArrowLeft size={14} aria-hidden />Publicações</Link>
+          {posicao != null && total > 1 && (
+            <nav aria-label="Publicação anterior e próxima" className="flex items-center gap-2">
+              <p className="text-caption text-muted">
+                <span className="font-mono tabular-nums text-ink-2">{posicao}</span> de <span className="font-mono tabular-nums text-ink-2">{total}</span><span className="max-sm:sr-only"> nesta página da lista</span>
+              </p>
+              {anteriorId
+                ? <Link href={`/app/publicacoes/${anteriorId}${suf}`} aria-label="Publicação anterior" title="Anterior" className="btn-ghost size-10 shrink-0 p-0"><ChevronLeft size={18} aria-hidden /></Link>
+                : <span aria-hidden className="btn-ghost size-10 shrink-0 p-0 opacity-40"><ChevronLeft size={18} /></span>}
+              {proximoId
+                ? <Link href={`/app/publicacoes/${proximoId}${suf}`} aria-label="Próxima publicação" title="Próxima" className="btn-ghost size-10 shrink-0 p-0"><ChevronRight size={18} aria-hidden /></Link>
+                : <span aria-hidden className="btn-ghost size-10 shrink-0 p-0 opacity-40"><ChevronRight size={18} /></span>}
+            </nav>
+          )}
+        </div>
+      )}
 
       {cancelada && (
         <div role="status" className="card flex gap-3 border-danger/40 bg-danger-50 p-4 text-small">
@@ -400,7 +422,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                   <Link href={gavetaHref ?? `/app/processos/${proc.id}`} scroll={false} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
                   <Link href={`/app/processos/${proc.id}`} className="btn-link text-caption">Abrir completo</Link>
                 </span>
-                {proc.clients?.name ? <span className="mt-1 block text-muted">Cliente: {normalizarNome(proc.clients.name)}</span>
+                {proc.clients?.name ? <span className="mt-1 block text-muted">Cliente: <Link href={`/app/clientes/${proc.clients.id}`} className="btn-link pointer-coarse:inline-flex pointer-coarse:min-h-10 pointer-coarse:items-center">{normalizarNome(proc.clients.name)}</Link></span>
                   : procRaw?.clients ? <span className="block text-muted">Cliente informado (sem acesso a clientes).</span>
                   : <span className="block text-muted">Sem cliente vinculado.</span>}
               </p>
@@ -436,6 +458,18 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             const trecho = confere(ex.trecho);
             // Faixa da data fatal nas cores de prazo: crítico (vencido/até 2 dias úteis), próximo (meta interna), em dia
             const tomFatal = d.data_fim && d.status !== "cumprido" ? situacaoPrazo(d.data_fim, hoje, feriados, d.meta_interna).tom : "muted";
+            // Atribuído a alguém fora da lista de membros (saiu do escritório): texto neutro, não "a definir"
+            const atribuido = typeof d.assigned_to === "string" && d.assigned_to !== "";
+            const responsavel = atribuido ? nomeDe(d.assigned_to) ?? "alguém da equipe" : null;
+            // Atalhos do prazo confirmado: a gaveta da Agenda abre pelo id, na semana da data fatal
+            const fimIso = d.data_fim ? String(d.data_fim).slice(0, 10) : null;
+            const agendaHref = `/app/agenda?${fimIso ? `d=${fimIso}&` : ""}abrir=prazo:${d.id}`;
+            const atalhosPrazo = (
+              <div className="flex flex-wrap gap-2">
+                <Link href={agendaHref} className="btn-ghost min-w-0 flex-1 basis-40"><CalendarDays size={16} aria-hidden />Ver na agenda</Link>
+                {proc && d.process_id === proc.id && <Link href={`/app/processos/${proc.id}?aba=prazos`} className="btn-ghost min-w-0 flex-1 basis-40">Prazos do processo</Link>}
+              </div>
+            );
             const faixaFatal = tomFatal === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg" : tomFatal === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg" : "border-line bg-sunken";
             return (
               <section key={d.id} className={`card p-5 ${d.status === "sugerido" ? "dashed-pending" : ""} ${cancelado ? "opacity-80" : ""}`} aria-labelledby={`h-dl-${d.id}`}>
@@ -488,6 +522,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                   </details>
                 )}
                 {d.prazo_dias && <p className="mt-3 text-small text-ink-2"><span className="font-semibold tabular-nums text-ink">{d.prazo_dias}</span> dias {d.contagem === "uteis" ? "úteis" : "corridos"}{d.fundamento ? ` · ${d.fundamento}` : ""}</p>}
+                {(d.status === "sugerido" || d.status === "confirmado") && (
+                  <p className={`${d.prazo_dias ? "mt-1" : "mt-3"} text-small text-ink-2`}>Responsável: <span className={responsavel ? "font-semibold text-ink" : "text-muted"}>{responsavel ?? "a definir"}</span></p>
+                )}
                 {ex.trecho && (
                   <blockquote className="mt-2 border-l-2 border-warn pl-3 font-serif text-[0.9375rem] leading-relaxed italic text-ink-2">
                     “{ex.trecho}”
@@ -577,6 +614,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     )}
                     {d.status === "confirmado" && (podeBaixar || podeDescartar || podeAjustar ? (
                       <div className="space-y-2 [&>span]:flex [&>span]:w-full">
+                        {atalhosPrazo}
                         {podeBaixar && (
                           <div id={primeiroAberto?.id === d.id ? "pub-cumprido" : undefined} className="[&>span]:flex [&>span]:w-full">
                             <ActionButton action={markDeadlineDone.bind(null, d.id)} className="btn-primary w-full"
@@ -593,7 +631,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                         )}
                       </div>
                     ) : (
-                      <p role="status" className="text-small text-ink-2">Dar baixa no prazo depende de permissão. Quando terminar, mova a tarefa para Revisão.</p>
+                      <div className="space-y-2">
+                        {atalhosPrazo}
+                        <p role="status" className="text-small text-ink-2">Dar baixa no prazo depende de permissão. Quando terminar, mova a tarefa para Revisão.</p>
+                      </div>
                     ))}
                   </div>
                 )}
@@ -627,10 +668,20 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
           )}
 
           {related?.length ? (
-            <section className="card p-5" aria-labelledby="h-rel">
-              <h2 id="h-rel" className="eyebrow">Outras publicações do processo</h2>
-              <ul className="mt-3 space-y-2 text-small">
-                {related.map((r) => <li key={r.id}><Link href={`/app/publicacoes/${r.id}${suf}`} className="text-ink hover:underline"><span className="mr-1 text-data text-muted">{dmy(r.data_disponibilizacao)}</span> {r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}</Link></li>)}
+            <section className="card overflow-hidden" aria-labelledby="h-rel">
+              <h2 id="h-rel" className="eyebrow border-b border-line bg-sunken px-4 py-2.5">Outras publicações do processo</h2>
+              <ul className="divide-y divide-line text-small">
+                {related.map((r) => (
+                  <li key={r.id}>
+                    <Link href={`/app/publicacoes/${r.id}${suf}`} className="flex min-h-11 items-center gap-3 px-4 py-2.5 outline-none transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand">
+                      <span className="shrink-0 text-data text-muted">{dmy(r.data_disponibilizacao)}</span>
+                      <span className={`min-w-0 flex-1 ${r.read_at == null ? "font-semibold text-ink" : "text-ink-2"}`}>
+                        {r.read_at == null && <span className="sr-only">Não lida: </span>}{r.ai_title ?? r.tipo_comunicacao ?? "Publicação"}
+                      </span>
+                      <ChevronRight size={16} aria-hidden className="shrink-0 text-muted" />
+                    </Link>
+                  </li>
+                ))}
               </ul>
             </section>
           ) : null}

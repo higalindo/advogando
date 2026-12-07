@@ -138,7 +138,7 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
           <Link href={closeHref} scroll={false} className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar (Esc)"><X size={16} /></Link>
         </div>
         <div className={`relative min-h-0 flex-1 overflow-y-auto px-6 py-5 transition-opacity ${navegando ? "opacity-60" : ""}`}>{children}</div>
-        <p className="border-t border-line bg-sunken px-6 py-2.5 text-caption text-muted">
+        <p className="border-t border-line bg-sunken px-6 py-2.5 text-caption text-muted pointer-coarse:hidden">
           Esc fecha{pos && pos.total > 1 ? (letras ? " · j / k passam de item" : " · Alt + setas passam de item") : ""}
           {letras && teclas.map(([k, l]) => <span key={k}> · <kbd className="mono rounded-sm border border-line bg-sheet px-1 text-ink-2">{k}</kbd> {l}</span>)}
         </p>

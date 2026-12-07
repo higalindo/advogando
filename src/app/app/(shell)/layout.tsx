@@ -162,7 +162,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
       }).length
     : 0;
 
-  // Linha de saúde no rodapé: "Publicações conferidas às 9h · DJEN ok" (só com as colunas de saúde e alguma busca feita).
+  // Linha de saúde no pé do menu lateral (e no rodapé da página abaixo de lg, onde o menu fica na gaveta): "Publicações conferidas às 9h · DJEN ok" (só com as colunas de saúde e alguma busca feita).
   const ultimaBusca = oabs.saude ? oabs.rows.map((o) => o.last_synced_at).filter((v): v is string => !!v).sort().at(-1) : undefined;
   const saudeLinha = ultimaBusca ? (() => {
     const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", ...o }).format(new Date(ultimaBusca));
@@ -186,7 +186,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
     <div className="app-movimento flex min-h-dvh bg-canvas">
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
-      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": (sugeridos ?? 0) + autoN, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
+      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": (sugeridos ?? 0) + autoN, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} saude={saudeLinha} />
       {/* Na visualização como função, pb-16 reserva o lugar da faixa fixa do PreviewBanner dentro da altura da página
           (a coluna estica até a altura da linha, min-h-dvh): em tela curta não sobra rolagem além do fim. */}
       <div className={`flex min-w-0 flex-1 flex-col${ctx.preview ? " pb-16" : ""}`}>
@@ -208,7 +208,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         {!ctx.preview && emailConfigurado() && (profile as Record<string, unknown> | null)?.email_verificado_em === null && <VerificarEmailAviso userId={user.id} email={user.email ?? ""} />}
         {/* Busca centralizada no espaço livre entre a borda esquerda do topo e o grupo da direita (Novo, ajuda, sino, conta). */}
         <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
-          <MobileNavButton />
+          <MobileNavButton pendentes={novas + (sugeridos ?? 0) + autoN} />
           {/* No celular a busca vira só o ícone e não pode encolher (senão fica por baixo do Novo). */}
           <div className="flex min-w-fit flex-1 items-center gap-2 md:min-w-0 lg:justify-center">
             <CommandPalette hidden={novoEscondidos} />
@@ -230,7 +230,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
         </header>
         <main id="conteudo" tabIndex={-1} className="app-tela mx-auto w-full min-w-0 max-w-[var(--app-largura)] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-9">{children}</main>
         {saudeLinha && (
-          <footer className="mx-auto w-full max-w-[var(--app-largura)] px-4 pb-6 lg:px-10">
+          <footer className="mx-auto w-full max-w-[var(--app-largura)] px-4 pb-6 lg:hidden">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-caption text-muted">
               <span className={`size-1.5 rounded-full ${saudeLinha.tom === "ok" ? "bg-brand" : saudeLinha.tom === "warn" ? "bg-warn" : "bg-danger"}`} aria-hidden />
               <span>Publicações conferidas <span className="font-mono tabular-nums">{saudeLinha.quando}</span></span>

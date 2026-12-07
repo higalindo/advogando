@@ -124,7 +124,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
                 <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 text-small max-sm:w-full max-sm:justify-start max-sm:pl-14">
                   {c.procs.length > 0 && (
                     <ul className="relative z-10 flex flex-wrap gap-1.5" aria-label="Processos">
-                      {c.procs.slice(0, 2).map((p) => <li key={p.id}><Link href={`/app/processos/${p.id}`} className="badge mono rounded-md border-line bg-canvas text-ink-2 hover:bg-sunken">{p.numero_mask}</Link></li>)}
+                      {c.procs.slice(0, 2).map((p) => <li key={p.id}><Link href={`/app/processos/${p.id}`} className="group/proc relative inline-flex items-center max-sm:min-h-10"><span className="badge mono rounded-md border-line bg-canvas text-ink-2 group-hover/proc:bg-sunken">{p.numero_mask}</span></Link></li>)}
                       {c.procs.length > 2 && <li className="self-center text-caption tabular text-muted">+{c.procs.length - 2}</li>}
                     </ul>
                   )}

@@ -23,7 +23,7 @@ const dmy = (iso: string) => iso.split("-").reverse().join("/");
 /**
  * Busca e filtros por aba, tudo na URL (dá para salvar e compartilhar o link).
  *  - Prazos: busca, Tribunal e "Vence esta semana" sempre à vista; "Filtros" abre a linha com vencimento e período.
- *  - Tarefas: busca; "Filtros (n)" abre a linha com Tipo, Vencimento e os botões Prioridade alta e Arquivadas.
+ *  - Tarefas: busca, "Prioridade alta" e "Atrasadas" à vista; "Filtros (n)" abre a linha com Tipo, Vencimento e Arquivadas.
  *  - Processos: busca, Área e Tribunal à vista.
  * `acao`: botão à direita da barra (Nova tarefa, Sugerir etapas).
  */
@@ -68,7 +68,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
 
 
   /* ---------- Segunda linha "Filtros": abre e fecha à vista (começa aberta se já houver filtro dela) ---------- */
-  const DA_LINHA: Record<Aba, string[]> = { prazos: ["semana", "de", "ate"], tarefas: ["tipo", "venc", "alta", "arq"], processos: [] };
+  const DA_LINHA: Record<Aba, string[]> = { prazos: ["semana", "de", "ate"], tarefas: ["tipo", "venc", "arq"], processos: [] };
   const naLinha = DA_LINHA[tab].filter((k) => !!val(k)).length;
   const [aberto, setAberto] = useState(naLinha > 0);
   const linhaId = useId();
@@ -101,8 +101,10 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
   const temBusca = !!q.trim();
   const limpar = () => { setQ(""); aplicar(Object.fromEntries(["q", ...FILTROS[tab]].map((k) => [k, null]))); };
   const sel = "input w-auto py-2";
-  const chipToggle = (on: boolean) => `inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-small transition-quick ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken"}`;
+  const chipToggle = (on: boolean) => `inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-small transition-quick max-sm:min-h-10 ${on ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken"}`;
   const semanaOn = val("semana") === "atual";
+  const altaOn = val("alta") === "1";
+  const atrasadasOn = val("venc") === "atrasadas";
 
   return (
     <div className="mb-4" role="search" aria-label="Filtrar o quadro" aria-busy={filtrando || undefined}>
@@ -125,13 +127,24 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
         )}
 
         {tab === "prazos" && (
-          <button type="button" role="switch" aria-checked={semanaOn} className="inline-flex items-center gap-2 rounded-full px-1 py-1 text-small text-ink-2 hover:text-ink"
+          <button type="button" role="switch" aria-checked={semanaOn} className="inline-flex items-center gap-2 rounded-full px-1 py-1 text-small text-ink-2 hover:text-ink max-sm:min-h-10"
             onClick={() => aplicar({ semana: semanaOn ? null : "atual" })} title="De segunda a domingo">
             <span aria-hidden className={`relative inline-block h-5 w-9 rounded-full transition-quick ${semanaOn ? "bg-ink" : "bg-line-strong/40"}`}>
               <span className={`absolute top-0.5 size-4 rounded-full bg-sheet shadow-sheet transition-quick ${semanaOn ? "left-[1.125rem]" : "left-0.5"}`} />
             </span>
             Vence esta semana
           </button>
+        )}
+
+        {tab === "tarefas" && (
+          <>
+            <button type="button" className={chipToggle(altaOn)} aria-pressed={altaOn} onClick={() => aplicar({ alta: altaOn ? null : "1" })}>
+              Prioridade alta
+            </button>
+            <button type="button" className={chipToggle(atrasadasOn)} aria-pressed={atrasadasOn} onClick={() => aplicar({ venc: atrasadasOn ? null : "atrasadas" })}>
+              Atrasadas
+            </button>
+          </>
         )}
 
         {tab === "processos" && (
@@ -159,7 +172,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
           </button>
         )}
         <p className="ml-auto text-small tabular text-muted" aria-live="polite">
-          {filtrando ? "Filtrando…" : n > 0 || temBusca ? `${mostrando} de ${total}` : `${total} ${total === 1 ? "item" : "itens"}`}
+          {filtrando ? "Filtrando…" : n > 0 || temBusca ? `Mostrando ${mostrando} de ${total}` : `${total} ${total === 1 ? "item" : "itens"}`}
         </p>
         {acao}
       </div>
@@ -208,9 +221,6 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
                   {VENC_TAREFA.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
                 </select>
               </div>
-              <button type="button" className={chipToggle(val("alta") === "1")} aria-pressed={val("alta") === "1"} onClick={() => aplicar({ alta: val("alta") === "1" ? null : "1" })}>
-                Prioridade alta
-              </button>
               <button type="button" className={chipToggle(val("arq") === "1")} aria-pressed={val("arq") === "1"} onClick={() => aplicar({ arq: val("arq") === "1" ? null : "1" })}>
                 Arquivadas
               </button>
@@ -228,7 +238,7 @@ export function BoardFilters({ tab, tribunais, total, mostrando, acao }: { tab: 
         <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Filtros ativos">
           {chips.map((c) => (
             <li key={c.key}>
-              <button type="button" className="badge inline-flex items-center gap-1 rounded-full border-line bg-sheet px-2.5 py-1 text-xs text-ink shadow-sheet hover:bg-sunken"
+              <button type="button" className="badge inline-flex items-center gap-1 rounded-full border-line bg-sheet px-2.5 py-1 text-xs text-ink shadow-sheet hover:bg-sunken max-sm:min-h-10 max-sm:px-3"
                 onClick={() => aplicar(c.limpar)} aria-label={`Tirar o filtro ${c.label}`}>
                 {c.label} <X size={12} aria-hidden />
               </button>

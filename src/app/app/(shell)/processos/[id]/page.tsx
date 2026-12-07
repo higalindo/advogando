@@ -415,18 +415,44 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
       : await supabase.rpc("process_storage_bytes", { p_office: office.id }).then((r) => Number(r.data) || 0, () => 0);
   }
 
+  // Só a ordem de exibição da aba: em aberto primeiro (o que vence antes no topo), cumpridos no fim.
+  // A consulta e a linha do tempo seguem usando dls como veio.
+  const prazosOrdenados = [
+    ...dls.filter((d) => d.status !== "cumprido").sort((a, b) => String(a.data_fim ?? "9999-12-31").localeCompare(String(b.data_fim ?? "9999-12-31"))),
+    ...dls.filter((d) => d.status === "cumprido"),
+  ];
+  const agendaDoDia = (dia: string) => `/app/agenda?v=dia&d=${dia}&proc=${id}`;
+  const SELO_STATUS_PRAZO: Record<string, [string, string]> = {
+    sugerido: ["A confirmar", "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon"],
+    confirmado: ["Confirmado", "border-brand-100 bg-brand-50 text-brand-700"],
+    cumprido: ["Cumprido", "border-line bg-sunken text-muted"],
+  };
+  const eloPrazo = "btn-link inline-flex items-center max-sm:min-h-10";
   const listaPrazos = (
     <ul className="mt-3 divide-y divide-line text-ui font-normal">
-      {dls.map((d) => (
-        <li key={d.id} className="py-2.5 first:pt-0 last:pb-0">
-          {d.publication_id ? <Link href={`/app/publicacoes/${d.publication_id}`} className="font-medium text-ink hover:underline">{d.title}</Link> : <span className="font-medium text-ink">{d.title}</span>}
-          <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption">
-            {d.status === "cumprido" ? <span className="text-muted">cumprido</span> : <SeloPrazo iso={d.data_fim} hoje={hoje} />}
-            {d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}
-            {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted">meta <span className="font-mono">{dmy(d.meta_interna)}</span></span>}
-          </span>
-        </li>
-      ))}
+      {prazosOrdenados.map((d) => {
+        const selo = SELO_STATUS_PRAZO[d.status];
+        return (
+          <li key={d.id} className="py-2.5 first:pt-0 last:pb-0">
+            <div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+              <span className={`min-w-0 flex-1 font-medium [overflow-wrap:anywhere] ${d.status === "cumprido" ? "text-ink-2" : "text-ink"}`}>{d.title}</span>
+              {selo && <span className={`badge shrink-0 rounded-md ${selo[1]}`}><span className="sr-only">Situação: </span>{selo[0]}</span>}
+            </div>
+            <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-caption">
+              {d.status === "cumprido"
+                ? (d.data_fim ? <span className="text-muted">vencia em <span className="font-mono tabular-nums">{dmy(d.data_fim)}</span></span> : null)
+                : <SeloPrazo iso={d.data_fim} hoje={hoje} />}
+              {d.status !== "cumprido" && d.meta_interna && d.meta_interna !== d.data_fim && <span className="text-muted">meta <span className="font-mono">{dmy(d.meta_interna)}</span></span>}
+            </span>
+            {(d.data_fim || (d.publication_id && verPubs)) && (
+              <span className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-0 sm:mt-1.5">
+                {d.data_fim && <Link href={agendaDoDia(d.data_fim) + (d.status === "cumprido" ? "&cumpridos=1" : "")} className={eloPrazo}>Ver na agenda<span className="sr-only">: {d.title}</span></Link>}
+                {d.publication_id && verPubs && <Link href={`/app/publicacoes/${d.publication_id}`} className={eloPrazo}>Ver publicação<span className="sr-only"> de {d.title}</span></Link>}
+              </span>
+            )}
+          </li>
+        );
+      })}
       {!dls.length && <li className="font-voice text-[0.9375rem]">Sem prazos. Eles nascem das publicações deste processo ou de &quot;Lançar prazo&quot;.</li>}
     </ul>
   );
@@ -449,7 +475,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
+      <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2 max-sm:min-h-10"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
 
       <header className="card space-y-5 p-6 max-sm:p-5">
         <div className="flex flex-wrap items-start gap-4 xl:flex-nowrap">
@@ -541,7 +567,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                 {ultimoAndamento && <> Último andamento em <span className="font-mono tabular-nums">{dmy(diaBR(ultimoAndamento))}</span>.</>}
               </p>
               {avisoDj && <AvisoDatajudCard aviso={avisoDj} compacto={!!ultimoAndamento} />}
-              <LinhaDoTempo itens={itens} avisos={avisosLinha} processId={id} podeAnotar={podeEditar && notasOk} contato={contato} numero={numero} />
+              <LinhaDoTempo itens={itens} avisos={avisosLinha} processId={id} podeAnotar={podeEditar && notasOk} contato={contato} numero={numero} hoje={hoje} />
               {verPubs && !pubs.length && (
                 <p className="mt-2 text-small text-muted">Nenhuma publicação ligada ainda. Use &quot;Buscar publicações (30 dias)&quot;; as próximas chegam pela captura.</p>
               )}
@@ -572,10 +598,17 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
                   <li key={x.id}><Link href={`/app/publicacoes/${x.id}`} className="btn-link">{x.ai_title ?? x.tipo_documento ?? "Publicação"}</Link> <span className="font-mono text-caption text-muted">{dmy(dataDaPub(x))}</span></li>
                 ))}
                 {pendentes.filter((d) => d.data_fim).sort((a, b) => String(a.data_fim).localeCompare(String(b.data_fim))).slice(0, 3).map((d) => (
-                  <li key={d.id} className="flex flex-wrap items-center gap-1.5"><span className="min-w-0 flex-1 text-ink">{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} /></li>
+                  <li key={d.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link href={agendaDoDia(String(d.data_fim))} className="inline-flex min-w-0 flex-1 basis-full items-center text-ink underline-offset-2 hover:text-brand-700 hover:underline max-sm:min-h-10 sm:basis-0 [overflow-wrap:anywhere]">{d.title}</Link>
+                    <SeloPrazo iso={d.data_fim} hoje={hoje} />
+                    {d.status === "sugerido" && <span className="text-caption text-warn-700">a confirmar</span>}
+                  </li>
                 ))}
                 {eventos.slice(0, 2).map((e) => (
-                  <li key={e.id} className="text-ink">{e.title} <span className="font-mono text-caption text-muted">{dmy(diaBR(e.starts_at))}</span></li>
+                  <li key={e.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <Link href={`/app/agenda?v=dia&d=${diaBR(e.starts_at)}`} className="inline-flex min-w-0 flex-1 items-center text-ink underline-offset-2 hover:text-brand-700 hover:underline max-sm:min-h-10 [overflow-wrap:anywhere]">{e.title}</Link>
+                    <span className="font-mono text-caption tabular-nums text-muted">{dmy(diaBR(e.starts_at))}{e.all_day ? "" : ` · ${horaBR(e.starts_at)}`}</span>
+                  </li>
                 ))}
                 {!novasPubs.length && !pendentes.length && !eventos.length && <li className="font-voice text-[0.9375rem]">Nada pendente agora.</li>}
               </ul>

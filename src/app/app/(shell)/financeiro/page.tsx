@@ -9,7 +9,7 @@ import { PageHeader, Empty, SectionHeader, diaBR } from "@/components/app/bits";
 import { Lupa, Moeda } from "@/components/illustrations";
 import { segTrilho, SegLink } from "../processos/visual";
 import { ActionButton } from "@/components/app/action";
-import { finContext, fetchAllRows } from "@/components/app/financeiro/guard";
+import { contasVencidasQtd, finContext, fetchAllRows } from "@/components/app/financeiro/guard";
 import { createAdminClient } from "@/lib/supabase/server";
 import { FinNav, MiniGrafico, SemAcesso } from "@/components/app/financeiro/fin-nav";
 import { EntryActions, UltimoRecibo, type EntryRowData } from "@/components/app/financeiro/entry-forms";
@@ -20,7 +20,7 @@ import { PixDiretoAviso } from "@/components/app/financeiro/pix-aviso";
 import { FinCombobox } from "@/components/app/financeiro/combobox";
 import {
   CATEGORIA_DESPESA, CATEGORIA_FILTRO, CATEGORIAS_DESPESA_ATUAIS, METODO, QUEM_PAGOU, STATUS_TITULO, TIPO_LEVANTAMENTO, TIPO_RECEITA,
-  addDaysISO, brl, mesExtenso, monthRange, montarMensagem, shiftMonth, situacaoTitulo, textoParcela,
+  addDaysISO, brl, mesExtenso, monthRange, montarMensagem, shiftMonth, situacaoTitulo, textoParcela, vencimentoRelativo,
 } from "@/components/app/financeiro/money";
 import { deleteExpenseAction, deleteLevantamentoAction, setExpensePaidAction, setRepasseAction, type FinOption } from "@/app/app/_actions/financeiro";
 import { ContaPagarModal, DespesaModal, LevantamentoModal, NovoLancamentoModal } from "./_ui/modais";
@@ -50,6 +50,19 @@ const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ?
 /** "dezembro de 2026" → "Dezembro de 2026" (só a primeira letra; CSS capitalize deixaria "De"). */
 const primeiraMaiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const titulos = (n: number) => (n === 1 ? "1 título" : `${n} títulos`);
+const contas = (n: number) => (n === 1 ? "1 conta" : `${n} contas`);
+/* Destinos dos indicadores clicáveis (as listas que explicam cada número). */
+const IR = {
+  receber: "/app/financeiro?tab=receber",
+  receberVencidos: "/app/financeiro?tab=receber&situacao=vencidos",
+  reembolsos: "/app/financeiro?tab=receber&tipo=reembolso",
+  pagar: "/app/financeiro?tab=pagar",
+  pagarVencidos: "/app/financeiro?tab=pagar&situacao=vencidos",
+  aRepassar: "/app/financeiro?tab=levantamentos&repasse=a_repassar",
+  despesasNaoPagas: "/app/financeiro?tab=despesas&naopagas=1",
+};
+/* No celular os indicadores ficam em duas colunas; o que sobra sozinho na última linha ocupa a linha toda. */
+const KPI_SOBRA = "col-span-2 sm:col-span-1";
 
 type Resumo = {
   a_receber: number; a_receber_qtd: number; vencido: number; vencido_qtd: number; a_pagar: number; a_pagar_vencido: number;
@@ -72,15 +85,18 @@ type EntryDb = {
 };
 const ENTRY_COLS = "id, kind, status, description, amount_cents, paid_cents, open_cents, due_date, paid_at, category, tipo, notes, client_id, process_id, contract_id, installment_no, installments_total, levantamento_id, last_contact_at, clients(id, name, phone, email), processes(id, numero_mask, numero)";
 
-/** Indicador: overline, valor grande em mono e uma linha de contexto. */
-function Kpi({ label, value, tone = "", sub }: { label: string; value: number; tone?: string; sub?: string }) {
-  return (
-    <div className="card flex flex-col p-5">
+/** Indicador: overline, valor grande em mono e uma linha de contexto. Com `href`, o cartão inteiro leva à lista que explica o número. */
+function Kpi({ label, value, tone = "", sub, href, className = "" }: { label: string; value: number; tone?: string; sub?: string; href?: string; className?: string }) {
+  const corpo = (
+    <>
       <p className="eyebrow">{label}</p>
-      <p className={`mono mt-2.5 text-[1.5rem] leading-8 font-semibold tracking-[-0.02em] ${tone || "text-ink"}`}>{brl(value)}</p>
+      <p className={`mono mt-2 text-[1.0625rem] leading-7 font-semibold tracking-[-0.02em] [overflow-wrap:anywhere] sm:mt-2.5 sm:text-[1.5rem] sm:leading-8 ${tone || "text-ink"}`}>{brl(value)}</p>
       {sub && <p className="mt-1 text-caption font-normal text-muted">{sub}</p>}
-    </div>
+    </>
   );
+  const cls = `card flex min-w-0 flex-col p-4 sm:p-5 ${className}`;
+  if (!href) return <div className={cls}>{corpo}</div>;
+  return <Link href={href} className={`${cls} transition-quick hover:bg-sunken focus-visible:outline-2 focus-visible:outline-brand`}>{corpo}</Link>;
 }
 
 /* Selo de situação no padrão das telas (cantos de 6px; vencido no tom crítico, parcial no tom "próximo"). */
@@ -123,6 +139,8 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
   const { data: resumoRaw, error: resumoErr } = await supabase.rpc("fin_resumo", { p_office: office.id, p_hoje: hoje, p_ini: ini, p_fim: fim });
   const resumo: Resumo = { ...RESUMO_ZERO, ...((resumoRaw ?? {}) as Partial<Resumo>) };
   const semMigracao = !!resumoErr;
+  // Quantidade de contas vencidas (selo da aba "A pagar" e apoio do indicador): só conta quando o resumo já acusa valor vencido.
+  const aPagarVencidoQtd = resumo.a_pagar_vencido > 0 ? await contasVencidasQtd(ctx, hoje) : 0;
 
   // Processo pré-escolhido (?processo=) para os formulários e filtros
   let processoOpt: FinOption | null = null;
@@ -169,11 +187,11 @@ export default async function Financeiro({ searchParams }: { searchParams: Promi
       )}
       {!semMigracao && <AvisoMigracaoEncargos ctx={ctx} />}
       {!semMigracao && <AvisoReajustesPendentes ctx={ctx} />}
-      <FinNav current={tab} badges={{ receber: resumo.vencido_qtd, levantamentos: resumo.repasses_pendentes }} />
+      <FinNav current={tab} badges={{ receber: resumo.vencido_qtd, pagar: aPagarVencidoQtd, levantamentos: resumo.repasses_pendentes }} />
       {tab === "mes" && <VisaoDoMes mes={mes} mesAtual={mesAtual} ini={ini} fim={fim} resumo={resumo} ctx={ctx} />}
       {(tab === "receber" || tab === "pagar") && (
         <Titulos kind={tab === "receber" ? "receita" : "despesa"} sp={sp} vence={vence ?? ""} hoje={hoje} pagina={pagina} ctx={ctx} href={href}
-          processoOpt={processoOpt} clienteOpt={clienteOpt} contratoOpt={tab === "receber" ? contratoOpt : null} resumo={resumo} />
+          processoOpt={processoOpt} clienteOpt={clienteOpt} contratoOpt={tab === "receber" ? contratoOpt : null} resumo={resumo} aPagarVencidoQtd={aPagarVencidoQtd} />
       )}
       {tab === "despesas" && <Despesas sp={sp} hoje={hoje} pagina={pagina} ctx={ctx} href={href} processoOpt={processoOpt} clienteOpt={clienteOpt} resumo={resumo} />}
       {tab === "levantamentos" && <Levantamentos sp={sp} hoje={hoje} pagina={pagina} ctx={ctx} href={href} processoOpt={processoOpt} resumo={resumo} />}
@@ -228,6 +246,8 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
   const resultado = resumo.recebido_mes - saidas;
   // Mês sem nenhum lançamento (nada vence, entra ou sai): só o estado vazio, com o caminho para A receber.
   const mesVazio = !(venc ?? []).length && !(pags ?? []).length && !resumo.previsto_mes && !resumo.recebido_mes && !saidas && !serie.some((s) => s.mes === mes && (s.entradas || s.saidas));
+  // Mesma lista do link "Ver todos em A receber": os títulos que vencem no mês em tela.
+  const verNoReceber = mes === mesAtual ? "/app/financeiro?tab=receber&situacao=todos&vence=mes" : `/app/financeiro?tab=receber&situacao=todos&vence=intervalo&de=${ini}&ate=${fim}`;
   type V = { id: string; description: string; status: string; amount_cents: number; open_cents: number; due_date: string | null; clients: { name: string } | { name: string }[] | null };
   type P = { id: string; amount_cents: number; received_cents?: number | null; paid_on: string; method: string; financial_entries: { description: string; clients: { name: string } | { name: string }[] | null } | { description: string; clients: { name: string } | { name: string }[] | null }[] | null };
 
@@ -257,29 +277,29 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
             Nenhum valor vence, entra ou sai em {mesExtenso(mes)}. Crie um contrato de honorários ou lance um valor a receber e o mês se monta sozinho.
           </Empty>
           {(resumo.a_receber > 0 || resumo.a_pagar > 0 || resumo.dinheiro_clientes > 0) && (
-            <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-              <Kpi label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
-              <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
-              <Kpi label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
+            <div className="app-escada grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+              <Kpi href={IR.receber} label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
+              <Kpi href={resumo.vencido_qtd ? IR.receberVencidos : undefined} label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
+              <Kpi href={resumo.repasses_pendentes ? IR.aRepassar : undefined} className={KPI_SOBRA} label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
             </div>
           )}
         </>
       ) : <>
 
-      <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 [&>*]:min-w-0">
+      <div className="app-escada grid grid-cols-2 gap-3 xl:grid-cols-3 2xl:grid-cols-5 [&>*]:min-w-0">
         <Kpi label="Recebido no mês" value={resumo.recebido_mes} tone="text-brand-700" />
         <Kpi label="Previsto no mês" value={resumo.previsto_mes} sub={resumo.aberto_mes ? `${brl(resumo.aberto_mes)} ainda em aberto` : "Nada em aberto"} />
         <Kpi label="Saídas do mês" value={saidas} tone="text-danger" sub={`Contas ${brl(resumo.pago_mes)} · processos ${brl(resumo.despesas_processo_mes)}`} />
         <Kpi label="Resultado do mês" value={resultado} tone={resultado < 0 ? "text-danger" : ""} />
-        <Kpi label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
+        <Kpi href={resumo.repasses_pendentes ? IR.aRepassar : undefined} className="col-span-2 xl:col-span-1" label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
       </div>
 
       <div className="grid gap-4 2xl:grid-cols-[minmax(0,22rem)_1fr]">
         <MiniGrafico serie={serie} atual={mes} />
-        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Kpi label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
-          <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
-          <Kpi label="Contas a pagar" value={resumo.a_pagar} sub={resumo.a_pagar_vencido ? `${brl(resumo.a_pagar_vencido)} vencido` : undefined} />
+        <div className="app-escada grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+          <Kpi href={IR.receber} label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
+          <Kpi href={resumo.vencido_qtd ? IR.receberVencidos : undefined} label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
+          <Kpi href={IR.pagar} className={KPI_SOBRA} label="Contas a pagar" value={resumo.a_pagar} sub={resumo.a_pagar_vencido ? `${brl(resumo.a_pagar_vencido)} vencido` : undefined} />
         </div>
       </div>
 
@@ -300,7 +320,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
             </ul>
           ) : <p className="rounded-[14px] border border-dashed border-line px-4 py-4 text-small text-muted">Nada vence neste mês.{ctx.fin.lancar && <> <Link href="/app/financeiro?tab=receber&novo=1" className="btn-link">Lançar honorário</Link> ou <Link href="/app/financeiro/contratos?novo=1" className="btn-link">criar contrato</Link>.</>}</p>}
           {(venc ?? []).length === 100 && <p className="mt-2 text-small text-muted">Mostrando os 100 primeiros vencimentos do mês.</p>}
-          <p className="mt-3 text-sm"><Link className="btn-link" href={mes === mesAtual ? "/app/financeiro?tab=receber&situacao=todos&vence=mes" : `/app/financeiro?tab=receber&situacao=todos&vence=intervalo&de=${ini}&ate=${fim}`}>Ver todos em A receber</Link></p>
+          <p className="mt-3 text-sm"><Link className="btn-link" href={verNoReceber}>Ver todos em A receber</Link></p>
         </section>
         <section className="card p-5" aria-labelledby="fin-receb">
           <h3 id="fin-receb" className="text-overline text-ink-2">Recebimentos do mês{(pags ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(pags ?? []).length === 100 ? "100+" : (pags ?? []).length}</span> : null}</h3>
@@ -360,9 +380,9 @@ async function settingsCobranca(ctx: Ctx): Promise<FinSettingsRow | null> {
   return (basic.data as unknown as FinSettingsRow | null) ?? null;
 }
 
-async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, clienteOpt, contratoOpt, resumo }: {
+async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, clienteOpt, contratoOpt, resumo, aPagarVencidoQtd }: {
   kind: "receita" | "despesa"; sp: SP; vence: string; hoje: string; pagina: number; ctx: Ctx; href: Href;
-  processoOpt: FinOption | null; clienteOpt: FinOption | null; contratoOpt: FinOption | null; resumo: Resumo;
+  processoOpt: FinOption | null; clienteOpt: FinOption | null; contratoOpt: FinOption | null; resumo: Resumo; aPagarVencidoQtd: number;
 }) {
   const { supabase, office } = ctx;
   const situacoes = SITUACOES(kind);
@@ -433,6 +453,10 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
   const filtrosAtivos = !!(processoOpt || clienteOpt || contratoOpt || tipo || vence || q || situacao !== "abertos");
   // Campos do filtro não são controlados: a chave remonta o formulário quando a URL muda (Limpar, paginação, links)
   const filtroKey = [kind, situacao, q, tipo, vence, deCampo, ateCampo, clienteOpt?.id, processoOpt?.id, contratoOpt?.id].join("|");
+  // A lista em tela já é exatamente o destino do indicador? Então ele não vira link.
+  const semOutrosFiltros = !(processoOpt || clienteOpt || contratoOpt || vence || q);
+  const soVencidos = situacao === "vencidos" && !tipo && semOutrosFiltros;
+  const soReembolsos = situacao === "abertos" && tipo === "reembolso" && semOutrosFiltros;
   const tabKey = kind === "receita" ? "receber" : "pagar";
   const defaultClient = clienteOpt ?? (processoOpt?.clientId ? { id: processoOpt.clientId, label: processoOpt.clientName ?? "" } : null);
   const botaoNovo = (cls: string, open = false) => kind === "receita"
@@ -442,17 +466,19 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
   return (
     <div className="space-y-4">
       {kind === "receita" ? (
-        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4 [&>*]:min-w-0">
-          <Kpi label="A receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
-          <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
-          <Kpi label="Reembolsos em aberto" value={resumo.reembolsos_abertos} />
+        <div className="app-escada grid grid-cols-2 gap-3 xl:grid-cols-4 [&>*]:min-w-0">
+          {/* O indicador da própria lista só vira link quando há filtro para tirar. */}
+          <Kpi href={filtrosAtivos ? IR.receber : undefined} label="A receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
+          <Kpi href={resumo.vencido_qtd && !soVencidos ? IR.receberVencidos : undefined} label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
+          <Kpi href={resumo.reembolsos_abertos > 0 && !soReembolsos ? IR.reembolsos : undefined} label="Reembolsos em aberto" value={resumo.reembolsos_abertos} />
           <Kpi label="Recebido no mês" value={resumo.recebido_mes} tone="text-brand-700" />
         </div>
       ) : (
-        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
-          <Kpi label="A pagar" value={resumo.a_pagar} />
-          <Kpi label="Vencido" value={resumo.a_pagar_vencido} tone={resumo.a_pagar_vencido ? "text-danger" : ""} />
-          <Kpi label="Pago no mês" value={resumo.pago_mes} />
+        <div className="app-escada grid grid-cols-2 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+          <Kpi href={filtrosAtivos ? IR.pagar : undefined} label="A pagar" value={resumo.a_pagar} />
+          <Kpi href={resumo.a_pagar_vencido > 0 && !soVencidos ? IR.pagarVencidos : undefined} label="Vencido" value={resumo.a_pagar_vencido} tone={resumo.a_pagar_vencido ? "text-danger" : ""}
+            sub={aPagarVencidoQtd ? contas(aPagarVencidoQtd) : resumo.a_pagar_vencido > 0 ? undefined : "Nada vencido"} />
+          <Kpi className={KPI_SOBRA} label="Pago no mês" value={resumo.pago_mes} />
         </div>
       )}
 
@@ -500,7 +526,7 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
         <>
           <SectionHeader title={kind === "receita" ? "Títulos a receber" : "Contas a pagar"} count={total} className="mb-1!" />
           <p className="text-small text-muted" aria-live="polite">
-            {total} {total === 1 ? "título" : "títulos"} · valor <span className="mono">{brl(somaValor)}</span> · pago <span className="mono">{brl(somaPago)}</span> · <strong className="font-semibold text-ink">em aberto <span className="mono">{brl(somaAberto)}</span></strong>
+            {total} {total === 1 ? "título" : "títulos"} · valor <span className="mono">{brl(somaValor)}</span> · {kind === "receita" ? "recebido" : "pago"} <span className="mono">{brl(somaPago)}</span> · <strong className="font-semibold text-ink">em aberto <span className="mono">{brl(somaAberto)}</span></strong>
           </p>
           <div className="card relative max-w-full overflow-x-auto">
             <table className="data-table">
@@ -518,12 +544,19 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
               <tbody>
                 {rows.map((e) => {
                   const cl = one(e.clients), pr = one(e.processes);
-                  const late = (e.status === "aberto" || e.status === "parcial") && !!e.due_date && e.due_date < hoje;
+                  const emAberto = e.status === "aberto" || e.status === "parcial";
+                  const late = emAberto && !!e.due_date && e.due_date < hoje;
+                  const relativo = emAberto ? vencimentoRelativo(e.due_date, hoje) : null;
+                  // Recibo direto na linha: o do recebimento mais recente (os demais ficam no detalhe). No mesmo dia, desempata pelo número do recibo.
+                  const pagamentos = paysBy.get(e.id) ?? [];
+                  const ultimoPag = kind === "receita" && pagamentos.length
+                    ? pagamentos.reduce((a, b) => (b.paid_on > a.paid_on || (b.paid_on === a.paid_on && (b.receipt_no ?? 0) >= (a.receipt_no ?? 0)) ? b : a))
+                    : null;
                   const rowData: EntryRowData = {
                     id: e.id, kind: e.kind, status: e.status, description: e.description, amount_cents: e.amount_cents, paid_cents: e.paid_cents,
                     open_cents: e.open_cents, due_date: e.due_date, category: e.category, tipo: e.tipo, notes: e.notes,
                     client: cl ? { id: cl.id, label: cl.name } : null, process: pr ? { id: pr.id, label: pr.numero_mask ?? pr.numero } : null,
-                    fromLevantamento: !!e.levantamento_id, payments: paysBy.get(e.id) ?? [],
+                    fromLevantamento: !!e.levantamento_id, payments: pagamentos,
                   };
                   const podeCobrar = kind === "receita" && e.open_cents > 0 && ctx.fin.baixar;
                   // Parcela vencida a receber: o "Receber" abre o formulário com multa e juros calculados.
@@ -548,7 +581,11 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                           {pr && <Link href={`/app/processos/${pr.id}`} className="mono block text-small font-normal text-muted hover:text-ink">{pr.numero_mask ?? pr.numero}</Link>}
                         </td>
                       )}
-                      <td className={`text-data whitespace-nowrap p-3 align-top ${late ? "font-semibold text-danger" : ""}`}>{dmy(e.due_date)}{e.paid_at && <span className="block text-caption font-normal text-muted">pago {dmy(e.paid_at)}</span>}</td>
+                      <td className={`text-data whitespace-nowrap p-3 align-top ${late ? "font-semibold text-danger" : ""}`}>
+                        {dmy(e.due_date)}
+                        {relativo && <span className={`block font-sans text-caption font-normal ${late ? "text-danger" : "text-muted"}`}>{relativo}</span>}
+                        {e.paid_at && <span className="block text-caption font-normal text-muted">{kind === "receita" ? "recebido" : "pago"} {dmy(e.paid_at)}</span>}
+                      </td>
                       <td className="p-3 align-top"><Situacao status={e.status} due={e.due_date} hoje={hoje} /></td>
                       <td className="text-data whitespace-nowrap p-3 text-right align-top font-medium">
                         {brl(e.amount_cents)}
@@ -575,6 +612,12 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                                 escritorio: office.name,
                                 assinatura: st?.charge_signature ?? "",
                               })} />
+                          )}
+                          {ultimoPag && (
+                            <Link href={`/app/financeiro/recibo/${ultimoPag.id}`} target="_blank" className="btn-ghost px-2 py-1 text-xs max-sm:min-h-10"
+                              title={pagamentos.length > 1 ? `Recibo do recebimento mais recente (${dmy(ultimoPag.paid_on)}). Os outros ficam em Detalhes.` : undefined}>
+                              {pagamentos.length > 1 ? "Último recibo" : "Recibo"}<span className="sr-only"> de {e.description}</span>
+                            </Link>
                           )}
                           {regraAtraso && encargosHoje && ctx.fin.baixar ? (
                             <>
@@ -668,8 +711,8 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
     <div className="space-y-4">
       {(resumo.reembolsos_abertos > 0 || resumo.despesas_nao_pagas > 0) && (
         <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-          <Kpi label="Reembolsos a receber" value={resumo.reembolsos_abertos} sub="O que o escritório adiantou e o cliente ainda deve" />
-          {temPagamento && <Kpi label="Despesas não pagas" value={resumo.despesas_nao_pagas} tone={resumo.despesas_nao_pagas ? "text-warn" : ""}
+          <Kpi href={resumo.reembolsos_abertos > 0 ? IR.reembolsos : undefined} label="Reembolsos a receber" value={resumo.reembolsos_abertos} sub="O que o escritório adiantou e o cliente ainda deve" />
+          {temPagamento && <Kpi href={resumo.despesas_nao_pagas_qtd && !naoPagas ? IR.despesasNaoPagas : undefined} label="Despesas não pagas" value={resumo.despesas_nao_pagas} tone={resumo.despesas_nao_pagas ? "text-warn" : ""}
             sub={resumo.despesas_nao_pagas_qtd ? `${resumo.despesas_nao_pagas_qtd} ${resumo.despesas_nao_pagas_qtd === 1 ? "despesa" : "despesas"}` : "Tudo pago"} />}
         </div>
       )}
@@ -948,7 +991,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
   return (
     <div className="space-y-4">
       <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
-        <Kpi label="Dinheiro de clientes a repassar" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-danger" : ""}
+        <Kpi href={resumo.repasses_pendentes && repasse !== "a_repassar" ? IR.aRepassar : undefined} label="Dinheiro de clientes a repassar" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-danger" : ""}
           sub={resumo.repasses_pendentes ? `${resumo.repasses_pendentes} ${resumo.repasses_pendentes === 1 ? "repasse pendente" : "repasses pendentes"}` : "Tudo repassado"} />
         <div className="card p-5 text-small text-ink-2">
           <p className="mb-1.5 font-voice text-[1.0625rem] leading-6">O que é do cliente fica separado até o repasse.</p>

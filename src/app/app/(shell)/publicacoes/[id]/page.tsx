@@ -38,6 +38,8 @@ export default async function PublicacaoDetalhe({ params, searchParams }: {
   const atalhos = (ctx.profile?.prefs && typeof ctx.profile.prefs === "object" ? (ctx.profile.prefs as { atalhos?: boolean }).atalhos : undefined) !== false;
   const idx = ids.indexOf(id);
   const proximoId = idx >= 0 ? ids[idx + 1] ?? null : null;
+  // Anterior/próxima no celular e no tablet, onde a lista ao lado não aparece
+  const anteriorId = idx > 0 ? ids[idx - 1] : null;
 
   return (
     <>
@@ -46,7 +48,7 @@ export default async function PublicacaoDetalhe({ params, searchParams }: {
           <PubList lista={lista} filtros={filtros} hoje={hojeBR()} selecionado={id} compacto podeTriar={podeTriar} eu={ctx.user.id} atalhos={atalhos} />
         </div>
         <div className="min-w-0">
-          <PubDetalhe ctx={ctx} id={id} qs={qs} proximoId={proximoId} />
+          <PubDetalhe ctx={ctx} id={id} qs={qs} proximoId={proximoId} anteriorId={anteriorId} posicao={idx >= 0 ? idx + 1 : null} total={ids.length} />
         </div>
       </div>
       <PubHotkeys ids={ids} atual={id} detalhe qs={qs} letras={atalhos} />

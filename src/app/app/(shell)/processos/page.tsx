@@ -33,7 +33,7 @@ const ERRO_EXPORTAR: Record<string, string> = {
 };
 type Linha = {
   id: string; numero: string; numero_mask: string | null; tribunal: string | null; classe: string | null; orgao: string | null;
-  area: string | null; etapa: string | null; status: string; client_name: string | null; responsible_id: string | null;
+  area: string | null; etapa: string | null; status: string; client_id: string | null; client_name: string | null; responsible_id: string | null;
   prox_fim: string | null; prox_meta: string | null; prox_status: string | null; sugeridos: number; novas: number;
   ultima_mov: string | null; parado_desde: string | null; precisa: boolean; novidade: boolean;
   titulo?: string | null; resumo_linha?: string | null; resumo_em?: string | null;
@@ -97,7 +97,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
     return [...new Set(rows.map((h) => h.scope))];
   }
 
-  const COLS_BASE = "id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, parado_desde, precisa, novidade";
+  const COLS_BASE = "id, numero, numero_mask, tribunal, classe, orgao, area, etapa, status, client_id, client_name, responsible_id, prox_fim, prox_meta, prox_status, sugeridos, novas, ultima_mov, parado_desde, precisa, novidade";
   const from = (pagina - 1) * POR_PAGINA;
   // Visão antiga (migração 20261210000500_1 pendente, sem título/resumo/encerrado): repete com as colunas de antes.
   let legado = false;
@@ -121,9 +121,26 @@ export default async function Processos({ searchParams }: { searchParams: Promis
   const nomeResp = new Map(membros.map((m) => [m.id, m.curto]));
   // Andamento mais recente do DataJud por processo (sem a migração do DJEN, fica só a data da publicação).
   const andamentoPorProc = new Map<string, string>();
+  // Título do próximo prazo de cada processo (só apresentação): o prazo em aberto que bate com a data, a situação
+  // e a meta que a visão escolheu. Sem linha que bata nos três, a coluna fica sem título (nunca o de outro prazo).
+  // Em erro, a coluna fica só com o selo, como antes.
+  const tituloPrazoPorProc = new Map<string, string>();
   if (linhas.length) {
-    const { data: andRows, error: andErr } = await supabase.from("processes").select("id, ultimo_andamento_at")
-      .eq("office_id", office.id).in("id", linhas.map((l) => l.id));
+    const idsPagina = linhas.map((l) => l.id);
+    const comPrazo = linhas.filter((l) => l.prox_fim).map((l) => l.id);
+    const [{ data: andRows, error: andErr }, prazosRes] = await Promise.all([
+      supabase.from("processes").select("id, ultimo_andamento_at").eq("office_id", office.id).in("id", idsPagina),
+      comPrazo.length
+        ? supabase.from("deadlines").select("process_id, title, data_fim, status, meta_interna").eq("office_id", office.id).in("process_id", comPrazo)
+            .in("status", ["sugerido", "confirmado"]).is("done_at", null).order("data_fim", { ascending: true, nullsFirst: false }).limit(1000)
+        : Promise.resolve({ data: [] as { process_id: string | null; title: string; data_fim: string | null; status: string | null; meta_interna: string | null }[], error: null }),
+    ]);
+    const linhaPorId = new Map(linhas.map((l) => [l.id, l] as const));
+    if (!prazosRes.error) for (const d of (prazosRes.data ?? []) as { process_id: string | null; title: string | null; data_fim: string | null; status: string | null; meta_interna: string | null }[]) {
+      const l = d.process_id ? linhaPorId.get(d.process_id) : undefined;
+      if (!l || !d.title || tituloPrazoPorProc.has(l.id)) continue;
+      if (d.data_fim === l.prox_fim && d.status === l.prox_status && (d.meta_interna ?? null) === (l.prox_meta ?? null)) tituloPrazoPorProc.set(l.id, d.title);
+    }
     if (!andErr) for (const x of (andRows ?? []) as { id: string; ultimo_andamento_at: string | null }[]) {
       if (x.ultimo_andamento_at) andamentoPorProc.set(x.id, new Date(x.ultimo_andamento_at).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
     }
@@ -169,20 +186,32 @@ export default async function Processos({ searchParams }: { searchParams: Promis
   };
 
   /** Próximo prazo (selo + situação), usado na coluna da tabela e no cartão do celular. */
-  const blocoPrazo = (p: Linha) => (
+  const blocoPrazo = (p: Linha) => {
+    // Só há título quando o prazo lido é o mesmo da visão (mesma data, situação e meta).
+    const tituloPrazo = tituloPrazoPorProc.get(p.id) ?? null;
+    return (
     <>
       {p.prox_fim ? (
         <>
           <SeloPrazo iso={p.prox_fim} hoje={hoje} />
+          {tituloPrazo && <span className="mt-1 line-clamp-1 max-w-64 whitespace-normal text-caption text-ink-2 [overflow-wrap:anywhere]" title={tituloPrazo}>{tituloPrazo}</span>}
           <span className="mt-1 block text-caption text-muted">
             {p.prox_status === "sugerido" ? "a confirmar" : "confirmado"}
             {p.prox_meta && p.prox_meta !== p.prox_fim ? ` · meta ${dm(p.prox_meta)}` : ""}
           </span>
         </>
-      ) : <span className="text-muted" title="Sem prazo aberto">—<span className="sr-only">Sem prazo aberto</span></span>}
+      ) : <span className="text-small text-muted">sem prazo em aberto</span>}
       {p.sugeridos > 1 && <span className="badge mt-1 rounded-md border-warn/40 bg-warn-50 font-mono text-warn-700">{p.sugeridos} a confirmar</span>}
     </>
-  );
+    );
+  };
+  /** Cliente da linha: link para a ficha só para quem vê clientes (mesma regra do nome). */
+  const clienteDaLinha = (p: Linha, vazio: string) =>
+    verClientes && p.client_name
+      ? (p.client_id
+        ? <Link href={`/app/clientes/${p.client_id}`} className="text-ink underline-offset-2 hover:text-brand-700 hover:underline max-md:inline-flex max-md:min-h-10 max-md:items-center">{p.client_name}</Link>
+        : <span className="text-ink">{p.client_name}</span>)
+      : <span className="text-muted">{vazio}</span>;
 
   /** Estado vazio de cada situação: desenho de traço, título curto em serifa, uma frase e a ação. */
   const vazio = () => {
@@ -360,19 +389,19 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           <p className="mb-2 text-small text-muted" aria-live="polite"><span className="font-mono tabular-nums text-ink-2">{total}</span> processo{total === 1 ? "" : "s"}</p>
           <div className="card relative overflow-x-auto">
             {/* Celular (< md): um cartão por processo no lugar da tabela de 9 colunas. */}
-            <div className="flex items-center gap-2.5 border-b border-line px-4 py-2.5 text-small text-ink-2 md:hidden">
+            <label className="flex min-h-10 cursor-pointer items-center gap-2.5 border-b border-line px-4 py-1 text-small text-ink-2 md:hidden">
               <CheckboxTodos ids={linhas.map((p) => p.id)} /><span>Marcar todos</span>
-            </div>
+            </label>
             <ul className="divide-y divide-line md:hidden" aria-label={`Processos: ${ABAS.find(([k]) => k === aba)?.[1] ?? ""}`}>
               {linhas.map((p) => {
                 const numero = p.numero_mask ?? p.numero;
                 const resp = p.responsible_id ? nomeResp.get(p.responsible_id) ?? "fora da equipe" : null;
                 return (
-                  <li key={p.id} className="flex gap-3 px-4 py-3.5">
-                    <span className="pt-0.5"><CheckboxLinha id={p.id} rotulo={p.titulo ?? numero} /></span>
+                  <li key={p.id} className="flex gap-1 px-4 py-3.5">
+                    <label className="-ml-3 grid size-10 shrink-0 cursor-pointer place-items-center"><CheckboxLinha id={p.id} rotulo={p.titulo ?? numero} /></label>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
-                        <Link href={`/app/processos/${p.id}`} className="min-w-0 break-words text-ui font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.titulo ?? numero}</Link>
+                        <Link href={`/app/processos/${p.id}`} className="inline-flex min-h-10 min-w-0 items-center break-words text-ui font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline [overflow-wrap:anywhere]">{p.titulo ?? numero}</Link>
                         {p.novas > 0 && (
                           <span className="badge shrink-0 rounded-full border-info/30 bg-info-50 font-mono text-info" title="Publicações novas">
                             {p.novas}<span className="sr-only"> publicaç{p.novas === 1 ? "ão nova" : "ões novas"}</span>
@@ -380,9 +409,9 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                         )}
                       </div>
                       {p.titulo && <span className="mt-0.5 block break-all font-mono text-caption text-ink-2">{numero}</span>}
-                      <p className="mt-1 text-small text-ink-2">
-                        {verClientes && p.client_name ? <span className="text-ink">{p.client_name}</span> : <span className="text-muted">Sem cliente</span>}
-                        {p.tribunal && <span className="text-muted"> · <span className="font-mono">{p.tribunal}</span></span>}
+                      <p className="mt-1 flex flex-wrap items-center gap-x-1.5 text-small text-ink-2">
+                        {clienteDaLinha(p, "Sem cliente")}
+                        {p.tribunal && <span className="text-muted">· <span className="font-mono">{p.tribunal}</span></span>}
                       </p>
                       <div className="mt-2">{blocoPrazo(p)}</div>
                       <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-caption text-muted">
@@ -431,7 +460,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                         {p.tribunal ? <span className="font-mono text-data text-ink">{p.tribunal}</span> : <span className="text-muted">—</span>}
                         {p.orgao && <span className="mt-0.5 block truncate text-caption text-muted" title={p.orgao}>{p.orgao}</span>}
                       </td>
-                      <td className="text-ink">{verClientes && p.client_name ? p.client_name : <span className="text-muted">—</span>}</td>
+                      <td className="text-ink">{clienteDaLinha(p, "—")}</td>
                       <td className="min-w-56 max-w-80">
                         {verPubs && p.resumo_linha ? (
                           <span className="block text-small text-ink-2">

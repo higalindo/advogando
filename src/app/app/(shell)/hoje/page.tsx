@@ -46,6 +46,8 @@ const LIMITE_FILA = 300;
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const URG_ORDEM: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
 const hmBR = (ts: string) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(ts));
+/** "qua." a partir de uma data YYYY-MM-DD (sem fuso: meio-dia UTC). */
+const semanaCurta = (iso: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 const idade = (dias: number) => (dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`);
 
 export default async function Hoje({ searchParams }: { searchParams: Promise<{ bemvindo?: string; abrir?: string | string[]; rever?: string | string[] }> }) {
@@ -82,7 +84,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido"),
     // Atenção agora: confirmados sem baixa que venceram, vencem hoje ou estão com a meta interna vencida
     supabase.from("deadlines")
-      .select("id, title, data_fim, meta_interna, publication_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask)", { count: "exact" })
+      .select("id, title, data_fim, meta_interna, publication_id, assigned_to, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask)", { count: "exact" })
       .eq("office_id", office.id).eq("status", "confirmado").is("done_at", null)
       .or(`data_fim.lte.${hoje},meta_interna.lte.${hoje}`).order("data_fim").limit(15),
     // Fila de publicações novas (as canceladas no DJEN, ativo = false, não entram); sem a coluna, cai na consulta antiga
@@ -194,8 +196,20 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const prox = (proximos.data ?? []).filter((d) => !atencaoIds.has(d.id));
   // Contagem real da semana (a lista mostra até 10 prazos e 6 compromissos); os que já estão em "Atenção agora" não contam de novo.
   const evSemana = eventos.data ?? [];
-  const totalSemana = Math.max(0, (proximos.count ?? proximos.data?.length ?? 0) - ((proximos.data?.length ?? 0) - prox.length)) + (eventos.count ?? evSemana.length);
+  const totalPrazosSemana = Math.max(prox.length, (proximos.count ?? proximos.data?.length ?? 0) - ((proximos.data?.length ?? 0) - prox.length));
+  const totalEvSemana = Math.max(evSemana.length, eventos.count ?? evSemana.length);
+  const totalSemana = totalPrazosSemana + totalEvSemana;
   const maisNaSemana = totalSemana > prox.length + evSemana.length;
+  // Os limites são por tipo: o aviso diz qual tipo foi cortado, porque na lista única o fim da semana pode ficar só com o outro.
+  const cortesSemana = [
+    totalPrazosSemana > prox.length ? `${prox.length} de ${totalPrazosSemana} prazos` : "",
+    totalEvSemana > evSemana.length ? `${evSemana.length} de ${totalEvSemana} compromissos` : "",
+  ].filter(Boolean).join(" e ");
+  // Uma lista só, em ordem cronológica: por dia e, no mesmo dia, prazo e compromisso de dia inteiro antes dos com hora.
+  const semana = [
+    ...prox.map((d) => ({ ref: `prazo:${d.id}`, dia: (d.data_fim ?? "").slice(0, 10), hora: "", prazo: d, evento: null })),
+    ...evSemana.map((e) => ({ ref: `evento:${e.id}`, dia: diaBR(e.starts_at), hora: e.all_day ? "" : hmBR(e.starts_at), prazo: null, evento: e })),
+  ].sort((a, b) => a.dia.localeCompare(b.dia) || a.hora.localeCompare(b.hora));
   const prazosSemana = semanaCount.count ?? 0;
   // Confirmação em lote: só os que dá para confirmar daqui (com processo, ou com publicação para cadastrá-lo)
   const itensLote: ItemLote[] = podeConfirmar ? (sugeridos.data ?? [])
@@ -227,6 +241,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const maisAntiga = fila[0]?.data_disponibilizacao ?? null;
   const paraLer = [...fila].sort((a, b) => (URG_ORDEM[a.ai_urgencia ?? ""] ?? 3) - (URG_ORDEM[b.ai_urgencia ?? ""] ?? 3) || (a.data_disponibilizacao < b.data_disponibilizacao ? -1 : 1)).slice(0, 8);
   const nLer = fila.length;
+  const nUrgentes = fila.filter((p) => p.ai_urgencia === "alta").length;
+  const nAtencao = fila.filter((p) => p.ai_urgencia === "media").length;
 
   // Seu dia
   type Membro = { user_id: string; profiles: { full_name: string | null; email: string | null } | null };
@@ -269,8 +285,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     ...itensAuto.map((d) => `prazo:${d.id}`),
     ...(sugeridos.data ?? []).map((d) => `prazo:${d.id}`),
     ...paraLer.map((p) => `pub:${p.id}`),
-    ...prox.map((d) => `prazo:${d.id}`),
-    ...(eventos.data ?? []).map((e) => `evento:${e.id}`),
+    ...semana.map((i) => i.ref),
     ...meusFatais.map((d) => `prazo:${d.id}`),
     ...meusEv.map((e) => `evento:${e.id}`),
     ...outrosFatais.slice(0, 8).map((d) => `prazo:${d.id}`),
@@ -394,16 +409,31 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   const proc = d.processes as unknown as ProcJoin;
                   const pub = d.publications as unknown as PubJoin;
                   const venc = d.data_fim && d.data_fim < hoje, hojeFatal = d.data_fim === hoje;
+                  const numero = proc?.numero_mask ?? pub?.numero_processo_mask ?? null;
                   const rotulo = venc ? "Vencido sem baixa" : hojeFatal ? "Vence hoje" : d.meta_interna === hoje ? "Meta interna hoje" : "Meta interna vencida";
                   return (
-                    <li key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-4 text-small">
-                      <span className={`badge ${venc || hojeFatal ? "border-danger/30 bg-danger-50 text-danger" : "border-warn/40 bg-warn-50 text-warn"}`}>{rotulo}</span>
-                      <div className="min-w-0 flex-1">
-                        <Link href={qv(`prazo:${d.id}`)} scroll={false} title={d.title} className="block truncate text-ui text-ink hover:underline">{d.title}</Link>
-                        <p className="mt-0.5 truncate text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem processo"} · fatal {dmy(d.data_fim)}{d.meta_interna && d.meta_interna !== d.data_fim ? ` · meta ${dm(d.meta_interna)}` : ""}</p>
+                    <li key={d.id} className="flex flex-col gap-2 px-5 py-4 text-small sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+                      {/* No celular: selo e situação numa linha, título inteiro, dados e o botão embaixo. Do sm para cima, a linha de sempre. */}
+                      <div className="flex flex-wrap items-center gap-2 sm:contents">
+                        <span className={`badge sm:order-1 ${venc || hojeFatal ? "border-danger/30 bg-danger-50 text-danger" : "border-warn/40 bg-warn-50 text-warn"}`}>{rotulo}</span>
+                        <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="text-small sm:order-3" />
                       </div>
-                      <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="text-small" />
-                      {podeBaixar && <ActionButton action={markDeadlineDone.bind(null, d.id)} confirm={`Dar baixa em "${d.title}"? O prazo sai das listas e a tarefa vai para Feito.`}>Já foi cumprido</ActionButton>}
+                      <div className="min-w-0 sm:order-2 sm:flex-1">
+                        <Link href={qv(`prazo:${d.id}`)} scroll={false} title={d.title} className="flex min-h-10 items-center text-ui text-ink hover:underline sm:block sm:min-h-0 sm:truncate"><span className="min-w-0 [overflow-wrap:anywhere]">{d.title}</span></Link>
+                        <p className="flex flex-wrap items-center gap-x-1.5 text-data text-muted sm:mt-0.5 sm:block sm:truncate">
+                          {d.process_id && numero
+                            ? <Link href={`/app/processos/${d.process_id}`} title="Abrir o processo" className="inline-flex min-h-10 items-center underline-offset-2 hover:text-ink hover:underline sm:inline sm:min-h-0">{numero}</Link>
+                            : <span>{numero ?? "sem processo"}</span>}
+                          <span> · fatal {dmy(d.data_fim)}</span>
+                          {d.meta_interna && d.meta_interna !== d.data_fim ? <span> · meta {dm(d.meta_interna)}</span> : null}
+                          <span className="font-sans"> · {d.assigned_to ? (d.assigned_to === user.id ? "com você" : nomes.get(d.assigned_to) ?? "—") : "sem responsável"}</span>
+                        </p>
+                      </div>
+                      {podeBaixar && (
+                        <div className="self-start sm:order-4 sm:self-center">
+                          <ActionButton action={markDeadlineDone.bind(null, d.id)} confirm={`Dar baixa em "${d.title}"? O prazo sai das listas e a tarefa vai para Feito.`}>Já foi cumprido</ActionButton>
+                        </div>
+                      )}
                     </li>
                   );
                 })}
@@ -460,7 +490,11 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         <Link href={abrirEste} scroll={false} className="mt-2.5 block text-[1.0625rem] font-semibold leading-6 text-ink underline-offset-2 hover:underline">{tituloIa ?? d.title}</Link>
                         {tituloIa && <p className="mt-0.5 text-small text-ink-2"><span className="text-muted">Prazo:</span> {d.title}</p>}
                         {partes && <p className="mt-1 truncate text-small text-ink-2" title={partes}>{partes}</p>}
-                        <p className="mt-1 text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}</p>
+                        <p className="mt-1 text-data text-muted">
+                          {d.process_id && (proc?.numero_mask ?? pub?.numero_processo_mask)
+                            ? <Link href={`/app/processos/${d.process_id}`} title="Abrir o processo" className="inline-flex min-h-10 items-center underline-offset-2 hover:text-ink hover:underline sm:inline sm:min-h-0">{proc?.numero_mask ?? pub?.numero_processo_mask}</Link>
+                            : proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}
+                        </p>
                         {(!d.process_id || anterior || d.em_dobro || d.conferido_tribunal || verPubs) && (
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden">
                             {!d.process_id && <span className="badge border-warn/40 bg-warn-50 text-warn-700">processo não cadastrado</span>}
@@ -523,9 +557,20 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               voice={nLer ? "Publicações sem prazo identificado. Leia o resumo e decida o que fazer." : undefined}
               action={<Link href="/app/publicacoes" className="btn-link text-small">abrir a caixa</Link>} />
             {maisAntiga && (
-              <p className="-mt-1 mb-3 flex items-center gap-1.5 text-caption text-muted">
-                <Clock size={13} strokeWidth={1.5} aria-hidden className="shrink-0" />
-                A mais antiga saiu em <DataCurta iso={maisAntiga} ano /> ({idade(diasAte(maisAntiga, hoje) * -1)}).
+              <p className="-mt-1 mb-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted">
+                <span className="flex items-center gap-1.5">
+                  <Clock size={13} strokeWidth={1.5} aria-hidden className="shrink-0" />
+                  <span>A mais antiga saiu em <DataCurta iso={maisAntiga} ano /> ({idade(diasAte(maisAntiga, hoje) * -1)}).</span>
+                </span>
+                {(nUrgentes > 0 || nAtencao > 0) && (
+                  <span className="tabular-nums">
+                    {filaCheia ? "Pelo menos " : ""}
+                    {nUrgentes > 0 && <strong className="font-semibold text-danger">{plural(nUrgentes, "urgente", "urgentes")}</strong>}
+                    {nUrgentes > 0 && nAtencao > 0 && " e "}
+                    {nAtencao > 0 && <strong className="font-semibold text-warn">{nAtencao} de atenção</strong>}
+                    {" "}entre as {nLer}{filaCheia ? "+" : ""}.
+                  </span>
+                )}
               </p>
             )}
             {paraLer.length ? (
@@ -562,31 +607,32 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
 
           <section aria-labelledby="h-semana">
             <SectionHeader id="h-semana" title="Próximos 7 dias" count={totalSemana}
-              voice={prox.length || eventos.data?.length ? "Prazos confirmados e compromissos da semana, do mais próximo ao mais distante." : undefined}
+              voice={semana.length ? "Prazos confirmados e compromissos da semana, do mais próximo ao mais distante." : undefined}
               action={<Link href="/app/agenda" className="btn-link text-small">abrir a agenda</Link>} />
-            {prox.length || eventos.data?.length ? (
+            {semana.length ? (
               <ul className="app-escada card divide-y divide-line overflow-hidden">
-                {prox.map((d) => (
-                  <li key={d.id}>
-                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
+                {semana.map(({ ref, dia, prazo: d, evento: e }) => d ? (
+                  <li key={ref}>
+                    <Link href={qv(ref)} scroll={false} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className="badge border-danger/30 bg-danger-50 text-danger"><IconeTipo kind="prazo" />Prazo</span>
-                      <span className="min-w-0 flex-1 truncate text-ui text-ink" title={d.title}>{d.title}</span>
+                      <span className="min-w-0 flex-1 basis-40 text-ui text-ink [overflow-wrap:anywhere] sm:truncate" title={d.title}>{d.title}</span>
                       <span className="shrink-0 text-right max-sm:w-full max-sm:text-left">
-                        <VenceEm iso={d.data_fim} hoje={hoje} />
+                        {d.data_fim && <span className="text-ink-2">{semanaCurta(d.data_fim)}, </span>}<VenceEm iso={d.data_fim} hoje={hoje} />
                         <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="block text-caption" />
                       </span>
                     </Link>
                   </li>
-                ))}
-                {(eventos.data ?? []).map((e) => (
-                  <li key={e.id}>
-                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
+                ) : e ? (
+                  <li key={ref}>
+                    <Link href={qv(ref)} scroll={false} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className={`badge ${tipo(e.kind).cls}`}><IconeTipo kind={e.kind} />{tipo(e.kind).label}</span>
-                      <span className="min-w-0 flex-1 truncate text-ui text-ink" title={e.title}>{e.title}</span>
-                      <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2 max-sm:w-full">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
+                      <span className="min-w-0 flex-1 basis-40 text-ui text-ink [overflow-wrap:anywhere] sm:truncate" title={e.title}>{e.title}</span>
+                      <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2 max-sm:w-full">
+                        {dia === hoje ? "hoje" : `${semanaCurta(dia)}, ${dm(dia)}`}{e.all_day ? (dia === hoje ? " · dia inteiro" : "") : ` · ${hmBR(e.starts_at)}`}
+                      </span>
                     </Link>
                   </li>
-                ))}
+                ) : null)}
               </ul>
             ) : (
               <Empty title="Semana livre" ilustracao={<Calendario size={112} />}
@@ -594,7 +640,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 Nenhum prazo confirmado nem compromisso nos próximos 7 dias.
               </Empty>
             )}
-            {maisNaSemana && <p className="mt-3 text-small text-muted">Mostrando {prox.length + evSemana.length} de {totalSemana}, os mais próximos primeiro. <Link href="/app/agenda?visao=lista" className="btn-link">Ver todos na Agenda</Link></p>}
+            {maisNaSemana && <p className="mt-3 text-small text-muted">Mostrando {cortesSemana}, os mais próximos de cada tipo: os últimos dias da lista podem estar incompletos. <Link href="/app/agenda?visao=lista" className="btn-link">Ver todos na Agenda</Link></p>}
           </section>
         </div>
 
@@ -603,28 +649,28 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           <section className="card p-5" aria-labelledby="h-seu-dia">
             <h2 id="h-seu-dia" className="text-title-3 text-ink">Seu dia</h2>
             {meusEv.length || meusFatais.length || tarefas.length ? (
-              <ul className="mt-3 space-y-3 text-small">
+              <ul className="mt-2 space-y-1 text-small">
                 {meusFatais.map((d) => (
                   <li key={d.id}>
-                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
+                    <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex min-h-10 items-start gap-2 py-1.5 hover:underline">
                       <IconeTipo kind="prazo" size={15} className="mt-0.5 text-danger" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink" title={d.title}>{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block text-ui text-ink [overflow-wrap:anywhere]" title={d.title}>{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
                     </Link>
                   </li>
                 ))}
                 {meusEv.map((e) => (
                   <li key={e.id}>
-                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
+                    <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex min-h-10 items-start gap-2 py-1.5 hover:underline">
                       <IconeTipo kind={e.kind} size={15} className="mt-0.5 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink" title={e.title}>{e.title}</span><span className="text-caption tabular-nums text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block text-ui text-ink [overflow-wrap:anywhere]" title={e.title}>{e.title}</span><span className="text-caption tabular-nums text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
                     </Link>
                   </li>
                 ))}
                 {tarefas.map((t) => (
                   <li key={t.id}>
-                    <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="flex items-start gap-2 hover:underline">
+                    <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="flex min-h-10 items-start gap-2 py-1.5 hover:underline">
                       <ListTodo size={15} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ink" title={t.title}>{t.title}</span><span className={`text-caption tabular-nums ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block text-ink [overflow-wrap:anywhere]" title={t.title}>{t.title}</span><span className={`text-caption tabular-nums ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -634,13 +680,13 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             )}
             {outrosFatais.length > 0 && (
               <div className="mt-4 border-t border-line pt-3">
-                <h3 className="eyebrow mb-2">No escritório: fatais hoje e amanhã</h3>
-                <ul className="space-y-1.5 text-small">
+                <h3 className="eyebrow mb-1">No escritório: fatais hoje e amanhã</h3>
+                <ul className="text-small">
                   {outrosFatais.slice(0, 8).map((d) => (
                     <li key={d.id}>
-                      <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-baseline gap-2 hover:underline">
-                        <span className="min-w-0 flex-1 truncate text-ink" title={d.title}>{d.title}</span>
-                        <span className="shrink-0 text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
+                      <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex min-h-10 flex-col justify-center py-1 hover:underline">
+                        <span className="text-ink [overflow-wrap:anywhere]" title={d.title}>{d.title}</span>
+                        <span className="text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
                       </Link>
                     </li>
                   ))}
@@ -679,7 +725,10 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 <Link href="/app/escritorio?parte=captura" className="font-semibold underline underline-offset-2">Ver na Captura</Link>
               </p>
             )}
-            <p className="mt-3 text-caption text-muted">Busca automática diária. Busca manual em Escritório › Captura.</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1 text-caption text-muted lg:block">
+              <span>Busca automática diária. Busca manual em</span>{" "}
+              <Link href="/app/escritorio?parte=captura" className="inline-flex min-h-10 items-center font-medium text-ink-2 underline underline-offset-2 hover:text-ink lg:inline lg:min-h-0">Escritório › Captura</Link>
+            </p>
           </section>
 
           {/* ---------- Primeiros passos (item 62) ---------- */}

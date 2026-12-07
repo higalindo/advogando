@@ -195,14 +195,14 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null),
     verPrazos
       ? (() => {
-          let q = supabase.from("deadlines").select("id, title, data_fim, meta_interna, status, process_id")
+          let q = supabase.from("deadlines").select("id, title, data_fim, meta_interna, status, process_id, assigned_to")
             .eq("office_id", office.id).in("status", ["sugerido", "confirmado"]).is("done_at", null)
             .gte("meta_interna", start).lte("meta_interna", end).limit(500);
           if (resp) q = q.eq("assigned_to", resp);
           if (proc) q = q.eq("process_id", proc);
           return q;
         })()
-      : Promise.resolve({ data: [] as { id: string; title: string; data_fim: string | null; meta_interna: string | null; status: string; process_id: string | null }[] }),
+      : Promise.resolve({ data: [] as { id: string; title: string; data_fim: string | null; meta_interna: string | null; status: string; process_id: string | null; assigned_to: string | null }[] }),
     comTarefas
       ? (async () => {
           const build = () => {
@@ -241,9 +241,9 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     if (st === "cumprido") return cumpridos;
     return true;
   });
-  const metas = ((metasRes.data ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null }[])
+  const metas = ((metasRes.data ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null; assigned_to?: string | null }[])
     .filter((m) => m.meta_interna && m.meta_interna !== m.data_fim);
-  const tarefas = (tarefasRes.data ?? []) as { id: string; title: string; due_date: string; col: string }[];
+  const tarefas = (tarefasRes.data ?? []) as { id: string; title: string; due_date: string; col: string; assigned_to?: string | null }[];
 
   type Membro = { user_id: string; role: string; profiles: { full_name: string | null; email: string | null } | null };
   const membros = ((membrosRes.data ?? []) as unknown as Membro[]).map((m) => ({ id: m.user_id, label: m.profiles?.full_name || m.profiles?.email || "Membro" }))
@@ -375,6 +375,11 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       <IconeTipo kind="tarefa" size={11} /><span className="truncate">{t.title}</span>
     </Link>
   );
+
+  // Linhas da visão Lista: o mesmo molde para compromisso, meta interna e tarefa (alvo de 44px; no celular a situação desce).
+  const LINHA = "flex min-h-11 items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken";
+  const LINHA_MIOLO = "flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:gap-3";
+  const LINHA_LADO = "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption sm:max-w-48 sm:shrink-0 sm:flex-col sm:items-end sm:text-right";
 
   const byDay = new Map<string, EvRow[]>();
   for (const e of events) { const k = brDay(e.starts_at); byDay.set(k, [...(byDay.get(k) ?? []), e]); }
@@ -633,21 +638,66 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                   <ul className="divide-y divide-line">
                     {(byDay.get(d) ?? []).map((e) => {
                       const sit = sitDe(e);
+                      const feito = e.deadlines?.status === "cumprido";
+                      const comHora = !(e.all_day || e.kind === "prazo");
+                      const detalhes = [tipo(e.kind).label, comHora ? null : "dia inteiro", e.processes?.numero_mask, e.location].filter(Boolean).join(" · ");
+                      const quem = e.assigned_to ? nomeDe.get(e.assigned_to) : null;
                       return (
                         <li key={e.id}>
-                          <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex min-h-11 items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
+                          <Link href={abrirHref(base, refDe(e))} scroll={false} className={LINHA}>
                             <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-ui text-ink" title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}{autoRevisar(e.deadlines) && <span className={`${SELO_AUTO} ml-1.5`}>Automático · revisar</span>}</span>
-                              <span className="mt-0.5 block truncate text-caption tabular-nums text-muted">{[tipo(e.kind).label, e.all_day || e.kind === "prazo" ? "dia inteiro" : `${brTime(e.starts_at)}${e.ends_at ? `–${brTime(e.ends_at)}` : ""}`, e.processes?.numero_mask, e.location].filter(Boolean).join(" · ")}</span>
+                            <span className={LINHA_MIOLO}>
+                              <span className="min-w-0 flex-1">
+                                <span className={`line-clamp-2 text-ui [overflow-wrap:anywhere] ${feito ? "text-muted line-through decoration-muted/70" : "text-ink"}`} title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}{autoRevisar(e.deadlines) && <span className={`${SELO_AUTO} ml-1.5`}>Automático · revisar</span>}</span>
+                                <span className="mt-0.5 block text-caption tabular-nums text-muted [overflow-wrap:anywhere]">
+                                  {comHora && <><span className="font-mono font-semibold text-ink">{brTime(e.starts_at)}{e.ends_at ? `–${brTime(e.ends_at)}` : ""}</span>{" · "}</>}{detalhes}
+                                </span>
+                              </span>
+                              {(sit || quem) && (
+                                <span className={LINHA_LADO}>
+                                  {sit && <span className={`font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
+                                  {quem && <span className="max-w-full truncate text-muted">{quem}</span>}
+                                </span>
+                              )}
                             </span>
-                            {sit && <span className={`shrink-0 text-caption font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
                           </Link>
                         </li>
                       );
                     })}
-                    {(metasByDay.get(d) ?? []).map((m) => <li key={`m-${m.id}`} className="px-4 py-2">{metaChip(m)}</li>)}
-                    {(tarefasByDay.get(d) ?? []).map((t) => <li key={`t-${t.id}`} className="px-4 py-2">{tarefaChip(t)}</li>)}
+                    {(metasByDay.get(d) ?? []).map((m) => {
+                      const quem = m.assigned_to ? nomeDe.get(m.assigned_to) : null;
+                      return (
+                        <li key={`m-${m.id}`}>
+                          <Link href={abrirHref(base, `prazo:${m.id}`)} scroll={false} className={LINHA}>
+                            <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-dashed border-warn/60 text-warn"><Flag size={14} aria-hidden /></span>
+                            <span className={LINHA_MIOLO}>
+                              <span className="min-w-0 flex-1">
+                                <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={m.title}>Meta: {m.title}</span>
+                                <span className="mt-0.5 block text-caption tabular-nums text-muted">Meta interna{m.data_fim ? <> · data fatal em <span className="font-mono">{dm(m.data_fim)}</span></> : null}</span>
+                              </span>
+                              {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                    {(tarefasByDay.get(d) ?? []).map((t) => {
+                      const quem = t.assigned_to ? nomeDe.get(t.assigned_to) : null;
+                      return (
+                        <li key={`t-${t.id}`}>
+                          <Link href={`/app/board?tab=tarefas&meus=0&card=t.${t.id}`} className={LINHA}>
+                            <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={14} /></span>
+                            <span className={LINHA_MIOLO}>
+                              <span className="min-w-0 flex-1">
+                                <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={t.title}>{t.title}</span>
+                                <span className="mt-0.5 block text-caption text-muted">Tarefa do Board</span>
+                              </span>
+                              {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
                   </ul>
                 </li>
               ))}
@@ -655,14 +705,19 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           ) : (
             <Empty ilustracao={<Calendario size={128} />} title="Agenda livre por aqui.">
               Nada marcado nestes 30 dias{filtrosAtivos ? " com esses filtros" : ""}.{" "}
-              <Link href={href({ novo: "1" })} scroll={false} className="btn-link">Pôr algo na agenda</Link>
+              {filtrosAtivos > 0 && <><Link href={href({ tipo: null, resp: null, proc: null })} className="btn-link">Limpar filtros</Link>{" ou "}</>}
+              <Link href={href({ novo: "1" })} scroll={false} className="btn-link">{filtrosAtivos > 0 ? "pôr algo na agenda" : "Pôr algo na agenda"}</Link>
             </Empty>
           );
         })()
       )}
 
       {view === "dia" && !(byDay.get(ref)?.length) && !(metasByDay.get(ref)?.length) && !(tarefasByDay.get(ref)?.length) && (
-        <p className="mt-4 text-small text-muted">Nada marcado neste dia. <Link href={href({ novo: "1", data: ref })} scroll={false} className="btn-link">Pôr algo na agenda</Link></p>
+        <p className="mt-4 text-small text-muted">
+          Nada marcado neste dia{filtrosAtivos ? " com esses filtros" : ""}.{" "}
+          {filtrosAtivos > 0 && <><Link href={href({ tipo: null, resp: null, proc: null })} className="btn-link">Limpar filtros</Link>{" ou "}</>}
+          <Link href={href({ novo: "1", data: ref })} scroll={false} className="btn-link">{filtrosAtivos > 0 ? "pôr algo na agenda" : "Pôr algo na agenda"}</Link>
+        </p>
       )}
 
       <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-caption text-muted">

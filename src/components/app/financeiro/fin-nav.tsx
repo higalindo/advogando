@@ -13,15 +13,23 @@ const ITENS: [string, string, string][] = [
   ["configuracoes", "Configurações", "/app/financeiro/configuracoes"],
 ];
 
+/** O que o selo de cada aba conta (lido por leitor de tela e mostrado ao passar o mouse). */
+const SELO: Record<string, [string, string]> = {
+  receber: ["título vencido", "títulos vencidos"],
+  pagar: ["conta vencida", "contas vencidas"],
+  levantamentos: ["repasse pendente", "repasses pendentes"],
+};
+const seloTexto = (key: string, n: number) => { const [um, varios] = SELO[key] ?? ["pendente", "pendentes"]; return `${n} ${n === 1 ? um : varios}`; };
+
 /** Abas do financeiro (as páginas internas também usam). */
 export function FinNav({ current, badges = {} }: { current: string; badges?: Record<string, number> }) {
   return (
-    <nav className="mb-5 flex gap-1 overflow-x-auto border-b border-line print:hidden" data-abas="linha" aria-label="Seções do financeiro">
+    <nav className="mb-5 flex flex-wrap gap-1 border-b border-line print:hidden" data-abas="linha" aria-label="Seções do financeiro">
       {ITENS.map(([key, label, href]) => (
         <Link key={key} href={href} aria-current={current === key ? "page" : undefined}
-          className={`-mb-px inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${current === key ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>
+          className={`-mb-px inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${current === key ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>
           {label}
-          {!!badges[key] && <span className="badge border-danger/30 bg-danger-50 px-1.5 text-danger tabular" aria-label={badges[key] === 1 ? "1 pendente" : `${badges[key]} pendentes`}>{badges[key]}</span>}
+          {!!badges[key] && <span className="badge border-danger/30 bg-danger-50 px-1.5 text-danger tabular" title={seloTexto(key, badges[key])} aria-label={seloTexto(key, badges[key])}>{badges[key]}</span>}
         </Link>
       ))}
     </nav>

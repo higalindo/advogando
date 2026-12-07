@@ -2,7 +2,7 @@ import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "@/components/link";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
-import { ArrowDown, ArrowUp, Columns3, List, Settings2, Sparkles } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarClock, Columns3, List, Settings2, Sparkles } from "lucide-react";
 import { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
@@ -22,6 +22,7 @@ import { iaProcessoLigada } from "../processos/dados";
 import { canalLiberado, CANAIS_LGPD, type CanalLgpd } from "../clientes/regras";
 import { DndBoard, DropZone } from "./dnd";
 import { BoardRealtime } from "./realtime";
+import { ColunasCelular } from "./colunas-celular";
 import { Historico, ACOES_HISTORICO, type HistoricoItem } from "./historico";
 import { TaskCard, ArchivedTask, type Responsavel, type LabelChip } from "./task-card";
 import { DeadlineCard } from "./deadline-card";
@@ -252,6 +253,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   let filtros: ReactNode = null;
   let sugestoes: SugestaoItem[] = [];
   let cortado = false as boolean; // preenchido pelas abas (prazos/tarefas/processos) logo abaixo
+  // "N abertos, N atrasados" do recorte Todos/Só os meus (sem os filtros da barra); preenchido por prazos() e tarefas()
+  let resumo = null as ReactNode;
   if (tab === "prazos") corpo = await prazos();
   if (tab === "tarefas") corpo = await tarefas();
   if (tab === "processos" || sp.etapas === "1") {
@@ -277,10 +280,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     gaveta = card.tipo === "t" ? await gavetaTarefa(card.id) : card.tipo === "d" ? await gavetaPrazo(card.id) : await gavetaProcesso(card.id);
   }
 
-  const toggle = (ativo: boolean) => `transition-quick inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui ${ativo ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
+  const toggle = (ativo: boolean) => `transition-quick inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui max-sm:min-h-10 ${ativo ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
   return (
     <>
-      <PageHeader overline="Quadro do escritório" title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
+      <PageHeader overline="Quadro do escritório" title="Board"
+        sub={<>Prazos, tarefas e processos do escritório, em colunas.{resumo && <span className="mt-1 block text-small">{resumo}</span>}</>}>
         {tab === "prazos" && (
           <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" data-abas="pilula" role="group" aria-label="Ver como">
             <Link href={url({ visao: null, card: null })} aria-current={!lista_ ? "true" : undefined} className={toggle(!lista_)}>
@@ -298,7 +302,9 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           </div>
         )}
         {podeConfigurarQuadro && (
-          <Link href={url({ config: "1" })} scroll={false} className="btn-ghost"><Settings2 size={15} aria-hidden /> Configurar quadro</Link>
+          <Link href={url({ config: "1" })} scroll={false} className="btn-ghost max-sm:size-10 max-sm:justify-center max-sm:p-0" title="Configurar quadro">
+            <Settings2 size={15} aria-hidden /> <span className="max-sm:sr-only">Configurar quadro</span>
+          </Link>
         )}
       </PageHeader>
       <Tabs base={`/app/board?meus=${meus ? "1" : "0"}`} current={tab} tabs={[["prazos", "Prazos"], ["tarefas", "Tarefas"], ["processos", "Processos"]]} />
@@ -335,7 +341,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
   }) {
     const acima = !!limite && limite > 0 && count > limite;
     return (
-      <section className="w-72 shrink-0 snap-start rounded-[14px] border border-line/70 bg-sunken/70 p-2" aria-labelledby={`col-${id}`}>
+      <section id={`coluna-${id}`} className="w-72 shrink-0 snap-start rounded-[14px] border border-line/70 bg-sunken/70 p-2" aria-labelledby={`col-${id}`}>
         <h2 id={`col-${id}`} className="flex items-center justify-between gap-2 px-2 pb-2 pt-1.5 text-overline text-ink-2">
           <span>{label}{oculta && <span className="ml-1 font-normal normal-case tracking-normal text-muted">(oculta)</span>}</span>
           {acima
@@ -353,9 +359,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     );
   }
 
-  function Quadro({ tipo, children }: { tipo: CardRef["tipo"]; children: ReactNode }) {
+  /** `colunas`: mesma lista (id da Coluna, rótulo e contagem) para a fileira de atalhos do celular. */
+  function Quadro({ tipo, colunas, children }: { tipo: CardRef["tipo"]; colunas: { id: string; label: string; count: number }[]; children: ReactNode }) {
     return (
       <DndBoard tipo={tipo}>
+        <ColunasCelular colunas={colunas.map((c) => ({ ...c, id: `coluna-${c.id}` }))} />
         <p className="sr-only">Arraste os cartões entre as colunas ou use os botões de mover de cada cartão.</p>
         <div className="relative -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-3">{children}</div>
       </DndBoard>
@@ -425,6 +433,16 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
       return true;
     });
     filtros = <BoardFilters tab="prazos" tribunais={tribunais} total={base.length} mostrando={lista.length} />;
+    {
+      const abertos = base.filter((d) => d.col !== "concluido");
+      const vencidos = abertos.filter((d) => !!d.fatal && d.fatal < hoje).length;
+      if (base.length > 0) resumo = (
+        <>
+          {meus ? "Com você" : "No escritório"}: {abertos.length === 1 ? "1 prazo em aberto" : `${abertos.length} prazos em aberto`}
+          {abertos.length > 0 && <>, {vencidos === 0 ? "nenhum com a data fatal vencida" : <strong className="font-semibold text-danger">{vencidos === 1 ? "1 com a data fatal vencida" : `${vencidos} com a data fatal vencida`}</strong>}</>}.
+        </>
+      );
+    }
 
     if (base.length === 0) {
       return <Vazio texto="Nenhum prazo com você como responsável nem esperando a sua conferência."><Link href={url({ meus: "0" })} className="btn-ghost">Ver os de todos</Link></Vazio>;
@@ -453,7 +471,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     ];
 
     return (
-      <Quadro tipo="d">
+      <Quadro tipo="d" colunas={colunas.map((c) => ({ id: `prazo-${c.key}`, label: c.label, count: lista.filter((d) => d.col === c.key).length }))}>
         {colunas.map((c) => {
           const items = lista.filter((d) => d.col === c.key);
           return (
@@ -480,7 +498,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                       cols={visiveis} bloqueios={curto ? { concluido: curto } : {}} semVoltar={etapa === "concluido" && !podeReabrirPrazo}
                       podeConferirAgora={etapa === "conferir" && !d.conferidoPor && podeConferirPrazos && podeConferir(user.id, d.enviadoPor, d.assignedTo, equipeDeUm)}
                       openHref={cardHref("d", d.id)} confirmar={sugerido ? modoConfirmar(d) : null} autoRevisar={d.autoRevisar}
-                      publicacaoHref={d.publicationId ? `/app/publicacoes/${d.publicationId}` : `/app/agenda?abrir=prazo:${d.id}`} />
+                      publicacaoHref={d.publicationId ? `/app/publicacoes/${d.publicationId}` : `/app/agenda?abrir=prazo:${d.id}`}
+                      processoHref={d.processId ? `/app/processos/${d.processId}` : null} />
                   </li>
                 );
               })}
@@ -578,7 +597,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     // tarefas ligadas a prazo ficam fora: o prazo anda na aba Prazos (sem duplicar)
     const consulta = (de: number, ate: number) => {
       let tq = supabase.from("tasks")
-        .select(`id, title, col, due_date, priority, tipo, labels, checklist, assigned_to, created_by, apoio_id${colApoios}, col_desde, archived_at, recorrencia, processes(numero_mask), clients(name)`)
+        .select(`id, title, col, due_date, priority, tipo, labels, checklist, assigned_to, created_by, apoio_id${colApoios}, col_desde, archived_at, recorrencia, process_id, client_id, processes(numero_mask), clients(name)`)
         .eq("office_id", office.id).is("deadline_id", null);
       tq = arquivadas ? tq.not("archived_at", "is", null) : tq.is("archived_at", null).or(`col.neq.feito,done_at.gte."${desde}"`);
       return (arquivadas ? tq.order("archived_at", { ascending: false }) : tq.order("position", { ascending: true })).order("id").range(de, ate);
@@ -596,6 +615,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         createdBy: (t.created_by as string | null) ?? null,
         colDesde: (t.col_desde as string | null) ?? null, archivedAt: (t.archived_at as string | null) ?? null, recorrente: !!t.recorrencia,
         processo: one<{ numero_mask: string | null }>(t.processes)?.numero_mask ?? null, cliente: one<{ name: string }>(t.clients)?.name ?? null,
+        processId: (t.process_id as string | null) ?? null, clientId: (t.client_id as string | null) ?? null,
       };
     });
     const base = meus ? todas.filter((t) => t.assignedTo === user.id || t.apoios.includes(user.id)) : todas;
@@ -620,6 +640,20 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         modelos={modelos.filter((m) => !m.archived)} abrirBase={`${url({ tab: "tarefas", card: null })}&card=t.`} botaoClassName="btn-primary py-2" />
     );
     filtros = <BoardFilters tab="tarefas" tribunais={[]} total={base.length} mostrando={lista.length} acao={novaTarefa} />;
+    if (!arquivadas && base.length > 0) {
+      const abertas = base.filter((t) => t.col !== "feito");
+      const atrasadas = abertas.filter((t) => !!t.due && t.due < hoje).length;
+      resumo = (
+        <>
+          {meus ? "Com você" : "No escritório"}: {abertas.length === 1 ? "1 tarefa aberta" : `${abertas.length} tarefas abertas`}
+          {abertas.length > 0 && <>, {atrasadas === 0 ? "nenhuma atrasada" : (
+            <Link href={url({ tab: "tarefas", venc: "atrasadas", card: null, q: null, tipo: null, alta: null, arq: null })} scroll={false} className="font-semibold text-danger underline underline-offset-2 hover:no-underline">
+              {atrasadas === 1 ? "1 atrasada" : `${atrasadas} atrasadas`}
+            </Link>
+          )}</>}.
+        </>
+      );
+    }
 
     if (arquivadas) {
       return (
@@ -654,7 +688,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     return (
       <>
         {vazio ?? (
-          <Quadro tipo="t">
+          <Quadro tipo="t" colunas={colunas.map((c) => ({ id: `tarefa-${c.key}`, label: c.label, count: lista.filter((t) => t.col === c.key).length }))}>
             {colunas.map((c) => {
               const items = lista.filter((t) => t.col === c.key);
               return (
@@ -664,7 +698,10 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
                   {items.map((t) => (
                     <li key={t.id}>
                       <TaskCard id={t.id} col={t.col} title={t.title} priority={t.priority} due={t.due} hoje={hoje}
-                        processo={t.processo} cliente={t.cliente} responsavel={resp(t.assignedTo)} apoios={t.apoios.map((a) => resp(a)).filter((r): r is NonNullable<Responsavel> => !!r)}
+                        processo={t.processo} cliente={t.cliente}
+                        processoHref={t.processId ? `/app/processos/${t.processId}` : null}
+                        clienteHref={podeVerClientes && t.clientId ? `/app/clientes/${t.clientId}` : null}
+                        responsavel={resp(t.assignedTo)} apoios={t.apoios.map((a) => resp(a)).filter((r): r is NonNullable<Responsavel> => !!r)}
                         tipo={tipoLabel(t.tipo)} labels={t.labels.map((id) => etiquetaPorId.get(id)).filter((l): l is Label => !!l).map(chip)}
                         checklist={{ feitos: t.feitos, total: t.total }} parado={diasDesde(t.colDesde)} recorrente={t.recorrente}
                         cols={visiveis} openHref={cardHref("t", t.id)} podeMexer={podeMexerTarefa(t)} fluxo={fluxoDe.get(t.id) ?? null} />
@@ -747,7 +784,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     const colunas = ETAPAS_PROCESSO.filter((c) => !cfg.processos.ocultas.includes(c.key) || lista.some((p) => p.etapa === c.key))
       .map((c) => ({ key: c.key, label: labelEtapaProcesso(cfg, c.key), oculta: cfg.processos.ocultas.includes(c.key) }));
     return (
-      <Quadro tipo="p">
+      <Quadro tipo="p" colunas={colunas.map((c) => ({ id: `proc-${c.key}`, label: c.label, count: lista.filter((p) => p.etapa === c.key).length }))}>
         {colunas.map((c) => {
           const items = lista.filter((p) => p.etapa === c.key);
           return (
@@ -851,9 +888,14 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
         <p className="mb-4 text-small text-muted">
           Criada {criador ? `por ${criador.nome} ` : ""}em {dmy(diaBR(String(t.created_at)))}
           {t.done_at ? ` · concluída em ${dmy(diaBR(String(t.done_at)))}` : ""}
-          {task.process_id && <> · <Link href={`/app/processos/${task.process_id}`} className="btn-link text-small">abrir processo</Link></>}
-          {t.deadline_id && <> · <Link href={cardHref("d", String(t.deadline_id))} scroll={false} className="btn-link text-small">ver o prazo</Link></>}
         </p>
+        {(task.process_id || t.deadline_id || (podeVerClientes && task.client_id)) && (
+          <div className="mb-4 flex flex-wrap gap-2">
+            {task.process_id && <Link href={`/app/processos/${task.process_id}`} className="btn-ghost">Abrir processo</Link>}
+            {t.deadline_id && <Link href={cardHref("d", String(t.deadline_id))} scroll={false} className="btn-ghost">Ver o prazo</Link>}
+            {podeVerClientes && task.client_id && <Link href={`/app/clientes/${task.client_id}`} className="btn-ghost">Abrir cliente</Link>}
+          </div>
+        )}
         <TaskEditor key={task.id} task={task} col={col} hoje={hoje} amanha={addDiasISO(hoje, 1)} cols={colsTarefa} membros={membros} processos={procs} clientes={opcoes.clientes}
           etiquetas={etiquetas.filter((l) => !l.archived || labels.includes(l.id)).map(chip)}
           podeExcluir={podeExcluirTarefa} closeHref={closeHref}
@@ -932,7 +974,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           <Campo rotulo="Data fatal"><span className="text-data">{dmy(d.data_fim as string | null)}</span>{!cumprido && <span className={`block text-small ${SIT[sit.tom]}`}>{sit.texto}</span>}</Campo>
           <Campo rotulo="Meta interna">{dmy(d.meta_interna as string | null)}</Campo>
           <Campo rotulo="Processo">{numero && d.process_id ? <Link href={`/app/processos/${d.process_id}`} className="text-data btn-link">{numero}</Link> : "sem processo"}</Campo>
-          <Campo rotulo="Cliente">{cliente ?? "—"}</Campo>
+          <Campo rotulo="Cliente">{cliente && cli?.id && podeVerClientes ? <Link href={`/app/clientes/${cli.id}`} className="btn-link">{cliente}</Link> : cliente ?? "—"}</Campo>
           {contagem && <Campo rotulo="Contagem">{contagem}</Campo>}
           {tribunal && <Campo rotulo="Tribunal">{tribunal}</Campo>}
           {d.fundamento && <Campo rotulo="Fundamento">{String(d.fundamento)}</Campo>}
@@ -946,6 +988,11 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           {d.publication_id && <Link href={`/app/publicacoes/${d.publication_id}`} className={sugerido && !modoSug ? "btn-primary" : "btn-ghost"}>{sugerido ? (modoSug ? "Conferir na publicação" : "Conferir e confirmar na publicação") : "Abrir publicação"}</Link>}
           {!d.publication_id && sugerido && <Link href={`/app/agenda?abrir=prazo:${String(d.id)}`} className={modoSug ? "btn-ghost" : "btn-primary"}>{modoSug ? "Conferir a contagem" : "Conferir e confirmar"}</Link>}
           {d.process_id && <Link href={`/app/processos/${d.process_id}`} className="btn-ghost">Abrir processo</Link>}
+          {!sugerido && (
+            <Link href={`/app/agenda?${d.data_fim ? `d=${String(d.data_fim).slice(0, 10)}&` : ""}abrir=prazo:${String(d.id)}`} className="btn-ghost">
+              <CalendarClock size={15} aria-hidden /> Ver na agenda
+            </Link>
+          )}
         </div>
         <DeadlinePanel key={String(d.id)} id={String(d.id)} etapa={etapa} sugerido={sugerido} cumprido={cumprido} cols={colsComAtual}
           bloqueioConcluir={motivo} podeReabrir={podeReabrirPrazo}

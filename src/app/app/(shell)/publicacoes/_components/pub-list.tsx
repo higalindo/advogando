@@ -231,9 +231,14 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
           ) : filtrando ? (
             <>
               <p className="mt-4 text-title-3 text-ink">Nada encontrado com esses filtros.</p>
+              <p className="mx-auto mt-1 max-w-[46ch] text-muted">
+                {filtros.f !== "todas" && !lista.soComPrazo && (contagens?.todas ?? 0) > 0
+                  ? `Há ${plural(contagens!.todas!, "publicação", "publicações")} com esses filtros em outras abas.`
+                  : "Tente outro nome, outro número ou limpe os filtros."}
+              </p>
               <div className="mt-3 flex flex-wrap justify-center gap-2">
                 <Link href={limparHref} className="btn-ghost">Limpar filtros</Link>
-                <Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link>
+                {filtros.f !== "todas" && <Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link>}
               </div>
             </>
           ) : lista.soComPrazo ? (
@@ -254,7 +259,11 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
           ) : filtros.f === "prazo" ? (
             <>
               <p className="mt-4 text-title-3 text-ink">Nenhum prazo a confirmar.</p>
-              <div className="mt-3"><Link href={abaHref("novas")} className="btn-ghost">Ver publicações para ler</Link></div>
+              <p className="mx-auto mt-1 max-w-[46ch] text-muted">Quando uma publicação trouxer prazo, ele aparece aqui para você conferir a contagem e confirmar.</p>
+              <div className="mt-3 flex flex-wrap justify-center gap-2">
+                <Link href={abaHref("novas")} className="btn-ghost">Ver publicações para ler</Link>
+                <Link href={abaHref("todas")} className="btn-ghost">Ver todas</Link>
+              </div>
             </>
           ) : VAZIO[filtros.f] ? (
             <>

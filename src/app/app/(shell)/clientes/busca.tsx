@@ -44,10 +44,10 @@ export function BuscaClientes({ q, filtro }: { q: string; filtro: string }) {
       <div className="relative w-96 max-w-full">
         <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input ref={input} name="q" type="search" value={valor} onChange={(e) => setValor(e.target.value)}
-          className="input w-full pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" aria-label="Buscar cliente"
+          className="input w-full pl-9 pr-9 max-sm:pr-10 [&::-webkit-search-cancel-button]:hidden" placeholder="Nome, CPF/CNPJ, telefone ou e-mail" aria-label="Buscar cliente"
           onKeyDown={(e) => { if (e.key === "Escape" && valor) { e.preventDefault(); setValor(""); } }} />
         {valor && (
-          <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-sunken hover:text-ink" aria-label="Apagar texto da busca"
+          <button type="button" className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1 text-muted hover:bg-sunken hover:text-ink max-sm:right-0 max-sm:grid max-sm:size-10 max-sm:place-items-center max-sm:p-0" aria-label="Apagar texto da busca"
             onClick={() => { setValor(""); ir(""); input.current?.focus(); }}>
             <X size={15} aria-hidden />
           </button>

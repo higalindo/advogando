@@ -130,6 +130,24 @@ const mes = (iso: string) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
+/** Dia do item (AAAA-MM-DD) no fuso de Brasília. */
+const diaDe = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" }));
+/** Dias corridos entre hoje e o dia do item (só para exibição): negativo = já passou. */
+const diasDeHoje = (iso: string, hoje: string) => {
+  const n = (d: string) => { const [a, m, dd] = d.split("-").map(Number); return Date.UTC(a, m - 1, dd); };
+  const r = Math.round((n(diaDe(iso)) - n(hoje)) / 86_400_000);
+  return Number.isFinite(r) ? r : null;
+};
+/** "hoje", "ontem", "há 3 dias", "em 5 dias", "há 4 meses", "há 2 anos". */
+const relativo = (d: number) => {
+  if (d === 0) return "hoje";
+  if (d === 1) return "amanhã";
+  if (d === -1) return "ontem";
+  const n = Math.abs(d);
+  const qtd = n < 60 ? `${n} dias` : n < 365 ? `${Math.floor(n / 30)} meses` : Math.floor(n / 365) === 1 ? "1 ano" : `${Math.floor(n / 365)} anos`;
+  return d > 0 ? `em ${qtd}` : `há ${qtd}`;
+};
+
 const PASSO = 40;
 
 /** Cor da etiqueta do tipo de movimentação (o texto sempre diz o tipo: a cor nunca é o único sinal). */
@@ -228,8 +246,10 @@ function Anotar({ processId }: { processId: string }) {
  * Linha do tempo única do processo: publicações, andamentos do DataJud, prazos, agenda, tarefas, anotações e histórico,
  * do mais recente para o mais antigo, agrupada por mês, com filtro por tipo e "Só o principal".
  */
-export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false, contato = null, numero = "" }: {
+export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false, contato = null, numero = "", hoje }: {
   itens: ItemLinha[]; avisos?: string[]; processId?: string; podeAnotar?: boolean; contato?: ContatoCliente; numero?: string;
+  /** Hoje (AAAA-MM-DD, Brasília), vindo do servidor: liga o "há 3 dias" / "em 5 dias" e o selo "Por vir". */
+  hoje?: string;
 }) {
   const router = useRouter();
   const presentes = useMemo(() => TIPOS.filter(([t]) => itens.some((i) => i.tipo === t)), [itens]);
@@ -328,6 +348,10 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
                     const abrir = x.abrirHref ?? (x.tipo === "publicacao" ? x.href ?? null : null);
                     const data = fmt(x.quando, x.comHora);
                     const meta = [x.fonte, ROTULO[x.tipo]].filter(Boolean).join(" · ");
+                    const dias = hoje ? diasDeHoje(x.quando, hoje) : null;
+                    const rel = dias === null ? null : relativo(dias);
+                    // "Por vir": data no futuro e ainda não resolvido (prazo cumprido adiantado não leva o selo).
+                    const porVir = dias !== null && dias > 0 && !x.riscado && !x.selos?.some((s) => s.texto === "Cumprido" || s.texto === "Feita" || s.texto === "Arquivada");
                     return (
                       <li key={`${x.tipo}-${x.id}`} className="relative lg:grid lg:grid-cols-[110px_minmax(0,1fr)] lg:gap-4">
                         {/* Celular: bolinha na linha vertical, como antes */}
@@ -338,16 +362,18 @@ export function LinhaDoTempo({ itens, avisos = [], processId, podeAnotar = false
                           <span aria-hidden className={`relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-sheet ${COR[x.tipo]}`}>
                             <Icone size={14} aria-hidden />
                           </span>
-                          <span className="pt-1 text-caption leading-tight text-ink-2"><span className="text-data">{data}</span></span>
+                          <span className="pt-1 text-caption leading-tight text-ink-2"><span className="text-data">{data}</span>{rel && <span className="mt-0.5 block text-muted">{rel}</span>}</span>
                         </div>
                         <div className={`card px-4 py-3 [overflow-wrap:anywhere] ${x.tipo === "nota" ? "border-brand-100 bg-brand-50/40" : ""}`}>
                           <div className="flex flex-wrap items-center gap-2 text-caption">
-                            <span className="inline-flex items-center gap-1.5 text-muted">
+                            <span className="inline-flex flex-wrap items-center gap-x-1.5 text-muted">
                               <Icone size={13} aria-hidden className="lg:hidden" />
                               <span className="text-overline">{meta}</span>
                               <span className="lg:hidden" aria-hidden>·</span>
                               <span className="text-data text-ink-2 lg:hidden">{data}</span>
+                              {rel && <span className="lg:hidden">({rel})</span>}
                             </span>
+                            {porVir && <span className="badge rounded-md border-dashed border-line-strong/60 bg-transparent text-ink-2">Por vir</span>}
                             {x.autor && <span className="text-muted">por {x.autor}</span>}
                             {x.situacao && (
                               <span className={`badge rounded-md ${TOM_SITUACAO[x.situacao.tom]}`}><span className="sr-only">Situação: </span>{x.situacao.rotulo}</span>

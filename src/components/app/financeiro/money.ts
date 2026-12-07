@@ -137,6 +137,23 @@ export const addDaysISO = (iso: string, n: number) => {
   return isoOf(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
 };
 
+/** Dias corridos de `de` até `ate` (negativo quando `ate` já passou). Só apresentação: não entra em nenhum cálculo de valores. */
+export const diasEntre = (de: string, ate: string) => {
+  const t = (iso: string) => { const [y, m, d] = iso.slice(0, 10).split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(ate) - t(de)) / 86_400_000);
+};
+
+/** Vencimento em linguagem relativa ("vence em 3 dias", "venceu há 12 dias"), para títulos ainda em aberto. */
+export function vencimentoRelativo(due: string | null | undefined, hoje: string): string | null {
+  if (!due) return null;
+  const n = diasEntre(hoje, due);
+  if (n === 0) return "vence hoje";
+  if (n === 1) return "vence amanhã";
+  if (n > 1) return `vence em ${n} dias`;
+  if (n === -1) return "venceu ontem";
+  return `venceu há ${-n} dias`;
+}
+
 /** Primeiro e último dia do mês "AAAA-MM". */
 export function monthRange(mes: string): [string, string] {
   const [y, m] = mes.split("-").map(Number);
