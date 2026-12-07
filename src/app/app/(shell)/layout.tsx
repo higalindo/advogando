@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -151,7 +152,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
   // Saúde da captura: falha na última busca ou atraso em dia útil.
   const agora = Date.now();
   const diaUtil = (() => { const w = diaSemanaBR(); return w >= 1 && w <= 5; })();
-  const falhas = oabs.saude ? oabs.rows.filter((o) => o.last_sync_error).map((o) => `${o.uf} ${o.number}`) : [];
+  const falhas = oabs.saude ? oabs.rows.filter((o) => o.last_sync_error).map((o) => `${o.uf} ${numeroOab(o.number)}`) : [];
   const atrasadas = oabs.saude && diaUtil
     ? oabs.rows.filter((o) => {
         if (o.last_sync_error) return false;

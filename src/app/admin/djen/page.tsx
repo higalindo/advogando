@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { hojeBR } from "@/lib/sync";
@@ -106,7 +107,7 @@ export default async function AdminDjen() {
             <ul className="mt-3 space-y-1.5 text-small text-ink-2">
               {travadas.map((o) => (
                 <li key={o.id}>
-                  <span className="text-data text-ink">OAB/{o.uf} {o.number}</span>
+                  <span className="text-data text-ink">{rotuloOab(o.uf, o.number)}</span>
                   {o.djen_stuck_day && <> · parada em {dmy(o.djen_stuck_day)} ({o.djen_stuck_runs} rodada{o.djen_stuck_runs === 1 ? "" : "s"})</>}
                   {(o.djen_dias_pulados ?? []).length > 0 && <> · dias pulados: {(o.djen_dias_pulados ?? []).map((d) => dmy(d)).join(", ")}</>}
                 </li>

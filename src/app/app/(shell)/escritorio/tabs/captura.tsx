@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import { Check, Clock } from "lucide-react";
 import { planOabLimit, allowsExtraOabs } from "@/lib/plans";
@@ -138,7 +139,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                 <li key={o.id} className="flex flex-wrap items-start gap-3 px-5 py-4 text-sm">
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2">
-                      <span className="mono font-semibold text-ink">OAB/{o.uf} {o.number}</span>
+                      <span className="mono font-semibold text-ink">{rotuloOab(o.uf, o.number)}</span>
                       {!o.active && <span className="badge border-line bg-sunken text-muted">pausada</span>}
                       {o.active && !o.first_backfill_done && <span className="badge border-info/30 bg-info-50 text-info">carga inicial em andamento</span>}
                       {erro && <span className="badge border-danger/30 bg-danger-50 text-danger">erro na última busca</span>}
@@ -164,7 +165,7 @@ export async function CapturaTab({ ctx }: { ctx: EscCtx }) {
                         // Regra de 1 mês: antes disso a OAB ativa não pode ser pausada (o servidor também confere).
                         const lib = podeRemoverOab(o);
                         if (o.active && !lib.pode) return <span className="btn-ghost cursor-not-allowed px-3 py-1.5 text-small text-muted" title="Cada OAB fica pelo menos 1 mês no escritório depois de incluída ou reativada." aria-disabled="true">{rotuloLiberacao(lib.liberaEm)}</span>;
-                        return <ActionButton action={setOabActive.bind(null, o.id, !o.active)} confirm={o.active ? `Pausar a OAB/${o.uf} ${o.number}? Publicações dela deixam de chegar e a vaga do plano fica livre. Se reativar, ela volta a ficar pelo menos 1 mês.` : "Reativar esta OAB? Depois de reativada, ela fica pelo menos 1 mês antes de poder ser pausada de novo."} className="btn-ghost px-3 py-1.5 text-small">{o.active ? "Pausar" : "Reativar"}</ActionButton>;
+                        return <ActionButton action={setOabActive.bind(null, o.id, !o.active)} confirm={o.active ? `Pausar a ${rotuloOab(o.uf, o.number)}? Publicações dela deixam de chegar e a vaga do plano fica livre. Se reativar, ela volta a ficar pelo menos 1 mês.` : "Reativar esta OAB? Depois de reativada, ela fica pelo menos 1 mês antes de poder ser pausada de novo."} className="btn-ghost px-3 py-1.5 text-small">{o.active ? "Pausar" : "Reativar"}</ActionButton>;
                       })()}
                     </div>
                   </div>

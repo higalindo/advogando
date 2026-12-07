@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/server";
 import { planOabLimit } from "@/lib/plans";
@@ -64,7 +65,7 @@ export async function conferirSaudeDjen(now = Date.now()) {
   for (const o of atrasadas) unicas.set(`${o.uf}:${o.number}`, o);
   const linhas = [...unicas.values()].slice(0, 15).map((o) => {
     const ultima = o.last_sync_ok_at ?? o.last_synced_at;
-    return `- ${o.uf} ${o.number}: última busca ok ${ultima ? new Date(ultima).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "nunca"}${o.last_sync_error ? ` · erro: ${o.last_sync_error.slice(0, 160)}` : ""}`;
+    return `- ${o.uf} ${numeroOab(o.number)}: última busca ok ${ultima ? new Date(ultima).toISOString().slice(0, 16).replace("T", " ") + " UTC" : "nunca"}${o.last_sync_error ? ` · erro: ${o.last_sync_error.slice(0, 160)}` : ""}`;
   });
   const n = unicas.size;
   const alerta = await alertarAdmins(

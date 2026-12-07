@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import { lerRegra, type RegraCaixa } from "@/lib/regras-caixa";
 import { CATEGORIA_ORDEM, CATEGORIAS } from "@/app/app/(shell)/publicacoes/_lib/categorias";
 import { RegrasCaixa, type Opcao } from "../regras-caixa-client";
@@ -35,7 +36,7 @@ export async function RegrasCaixaTab({ ctx }: { ctx: EscCtx }) {
   const pessoas: Opcao[] = ((membrosRes.data ?? []) as unknown as { user_id: string; profiles: { full_name: string | null; email: string | null } | null }[])
     .map((m) => ({ id: String(m.user_id).toLowerCase(), label: m.profiles?.full_name?.trim() || m.profiles?.email || "Pessoa da equipe" }));
   const oabs: Opcao[] = ((oabsRes.data ?? []) as { id: string; uf: string; number: string; holder_name: string | null }[])
-    .map((o) => ({ id: String(o.id).toLowerCase(), label: `${o.uf} ${o.number}${o.holder_name ? ` · ${o.holder_name}` : ""}` }));
+    .map((o) => ({ id: String(o.id).toLowerCase(), label: `${o.uf} ${numeroOab(o.number)}${o.holder_name ? ` · ${o.holder_name}` : ""}` }));
   const clientes: Opcao[] = ((clientesRes.data ?? []) as { id: string; name: string }[]).map((c) => ({ id: String(c.id).toLowerCase(), label: c.name }));
   const processos: Opcao[] = ((processosRes.data ?? []) as { id: string; numero_mask: string | null; numero: string }[])
     .map((p) => ({ id: String(p.id).toLowerCase(), label: p.numero_mask || p.numero }));

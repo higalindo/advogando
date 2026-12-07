@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import { Activity, Check, TriangleAlert } from "lucide-react";
 import { saudeDjen, horaBR, type EstadoDjen } from "../djen-saude";
 import { ConsultaPublicaCard } from "../consulta-publica-client";
@@ -63,7 +64,7 @@ export async function CapturaFontes({ oabs }: { ctx: EscCtx; oabs: OabSaude[] })
             </tbody>
           </table>
         </div>
-        {djenErro.length > 0 && <p className="mt-2 text-small text-danger">Erro na última busca: {djenErro.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.</p>}
+        {djenErro.length > 0 && <p className="mt-2 text-small text-danger">Erro na última busca: {djenErro.map((o) => rotuloOab(o.uf, o.number)).join(", ")}.</p>}
       </section>
 
       <ConsultaPublicaCard />

@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle, Clock, Hourglass, ListTodo, RefreshCw, Smartphone } from "lucide-react";
@@ -319,8 +320,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           <div className="min-w-0 flex-1 text-small">
             <p className="text-ui text-ink">
               {comFalha.length
-                ? `A busca no DJEN falhou para ${comFalha.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.`
-                : `A busca no DJEN está atrasada para ${atrasadas.map((o) => `OAB/${o.uf} ${o.number}`).join(", ")}.`}
+                ? `A busca no DJEN falhou para ${comFalha.map((o) => rotuloOab(o.uf, o.number)).join(", ")}.`
+                : `A busca no DJEN está atrasada para ${atrasadas.map((o) => rotuloOab(o.uf, o.number)).join(", ")}.`}
             </p>
             <p className="mt-0.5 text-ink-2">
               {comFalha.length
@@ -611,7 +612,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   : o.verified ? ["em dia", "text-brand-700"] : ["em dia · a conferir", "text-warn"];
                 return (
                   <li key={o.uf + o.number} className="flex items-center justify-between gap-2 py-2">
-                    <span className="text-data text-ink">OAB/{o.uf} {o.number}</span>
+                    <span className="text-data text-ink">{rotuloOab(o.uf, o.number)}</span>
                     <span className={`text-caption ${cls}`} title={st === "falha" && o.last_sync_error ? o.last_sync_error : undefined}>{txt}</span>
                   </li>
                 );

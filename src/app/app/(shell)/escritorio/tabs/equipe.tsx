@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -103,7 +104,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
                   </p>
                   <p className="flex flex-wrap gap-x-2 text-small text-muted">
                     <span className="text-ink-2">{funcao}</span>
-                    {oab && <span className="font-mono tabular-nums">OAB/{oab.uf} {oab.n}</span>}
+                    {oab && <span className="font-mono tabular-nums">{rotuloOab(oab.uf, oab.n)}</span>}
                     {(verEmails || isSelf) && p?.email && <span className="truncate">{p.email}</span>}
                   </p>
                   <p className="text-small text-muted">

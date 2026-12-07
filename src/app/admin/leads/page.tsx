@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import { requirePlatformAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/server";
 import { planName } from "@/lib/plans";
@@ -51,7 +52,7 @@ export default async function Leads() {
               <td className="whitespace-nowrap p-3 text-data text-ink-2">{dt(l.created_at)}</td><td className="p-3">{l.name}</td>
               <td className="p-3 text-small">{l.email}<span className="block text-caption tabular text-muted">{l.phone}</span></td>
               <td className="p-3 text-caption">{l.role_type}</td><td className="p-3">{l.plan ? planName(l.plan) : "—"}</td>
-              <td className="whitespace-nowrap p-3 text-data">{l.oab_uf ? `${l.oab_uf} ${l.oab_number}` : "—"}{l.oab_verified && <span className="badge ml-1.5 border-brand/30 bg-brand-50 font-sans text-brand-700">verificada</span>}</td>
+              <td className="whitespace-nowrap p-3 text-data">{l.oab_uf ? `${l.oab_uf} ${numeroOab(l.oab_number)}` : "—"}{l.oab_verified && <span className="badge ml-1.5 border-brand/30 bg-brand-50 font-sans text-brand-700">verificada</span>}</td>
               <td className="whitespace-nowrap p-3 text-small">{l.consumed_at ? <span className="badge border-brand/30 bg-brand-50 text-brand-700">escritório criado</span> : `passo ${l.step}`}</td>
               <td className="p-3 text-caption">{[utm.utm_source, utm.utm_medium, utm.utm_campaign].filter(Boolean).join(" / ") || "direto"}</td>
             </tr>

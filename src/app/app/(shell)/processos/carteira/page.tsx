@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
@@ -125,7 +126,7 @@ export default async function CarteiraPelaOab({ searchParams }: { searchParams: 
                   const ult = ultimaPorOab.get(o.id);
                   return (
                     <li key={o.id} className="rounded-[12px] border border-line p-3">
-                      <p className="font-mono text-ui text-ink">{o.uf} {o.number}</p>
+                      <p className="font-mono text-ui text-ink">{o.uf} {numeroOab(o.number)}</p>
                       {o.holder_name && <p className="text-small text-ink-2">{o.holder_name}</p>}
                       {ult && (
                         <p className="mt-1 text-caption text-muted">
@@ -133,7 +134,7 @@ export default async function CarteiraPelaOab({ searchParams }: { searchParams: 
                           {" · "}{dataHora(ult.created_at)}
                         </p>
                       )}
-                      {comCaptura && <MontarLista oabId={o.id} rotulo={`${o.uf} ${o.number}`} />}
+                      {comCaptura && <MontarLista oabId={o.id} rotulo={`${o.uf} ${numeroOab(o.number)}`} />}
                     </li>
                   );
                 })}

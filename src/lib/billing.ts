@@ -1,3 +1,4 @@
+import { numeroOab } from "@/lib/oab-formato";
 import "server-only";
 import type { createAdminClient } from "@/lib/supabase/server";
 import { planName, planOabLimit } from "@/lib/plans";
@@ -46,7 +47,7 @@ export async function enforceOabLimit(sb: SB, officeId: string, plan: string, ex
     const ids = excedentes.map((o) => o.id);
     const { error: upErr } = await sb.from("oabs").update({ active: false }).eq("office_id", officeId).in("id", ids);
     if (upErr) { console.error("billing: pausar OABs excedentes", officeId, upErr.message); return []; }
-    const lista = excedentes.map((o) => `${o.uf} ${o.number}`).join(", ");
+    const lista = excedentes.map((o) => `${o.uf} ${numeroOab(o.number)}`).join(", ");
     await sb.from("activity_log").insert({
       office_id: officeId, user_id: null, action: "plan.oabs_paused", entity: "office", entity_id: officeId,
       meta: { plan, extra_oabs: extraOabs, limite, pausadas: ids },

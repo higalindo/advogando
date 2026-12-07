@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
 import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";
@@ -656,14 +657,14 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               <div><dt className="text-muted">Disponibilizada no DJEN</dt><dd className="tabular-nums">{fmtBR(String(p.data_disponibilizacao).slice(0, 10))}</dd></div>
               <div><dt className="text-muted">Considerada publicada</dt><dd className="tabular-nums">{p.data_publicacao ? fmtBR(String(p.data_publicacao).slice(0, 10)) : "1º dia útil seguinte"}</dd></div>
               <div><dt className="text-muted">Capturada pelo Advogando</dt><dd className="tabular-nums">{quandoBR(p.created_at, true) ?? "—"}</dd></div>
-              <div><dt className="text-muted">OAB que captou</dt><dd>{oab ? `OAB/${oab.uf} ${oab.number}${oab.holder_name ? ` · ${normalizarNome(oab.holder_name)}` : ""}` : "Busca pelo número do processo"}</dd></div>
+              <div><dt className="text-muted">OAB que captou</dt><dd>{oab ? `${rotuloOab(oab.uf, oab.number)}${oab.holder_name ? ` · ${normalizarNome(oab.holder_name)}` : ""}` : "Busca pelo número do processo"}</dd></div>
                 </>
               )}
               <div><dt className="text-muted">Tipo</dt><dd>{p.tipo_comunicacao ?? "—"}{p.tipo_documento ? ` · ${p.tipo_documento}` : ""}</dd></div>
               {p.numero_comunicacao && <div><dt className="text-muted">Nº da comunicação</dt><dd className="text-data">{p.numero_comunicacao}</dd></div>}
               <div className="@2xl:col-span-2">
                 <dt className="text-muted">Advogados intimados</dt>
-                <dd>{advs.map((a) => `${normalizarNome(a.nome)} (OAB/${a.uf_oab ?? "?"} ${a.numero_oab ?? "?"})`).join("; ") || "—"}</dd>
+                <dd>{advs.map((a) => `${normalizarNome(a.nome)} (${a.numero_oab ? rotuloOab(a.uf_oab, a.numero_oab) : "OAB não informada"})`).join("; ") || "—"}</dd>
               </div>
               {destNomes.length > 0 && (
                 <div className="@2xl:col-span-2">

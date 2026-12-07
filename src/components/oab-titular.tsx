@@ -1,4 +1,5 @@
 "use client";
+import { rotuloOab } from "@/lib/oab-formato";
 import { useEffect, useId, useRef, useState } from "react";
 import { CircleAlert, Loader2, UserCheck } from "lucide-react";
 
@@ -98,7 +99,7 @@ export function OabTitular({ uf, numero, onChange, name, className = "" }: {
       {!carregando && res?.tipo === "nome" && (
         <div className="rounded-[12px] border border-brand-100 bg-brand-50 p-3.5">
           <p className="flex items-start gap-2 text-ink"><UserCheck className="mt-0.5 size-4 shrink-0 text-brand-700" aria-hidden />
-            <span>OAB/{uf.toUpperCase()} {digitos} está em nome de <strong className="font-semibold">{res.nome}</strong>.</span>
+            <span>{rotuloOab(uf, digitos)} está em nome de <strong className="font-semibold">{res.nome}</strong>.</span>
           </p>
           <label htmlFor={id} className="mt-2.5 flex cursor-pointer items-start gap-2.5 text-ink">
             <input id={id} type="checkbox" name={name} value="1" required={!!name} className="mt-0.5 size-4 shrink-0 accent-[var(--color-brand)]" checked={confirmado} onChange={(e) => setConfirmado(e.target.checked)} />

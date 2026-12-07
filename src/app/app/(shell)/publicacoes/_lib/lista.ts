@@ -1,3 +1,4 @@
+import { rotuloOab } from "@/lib/oab-formato";
 import "server-only";
 import type { requireOffice } from "@/lib/auth";
 import { hojeBR } from "@/lib/sync";
@@ -361,7 +362,7 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
     .then((r) => (r.error || !Array.isArray(r.data) ? [] : (r.data as { tribunal: string; n: number }[])), () => []);
   const oabsP = sb.from("oabs").select("id, uf, number, holder_name").eq("office_id", officeId).order("created_at")
     .then((r) => ((r.data ?? []) as { id: string; uf: string; number: string; holder_name: string | null }[])
-      .map((o) => ({ id: o.id, label: `OAB/${o.uf} ${o.number}${o.holder_name ? ` · ${normalizarNome(o.holder_name)}` : ""}` })), () => []);
+      .map((o) => ({ id: o.id, label: `${rotuloOab(o.uf, o.number)}${o.holder_name ? ` · ${normalizarNome(o.holder_name)}` : ""}` })), () => []);
   const orgaosP = carregarOrgaos(sb, officeId);
   const membrosP = sb.from("office_members").select("user_id, profiles(full_name, email)").eq("office_id", officeId).order("created_at").limit(200)
     .then((r) => ((r.data ?? []) as unknown as { user_id: string; profiles: { full_name?: string | null; email?: string | null } | null }[])
