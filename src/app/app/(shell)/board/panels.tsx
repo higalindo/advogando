@@ -337,7 +337,7 @@ function SugestaoLinha({ s, onFeito }: { s: SugestaoItem; onFeito: () => void })
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <Link href={s.fichaHref ?? s.href} className="line-clamp-2 font-semibold leading-snug text-ink hover:underline">{s.titulo || s.numero}</Link>
-          {s.titulo && <p className="truncate text-data text-muted">{s.numero}</p>}
+          {s.titulo && <p className="truncate text-data text-muted" title={s.numero}>{s.numero}</p>}
         </div>
         {s.tribunal && <span className="badge shrink-0 border-line bg-sunken font-mono tracking-normal text-ink-2">{s.tribunal}</span>}
       </div>

@@ -310,7 +310,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   {contratos.map((k) => (
                     <li key={k.id} className="flex min-h-11 flex-wrap items-center gap-3 px-5 py-3">
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate">{k.description}</span>
+                        <span className="block truncate" title={k.description}>{k.description}</span>
                         <span className="text-caption text-muted">{TIPO_CONTRATO[k.kind] ?? k.kind}{k.status !== "ativo" ? ` · ${k.status}` : ""}</span>
                       </span>
                       <strong className="text-data font-semibold text-ink">{valorContrato(k)}</strong>
@@ -327,8 +327,8 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                     const venc = !!f.due_date && f.due_date < hoje;
                     return (
                       <li key={f.id} className="flex min-h-11 items-center gap-3 px-5 py-2.5">
-                        <span className="min-w-0 flex-1 truncate">{f.description}</span>
-                        <span className={`text-caption ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? <>{venc ? "venceu" : "vence"} <span className="font-mono tabular-nums">{dmy(f.due_date)}</span></> : "sem vencimento"}</span>
+                        <span className="min-w-0 flex-1 truncate" title={f.description}>{f.description}</span>
+                        <span className={`shrink-0 whitespace-nowrap text-caption ${venc ? "font-semibold text-danger" : "text-muted"}`}>{f.due_date ? <>{venc ? "venceu" : "vence"} <span className="font-mono tabular-nums">{dmy(f.due_date)}</span></> : "sem vencimento"}</span>
                         <strong className="text-data font-semibold text-ink">{brl(saldo(f))}</strong>
                       </li>
                     );
@@ -453,12 +453,12 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   return (
                     <li key={p.id} className="relative flex min-h-11 flex-wrap items-center gap-3 px-5 py-3.5 hover:bg-sunken/60">
                       <div className="min-w-0 flex-1">
-                        <Link href={`/app/processos/${p.id}`} className="block truncate text-ui font-semibold text-ink after:absolute after:inset-0 hover:underline">{titulo ?? p.numero_mask}</Link>
+                        <Link href={`/app/processos/${p.id}`} className="block truncate text-ui font-semibold text-ink after:absolute after:inset-0 hover:underline" title={titulo ?? p.numero_mask ?? undefined}>{titulo ?? p.numero_mask}</Link>
                         {titulo && <span className="mt-0.5 block text-data text-ink-2">{p.numero_mask}</span>}
                         <span className="mt-0.5 block text-caption text-muted">{meta}</span>
                       </div>
                       <span className="flex flex-wrap items-center justify-end gap-1.5 text-small text-ink-2">
-                        {d ? <><span className="max-w-[22ch] truncate">{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}</> : <span className="text-muted">sem prazo aberto</span>}
+                        {d ? <><span className="max-w-[22ch] truncate" title={d.title}>{d.title}</span><SeloPrazo iso={d.data_fim} hoje={hoje} />{d.status === "sugerido" && <span className="text-warn-700">a confirmar</span>}</> : <span className="text-muted">sem prazo aberto</span>}
                       </span>
                     </li>
                   );
@@ -543,7 +543,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                   <li key={p.id}>
                     <Link href={`/app/publicacoes/${p.id}`} className="card block px-4 py-3 transition-quick hover:-translate-y-px hover:shadow-raised">
                       <span className="flex items-baseline justify-between gap-2">
-                        <span className="truncate text-ui font-semibold text-ink">{p.tipo_comunicacao || p.tipo_documento || "Publicação"}</span>
+                        <span className="min-w-0 truncate text-ui font-semibold text-ink">{p.tipo_comunicacao || p.tipo_documento || "Publicação"}</span>
                         <span className="shrink-0 font-mono text-caption tabular-nums text-muted">{dmy(p.data_disponibilizacao)}</span>
                       </span>
                       <span className="mt-0.5 block truncate text-caption text-muted">

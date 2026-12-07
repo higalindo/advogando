@@ -610,7 +610,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
                           <Link href={abrirHref(base, refDe(e))} scroll={false} className="flex min-h-11 items-start gap-3 px-4 py-3 text-small transition-colors hover:bg-sunken">
                             <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-ui text-ink">{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
+                              <span className="block truncate text-ui text-ink" title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}</span>
                               <span className="mt-0.5 block truncate text-caption tabular-nums text-muted">{[tipo(e.kind).label, e.all_day || e.kind === "prazo" ? "dia inteiro" : `${brTime(e.starts_at)}${e.ends_at ? `–${brTime(e.ends_at)}` : ""}`, e.processes?.numero_mask, e.location].filter(Boolean).join(" · ")}</span>
                             </span>
                             {sit && <span className={`shrink-0 text-caption font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}

@@ -274,7 +274,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     gaveta = card.tipo === "t" ? await gavetaTarefa(card.id) : card.tipo === "d" ? await gavetaPrazo(card.id) : await gavetaProcesso(card.id);
   }
 
-  const toggle = (ativo: boolean) => `transition-quick inline-flex items-center rounded-full px-3.5 py-1.5 text-ui ${ativo ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
+  const toggle = (ativo: boolean) => `transition-quick inline-flex items-center whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui ${ativo ? "bg-sheet text-ink shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`;
   return (
     <>
       <PageHeader overline="Quadro do escritório" title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
@@ -997,8 +997,8 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
             <ul className="space-y-1">
               {(prox ?? []).map((x) => (
                 <li key={String(x.id)} className="flex items-center gap-2 text-sm">
-                  <Link href={cardHref("d", String(x.id))} scroll={false} className="min-w-0 flex-1 truncate hover:underline">{String(x.title)}</Link>
-                  <span className="text-data text-muted">{dmy(x.data_fim as string | null)}{x.status === "sugerido" ? " · a confirmar" : ""}</span>
+                  <Link href={cardHref("d", String(x.id))} scroll={false} className="min-w-0 flex-1 truncate hover:underline" title={String(x.title)}>{String(x.title)}</Link>
+                  <span className="shrink-0 whitespace-nowrap text-data text-muted">{dmy(x.data_fim as string | null)}{x.status === "sugerido" ? " · a confirmar" : ""}</span>
                 </li>
               ))}
             </ul>

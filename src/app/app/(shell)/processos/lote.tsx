@@ -181,7 +181,7 @@ export function LoteProcessos({ clients, membros, userId }: {
                       <input type="checkbox" checked={i.marcado} disabled={!!i.existeId} aria-label={`Cadastrar ${maskCNJ(i.numero)}`}
                         onChange={(e) => setItem(i.numero, { marcado: e.target.checked })} />
                     </td>
-                    <td className="mono p-2">{maskCNJ(i.numero)}</td>
+                    <td className="mono whitespace-nowrap p-2">{maskCNJ(i.numero)}</td>
                     <td className="p-2">{tribunalFromCNJ(i.numero) ?? "—"}</td>
                     <td className="p-2">{i.existeId
                       ? <Link href={`/app/processos/${i.existeId}`} className="btn-link">Já cadastrado</Link>

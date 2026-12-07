@@ -44,7 +44,7 @@ export function DeadlineCard(p: {
       <Link href={p.openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
         {p.title}
       </Link>
-      <p className="mt-1 truncate text-data text-muted">{p.processo ?? "sem processo"}</p>
+      <p className="mt-1 truncate text-data text-muted" title={p.processo ?? undefined}>{p.processo ?? "sem processo"}</p>
       {p.cliente && <p className="mt-0.5 truncate text-xs text-ink-2" title={p.cliente}>{p.cliente}</p>}
       <p className="mt-2 flex flex-wrap items-center gap-1.5 text-caption">
         <span className={`rounded-md border px-1.5 py-0.5 font-mono tabular-nums slashed-zero ${p.etapa === "concluido" ? "border-line bg-sunken text-muted" : p.situacao.tom === "danger" ? "border-deadline-critical-line bg-deadline-critical-bg text-danger-700" : p.situacao.tom === "warn" ? "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon" : "border-deadline-ok-line bg-deadline-ok-bg text-deadline-ok"}`}>Fatal {dm(p.fatal)}</span>

@@ -115,7 +115,7 @@ export default async function Divisao({ searchParams }: { searchParams: Promise<
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 [&>*]:min-w-0">
               {pessoas.map((p) => (
                 <div key={p.chave} className="card p-5">
-                  <p className="eyebrow truncate">{p.pessoa}</p>
+                  <p className="eyebrow truncate" title={p.pessoa}>{p.pessoa}</p>
                   <dl className="mt-2 grid grid-cols-2 gap-2">
                     <div><dt className="text-caption text-muted">Recebido</dt><dd className="mono text-[1.25rem] font-semibold text-brand-700">{brl(p.recebido)}</dd></div>
                     <div><dt className="text-caption text-muted">A receber</dt><dd className="mono text-[1.25rem] font-semibold text-ink">{brl(p.aReceber)}</dd></div>

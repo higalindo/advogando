@@ -13,7 +13,7 @@ export function AnexosList({ ticketId, anexos }: { ticketId: string; anexos: Ane
             <a href={anexoHref(ticketId, a)} target="_blank" rel="noopener noreferrer"
               className="badge max-w-[16rem] border-line bg-sheet px-2.5 py-1 text-xs hover:bg-sunken">
               <Icon size={13} aria-hidden />
-              <span className="truncate">{a.name}</span>
+              <span className="truncate" title={a.name}>{a.name}</span>
               {tamanho(a.size) && <span className="shrink-0 font-mono text-muted">{tamanho(a.size)}</span>}
               <span className="sr-only"> (abre em nova aba)</span>
             </a>

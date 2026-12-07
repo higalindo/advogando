@@ -40,13 +40,13 @@ export function ProcessCard({ id, numero, titulo, tribunal, classe, cliente, are
       className={`card app-cartao cursor-pointer p-3.5 text-sm hover:shadow-raised ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "active:cursor-grabbing" : ""}`}
       aria-label={`Processo ${nome}`}>
       <Link href={ficha} className="line-clamp-2 font-semibold leading-snug text-ink hover:underline" title={nome}>{nome}</Link>
-      {titulo && <p className="mt-1 truncate text-data text-ink-2">{numero}</p>}
+      {titulo && <p className="mt-1 truncate text-data text-ink-2" title={numero}>{numero}</p>}
       <div className="mt-1.5 flex flex-wrap items-center gap-1 text-xs">
         {tribunal && <span className="badge border-line bg-sunken font-mono tracking-normal text-ink-2">{tribunal}</span>}
         {area && <span className="badge border-tag-stone-line bg-tag-stone text-tag-stone-ink">{area}</span>}
         {suspenso && <span className="badge border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">Suspenso</span>}
       </div>
-      {(cliente || classe) && <p className="mt-1 truncate text-xs text-muted">{[cliente, classe].filter(Boolean).join(" · ")}</p>}
+      {(cliente || classe) && <p className="mt-1 truncate text-xs text-muted" title={[cliente, classe].filter(Boolean).join(" · ")}>{[cliente, classe].filter(Boolean).join(" · ")}</p>}
       {parado >= 90 && etapa !== "encerrado" && <p className="mt-1 text-xs text-muted">nesta etapa há {parado}d</p>}
       {sugestao && (
         <Link href={openHref} scroll={false} className="mt-2 flex items-center gap-1 rounded-lg border border-info/20 bg-info-50 px-2 py-1 text-xs text-ink hover:underline">

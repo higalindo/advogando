@@ -105,7 +105,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
                   <p className="flex flex-wrap gap-x-2 text-small text-muted">
                     <span className="text-ink-2">{funcao}</span>
                     {oab && <span className="font-mono tabular-nums">{rotuloOab(oab.uf, oab.n)}</span>}
-                    {(verEmails || isSelf) && p?.email && <span className="truncate">{p.email}</span>}
+                    {(verEmails || isSelf) && p?.email && <span className="min-w-0 truncate" title={p.email}>{p.email}</span>}
                   </p>
                   <p className="text-small text-muted">
                     Último acesso: {p?.last_seen_at ? <span className="font-mono tabular-nums">{haQuanto(p.last_seen_at) ?? dmy(p.last_seen_at)}</span> : "ainda não entrou"}
@@ -132,7 +132,7 @@ export async function EquipeTab({ ctx, convidar = false }: { ctx: EscCtx; convid
                     {i.full_name || i.email}
                     {expirou(i) && <span className="badge ml-2 border-warn/40 bg-warn-50 text-warn">expirou</span>}
                   </p>
-                  <p className="truncate text-small text-muted">
+                  <p className="truncate text-small text-muted" title={i.email}>
                     {i.full_name ? `${i.email} · ` : ""}{i.function_key ? fnName(i.function_key) : i.role === "admin" ? "Sócio(a)" : "Equipe"} · {expirou(i) ? <>expirou em <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span>; gere um novo link</> : <>vale até <span className="font-mono tabular-nums">{dmy(i.expires_at)}</span></>}
                   </p>
                 </div>

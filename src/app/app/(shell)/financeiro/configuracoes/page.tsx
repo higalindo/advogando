@@ -88,7 +88,7 @@ export default async function Configuracoes() {
                 const liberado = socio || m.can_finance !== false;
                 return (
                   <li key={m.user_id} className="flex min-h-11 items-center gap-2 py-2">
-                    <span className="min-w-0 flex-1 truncate">{nome}<span className="block text-small font-normal text-muted">{ROLE[m.role] ?? m.role}{m.user_id === ctx.user.id ? " · você" : ""}</span></span>
+                    <span className="min-w-0 flex-1 truncate" title={nome}>{nome}<span className="block text-small font-normal text-muted">{ROLE[m.role] ?? m.role}{m.user_id === ctx.user.id ? " · você" : ""}</span></span>
                     {socio ? <span className="badge rounded-md border-line bg-sunken text-muted">Sempre</span>
                       : ctx.isSocio ? (
                         <ActionButton action={setMemberFinanceAction.bind(null, m.user_id, !liberado)}

@@ -354,7 +354,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                     <li key={d.id} className="flex flex-wrap items-center gap-3 px-5 py-4 text-small">
                       <span className={`badge ${venc || hojeFatal ? "border-danger/30 bg-danger-50 text-danger" : "border-warn/40 bg-warn-50 text-warn"}`}>{rotulo}</span>
                       <div className="min-w-0 flex-1">
-                        <Link href={qv(`prazo:${d.id}`)} scroll={false} className="block truncate text-ui text-ink hover:underline">{d.title}</Link>
+                        <Link href={qv(`prazo:${d.id}`)} scroll={false} title={d.title} className="block truncate text-ui text-ink hover:underline">{d.title}</Link>
                         <p className="mt-0.5 truncate text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem processo"} · fatal {dmy(d.data_fim)}{d.meta_interna && d.meta_interna !== d.data_fim ? ` · meta ${dm(d.meta_interna)}` : ""}</p>
                       </div>
                       <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="text-small" />
@@ -401,7 +401,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         {/* Título: o resumo do ato feito pela IA (quando há); o nome do prazo fica logo abaixo. */}
                         <Link href={abrirEste} scroll={false} className="mt-2.5 block text-[1.0625rem] font-semibold leading-6 text-ink underline-offset-2 hover:underline">{tituloIa ?? d.title}</Link>
                         {tituloIa && <p className="mt-0.5 text-small text-ink-2"><span className="text-muted">Prazo:</span> {d.title}</p>}
-                        {partes && <p className="mt-1 truncate text-small text-ink-2">{partes}</p>}
+                        {partes && <p className="mt-1 truncate text-small text-ink-2" title={partes}>{partes}</p>}
                         <p className="mt-1 text-data text-muted">{proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"}</p>
                         {(!d.process_id || anterior || d.em_dobro || d.conferido_tribunal || verPubs) && (
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5 empty:hidden">
@@ -517,7 +517,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={d.id}>
                     <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-center gap-3 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className="badge border-danger/30 bg-danger-50 text-danger"><IconeTipo kind="prazo" />Prazo</span>
-                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{d.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui text-ink" title={d.title}>{d.title}</span>
                       <span className="shrink-0 text-right">
                         <VenceEm iso={d.data_fim} hoje={hoje} />
                         <SituacaoPrazo fim={d.data_fim} meta={d.meta_interna} hoje={hoje} feriados={fer(tribunalDe(d))} className="block text-caption" />
@@ -529,7 +529,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={e.id}>
                     <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-center gap-3 px-5 py-3 text-small transition-quick hover:bg-sunken/60">
                       <span className={`badge ${tipo(e.kind).cls}`}><IconeTipo kind={e.kind} />{tipo(e.kind).label}</span>
-                      <span className="min-w-0 flex-1 truncate text-ui text-ink">{e.title}</span>
+                      <span className="min-w-0 flex-1 truncate text-ui text-ink" title={e.title}>{e.title}</span>
                       <span className="shrink-0 font-mono text-[0.8125rem] tabular-nums text-ink-2">{new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: e.all_day ? undefined : "2-digit", minute: e.all_day ? undefined : "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(e.starts_at))}</span>
                     </Link>
                   </li>
@@ -555,7 +555,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={d.id}>
                     <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
                       <IconeTipo kind="prazo" size={15} className="mt-0.5 text-danger" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink">{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink" title={d.title}>{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -563,7 +563,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={e.id}>
                     <Link href={qv(`evento:${e.id}`)} scroll={false} className="flex items-start gap-2 hover:underline">
                       <IconeTipo kind={e.kind} size={15} className="mt-0.5 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink">{e.title}</span><span className="text-caption tabular-nums text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ui text-ink" title={e.title}>{e.title}</span><span className="text-caption tabular-nums text-muted">{tipo(e.kind).label} · {e.all_day ? "dia inteiro" : `${hmBR(e.starts_at)}${e.ends_at ? `–${hmBR(e.ends_at)}` : ""}`}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -571,7 +571,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={t.id}>
                     <Link href={`/app/board?tab=tarefas&card=t.${t.id}`} className="flex items-start gap-2 hover:underline">
                       <ListTodo size={15} aria-hidden className="mt-0.5 shrink-0 text-ink-2" />
-                      <span className="min-w-0 flex-1"><span className="block truncate text-ink">{t.title}</span><span className={`text-caption tabular-nums ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate text-ink" title={t.title}>{t.title}</span><span className={`text-caption tabular-nums ${t.due_date < hoje ? "text-danger" : "text-muted"}`}>{t.due_date < hoje ? `tarefa atrasada desde ${dm(t.due_date)}` : "tarefa para hoje"}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -586,7 +586,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   {outrosFatais.slice(0, 8).map((d) => (
                     <li key={d.id}>
                       <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-baseline gap-2 hover:underline">
-                        <span className="min-w-0 flex-1 truncate text-ink">{d.title}</span>
+                        <span className="min-w-0 flex-1 truncate text-ink" title={d.title}>{d.title}</span>
                         <span className="shrink-0 text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
                       </Link>
                     </li>

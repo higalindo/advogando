@@ -89,7 +89,7 @@ export async function ImportacaoTab({ ctx }: { ctx: EscCtx }) {
                   <li key={b.id} className="flex items-start gap-2 py-2.5">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium text-ink">{b.kind === "clientes" ? "Clientes" : "Processos"} · <span className="font-mono tabular-nums">{b.created_count}</span> criado(s){b.clients_created ? <> + <span className="font-mono tabular-nums">{b.clients_created}</span> cliente(s)</> : ""}</p>
-                      <p className="truncate text-small text-muted">{b.file_name ?? "planilha"} · <span className="font-mono tabular-nums">{quando(b.created_at)}</span> · {nome(b.created_by)}</p>
+                      <p className="truncate text-small text-muted" title={b.file_name ?? undefined}>{b.file_name ?? "planilha"} · <span className="font-mono tabular-nums">{quando(b.created_at)}</span> · {nome(b.created_by)}</p>
                       {b.undone_at && <p className="text-small text-muted">Desfeita em <span className="font-mono tabular-nums">{quando(b.undone_at)}</span></p>}
                     </div>
                     {podeDesfazer && podeDesfazerLote && <UndoImportButton id={b.id} />}

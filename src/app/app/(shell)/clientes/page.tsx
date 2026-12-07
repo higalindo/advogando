@@ -116,7 +116,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
                 <span aria-hidden className="grid size-10 shrink-0 place-items-center rounded-full border border-brand-100 bg-brand-50 font-display text-[0.9375rem] font-semibold text-brand-700">{iniciais(c.name)}</span>
                 <div className="min-w-0 flex-1 basis-56">
                   <Link href={`/app/clientes/${c.id}`} className="text-ui font-semibold text-ink after:absolute after:inset-0 hover:underline">{c.name}</Link>
-                  <p className="mt-0.5 truncate text-small text-muted">
+                  <p className="mt-0.5 truncate text-small text-muted" title={[contato, c.document ? formatDoc(c.document) : ""].filter(Boolean).join(" · ") || undefined}>
                     {contato ? <span className="font-mono text-[0.78rem] tabular-nums">{contato}</span> : <span className={c.semContato ? "italic" : ""}>Sem contato</span>}
                     {c.document ? <span className="font-mono text-[0.78rem] tabular-nums"> · {formatDoc(c.document)}</span> : null}
                   </p>

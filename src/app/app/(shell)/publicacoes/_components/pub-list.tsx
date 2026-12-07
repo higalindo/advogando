@@ -74,7 +74,7 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
         </div>
         <p className={`mt-1.5 leading-snug ${nova ? "font-semibold text-ink" : "font-medium text-ink-2"} ${!i.ativo ? "line-through decoration-1" : ""} ${compacto ? "line-clamp-2 text-sm" : "text-[0.9375rem]"}`}>{i.titulo}</p>
         {i.partes && <p className="mt-0.5 line-clamp-1 text-small text-ink-2">{i.partes}</p>}
-        <p className="mt-1 truncate text-data text-muted">{i.tribunal ?? "—"}{i.numero ? ` · ${i.numero}` : ""}</p>
+        <p className="mt-1 truncate text-data text-muted" title={`${i.tribunal ?? "—"}${i.numero ? ` · ${i.numero}` : ""}`}>{i.tribunal ?? "—"}{i.numero ? ` · ${i.numero}` : ""}</p>
         {!compacto && (
           <p className="mt-1.5 line-clamp-2 text-small text-ink-2 xl:hidden">
             {i.aiStatus === "done" ? i.resumo : i.aiStatus === "skipped" ? i.orgao : i.aiStatus === "error" ? "Resumo indisponível. Leia o texto integral." : "Resumo em preparação…"}

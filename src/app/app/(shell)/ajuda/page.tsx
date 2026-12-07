@@ -115,7 +115,7 @@ export default async function Ajuda({ searchParams }: { searchParams: Promise<In
                 {tickets.map((tk) => (
                   <li key={tk.id}>
                     <Link href={`/app/ajuda/suporte?conversa=${tk.id}`} className="flex min-h-11 items-center gap-2 px-3 py-2 transition-quick hover:bg-sunken/60">
-                      <span className="min-w-0 flex-1 truncate text-sm text-ink">{tk.subject}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm text-ink" title={tk.subject}>{tk.subject}</span>
                       <span aria-hidden className="font-mono text-[0.75rem] tabular-nums text-muted">{relTime(tk.last_message_at, now)}</span>
                       <span className={`badge ${STATUS_CLS[tk.status] ?? STATUS_CLS.aberto}`}>{STATUS_LABEL[tk.status] ?? tk.status}</span>
                       <span className="sr-only">, atualizado {relTime(tk.last_message_at, now)}</span>

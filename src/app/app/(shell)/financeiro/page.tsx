@@ -287,8 +287,8 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
             <ul className="app-escada divide-y divide-line text-ui font-normal">
               {((venc ?? []) as V[]).map((v) => (
                 <li key={v.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
-                  <span className="text-data w-12 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
-                  <span className="min-w-0 flex-1 truncate">{v.description}<span className="block text-small font-normal text-muted">{one(v.clients)?.name ?? "Sem cliente"}</span></span>
+                  <span className="text-data w-12 shrink-0 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
+                  <span className="min-w-0 flex-1 truncate" title={`${v.description} · ${one(v.clients)?.name ?? "Sem cliente"}`}>{v.description}<span className="block text-small font-normal text-muted">{one(v.clients)?.name ?? "Sem cliente"}</span></span>
                   <Situacao status={v.status} due={v.due_date} hoje={hoje} />
                   <span className="text-data font-medium text-ink">{brl(v.status === "pago" ? v.amount_cents : v.open_cents)}</span>
                 </li>
@@ -306,8 +306,8 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
                 const e = one(p.financial_entries);
                 return (
                   <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
-                    <span className="text-data w-12 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
-                    <span className="min-w-0 flex-1 truncate">{e?.description ?? "—"}<span className="block text-small font-normal text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
+                    <span className="text-data w-12 shrink-0 text-muted">{dmy(p.paid_on).slice(0, 5)}</span>
+                    <span className="min-w-0 flex-1 truncate" title={`${e?.description ?? "—"} · ${one(e?.clients)?.name ?? "Sem cliente"}`}>{e?.description ?? "—"}<span className="block text-small font-normal text-muted">{one(e?.clients)?.name ?? "Sem cliente"} · {METODO[p.method] ?? p.method}</span></span>
                     <Link href={`/app/financeiro/recibo/${p.id}`} className="btn-link text-small" target="_blank">Recibo</Link>
                     <span className="text-data font-medium text-brand-700">{brl(p.amount_cents)}</span>
                   </li>

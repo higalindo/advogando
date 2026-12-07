@@ -31,7 +31,7 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
         {title}
       </Link>
       {(tipo || processo || cliente) && (
-        <p className="mt-0.5 truncate text-xs text-muted">
+        <p className="mt-0.5 truncate text-xs text-muted" title={[tipo, processo, cliente].filter(Boolean).join(" · ")}>
           {[tipo, processo, cliente].filter(Boolean).join(" · ")}
         </p>
       )}
@@ -84,7 +84,7 @@ export function ArchivedTask({ id, title, quando, openHref, podeExcluir = false,
   const [err, setErr] = useState<string | null>(null);
   return (
     <li className="card flex min-h-11 flex-wrap items-center gap-3 px-4 py-2.5 text-sm">
-      <Link href={openHref} scroll={false} className="min-w-0 flex-1 truncate font-semibold hover:underline">{title}</Link>
+      <Link href={openHref} scroll={false} className="min-w-0 flex-1 truncate font-semibold hover:underline" title={title}>{title}</Link>
       <span className="text-xs text-muted">arquivada em {quando}</span>
       {podeRestaurar && (
         <button type="button" className="btn-ghost px-3 py-1 text-small" disabled={pending}

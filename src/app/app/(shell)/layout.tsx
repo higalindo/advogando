@@ -186,7 +186,9 @@ export default async function AppShell({ children }: { children: React.ReactNode
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
       <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": sugeridos ?? 0, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* Na visualização como função, pb-16 reserva o lugar da faixa fixa do PreviewBanner dentro da altura da página
+          (a coluna estica até a altura da linha, min-h-dvh): em tela curta não sobra rolagem além do fim. */}
+      <div className={`flex min-w-0 flex-1 flex-col${ctx.preview ? " pb-16" : ""}`}>
         {/* No teste reservado quem avisa do modo leitura é o TrialBanner (cadastrar o cartão libera). */}
         {!access && !testeReservado && (
           <div className="bg-danger px-4 py-2 text-center text-sm text-on-danger">

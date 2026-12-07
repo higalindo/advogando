@@ -73,7 +73,7 @@ export default async function SenhaPage({ searchParams }: { searchParams: Promis
         <p className="mt-1 text-small text-muted">Conecte a conta do Google para entrar com um clique, sem digitar a senha. Pode ser um Google com outro e-mail.</p>
         {vinculo && <p role={vinculo.ok ? "status" : "alert"} className={`mt-4 rounded-lg px-4 py-3 text-small ${vinculo.ok ? "bg-success-50 text-success-700" : "bg-danger-50 text-danger"}`}>{vinculo.texto}</p>}
         <dl className="mt-4 divide-y divide-line border-y border-line text-ui">
-          <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">E-mail</dt><dd className="mono text-ink">{email}</dd></div>
+          <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">E-mail</dt><dd className="mono min-w-0 text-right text-ink [overflow-wrap:anywhere]">{email}</dd></div>
           <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">Google</dt><dd><ConectarGoogle conectado={!!idGoogle} emailGoogle={emailGoogle} podeDesconectar={temSenha && provedores.length > 1} /></dd></div>
           <div className="flex items-center justify-between gap-4 py-3"><dt className="text-ink-2">Senha</dt><dd className={temSenha ? "text-brand-700" : "text-muted"}>{temSenha ? "criada" : descartada ? "descartada por segurança" : "ainda não criada"}</dd></div>
         </dl>

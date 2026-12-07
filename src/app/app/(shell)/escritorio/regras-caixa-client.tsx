@@ -280,7 +280,7 @@ function ResultadoTeste({ teste, onFechar }: { teste: Teste; onFechar?: () => vo
             <li key={e.id} className="flex flex-wrap gap-x-2">
               <span className="mono tabular-nums text-muted">{dmy(e.data)}</span>
               {e.tribunal && <span className="text-muted">{e.tribunal}</span>}
-              <Link href={`/app/publicacoes/${e.id}`} className="btn-link min-w-0 truncate">{e.titulo}</Link>
+              <Link href={`/app/publicacoes/${e.id}`} className="btn-link min-w-0 truncate" title={e.titulo}>{e.titulo}</Link>
             </li>
           ))}
         </ul>
@@ -483,7 +483,7 @@ function Fichas({ itens, onRemover, rotulo }: { itens: { k: string; label: strin
     <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`${rotulo}: escolhidos`}>
       {itens.map((i) => (
         <li key={i.k} className="inline-flex max-w-full items-center gap-1 rounded-full border border-line bg-sheet py-0.5 pl-2.5 pr-1 text-small text-ink">
-          <span className="truncate">{i.label}</span>
+          <span className="truncate" title={i.label}>{i.label}</span>
           <button type="button" onClick={() => onRemover(i.k)} aria-label={`Remover ${i.label}`}
             className="grid size-6 place-items-center rounded-full text-muted hover:bg-sunken hover:text-ink focus-visible:outline-2 focus-visible:outline-brand">
             <X size={12} aria-hidden />

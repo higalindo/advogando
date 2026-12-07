@@ -234,8 +234,8 @@ function Editor({ inicial, pessoas, colunas, hoje, onSalvo, onCancelar }: {
           const dias = Number(p.dias);
           const previa = Number.isInteger(dias) ? somarDiasUteis(exemplo, dias, new Set()) : null;
           return (
-            <fieldset key={i} className="rounded-[10px] border border-line bg-sunken/40 p-3">
-              <legend className="px-1 text-ui text-ink">Tarefa {i + 1}</legend>
+            <fieldset key={i} className="rounded-[10px] border border-line bg-sunken/40 p-3 [&>legend+*]:clear-both">
+              <legend className="float-left mb-2 w-full text-ui text-ink">Tarefa {i + 1}</legend>
               <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
                 <label className="block">
                   <span className="label">O que fazer</span>

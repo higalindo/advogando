@@ -89,7 +89,7 @@ export function OutrosEscritorios({ escritorios }: { escritorios: { id: string; 
       <ul className="mt-2 divide-y divide-line">
         {escritorios.map((o) => (
           <li key={o.id} className="flex items-center justify-between gap-3 py-2">
-            <span className="min-w-0 truncate text-ink">{o.name}</span>
+            <span className="min-w-0 truncate text-ink" title={o.name}>{o.name}</span>
             <button type="button" className="btn-ghost shrink-0 px-3 py-1.5 text-sm" disabled={!!busy} onClick={() => void entrar(o.id)}>
               {busy === o.id ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <>Abrir <ArrowRight className="size-4" aria-hidden /></>}
             </button>

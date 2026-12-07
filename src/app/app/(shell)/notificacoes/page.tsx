@@ -108,7 +108,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
                     return (
                       <li key={d.id} className="flex min-h-11 items-center gap-3 px-3 py-2.5">
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-ink">{label}</p>
+                          <p className="truncate text-sm font-semibold text-ink" title={label}>{label}</p>
                           <p className="text-small text-muted">Ativado <span className="font-mono tabular-nums">{relTime(d.created_at)}</span>{d.last_seen_at && d.last_seen_at !== d.created_at ? <> · renovado <span className="font-mono tabular-nums">{relTime(d.last_seen_at)}</span></> : ""}</p>
                         </div>
                         <RemoveDevice id={d.id} label={label} endpoint={d.endpoint ?? null} />

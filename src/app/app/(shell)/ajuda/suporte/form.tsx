@@ -60,7 +60,7 @@ function FilePicker({ files, setFiles, disabled }: { files: File[]; setFiles: (f
         <ul className="mt-2 flex flex-wrap gap-2" aria-label="Arquivos escolhidos">
           {files.map((f, i) => (
             <li key={`${f.name}-${i}`} className="badge border-line bg-sunken text-xs">
-              <span className="max-w-[12rem] truncate">{f.name}</span><span className="font-mono text-muted">{tamanho(f.size)}</span>
+              <span className="max-w-[12rem] truncate" title={f.name}>{f.name}</span><span className="font-mono text-muted">{tamanho(f.size)}</span>
               <button type="button" className="rounded p-0.5 hover:bg-line" aria-label={`Tirar ${f.name}`} disabled={disabled}
                 onClick={() => { setFiles(files.filter((_, k) => k !== i)); inputRef.current?.focus(); }}>
                 <X size={12} aria-hidden />

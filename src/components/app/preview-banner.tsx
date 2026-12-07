@@ -22,12 +22,9 @@ export function PreviewBanner({ name, expiresAt }: { name: string; expiresAt: st
     return () => clearTimeout(t);
   }, [expiresAt, router]);
 
-  // Espaço no fim da página para a faixa fixa não cobrir o último conteúdo.
-  useEffect(() => {
-    const prev = document.body.style.paddingBottom;
-    document.body.style.paddingBottom = "4rem";
-    return () => { document.body.style.paddingBottom = prev; };
-  }, []);
+  // O espaço para a faixa fixa não cobrir o último conteúdo fica no layout do app (pb-16 na coluna do conteúdo, que estica
+  // até a altura mínima da tela e conta o padding dentro dela). O antigo padding-bottom no body somava 4rem à página inteira e deixava
+  // rolar além do fim mesmo em telas curtas.
 
   const sair = () => start(async () => {
     setErro(null);

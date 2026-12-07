@@ -195,7 +195,7 @@ export async function SupportInbox({ sp, conversaId }: { sp: InboxParams; conver
                       <div className="flex items-start gap-2">
                         <span className={`mt-[7px] size-2 shrink-0 rounded-full ${novaResposta ? "bg-brand" : "bg-transparent"}`} aria-hidden />
                         <div className="min-w-0 flex-1">
-                          <p className={`truncate text-sm ${novaResposta || t.status === "respondido" ? "font-semibold text-ink" : "font-medium text-ink-2"}`}>{t.subject}</p>
+                          <p className={`truncate text-sm ${novaResposta || t.status === "respondido" ? "font-semibold text-ink" : "font-medium text-ink-2"}`} title={t.subject}>{t.subject}</p>
                           <p className="truncate text-small text-muted">
                             {CATEGORIA_LABEL[t.category] ?? t.category}
                             {de === "escritorio" && <> · {nomes.get(t.user_id) ?? "Equipe"}</>}
