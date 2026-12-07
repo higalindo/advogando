@@ -14,7 +14,7 @@ export function AdminNav({ items }: { items: [string, string][] }) {
     if (nav && el) nav.scrollLeft = el.offsetLeft - (nav.clientWidth - el.offsetWidth) / 2;
   }, [path]);
   return (
-    <nav ref={ref} className="relative mx-auto flex max-w-7xl gap-1 overflow-x-auto px-4 pb-3 [scrollbar-width:none]" aria-label="Admin">
+    <nav ref={ref} className="relative mx-auto flex max-w-7xl flex-wrap gap-1 px-4 pb-3" aria-label="Admin">
       {items.map(([h, l]) => {
         const ativo = h === "/admin" ? path === "/admin" : path === h || path.startsWith(`${h}/`);
         return (

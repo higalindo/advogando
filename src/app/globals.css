@@ -818,6 +818,10 @@ tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
    rolagem vertical fantasma (setinhas ▲▼ no Windows). Só rola de lado, sem barra visível (arrastar/roda/teclado). */
 [data-abas].overflow-x-auto { overflow-y: hidden; scrollbar-width: none; }
 [data-abas].overflow-x-auto::-webkit-scrollbar { display: none; }
+/* Barras de abas não rolam de lado escondendo itens (a última ficava cortada sem nenhuma dica): quebram linha.
+   Exceção: a barra do Escritório (.snap-x), que rola com setas visíveis. Fora de @layer para valer sobre os utilitários. */
+[data-abas].overflow-x-auto:not(.snap-x) { overflow: visible; flex-wrap: wrap; }
+[data-abas="pilula"].overflow-x-auto:not(.snap-x) { border-radius: 1.25rem; }
 [data-abas][data-abas-pronto]::after {
   content: "";
   position: absolute;
@@ -831,10 +835,9 @@ tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
 }
 [data-abas][data-abas-pronto="fixo"]::after { transition: none; }
 [data-abas="linha"][data-abas-pronto]::after {
-  top: auto;
-  bottom: 0;
   height: 2px;
-  transform: translateX(var(--abas-x, 0));
+  /* acompanha a linha da aba atual quando a barra quebra em duas linhas */
+  transform: translate(var(--abas-x, 0), calc(var(--abas-y, 0px) + var(--abas-h, 0px) - 2px));
   border-radius: 2px;
   background: var(--color-brand);
 }
