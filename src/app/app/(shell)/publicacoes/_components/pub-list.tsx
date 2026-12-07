@@ -155,7 +155,7 @@ export function PubList({ lista, filtros: filtrosUrl, hoje, selecionado, selecio
 
   return (
     <div className="space-y-3">
-      <nav aria-label="Situação das publicações" data-abas="pilula" className="flex w-full max-w-full gap-0.5 rounded-full border border-line bg-sunken p-1 max-sm:flex-wrap max-sm:rounded-[1.25rem] sm:overflow-x-auto sm:[scrollbar-width:none]">
+      <nav aria-label="Situação das publicações" data-abas="pilula" className="flex w-full max-w-full flex-wrap gap-0.5 rounded-[1.25rem] border border-line bg-sunken p-1">
         {abasVisiveis.map(([k, l]) => {
           const c = contagens?.[k];
           const atual = filtros.f === k;
