@@ -24,7 +24,7 @@ export const metadata: Metadata = { title: "Escritório" };
 // "Buscar agora" (syncOabNowAction) roda o sync do DJEN dentro da requisição e pode levar dezenas de segundos.
 export const maxDuration = 300;
 
-type Aba = { key: string; label: string; perm?: Perm; owner?: boolean };
+type Aba = { key: string; label: string; perm?: Perm; owner?: boolean; oculta?: boolean };
 /** Áreas do escritório, na ordem da barra. A chave é o valor de `?aba=` (Equipe e acessos é a padrão, sem parâmetro). */
 const ABAS: Aba[] = [
   { key: "equipe", label: "Equipe e acessos" },
@@ -37,7 +37,8 @@ const ABAS: Aba[] = [
   { key: "primeiros-passos", label: "Primeiros passos" },
   { key: "fluxos", label: "Fluxos de trabalho" },
   { key: "preferencias", label: "Preferências" },
-  { key: "indique", label: "Indique um colega" },
+  // Fora da barra: abre pelo menu da conta (canto superior direito).
+  { key: "indique", label: "Indique um colega", oculta: true },
   { key: "exportar", label: "Exportar", perm: "dados.exportar" },
   { key: "comecar-do-zero", label: "Começar do zero", owner: true },
 ];
@@ -89,7 +90,7 @@ export default async function Escritorio({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title="Escritório" sub={sub} />
-      <EscritorioTabs current={atual} tabs={visiveis.map((p) => [p.key, p.label, hrefAba(p.key)] as [string, string, string])} />
+      <EscritorioTabs current={atual} tabs={visiveis.filter((p) => !p.oculta).map((p) => [p.key, p.label, hrefAba(p.key)] as [string, string, string])} />
       {atual === "equipe" && (
         <>
           <nav aria-label="Partes de Equipe e acessos" data-abas="linha" className="-mt-2 mb-5 flex gap-5 border-b border-line">
