@@ -21,7 +21,8 @@ const LIMITE = 5000;
  * Prazo agendado automaticamente (auto_agendado, migração 20261217000100_1) nasce com confirmed_at no instante da
  * leitura e sem pessoa: a função do banco ainda o conta como confirmação. Quando há automáticos no período, o
  * "tempo até confirmar" é refeito aqui só com a confirmação humana (confirmacaoHumana: revisado_em/revisado_por,
- * e fora enquanto ninguém revisou). Quando a função do banco passar a fazer isso, este ajuste pode sair.
+ * e fora enquanto ninguém revisou). A função do banco na versão 2 (migração 20261218000200_1) já faz isso: aí o
+ * ajuste não roda.
  */
 export async function carregarIndicadores(ctx: Ctx, opts: { dias: Periodo; pessoa: string | null }): Promise<{ dados: Indicadores | null; erro: string | null }> {
   const hoje = hojeBR();
@@ -29,7 +30,8 @@ export async function carregarIndicadores(ctx: Ctx, opts: { dias: Periodo; pesso
   const r = await ctx.supabase.rpc("indicadores_prazos", { p_office: ctx.office.id, p_desde: desde, p_ate: ate, p_pessoa: opts.pessoa });
   if (!r.error) {
     const d = lerIndicadoresDoBanco(r.data);
-    if (d) return { dados: await semConfirmacaoAutomatica(ctx, d, { desde, ate, hoje, pessoa: opts.pessoa }), erro: null };
+    const versao = Number((r.data as { versao?: unknown } | null)?.versao ?? 1);
+    if (d) return { dados: versao >= 2 ? d : await semConfirmacaoAutomatica(ctx, d, { desde, ate, hoje, pessoa: opts.pessoa }), erro: null };
   }
   if (r.error?.code === "42501") return { dados: null, erro: "Sua função não permite ver os indicadores da equipe." };
   if (r.error && !semFuncao(r.error)) console.error("indicadores.rpc", r.error.code, (r.error.message ?? "").slice(0, 120));

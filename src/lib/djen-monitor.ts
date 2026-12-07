@@ -9,8 +9,8 @@ import {
   type PubInserida,
 } from "@/lib/sync";
 import {
-  cadernoMudou, chaveOabDjen, diasUteisEntre, inicioJanela, itemCitaAdvogado, itemCitaParte, itemTemOab,
-  nomeBuscavel, normalizarNome,
+  cadernoMudou, chaveOabDjen, diasUteisEntre, inicioJanela, itemCitaAdvogado, itemSoComoParte, itemTemOab,
+  nomeBuscavel, nomePerfilCompativel, normalizarNome, oabsDoNomeComoAdvogado,
 } from "@/lib/djen-regras";
 
 /**
@@ -147,20 +147,26 @@ export async function monitorarProcessosManuais(opts?: { budgetMs?: number; limi
 
 const NOMES_INTERVALO_DIAS = 7;       // cada nome é buscado no máximo 1 vez por semana
 const NOMES_MAX_RESULTADOS = 400;     // mais que isso para um nome exato: homônimos demais, ignora
+const NOMES_ADV_JANELA_DIAS = 90;     // nome de cliente que é de advogado: olha os últimos 90 dias
 const TRECHO_MAX = 600;
 const ITEM_TEXTO_MAX = 120_000;
 
 type Alvo = { office_id: string; oab_id?: string | null; client_id?: string | null; nomeCliente?: string };
 type Busca = { tipo: "advogado" | "cliente"; nome: string; norm: string; alvos: Alvo[]; ultima: string | null };
 
-/** OABs do escritório (chaves do DJEN), para separar o que a captura por OAB já pega. */
-function cacheChaves(sb: SB) {
+/**
+ * OABs do escritório (chaves do DJEN), para separar o que a captura por OAB já pega.
+ * `soAtivas`: só as OABs ativas (as pausadas pelo limite do plano não são capturadas; o aviso de "inclua a OAB" vale para elas).
+ */
+function cacheChaves(sb: SB, soAtivas = false) {
   const cache = new Map<string, Promise<Set<string>>>();
   return (officeId: string) => {
     let p = cache.get(officeId);
     if (!p) {
       p = (async () => {
-        const { data } = await sb.from("oabs").select("uf, number").eq("office_id", officeId);
+        let q = sb.from("oabs").select("uf, number").eq("office_id", officeId);
+        if (soAtivas) q = q.eq("active", true);
+        const { data } = await q;
         return new Set((data ?? []).map((o: { uf: string; number: string }) => chaveOabDjen(o.uf, o.number)));
       })();
       cache.set(officeId, p);
@@ -200,7 +206,10 @@ async function montarBuscas(sb: SB): Promise<Busca[] | { error: string; migracao
   }
   for (const o of ativas) {
     add("advogado", o.holder_name, { office_id: o.office_id, oab_id: o.id });
-    if (o.owner_id) add("advogado", nomeDono.get(o.owner_id), { office_id: o.office_id, oab_id: o.id });
+    // Nome do perfil só quando é uma forma do titular conferido da OAB: o perfil é editável, e trocá-lo pelo nome
+    // de outro advogado daria as publicações dele sem cadastrar (e pagar) a OAB.
+    const doDono = o.owner_id ? nomeDono.get(o.owner_id) : null;
+    if (doDono && nomePerfilCompativel(doDono, o.holder_name)) add("advogado", doDono, { office_id: o.office_id, oab_id: o.id });
   }
 
   // Clientes: os marcados para vigiar e os que ainda não têm processo
@@ -273,6 +282,7 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
       .slice(0, limite);
 
     const chaves = cacheChaves(sb);
+    const chavesAtivas = cacheChaves(sb, true);
     const porEscritorioAdv = new Map<string, number>();
     let consultados = 0, novas = 0, ignorados = 0;
     let parada: string | null = null;
@@ -295,11 +305,33 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
         items = items.filter((it) => !isCancelada(it));
         let achados = 0;
 
+        // Nome de cliente que é de advogado: a busca por parte não traz as publicações dele como advogado
+        // (essas só pela OAB, dentro do limite do plano). Uma consulta curta pelo nome do advogado só para
+        // avisar o escritório (Possíveis publicações) e oferecer incluir a OAB ou trocar de plano.
+        let comoAdvogado: DjenItem[] = [];
+        let advConferido = false;
+        let paradaDepois: string | null = null;
+        if (b.tipo === "cliente" && Date.now() < deadline - 15_000) {
+          try {
+            const pa = await fetchDjenPage({ nomeAdvogado: b.nome, dataInicio: addDaysISO(hoje, -NOMES_ADV_JANELA_DIAS), dataFim: hoje, pagina: 1, itensPorPagina: 10 }, { deadline });
+            comoAdvogado = pa.items.filter((it) => !isCancelada(it) && itemCitaAdvogado(it, b.nome));
+            advConferido = true;
+          } catch (e) {
+            // Consulta só do aviso: limite do DJEN aqui não perde a busca principal deste nome (já feita).
+            // Grava o que achou e encerra a rodada depois deste nome.
+            if (e instanceof RetryLater) paradaDepois = e.message;
+            else console.error("busca por nome (advogado do cliente)", (e as Error).message);
+          }
+        }
+
         for (const alvo of b.alvos) {
           const minhas = await chaves(alvo.office_id);
+          if (b.tipo === "cliente" && alvo.client_id && advConferido) {
+            await marcarNomeDeAdvogado(sb, alvo, [...items, ...comoAdvogado], b.nome, await chavesAtivas(alvo.office_id));
+          }
           const deste = items.filter((it) => b.tipo === "advogado"
             ? itemCitaAdvogado(it, b.nome) && !itemTemOab(it, minhas)
-            : !!itemCitaParte(it, b.nome));
+            : itemSoComoParte(it, b.nome));
           if (!deste.length) continue;
           // Já capturada pelo escritório (por OAB ou por número): não é "possível"
           const hashes = deste.map((it) => it.hash ?? String(it.id));
@@ -331,6 +363,7 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
         await sb.from("djen_name_watch").upsert({
           tipo: b.tipo, nome_norm: b.norm, last_checked_at: new Date().toISOString(), last_found: achados, updated_at: new Date().toISOString(),
         }, { onConflict: "tipo,nome_norm" });
+        if (paradaDepois) { parada = paradaDepois; break; }
       } catch (e) {
         if (e instanceof RetryLater) { parada = e.message; break; }
         console.error("busca por nome", b.tipo, (e as Error).message);
@@ -347,6 +380,25 @@ export async function buscarPossiveisPorNome(opts?: { budgetMs?: number; limite?
   } catch (e) {
     return { skipped: false as const, error: (e as Error).message.slice(0, 300) };
   }
+}
+
+/**
+ * Grava no cliente que o nome dele aparece como advogado no DJEN (fora das OABs ATIVAS do escritório), com a OAB vista.
+ * Só marca quando o nome leva a UMA única OAB: várias OABs para o mesmo nome são homônimos, e o aviso não pode
+ * sugerir cadastrar a OAB de um estranho. Sem achado (ou ambíguo), limpa a marca e o aviso some.
+ * Coluna ausente (migração 20261218000100_1 pendente): ignora.
+ */
+async function marcarNomeDeAdvogado(sb: SB, alvo: Alvo, items: DjenItem[], nome: string, ativas: Set<string>) {
+  const achados = items.map((it) => oabsDoNomeComoAdvogado(it, nome, ativas)).filter((x) => x.length);
+  const distintas = new Set(achados.flat().filter(Boolean));
+  const oab = distintas.size === 1 ? [...distintas][0] : null;
+  const marcar = achados.length > 0 && distintas.size <= 1;
+  const { error } = await sb.from("clients")
+    .update(marcar
+      ? { nome_como_advogado_em: new Date().toISOString(), nome_como_advogado_oab: oab }
+      : { nome_como_advogado_em: null, nome_como_advogado_oab: null })
+    .eq("id", alvo.client_id!).eq("office_id", alvo.office_id);
+  if (error && !faltaMigracao(error)) console.error("clients.nome_como_advogado", error.message);
 }
 
 function linhaPossivel(it: DjenItem, b: Busca, alvo: Alvo) {

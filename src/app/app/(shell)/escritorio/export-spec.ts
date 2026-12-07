@@ -15,6 +15,11 @@ export type ExportSpec = {
   file: string;
   /** colunas lidas do banco (inclui ids para ligar as tabelas no dados.json) */
   select: string;
+  /**
+   * Colunas de migrações recentes, lidas junto com `select`. Se o banco ainda não as tem, a rota lê só `select`
+   * (a exportação não perde a tabela inteira) e essas colunas saem vazias.
+   */
+  selectNovas?: string;
   /** colunas da planilha; "cliente", "processo" e "titulo" são preenchidas pela rota */
   csv: string[];
   /** tabelas usadas para preencher "cliente", "processo" e "titulo" */
@@ -52,7 +57,9 @@ export const EXPORT_SPECS: Record<ExportTable, ExportSpec> = {
   deadlines: {
     label: "Prazos", file: "prazos", needs: ["processes"],
     select: "id, title, prazo_dias, contagem, em_dobro, data_inicio, data_fim, meta_interna, status, fundamento, conferido_tribunal, confirmed_at, done_at, process_id, publication_id, created_at",
-    csv: ["processo", "title", "prazo_dias", "contagem", "em_dobro", "data_inicio", "data_fim", "meta_interna", "status", "fundamento", "conferido_tribunal", "confirmed_at", "done_at"],
+    // Prazo agendado automaticamente e a revisão dele (migração 20261217000100_1)
+    selectNovas: "auto_agendado, revisado_em",
+    csv: ["processo", "title", "prazo_dias", "contagem", "em_dobro", "data_inicio", "data_fim", "meta_interna", "status", "fundamento", "conferido_tribunal", "confirmed_at", "auto_agendado", "revisado_em", "done_at"],
   },
   events: {
     label: "Agenda", file: "agenda", needs: ["processes"],

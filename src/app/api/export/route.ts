@@ -122,6 +122,8 @@ Formato
 - As colunas "cliente" e "processo" trazem o nome do cliente e o número do processo ligados à linha.
 - dados.json traz tudo num único arquivo, com os identificadores (id, client_id, process_id) para outros sistemas.
 - Valores em centavos (colunas terminadas em _cents). Datas no formato AAAA-MM-DD.
+- Prazos: auto_agendado = true quando o prazo entrou sozinho pela leitura da publicação (modo automático);
+  revisado_em = quando alguém da equipe conferiu e clicou em Manter.
 - documentos/ traz os arquivos guardados no Advogando (comprovantes de despesas e anexos de chamados),
   quando o pacote é gerado por titular ou sócio. documentos/LISTA.txt diz o que entrou e o que ficou de fora.
 `;
@@ -161,11 +163,17 @@ export async function GET(req: Request) {
   /** Todas as linhas da tabela (páginas de 1000). null se a tabela ainda não existe no banco. */
   async function fetchAll(table: ExportTable): Promise<Record<string, unknown>[] | null> {
     const rows: Record<string, unknown>[] = [];
+    const spec = EXPORT_SPECS[table];
+    let select = spec.selectNovas ? `${spec.select}, ${spec.selectNovas}` : spec.select;
     for (let from = 0; ; from += 1000) {
       // service role com filtro explícito por escritório (a permissão foi conferida acima)
-      const { data, error } = await admin.from(table).select(EXPORT_SPECS[table].select).eq("office_id", ctx.office.id)
+      const { data, error } = await admin.from(table).select(select).eq("office_id", ctx.office.id)
         .order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, from + 999);
       if (error) {
+        // Colunas novas ainda não criadas no banco: lê só as de sempre (elas saem vazias) em vez de perder a tabela.
+        if (from === 0 && select !== spec.select && /42703|PGRST204|does not exist|could not find/i.test(`${error.code ?? ""} ${error.message}`)) {
+          select = spec.select; from -= 1000; continue;
+        }
         if (from === 0) { console.error("export", table, error.message); return null; }
         break;
       }
