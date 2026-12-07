@@ -40,3 +40,15 @@ export function cruzaRecesso(inicio: string | null | undefined, fim: string | nu
   }
   return false;
 }
+
+/**
+ * Emoji festivo ao lado da saudação, pela data em Brasília:
+ * 1 a 25/12 = Natal; 26/12 a 6/01 = virada do ano. Fora dessas datas, nada.
+ */
+export function emojiFestivoBR(d: Date = new Date()): string | null {
+  const p = new Intl.DateTimeFormat("en-CA", { month: "2-digit", day: "2-digit", timeZone: TZ }).formatToParts(d);
+  const mes = Number(p.find((x) => x.type === "month")?.value), dia = Number(p.find((x) => x.type === "day")?.value);
+  if (mes === 12 && dia <= 25) return "🎄";
+  if ((mes === 12 && dia >= 26) || (mes === 1 && dia <= 6)) return "🎉";
+  return null;
+}
