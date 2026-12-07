@@ -5,6 +5,7 @@ import { ShieldCheck } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";
 import { isPlatformAdmin } from "@/lib/admin-plataforma";
 import { SideNav, NewMenu, CommandPalette, NotificationBell, CaptureStrip, MobileNavButton, type StepsData, type NotifItem } from "@/components/app/nav";
+import { TopoCentro } from "@/components/app/topo-centro";
 import { HelpMenu } from "@/components/app/help-menu";
 import { AccountMenu } from "@/components/app/account-menu";
 import { ShortcutsDialog } from "@/components/app/shortcuts-dialog";
@@ -201,13 +202,15 @@ export default async function AppShell({ children }: { children: React.ReactNode
         {/* Verificação do e-mail não bloqueante: só com a coluna (migração 20261213000100_1; null = ainda não confirmado)
             e com o envio de e-mails configurado (sem RESEND_API_KEY o link nunca chegaria). */}
         {!ctx.preview && emailConfigurado() && (profile as Record<string, unknown> | null)?.email_verificado_em === null && <VerificarEmailAviso userId={user.id} email={user.email ?? ""} />}
-        {/* No desktop (lg) o topo vira 3 colunas e a busca fica centralizada; no celular segue em linha. */}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)] lg:gap-3 lg:px-10">
+        {/* Busca no centro do topo quando cabe: TopoCentro mede o grupo da direita e liga data-centro="1"; aí o topo vira
+            3 colunas com as laterais da mesma largura (--topo-lado). Sem espaço (telas menores ou celular), segue em linha. */}
+        <header data-topo data-centro="0" className="group/topo sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10 lg:data-[centro=1]:grid lg:data-[centro=1]:grid-cols-[minmax(var(--topo-lado),1fr)_minmax(0,36rem)_minmax(var(--topo-lado),1fr)]">
+          <TopoCentro />
           <MobileNavButton />
-          <div className="flex min-w-0 flex-1 items-center gap-2 lg:col-start-2 lg:justify-center">
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:col-start-2 lg:group-data-[centro=1]/topo:justify-center">
             <CommandPalette hidden={novoEscondidos} />
           </div>
-          <div className="flex items-center gap-1 lg:col-start-3 lg:justify-self-end">
+          <div data-topo-dir className="flex shrink-0 items-center gap-1 lg:col-start-3 lg:justify-self-end">
             <div className="mr-1 flex"><NewMenu hidden={novoEscondidos} /></div>
             {ehAdmin && (
               <Link href="/admin" title="Área de administrador" aria-label="ADMIN: Área de administrador"

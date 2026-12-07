@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent } from "react";
-import { Bell, CreditCard, Building2, LogOut, Monitor, Sun, Moon, Rows3, Rows4, ArrowLeftRight, Check, SlidersHorizontal, Gift, KeyRound } from "lucide-react";
+import { Bell, CreditCard, Building2, LogOut, Monitor, Sun, Moon, Rows3, Rows4, ArrowLeftRight, Check, SlidersHorizontal, Gift, KeyRound, UserRound } from "lucide-react";
 import { useDismiss } from "@/lib/use-hotkeys";
 import { useFitDetails } from "@/components/app/fit-panel";
 import { setDensity, switchOffice } from "@/app/app/_actions/shell";
@@ -180,6 +180,7 @@ export function AccountMenu({ name, email, officeName, role, initialDensity, off
         {/* Minha conta (só da pessoa) e Escritório (do time), separados; Sair sozinho no fim. */}
         <div className="border-t border-line py-1.5">
           <p className="eyebrow px-3 pb-1 pt-1.5">Minha conta</p>
+          <Link href="/app/conta" onClick={close} className={item}><UserRound size={15} strokeWidth={1.5} aria-hidden />Meus dados</Link>
           <Link href="/app/escritorio?parte=preferencias" onClick={close} className={item}><SlidersHorizontal size={15} strokeWidth={1.5} aria-hidden />Minhas preferências</Link>
           <Link href="/app/notificacoes?aba=preferencias" onClick={close} className={item}><Bell size={15} strokeWidth={1.5} aria-hidden />Avisos e aparelhos</Link>
           <Link href="/app/conta/senha" onClick={close} className={item}><KeyRound size={15} strokeWidth={1.5} aria-hidden />Senha e acesso</Link>
