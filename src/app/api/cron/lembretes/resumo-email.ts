@@ -4,6 +4,7 @@ import { enviarEmail } from "@/lib/email";
 import { emailResumoManha } from "@/lib/email-templates";
 import { APP_URL } from "@/lib/site";
 import { defaultFunctionKey } from "@/lib/permissions";
+import { FILTRO_SEM_TRIAGEM } from "@/lib/djen-triagem";
 import {
   addDias, desdeUltimo, idempotenciaResumo, linkSaida, montarResumo, podeVerPublicacoes, prefResumoEmail, recebeResumoEmail,
   resumoEmailAtivo, segredoResumoEmail, type CompromissoResumo, type PrazoResumo, type PubResumo,
@@ -116,7 +117,10 @@ export async function enviarResumosEmail<D extends PrazoLinha, E extends EventoL
     await Promise.all(grupo.map(async (o) => {
       const base = () => sb.from("publications")
         .select("id, office_id, created_at, numero_processo_mask, tribunal, ai_title, ai_summary, tipo_comunicacao")
-        .eq("office_id", o).gte("created_at", desdeMin);
+        .eq("office_id", o).gte("created_at", desdeMin)
+        // Fora as que a triagem da primeira captura mandou direto para "Lidas" (prazo já vencido na entrada):
+        // não são novidade para ninguém (src/lib/djen-triagem.ts). ai_json sem a chave, em lista ou nulo: entra.
+        .is(FILTRO_SEM_TRIAGEM, null);
       let r = await base().eq("ativo", true).order("created_at", { ascending: false }).limit(60);
       if (r.error) r = await base().order("created_at", { ascending: false }).limit(60);
       pubsDe.set(o, ((r.data ?? []) as PubLinha[]).map((p) => ({

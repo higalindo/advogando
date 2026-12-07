@@ -3,6 +3,7 @@ import { CaixaEntrada } from "@/components/illustrations";
 import { Urgencia, dm, feriadosDoTribunal, situacaoPrazo, type Situacao } from "@/components/app/bits";
 import { diasUteisAte } from "@/lib/prazos";
 import { plural } from "@/lib/text";
+import { textoAvisoTriagem } from "@/lib/djen-triagem";
 import { CATEGORIAS } from "../_lib/categorias";
 import { ABAS_PRINCIPAIS, ABAS_MAIS, ROTULO_ABA, PAGINA, ORDENS, ordemEfetiva, ordemPadrao, qsDe, temFiltro, type Filtros, type Lista, type PubItem, type Aba } from "../_lib/lista";
 import type { PubStatus } from "@/app/app/_actions/publicacoes";
@@ -23,7 +24,7 @@ const VAZIO: Partial<Record<Aba, { titulo: string; texto: string }>> = {
   arquivadas: { titulo: "Nada arquivado", texto: "Aqui ficam as publicações marcadas como “Lida, sem providência”." },
   descartadas: { titulo: "Nenhuma publicação descartada", texto: "Descartadas saem da caixa com o motivo registrado. Dá para devolvê-las à caixa a qualquer momento." },
   todas: { titulo: "Caixa vazia", texto: "Nenhuma publicação aberta. As novas chegam sozinhas do DJEN todos os dias." },
-  lidas: { titulo: "Nenhuma publicação lida na caixa", texto: "As que você marcar como lidas, sem arquivar, ficam aqui." },
+  lidas: { titulo: "Nenhuma publicação lida na caixa", texto: "As que você marcar como lidas, sem arquivar, ficam aqui. Na primeira busca, as que já chegaram com o prazo vencido também vêm direto para cá." },
   decidir: { titulo: "Nada para ler e decidir", texto: "Decisões, sentenças e outros atos sem prazo claro aparecem aqui quando chegam." },
 };
 
@@ -79,6 +80,9 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
           <p className="mt-1.5 line-clamp-2 text-small text-ink-2 xl:hidden">
             {i.aiStatus === "done" ? i.resumo : i.aiStatus === "skipped" ? i.orgao : i.aiStatus === "error" ? "Resumo indisponível. Leia o texto integral." : "Resumo em preparação…"}
           </p>
+        )}
+        {i.vencidoNaEntrada && (
+          <p className="mt-1.5 text-caption text-muted" data-triagem="prazo-vencido">{textoAvisoTriagem({ data_fim: i.vencidoNaEntrada })}</p>
         )}
         {i.prazo && (
           <p className="mt-1.5 text-caption">

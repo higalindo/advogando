@@ -229,6 +229,7 @@ export const PERGUNTAS: ChatItem[] = [
     palavras: ["antigas", "historico", "retroativo", "30 dias", "passado"],
     resposta: () =>
       "Sim: ao cadastrar a OAB, trazemos as publicações dos últimos 30 dias, já resumidas e com os prazos sugeridos. " +
+      "As que já chegam com o prazo vencido vão direto para Lidas, sem alerta, com a data em que venceram; só os prazos ainda em aberto pedem sua atenção. " +
       "Ao cadastrar um processo à mão, também buscamos as publicações dele dos últimos 30 dias. " +
       "Para montar a lista de processos, \"Trazer a carteira pela OAB\" olha os últimos 90 dias de publicações.",
     relacionadas: ["trazer-carteira-oab", "de-onde-vem-publicacoes", "quanto-tempo-comecar"],

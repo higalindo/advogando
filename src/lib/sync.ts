@@ -6,11 +6,11 @@ import {
   RetryLater, DJEN_MAX_RESULTS, DJEN_PAGE_SIZE, type DjenItem,
 } from "@/lib/djen";
 import { analisarPublicacao } from "@/lib/ai-publicacao";
-import { cortarNaPalavra } from "@/lib/ai-guard";
+import { cortarNaPalavra, diasCitados } from "@/lib/ai-guard";
 import {
   calcularPrazo, dataPublicacaoDJEN, fromISO, toISO, preClassificarPublicacao, categoriaPelaLeitura,
   isParaQuem, regraDobro, ehJuizado, type Holiday,
-  completarFeriados, anosEntre,
+  completarFeriados, anosEntre, diasUteisAte, feriadosSet, datasNoTexto,
 } from "@/lib/prazos";
 import { ATOS_RECURSO, avisoPrazoTabela } from "@/lib/prazos-legais";
 import { sendPush } from "@/lib/push";
@@ -22,8 +22,12 @@ import { MOTOR_VERSAO } from "@/app/app/(shell)/publicacoes/_lib/dobro";
 import { consolidarPolo, inferirPoloRepresentado, normalizarNome, poloDeCodigo } from "@/lib/djen-regras";
 import { escritorioComCaptura, testeReservadoSemCartao } from "@/lib/djen-acesso";
 import { aplicarRegrasNaEntrada, aplicarRegrasAposLeitura } from "@/lib/regras-caixa-servidor";
-import { modoEfetivo, motivoNaoAuto, colunaAutoAusente } from "@/lib/prazos-modo";
+import { modoEfetivo, motivoNaoAuto, colunaAutoAusente, avisoPedeConferencia } from "@/lib/prazos-modo";
 import { PREFIXO_HASH, avisoPossivelDuplicata, janelaDuplicidade, lerExterna } from "@/lib/intimacao-externa";
+import {
+  triarPublicacao, duvidasDoVencimento, diaDeReferencia, ehCargaInicial, marcasDaCarga, aiJsonDaCargaInicial, montarTriagem,
+  lerTriagem, textoResumoCarga, MARCA_CARGA_INICIAL, CHAVE_AVISO_CARGA, type DecisaoTriagem,
+} from "@/lib/djen-triagem";
 
 type SB = ReturnType<typeof createAdminClient>;
 
@@ -43,6 +47,11 @@ export function hojeBR() {
 }
 /** Data (YYYY-MM-DD) de um timestamp no fuso de Brasília. */
 const dataBR = (ts: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ts));
+/** Como dataBR, mas devolve null quando o timestamp falta ou é inválido (nunca lança). */
+const dataBRouNull = (ts: unknown): string | null => {
+  if (typeof ts !== "string" || !ts || !Number.isFinite(Date.parse(ts))) return null;
+  try { return dataBR(ts); } catch { return null; }
+};
 
 // ---------------------------------------------------------------------
 // Parâmetros da captura
@@ -266,7 +275,9 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
     const gravarParaTodos = async (items: DjenItem[]) => {
       if (!items.length) return;
       for (const x of list) {
-        const r = await gravarItens(sb, x.office_id, x.id, items, await mapaOabs(x.office_id));
+        // Primeira captura desta OAB (carga inicial, busca do cadastro, "Começar do zero"): a publicação nasce marcada
+        // para a triagem mandar direto para "Lidas" o que já chega com prazo vencido (src/lib/djen-triagem.ts).
+        const r = await gravarItens(sb, x.office_id, x.id, items, await mapaOabs(x.office_id), { cargaInicial: !x.first_backfill_done });
         created += r.inseridas.length;
         canceled += r.canceladas;
         if (r.inseridas.length && x.first_backfill_done) {
@@ -331,6 +342,11 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
         last_sync_trigger: trigger, first_backfill_done: true,
       }).in("id", ids);
       completed++;
+      // Carga inicial concluída agora: se a leitura já terminou (ou não há o que ler), sai o resumo da primeira busca.
+      // O caso comum (ainda há publicação na fila da IA) é resolvido no fim da fila. Nunca lança.
+      for (const officeId of new Set(list.filter((x) => !x.first_backfill_done).map((x) => x.office_id))) {
+        await avisarCargaInicial(sb, officeId);
+      }
     } catch (e) {
       const msg = (e as Error).message.slice(0, 300);
       errors.push({ oab: key, error: msg });
@@ -419,7 +435,7 @@ export function oabsDoEscritorioNoItem(it: DjenItem, mapa?: MapaOabs): string[] 
   return [...out];
 }
 
-function paraLinha(it: DjenItem, officeId: string, oabId: string | null) {
+function paraLinha(it: DjenItem, officeId: string, oabId: string | null, cargaInicial = false) {
   const numero = (it.numero_processo ?? "").replace(/\D/g, "");
   // Pauta e lista de distribuição já nascem classificadas (dispensam a IA)
   const pre = preClassificarPublicacao({ tipoComunicacao: it.tipoComunicacao, tipoDocumento: it.tipoDocumento });
@@ -448,6 +464,9 @@ function paraLinha(it: DjenItem, officeId: string, oabId: string | null) {
     djen_status: it.status ?? null,
     destinatarios: it.destinatarios ?? [],
     advogados: (it.destinatarioadvogados ?? []).map((a) => a.advogado),
+    // Só na primeira captura: marca para a triagem (lista, não objeto: o gatilho que deduz a categoria de ai_json só
+    // olha objetos, então a publicação segue sem categoria até a leitura). A chave fica de fora nas demais capturas.
+    ...(cargaInicial ? { ai_json: aiJsonDaCargaInicial() } : {}),
   };
 }
 
@@ -461,6 +480,8 @@ export async function gravarItens(
   oab: string | null | ((it: DjenItem) => string | null),
   items: DjenItem[],
   oabsDoEscritorio?: MapaOabs,
+  /** `cargaInicial`: primeira captura da OAB; as publicações novas nascem marcadas em ai_json (src/lib/djen-triagem.ts). */
+  opts?: { cargaInicial?: boolean },
 ): Promise<{ inseridas: PubInserida[]; canceladas: number }> {
   const oabDe = typeof oab === "function" ? oab : () => oab;
   const ativos = items.filter((i) => !isCancelada(i));
@@ -471,7 +492,7 @@ export async function gravarItens(
   const idPorHash = new Map<string, string>();
   for (const parte of chunk(ativos, 500)) {
     const { data, error } = await sb.from("publications")
-      .upsert(parte.map((it) => paraLinha(it, officeId, oabDe(it))), { onConflict: "office_id,hash", ignoreDuplicates: true })
+      .upsert(parte.map((it) => paraLinha(it, officeId, oabDe(it), !!opts?.cargaInicial)), { onConflict: "office_id,hash", ignoreDuplicates: true })
       .select("id, hash, numero_processo, numero_processo_mask, tribunal, classe, orgao");
     if (error) throw new Error(`Falha ao gravar publicações: ${error.message}`);
     for (const row of (data ?? []) as (PubInserida & { hash: string })[]) {
@@ -828,7 +849,8 @@ export async function classificarSemCategoria(limit = 500): Promise<{ classifica
       else {
         const pre = preClassificarPublicacao({ tipoComunicacao: r.tipo_comunicacao, tipoDocumento: r.tipo_documento });
         if (pre) cat = pre.categoria;
-        else if (r.ai_json && typeof r.ai_json === "object") {
+        else if (r.ai_json && typeof r.ai_json === "object" && !Array.isArray(r.ai_json)) {
+          // (ai_json em lista é só a marca da carga inicial, não é leitura: cai em "leia_decida")
           cat = categoriaPelaLeitura({
             temPrazo: false, exigeProvidencia: r.ai_json.exige_providencia !== false,
             tipoComunicacao: r.tipo_comunicacao, sugerida: typeof r.ai_json.categoria === "string" ? r.ai_json.categoria : null,
@@ -937,7 +959,7 @@ export async function processAiQueue(limit = 25, opts?: { budgetMs?: number }) {
 
 async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids: Set<string>; colunaOk: boolean }) {
   let colunaProcessing = presas.colunaOk;
-  const CAMPOS = "id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo, numero_processo_mask, ai_attempts, destinatarios";
+  const CAMPOS = "id, office_id, texto, tribunal, tipo_comunicacao, tipo_documento, classe, orgao, data_disponibilizacao, process_id, numero_processo, numero_processo_mask, ai_attempts, destinatarios, ai_json, created_at";
   // Reserva em lote no banco (migração 20261217000100_1): vários leitores em paralelo nunca pegam a mesma publicação
   // e a fila alterna entre escritórios. As reservadas já estão em "processing" com ai_attempts + 1.
   let reservadas = false;
@@ -967,7 +989,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
   type Pub = {
     id: string; office_id: string; texto: string | null; tribunal: string | null; tipo_comunicacao: string | null; tipo_documento: string | null;
     classe: string | null; orgao: string | null; data_disponibilizacao: string; process_id: string | null; numero_processo: string | null;
-    numero_processo_mask: string | null; ai_attempts: number; destinatarios: unknown;
+    numero_processo_mask: string | null; ai_attempts: number; destinatarios: unknown; ai_json?: unknown; created_at?: string | null;
   };
   // Caminho antigo: as presas devolvidas nesta rodada ficam para a próxima (outra instância pode ainda estar lendo).
   // Com a reserva do banco, tudo o que veio foi reservado agora e é lido aqui.
@@ -1026,6 +1048,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
           titulo: pre.titulo, resumo: pre.resumo, ato: pre.ato, exige_providencia: false, providencia: null,
           prazo_dias: null, contagem: null, em_dobro: false, fundamento: null, trecho_prazo: null,
           urgencia: pre.urgencia, area: null, partes, valores: [], datas_citadas: pre.datas,
+          ...marcasDaCarga(p.ai_json),
         },
       }).eq("id", p.id).eq("ativo", true);
       processed++;
@@ -1058,7 +1081,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
       const tituloPrazo = cortarNaPalavra(ai.providencia ?? ai.ato ?? "Prazo", 160);
       const { data: aindaAtiva } = await sb.from("publications").update({
         ai_status: "done", ai_title: cortarNaPalavra(ai.titulo || ai.ato || "Publicação", 120), ai_summary: ai.resumo, ai_ato: ai.ato, ai_providencia: ai.providencia,
-        ai_urgencia: ai.urgencia, ai_json: { ...ai, origem: "ia" }, data_publicacao: dataPublicacao,
+        ai_urgencia: ai.urgencia, ai_json: { ...ai, origem: "ia", ...marcasDaCarga(p.ai_json) }, data_publicacao: dataPublicacao,
         categoria: categoriaPelaLeitura({
           temPrazo: vaiTerPrazo, exigeProvidencia: !!ai.exige_providencia, tipoComunicacao: p.tipo_comunicacao, sugerida: ai.categoria,
         }),
@@ -1080,6 +1103,53 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
           contagem: ai.contagem ?? "uteis", emDobro, holidays, reuPreso: !!ai.reu_preso,
           metaDiasUteis: metaDias.get(p.office_id) ?? 2,
         });
+        // Triagem da primeira captura: prazo que já chegou vencido vai direto para "Lidas". Sem prazo sugerido, sem
+        // agenda (nem no modo automático), sem tarefa e sem aviso. A data fatal fica em ai_json.triagem para a tela
+        // explicar. Captura diária nunca passa por aqui: prazo que chega vencido continua aparecendo e alertando.
+        // Só arquiva o vencimento inequívoco (src/lib/djen-triagem.ts): medido contra o dia em que a publicação ENTROU,
+        // com folga em dias úteis, e sem nenhuma dúvida sobre o início do prazo, o dobro, a conta ou outras datas.
+        let triagem: DecisaoTriagem = { arquivar: false, motivo: "nao_e_primeira_captura" };
+        let capturadaEm: string | null = null;
+        if (ehCargaInicial(p.ai_json)) {
+          try {
+            capturadaEm = dataBRouNull(p.created_at);
+            const ref = diaDeReferencia(hoje, capturadaEm);
+            const duvidas = duvidasDoVencimento({
+              ref, confianca: ai.prazo_confianca ?? null, texto: p.texto, trechoPrazo: ai.trecho_prazo, providencia: ai.providencia,
+              tipoComunicacao: p.tipo_comunicacao, categoriaFina: ai.categoria_fina ?? null, ato: ai.ato, prazoAto: ai.prazo_ato ?? null,
+              dobroLido: !!ai.em_dobro, dobroMotivo: ai.dobro_motivo, dobroAplicado: emDobro, avisoDobro: regra?.aviso ?? null,
+              reuPreso: !!ai.reu_preso, avisoBloqueante: avisoPedeConferencia(calc.avisos),
+              audiencia: ai.audiencia ?? null, datasCitadas: ai.datas_citadas,
+              datasDoTexto: ref ? datasNoTexto(p.texto, ref, 200) : [], diasNoTexto: diasCitados(p.texto),
+            });
+            triagem = triarPublicacao({
+              hoje, capturadaEm, primeiraCaptura: true, dataFim: calc.dataFim, dataInicio: calc.dataInicio, duvidas,
+              uteisDesdeVencimento: ref ? diasUteisAte(calc.dataFim, ref, feriadosSet(holidays)) : null,
+            });
+          } catch (e) {
+            // Qualquer falha na triagem: a publicação segue o fluxo normal (nunca esconder prazo por erro nosso)
+            console.error("[triagem] falha ao triar", p.id, (e as Error).message?.slice(0, 160));
+            triagem = { arquivar: false, motivo: "duvida" };
+          }
+        }
+        if (triagem.arquivar) {
+          const quando = new Date().toISOString();
+          await sb.from("publications").update({
+            ai_json: {
+              ...ai, origem: "ia", ...marcasDaCarga(p.ai_json),
+              triagem: montarTriagem({
+                dataFim: triagem.dataFim, dataInicio: calc.dataInicio, prazoDias: ai.prazo_dias,
+                contagem: ai.contagem ?? "uteis", emDobro, capturadaEm, em: quando,
+              }),
+            },
+          }).eq("id", p.id).eq("ativo", true);
+          // Só se ainda estiver "para ler": quem já mexeu nela (leu, arquivou, descartou) decide.
+          // read_by vazio = arquivada pelo sistema, como nas regras da caixa.
+          await sb.from("publications").update({ status: "lida", read_at: quando, read_by: null })
+            .eq("id", p.id).eq("status", "nova").eq("ativo", true);
+          processed++;
+          return;
+        }
         const avisos = regra?.aviso ? [regra.aviso, ...calc.avisos] : [...calc.avisos];
         const tabela = avisoPrazoTabela(ai.prazo_tabela, ai.prazo_dias, ai.contagem, ai.fundamento);
         if (tabela) avisos.push(tabela);
@@ -1188,7 +1258,90 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
   }
   // Regras da caixa que dependem da leitura (categoria/ato) e devolução de "sem providência" que ganhou prazo. Nunca lança.
   await aplicarRegrasAposLeitura(sb, pending.map((p) => p.id as string));
+  // Resumo da primeira busca: sai quando a última publicação da carga inicial do escritório termina de ser lida. Nunca lança.
+  for (const officeId of new Set(pending.filter((p) => ehCargaInicial(p.ai_json)).map((p) => p.office_id))) {
+    await avisarCargaInicial(sb, officeId);
+  }
   return { processed, vistas: pending.length, reservadas, parar };
+}
+
+// ---------------------------------------------------------------------
+// Resumo da primeira busca (carga inicial)
+// ---------------------------------------------------------------------
+
+const FILTRO_CARGA = `ai_json->>${MARCA_CARGA_INICIAL}`;
+const FILTRO_AVISO = `onboarding->>${CHAVE_AVISO_CARGA}`;
+
+/**
+ * Aviso "primeira busca concluída" (sino, sem push e sem e-mail: é informação, não alerta). Sai uma vez por carga,
+ * quando (1) NENHUMA OAB ativa do escritório está com a carga inicial por terminar (first_backfill_done = false; a
+ * carga de 30 dias é um trecho só, então synced_until fica vazio até o fim e não serve de sinal) e (2) nenhuma
+ * publicação do escritório espera leitura.
+ * Conta só as publicações da carga gravadas DEPOIS do aviso anterior (uma segunda OAB ou um "Começar do zero" não
+ * repete os números da carga já avisada); escritório com a IA desligada não recebe.
+ * Diz quantas vieram, quantas têm prazo em aberto e quantas já estavam vencidas e foram direto para "Lidas".
+ * Trava: o instante do aviso fica em offices.onboarding (CHAVE_AVISO_CARGA), gravado com atualização condicional
+ * sobre o valor anterior; de vários leitores que terminam juntos, só um avisa. Nenhum dado de publicação é tocado.
+ * Nunca lança.
+ */
+export async function avisarCargaInicial(sb: SB, officeId: string): Promise<boolean> {
+  try {
+    // OAB ativa que ainda não concluiu a carga inicial (nem começou, parou no meio ou está paginando): ainda vem publicação.
+    const carregando = await sb.from("oabs").select("id", { count: "exact", head: true })
+      .eq("office_id", officeId).eq("active", true).eq("first_backfill_done", false);
+    if (carregando.error || (carregando.count ?? 0) > 0) return false;
+
+    // Fila de leitura do escritório (da carga ou não: enquanto houver o que ler, o resumo espera)
+    const fila = await sb.from("publications").select("id", { count: "exact", head: true })
+      .eq("office_id", officeId).eq("ativo", true)
+      .or(`ai_status.in.(pending,processing),and(ai_status.eq.error,ai_attempts.lt.${AI_MAX_TENTATIVAS})`);
+    if (fila.error || (fila.count ?? 0) > 0) return false;
+
+    // Aviso anterior (se houve): piso da contagem e valor esperado pela trava
+    const off = await sb.from("offices").select("onboarding").eq("id", officeId).maybeSingle();
+    if (off.error || !off.data) return false;
+    const bruto = (off.data as { onboarding?: unknown }).onboarding;
+    const onboarding = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
+    const anterior = typeof onboarding[CHAVE_AVISO_CARGA] === "string" && onboarding[CHAVE_AVISO_CARGA] ? (onboarding[CHAVE_AVISO_CARGA] as string) : null;
+
+    // Publicações desta carga (as gravadas depois do aviso anterior) e as arquivadas pela triagem
+    const linhas: { id: string; triagem: unknown }[] = [];
+    for (let de = 0; de < 10_000; de += 1000) {
+      let q = sb.from("publications").select("id, triagem:ai_json->triagem").eq("office_id", officeId).eq(FILTRO_CARGA, "true");
+      if (anterior) q = q.gt("created_at", anterior);
+      const { data, error } = await q.order("id").range(de, de + 999);
+      if (error) return false;
+      linhas.push(...((data ?? []) as { id: string; triagem: unknown }[]));
+      if (!data || data.length < 1000) break;
+    }
+    if (!linhas.length) return false;
+
+    // Trava: só quem trocar o valor anterior pelo novo avisa
+    const agora = new Date().toISOString();
+    const trava = sb.from("offices").update({ onboarding: { ...onboarding, [CHAVE_AVISO_CARGA]: agora } }).eq("id", officeId);
+    const { data: ganhou, error: erroTrava } = await (anterior ? trava.eq(FILTRO_AVISO, anterior) : trava.is(FILTRO_AVISO, null)).select("id");
+    if (erroTrava || !ganhou?.length) return false;
+
+    const hoje = hojeBR();
+    const comPrazo = new Set<string>();
+    for (const parte of chunk(linhas.map((l) => l.id), 200)) {
+      const { data } = await sb.from("deadlines").select("publication_id").eq("office_id", officeId)
+        .in("publication_id", parte).in("status", ["sugerido", "confirmado"]).gte("data_fim", hoje);
+      for (const d of (data ?? []) as { publication_id: string }[]) comPrazo.add(d.publication_id);
+    }
+    const { titulo, corpo } = textoResumoCarga({
+      total: linhas.length, emAberto: comPrazo.size, vencidas: linhas.filter((l) => lerTriagem(l.triagem)).length,
+    });
+    const userIds = await membrosComPermissao(sb, officeId, ["pub.ver"]);
+    if (!userIds.length) return false;
+    const rows = userIds.map((user_id) => ({ user_id, office_id: officeId, title: titulo, body: corpo, link: "/app/publicacoes" }));
+    const ins = await sb.from("notifications").insert(rows.map((r) => ({ ...r, kind: "publicacao" })));
+    if (ins.error) await sb.from("notifications").insert(rows); // sem a coluna kind (migração do shell pendente)
+    return true;
+  } catch (e) {
+    console.error("[carga-inicial] aviso", (e as Error).message?.slice(0, 160));
+    return false;
+  }
 }
 
 /** Tribunais em que valem os feriados da Lei 5.010/66 (Justiça Federal e superiores da União). */

@@ -8,6 +8,7 @@ import { completarFeriados, anosEntre } from "@/lib/prazos";
 import { isCategoria, type Categoria } from "./categorias";
 import { abaDaSituacao, catDaCategoria, passouRecesso } from "./paridade";
 import { ehPublicacaoExterna, lerExterna, rotuloOrigemExterna } from "@/lib/intimacao-externa";
+import { lerTriagem } from "@/lib/djen-triagem";
 
 type Ctx = Awaited<ReturnType<typeof requireOffice>>;
 type Supa = Ctx["supabase"];
@@ -128,6 +129,11 @@ export type PubItem = {
   externa: { rotulo: string; modo: "ciencia" | "diario"; data: string } | null;
   /** Lida ou não lida é uma marca à parte (read_at), também em arquivadas e descartadas. */
   naoLida: boolean;
+  /**
+   * Primeira captura: o prazo já estava vencido quando o escritório entrou e a publicação foi direto para "Lidas"
+   * (src/lib/djen-triagem.ts). Data fatal calculada (AAAA-MM-DD). Some se a pessoa reabrir ou lançar um prazo.
+   */
+  vencidoNaEntrada: string | null;
   /** `recesso`: a contagem passou pelo recesso forense e o vencimento caiu depois dele. */
   prazo: { status: "sugerido" | "confirmado" | "cumprido"; fim: string | null; meta: string | null; recesso: boolean } | null;
 };
@@ -156,7 +162,7 @@ export type Lista = {
  * `oabs!publications_oab_id_fkey`: com publication_oabs (20261206000008) há dois caminhos publications→oabs
  * (a FK oab_id e a tabela de ligação). Sem a dica, o PostgREST recusa o embed (PGRST201) e a lista inteira falha.
  */
-const COLS_BASE = "id, read_at, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, hash, externa:ai_json->externa, oabs!publications_oab_id_fkey(created_at)";
+const COLS_BASE = "id, read_at, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, orgao, numero_processo_mask, tipo_comunicacao, data_disponibilizacao, status, process_id, ativo, meio, oab_id, destinatarios, partes:ai_json->partes, hash, externa:ai_json->externa, triagem:ai_json->triagem, oabs!publications_oab_id_fkey(created_at)";
 const COLS_NOVAS = `${COLS_BASE}, categoria`;
 
 type Row = Record<string, unknown>;
@@ -173,6 +179,7 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
   const conf = dls.find((d) => d.status === "confirmado") ?? dls.find((d) => d.status === "cumprido");
   const dl = sug ?? conf;
   const ext = ehPublicacaoExterna(r) ? lerExterna({ externa: r.externa }) : null;
+  const triagem = r.status === "lida" && !dl ? lerTriagem(r.triagem) : null;
   return {
     id: String(r.id),
     titulo: String(r.ai_title ?? r.tipo_comunicacao ?? "Publicação"),
@@ -192,6 +199,7 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
     anteriorMonitoramento: !!(oab?.created_at && data && data < diaBR(oab.created_at)),
     externa: ehPublicacaoExterna(r) ? { rotulo: rotuloOrigemExterna(ext?.fonte), modo: ext?.modo ?? "ciencia", data: ext?.data_informada ?? data } : null,
     naoLida: r.read_at == null && r.ativo !== false,
+    vencidoNaEntrada: triagem?.data_fim ?? null,
     prazo: dl ? {
       status: dl.status as "sugerido" | "confirmado" | "cumprido", fim: dl.data_fim ?? null, meta: dl.meta_interna ?? null,
       recesso: passouRecesso(dl.data_inicio ?? data, dl.data_fim),

@@ -34,6 +34,9 @@ export const precisaEscolherModo = (settings: unknown): boolean => modoPrazos(se
 /** Avisos do cálculo que pedem olho humano antes de agendar (os demais são informativos e saem em todo prazo). */
 const AVISO_BLOQUEIA = /calculados por regra|possível duplicata|já foi (colada|informada)|confira a data/i;
 
+/** Algum aviso do cálculo pede conferência humana? (o mesmo critério que impede o agendamento automático) */
+export const avisoPedeConferencia = (avisos: readonly string[]): boolean => avisos.some((a) => AVISO_BLOQUEIA.test(a));
+
 export type EntradaElegivel = {
   /** Leitura da IA. */
   exigeProvidencia: boolean;
@@ -72,7 +75,7 @@ export function motivoNaoAuto(e: EntradaElegivel): MotivoNaoAuto | null {
   if (!e.ativa) return "cancelada";
   if (e.duplicata) return "duplicata";
   if (e.avisoDobro) return "dobro";
-  if (e.avisos.some((a) => AVISO_BLOQUEIA.test(a))) return "aviso";
+  if (avisoPedeConferencia(e.avisos)) return "aviso";
   if (e.processoEncerrado) return "processo_encerrado";
   return null;
 }

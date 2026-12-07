@@ -35,6 +35,7 @@ import { BotaoExplicarCliente } from "@/components/app/explicar-cliente/servidor
 import { OrigemRegras } from "./regras-origem";
 import { ehPublicacaoExterna, lerExterna, rotuloFonte, rotuloOrigemExterna, rotularPassosExternos, trocarResumoExterno } from "@/lib/intimacao-externa";
 import { sugestoesDaPublicacao } from "@/lib/audiencias-sugeridas-db";
+import { lerTriagem, textoAvisoTriagem } from "@/lib/djen-triagem";
 import { AudienciaSugeridaCartao } from "@/components/app/audiencia-sugerida-cartao";
 import { paraCartao } from "@/app/app/(shell)/agenda/audiencias-sugeridas";
 
@@ -177,6 +178,9 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
 
   const dls = [...(deadlines ?? [])].sort((a, b) => (ORDEM_DL[a.status] ?? 9) - (ORDEM_DL[b.status] ?? 9));
   const primeiroSugerido = dls.find((d) => d.status === "sugerido") ?? null;
+  // Primeira captura: prazo já vencido quando o escritório entrou (src/lib/djen-triagem.ts). O aviso some quando
+  // alguém lança um prazo; se a pessoa reabriu a publicação, fica só a informação do vencimento.
+  const triagem = !dls.some((d) => ["sugerido", "confirmado", "cumprido"].includes(String(d.status))) ? lerTriagem(p.ai_json) : null;
 
   const metaTxt = (meta: string, fim: string) => {
     const n = diasUteisAte(meta, fim, feriados);
@@ -282,6 +286,19 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               <StatusButton id={id} para="nova" className="btn-ghost"><Undo2 size={15} aria-hidden />Devolver à caixa</StatusButton>
             </div>
           )}
+        </div>
+      )}
+
+      {triagem && !cancelada && status !== "descartada" && (
+        <div role="status" data-triagem="prazo-vencido" className="card flex gap-3 border-line bg-sunken p-4 text-small">
+          <Info size={18} className="mt-0.5 shrink-0 text-ink-2" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-ui text-ink">{textoAvisoTriagem(triagem, status === "lida")}</p>
+            <p className="mt-1 text-ink-2">
+              {triagem.prazo_dias ? <>A leitura encontrou um prazo de {triagem.prazo_dias} {triagem.contagem === "corridos" ? (triagem.prazo_dias === 1 ? "dia corrido" : "dias corridos") : (triagem.prazo_dias === 1 ? "dia útil" : "dias úteis")}{triagem.em_dobro ? ", em dobro" : ""}, contado da disponibilização. </> : null}
+              Por isso ela não virou prazo a confirmar, não entrou na Agenda e não gerou alerta. Se o prazo ainda valer para você (por exemplo, intimação pessoal depois desta publicação), lance o prazo à mão aqui embaixo ou marque a publicação como não lida.
+            </p>
+          </div>
         </div>
       )}
 
@@ -593,11 +610,15 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
               <h2 id="h-semprazo" className="eyebrow">Prazo</h2>
               {podeLancar ? (
                 <>
-                  <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Se houver, informe a data fatal:</p>
+                  <p className="mt-2 text-small text-ink-2">{triagem
+                    ? <>O prazo lido nesta publicação venceu em <span className="font-mono tabular-nums">{dmy(triagem.data_fim)}</span>, antes de você entrar, e por isso não foi sugerido. Se ainda houver prazo a cumprir, informe a data fatal:</>
+                    : "Não identificamos prazo nesta publicação. Se houver, informe a data fatal:"}</p>
                   <ManualDeadlineForm publicationId={id} podeConfirmar={podeConfirmar} />
                 </>
               ) : (
-                <p className="mt-2 text-small text-ink-2">Não identificamos prazo nesta publicação. Sua função não lança prazos; se houver um, avise quem tem a permissão “Lançar prazo”.</p>
+                <p className="mt-2 text-small text-ink-2">{triagem
+                  ? <>O prazo lido nesta publicação venceu em <span className="font-mono tabular-nums">{dmy(triagem.data_fim)}</span>, antes de você entrar, e por isso não foi sugerido. Sua função não lança prazos; se ainda houver um, avise quem tem a permissão “Lançar prazo”.</>
+                  : "Não identificamos prazo nesta publicação. Sua função não lança prazos; se houver um, avise quem tem a permissão “Lançar prazo”."}</p>
               )}
               <Link href={suporteHref(`Faltou prazo na publicação ${p.numero_processo_mask ?? ""}`.trim(), `publicacao:${id}`)} className="mt-3 inline-flex items-center gap-1 text-caption font-semibold text-ink-2 hover:underline">
                 <LifeBuoy size={12} aria-hidden />Acha que havia prazo aqui? Avise-nos

@@ -308,7 +308,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             <p className="eyebrow">Tudo pronto</p>
             <p className="mt-1.5 text-title-3 text-ink">Seu escritório está pronto.</p>
             <p className="mt-1 font-voice text-[1.0625rem] leading-6">Estamos lendo o DJEN por você.</p>
-            <p className="mt-2 max-w-[60ch] text-body text-ink-2">Buscamos as publicações dos últimos 30 dias da sua OAB e resumimos cada uma. Isso leva alguns minutos. Recarregue a página em seguida.</p>
+            <p className="mt-2 max-w-[60ch] text-body text-ink-2">Buscamos as publicações dos últimos 30 dias da sua OAB e resumimos cada uma. As que já chegarem com o prazo vencido vão direto para Lidas, sem alerta. Isso leva alguns minutos. Recarregue a página em seguida.</p>
           </div>
           <Lupa size={128} className="hidden shrink-0 text-ink-2 sm:block" />
         </div>

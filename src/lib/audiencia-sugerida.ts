@@ -6,6 +6,7 @@
  */
 import { datasNoTexto } from "@/lib/prazos";
 import { normalizarNomes } from "@/lib/text";
+import { compromissoJaPassou } from "@/lib/djen-triagem";
 
 export type Modalidade = "presencial" | "virtual" | "hibrida";
 export const MODALIDADE_ROTULO: Record<Modalidade, string> = { presencial: "Presencial", virtual: "Virtual (por vídeo)", hibrida: "Híbrida" };
@@ -244,7 +245,8 @@ export function sugestaoDaPublicacao(p: PubParaAudiencia, hoje: string): Sugesta
     origem = "texto";
     if (lida?.cancelada) return null;
   }
-  if (!lida || !lida.data || lida.data < hoje) return null;
+  // Data já passada (comum na primeira captura, que traz 30 dias): não sugere nem agenda. Vale para toda captura.
+  if (!lida || !lida.data || compromissoJaPassou(lida.data, hoje)) return null;
   const dest = Array.isArray(p.destinatarios) ? (p.destinatarios as { nome?: string }[]).map((d) => d?.nome) : [];
   const partesIA = Array.isArray(ai.partes) ? (ai.partes as unknown[]).filter((x): x is string => typeof x === "string") : [];
   const partes = normalizarNomes([...dest, ...partesIA]).slice(0, 8);

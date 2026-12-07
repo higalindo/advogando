@@ -53,7 +53,7 @@ export function ResetForm({ counts, officeName }: { counts: Record<Area, number>
       {sel.has("publicacoes") && (
         <label className="flex items-start gap-2 text-sm">
           <input type="checkbox" className="mt-0.5 size-4" checked={buscar} onChange={(e) => setBuscar(e.target.checked)} />
-          <span>Na próxima busca, trazer de novo as publicações dos últimos 30 dias</span>
+          <span>Na próxima busca, trazer de novo as publicações dos últimos 30 dias<span className="block text-small text-muted">As que voltarem com o prazo já vencido vão direto para Lidas, sem alerta.</span></span>
         </label>
       )}
       <div>
