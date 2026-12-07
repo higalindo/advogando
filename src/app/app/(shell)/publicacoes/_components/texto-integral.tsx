@@ -86,8 +86,10 @@ export function TextoIntegral({ texto, tituloId }: { texto: string; tituloId: st
         )}
       </div>
       {aviso && <p role="status" className="mt-2 rounded-lg border border-warn/30 bg-warn-50 px-3 py-2 text-small text-ink">{aviso}</p>}
+      {/* relative: os rótulos sr-only dos destaques (position: absolute) ficam presos à caixa; sem isso escapavam da
+          rolagem interna e esticavam a página pelo comprimento do texto (sobrava tela vazia no fim, no celular). */}
       <div ref={caixa} tabIndex={0} aria-labelledby={tituloId} role="region"
-        className="text-document mt-4 max-h-[65vh] overflow-y-auto rounded-lg border-t border-line pt-4 pr-2 text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-sheet [&_p]:mb-3.5 [&_p:last-child]:mb-0"
+        className="text-document relative mt-4 max-h-[65vh] overflow-y-auto rounded-lg border-t border-line pt-4 pr-2 text-ink outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-sheet [&_p]:mb-3.5 [&_p:last-child]:mb-0"
         dangerouslySetInnerHTML={{ __html: r.html || "<p>Sem texto disponível.</p>" }} />
     </>
   );
