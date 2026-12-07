@@ -288,7 +288,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </>
       )}
 
-      <nav className={`mb-4 ${segTrilho}`} aria-label="Visões de processos">
+      <nav className={`mb-4 ${segTrilho}`} data-abas="pilula" aria-label="Visões de processos">
         {ABAS.map(([k, label]) => {
           const n = k === "precisam" ? cont.precisam : k === "novidade" ? cont.novidade : k === "ativos" ? cont.ativos : k === "encerrados" ? cont.encerrados : cont.total;
           return (
@@ -337,7 +337,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
       </form>
       <nav className="mb-5 flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="Ordenar">
         <span className="text-overline text-muted">Ordenar por</span>
-        <span className={segTrilho}>
+        <span className={segTrilho} data-abas="pilula">
           {ORDENS.filter(([k]) => verClientes || k !== "cliente").map(([k, label]) => (
             <SegLink key={k} href={params({ ordem: k === "prazo" ? null : k, dir: null, pag: null })} atual={f.ordem === k}>{label}</SegLink>
           ))}

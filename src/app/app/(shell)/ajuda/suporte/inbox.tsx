@@ -174,7 +174,7 @@ export async function SupportInbox({ sp, conversaId }: { sp: InboxParams; conver
               <Link href={href("nova=1")} className="btn-ghost px-3 py-1.5 text-small"><Plus size={14} aria-hidden />Nova conversa</Link>
             </div>
             {socio && (
-              <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="De quem são as conversas">
+              <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" data-abas="pilula" aria-label="De quem são as conversas">
                 {([["minhas", "Minhas", INBOX_BASE], ["escritorio", "Do escritório", `${INBOX_BASE}?de=escritorio`]] as const).map(([k, l, h]) => (
                   <Link key={k} href={h} aria-current={de === k ? "page" : undefined}
                     className={`whitespace-nowrap rounded-full px-3.5 py-1.5 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${de === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>

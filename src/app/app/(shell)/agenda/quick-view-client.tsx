@@ -120,7 +120,7 @@ export function DrawerShell({ title, eyebrow, closeHref, prevHref, nextHref, pos
     <div className="fixed inset-0 z-50 flex justify-end">
       <Link href={closeHref} scroll={false} aria-label="Fechar a visão rápida" tabIndex={-1} className="absolute inset-0 bg-scrim" />
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="qv-title" aria-busy={navegando || undefined}
-        className="relative flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none">
+        className="app-gaveta-dir relative flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none">
         {navegando && <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-brand" aria-hidden />}
         <div className="flex items-center gap-2 border-b border-line px-6 py-4">
           <div className="min-w-0 flex-1">

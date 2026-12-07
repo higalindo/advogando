@@ -177,7 +177,7 @@ export default async function ClienteDetalhe({ params, searchParams }: {
           </div>
         </div>
       </header>
-      <nav className="relative flex gap-1 overflow-x-auto border-b border-line" aria-label="Seções da ficha do cliente">
+      <nav className="relative flex gap-1 overflow-x-auto border-b border-line" data-abas="linha" aria-label="Seções da ficha do cliente">
         {abasVisiveis.map(([k, label]) => (
           <Link key={k} href={k === "visao" ? `/app/clientes/${c.id}` : `/app/clientes/${c.id}?aba=${k}`} aria-current={aba === k ? "page" : undefined} scroll={false}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${aba === k ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>

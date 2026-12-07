@@ -165,7 +165,7 @@ export default async function Contratos({ searchParams }: { searchParams: Promis
           </section>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <nav className={segTrilho} aria-label="Situação do contrato">
+          <nav className={segTrilho} data-abas="pilula" aria-label="Situação do contrato">
             {([["todos", "Todos"], ["ativo", "Ativos"], ["encerrado", "Encerrados"], ["cancelado", "Cancelados"]] as [string, string][]).map(([k, l]) => (
               <SegLink key={k} href={`/app/financeiro/contratos?status=${k}`} atual={status === k}>{l}</SegLink>
             ))}

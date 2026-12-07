@@ -419,7 +419,7 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
         <TrilhaFases id={id} fase={(p.etapa as string | null) ?? null} sugerida={(p.etapa_sugerida as string | null | undefined) ?? null} podeEditar={podeEditar} />
       </header>
 
-      <nav aria-label="Seções do processo" className="-mb-2 flex gap-1 overflow-x-auto border-b border-line">
+      <nav aria-label="Seções do processo" data-abas="linha" className="-mb-2 flex gap-1 overflow-x-auto border-b border-line">
         {ABAS_DETALHE.map(([k, l]) => {
           const n = k === "prazos" ? pendentes.length + tarefasAbertas.length : k === "partes" ? partes.length : k === "documentos" ? docs.length : 0;
           return (

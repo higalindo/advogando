@@ -48,7 +48,7 @@ export function CardDrawer({ title, eyebrow, closeHref, children }: { title: str
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-scrim" onClick={close}>
       <div ref={panel} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="gaveta-titulo"
-        className="flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none"
+        className="app-gaveta-dir flex h-full w-full max-w-xl flex-col border-l border-line bg-sheet shadow-overlay outline-none"
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start gap-3 border-b border-line px-6 py-5">
           <div className="min-w-0 flex-1">

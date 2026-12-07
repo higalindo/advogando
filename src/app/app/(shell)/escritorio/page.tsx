@@ -94,7 +94,7 @@ export default async function Escritorio({ searchParams }: { searchParams: Promi
       <EscritorioTabs current={atual} tabs={visiveis.map((p) => [p.key, p.label, hrefAba(p.key)] as [string, string, string])} />
       {atual === "equipe" && (
         <>
-          <nav aria-label="Partes de Equipe e acessos" className="-mt-2 mb-5 flex gap-5 border-b border-line">
+          <nav aria-label="Partes de Equipe e acessos" data-abas="linha" className="-mt-2 mb-5 flex gap-5 border-b border-line">
             {subAbas.map(([k, label, href]) => (
               <Link key={k} href={href} scroll={false} aria-current={parte === k ? "page" : undefined}
                 className={`-mb-px border-b-2 px-0.5 pb-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${parte === k ? "border-brand text-ink" : "border-transparent text-ink-2 hover:text-ink"}`}>

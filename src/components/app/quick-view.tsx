@@ -24,6 +24,7 @@ import { VincularProcesso } from "@/app/app/(shell)/agenda/vincular-processo";
 import { membrosDoEscritorio } from "@/app/app/(shell)/processos/membros";
 import { QuickTaskButton, QuickViewKeys, type QvMembro } from "@/components/app/quick-view-actions";
 import { DobroDuvida } from "@/components/app/dobro-duvida";
+import { SeloStatusPrazo } from "@/components/app/selo-status-prazo";
 
 export type QuickTipo = "prazo" | "evento" | "pub";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -181,7 +182,8 @@ async function PrazoView({ ctx, id, opcoes, membros }: ViewProps): Promise<View>
     body: (
       <div className="space-y-6 text-small text-ink-2">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={`badge ${st.cls}`}>{st.txt}</span>
+          {/* O carimbo curto bate só no ato de confirmar (não ao abrir um prazo já confirmado nem ao passar com J/K). */}
+          <SeloStatusPrazo id={String(d.id)} status={status} cls={st.cls} txt={st.txt} />
           {d.em_dobro && <span className="badge border-info/30 bg-info-50 text-info">em dobro{d.fundamento ? ` · ${d.fundamento}` : ""}</span>}
           {aberto && pub && <DobroDuvida destinatarios={pub.destinatarios} partes={pub.ai_json?.partes} emDobro={!!d.em_dobro} href={`/app/publicacoes/${pub.id}#h-dl-${d.id}`} />}
           {d.conferido_tribunal && <span className="badge border-brand/30 bg-brand-50 text-brand-700">conferido no tribunal</span>}

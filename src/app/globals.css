@@ -574,9 +574,7 @@ html.dense main .text-sm { line-height: 1.3rem; }
 .prose-adv th { @apply bg-sunken font-semibold; }
 .prose-adv code { @apply rounded-sm bg-sunken font-mono px-1.5 py-0.5 text-[0.9em]; }
 
-/* Barra de carregamento entre telas do app (NavProgress). */
-@keyframes nav-progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(300%); } }
-@media (prefers-reduced-motion: reduce) { [role="progressbar"] > div { animation: none !important; width: 100%; opacity: .6; } }
+/* Barra de carregamento entre telas do app (NavProgress): regras no bloco "Movimento da área logada", no fim. */
 
 /* Tabela larga em post do blog: rola dentro dela mesma, sem rolagem lateral na página. */
 .prose-adv table { display: block; max-width: 100%; overflow-x: auto; }
@@ -696,4 +694,189 @@ html[data-revela] [data-rv="on"] .overline-rule::before { animation: sx-barra 0.
 @media print {
   html[data-revela] :is(.revela, .revela-tela):not([data-rv="on"], [data-rv="ja"]):not(:focus-within),
   html[data-revela] .revela-grupo:not([data-rv="on"], [data-rv="ja"]) > :not(:focus-within) { opacity: 1; }
+}
+
+/*
+ * ============================================================================================
+ * Movimento da área logada (app) — o mesmo vocabulário do site e do painel do cadastro
+ * (entra · surge · carimbo · radar · barra), só que mais curto e contido: é ferramenta de trabalho.
+ *   - 120–350 ms, uma vez só; nada em loop (o pulso de "não lido" roda 3 vezes e para).
+ *   - Só transform/translate/opacity: sem layout shift. Escalonamento de no máximo 6 itens; o resto entra junto.
+ *   - Tudo termina visível: são animações de entrada com fill "backwards" (sem JS, sem observer, nada fica oculto).
+ *   - Escopo .app-tela / .app-escada / .app-movimento (raiz do layout do app): o site público não muda.
+ *   - prefers-reduced-motion: a regra global (*) desliga animações e transições; o fim deste bloco cobre os pseudo-elementos.
+ * Paleta: só tokens.
+ * ============================================================================================
+ */
+@keyframes app-entra { from { opacity: 0; transform: translateY(6px); } }
+@keyframes app-surge { from { opacity: 0; } }
+@keyframes app-pop { from { opacity: 0; translate: 0 -6px; scale: 0.985; } }
+@keyframes app-sobe { from { opacity: 0; translate: 0 10px; } }
+@keyframes app-sai { to { opacity: 0; translate: 0 6px; } }
+@keyframes app-gaveta-dir { from { opacity: 0.4; transform: translateX(28px); } }
+@keyframes app-gaveta-esq { from { opacity: 0.4; transform: translateX(-28px); } }
+/* Carimbo curto (300 ms): bate e assenta, sem ficar torto (o stamp-in do site termina inclinado). */
+@keyframes app-carimbo {
+  0% { opacity: 0; transform: scale(1.3); }
+  60% { opacity: 1; transform: scale(0.96); }
+  100% { opacity: 1; transform: none; }
+}
+/* Radar do "não lido": anel que se expande por fora do selo. --app-aro preserva um aro já existente (ring do sino). */
+@keyframes app-radar {
+  from { box-shadow: var(--app-aro, 0 0 #0000), 0 0 0 0 color-mix(in srgb, var(--app-pulso, var(--color-brand)) 55%, transparent); }
+  to { box-shadow: var(--app-aro, 0 0 #0000), 0 0 0 7px color-mix(in srgb, var(--app-pulso, var(--color-brand)) 0%, transparent); }
+}
+
+/* 1. Entrada da tela: os filhos diretos do <main> aparecem (só fade) uma vez quando a página monta (troca de rota).
+      Troca só de query (?tab=, ?p=) não remonta a página no App Router, então não repete.
+      Só fade, sem transform: transform no ancestral viraria o bloco de contenção de um position:fixed dentro
+      (gaveta aberta por ?abrir=, modal, toaster) e a gaveta "pularia". E a regra não depende de :has(.fixed):
+      trocar o nome da animação quando um modal abre ou fecha reiniciaria a entrada e o bloco piscaria.
+      A subida de 6px fica nas listas (.app-escada). */
+.app-tela > * { animation: app-surge 180ms ease-out backwards; }
+
+/* 2. Listas e grades: escada curtíssima (30 ms por degrau, até o 6º); do 7º em diante, todos juntos. */
+.app-escada > * { animation: app-entra 210ms var(--ease-settle) backwards; }
+.app-escada > :nth-child(2) { animation-delay: 30ms; }
+.app-escada > :nth-child(3) { animation-delay: 60ms; }
+.app-escada > :nth-child(4) { animation-delay: 90ms; }
+.app-escada > :nth-child(5) { animation-delay: 120ms; }
+.app-escada > :nth-child(6) { animation-delay: 150ms; }
+.app-escada > :nth-child(n+7) { animation-delay: 170ms; }
+/* Linhas de tabela: só o fade (transform em <tr> ainda é irregular entre navegadores). */
+tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
+
+/* 4. Micro-interações. Botões: sombra leve no hover (ações cheias) e "afunda" 1px ao pressionar. */
+.app-movimento :is(.btn, .btn-primary, .btn-brand, .btn-ghost) {
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform, translate;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+@media (hover: hover) {
+  .app-movimento :is(.btn-primary, .btn-brand):not(:disabled):hover { box-shadow: 0 2px 8px -2px rgb(0 0 0 / 0.2); }
+}
+.app-movimento :is(.btn, .btn-primary, .btn-brand, .btn-ghost):not(:disabled):active { translate: 0 1px; transition-duration: 60ms; }
+
+/* Cartão clicável (board): sobe 1px e ganha a sombra "raised" no hover; volta ao pressionar. */
+.app-cartao {
+  transition-property: color, background-color, border-color, box-shadow, opacity, translate;
+  transition-duration: 160ms;
+  transition-timing-function: var(--ease-settle);
+}
+@media (hover: hover) {
+  .app-cartao:hover { translate: 0 -1px; box-shadow: var(--shadow-raised); }
+}
+.app-cartao:active { translate: 0 0; }
+
+/* Carimbo: o selo do app (Carimbo de bits.tsx) bate mais rápido que no site; .app-carimbo para selos de status. */
+.app-movimento .stamp-in { animation-duration: 340ms; }
+.app-carimbo { animation: app-carimbo 300ms var(--ease-stamp) both; }
+
+/* Selo "novo"/não lido: pulso que roda 3 vezes (~3 s) e para. Volta a pulsar só quando o selo aparece de novo. */
+.app-pulso { animation: app-radar 1.1s ease-out 3; }
+/* Na gaveta do menu do celular (monta a cada abertura) os selos não pulsam: senão pulsariam toda vez que o menu abre. */
+.app-gaveta-esq .app-pulso { animation: none; }
+
+/* Menus suspensos (<details> com painel .card.absolute: Novo, Ajuda, Conta, Avisos) e paletas: caem 6px e aparecem. */
+.app-movimento details[open] > .card.absolute,
+.app-pop { animation: app-pop 170ms var(--ease-settle) backwards; }
+/* Véus (bg-scrim) das gavetas e da paleta. */
+.app-movimento .bg-scrim { animation: app-surge 180ms ease-out backwards; }
+/* Gavetas: deslizam do lado de onde vêm. */
+.app-gaveta-dir { animation: app-gaveta-dir 240ms var(--ease-settle) backwards; }
+.app-gaveta-esq { animation: app-gaveta-esq 240ms var(--ease-settle) backwards; }
+/* Aviso (toast): sobe ao entrar e desce ao sair. */
+.app-toast { animation: app-sobe 220ms var(--ease-settle) backwards; }
+.app-toast-sai { animation: app-sai 160ms ease-in forwards; }
+
+/* Diálogos nativos (<dialog> modal): entrada com @starting-style; saída só onde o navegador mantém o diálogo na
+   camada do topo durante a transição (overlay + allow-discrete). Sem isso, o diálogo sairia da camada do topo e
+   "piscaria" fora do lugar ao fechar, então lá ele fecha na hora, como antes. Sem @starting-style, abre na hora. */
+.app-movimento dialog { transition: opacity 180ms ease-out, translate 220ms var(--ease-settle), scale 220ms var(--ease-settle); }
+@starting-style { .app-movimento dialog[open] { opacity: 0; translate: 0 8px; scale: 0.985; } }
+.app-movimento dialog::backdrop { transition: opacity 200ms ease-out; }
+@starting-style { .app-movimento dialog[open]::backdrop { opacity: 0; } }
+@supports (overlay: auto) {
+  .app-movimento dialog {
+    transition: opacity 180ms ease-out, translate 220ms var(--ease-settle), scale 220ms var(--ease-settle),
+      overlay 180ms ease-out allow-discrete, display 180ms ease-out allow-discrete;
+  }
+  .app-movimento dialog:not([open]) { opacity: 0; translate: 0 8px; scale: 0.985; }
+  .app-movimento dialog::backdrop { transition: opacity 180ms ease-out, overlay 180ms ease-out allow-discrete, display 180ms ease-out allow-discrete; }
+  .app-movimento dialog:not([open])::backdrop { opacity: 0; }
+}
+
+/* Abas com indicador que desliza (AbasDeslizantes). O container marca data-abas="linha" | "pilula" | "tinta".
+   Só depois que o script mede a aba atual (data-abas-pronto) o indicador aparece e a aba atual perde o fundo/borda
+   próprios; sem JS, as abas ficam exatamente como eram. data-abas-pronto="fixo" = primeira medida, sem deslizar. */
+[data-abas] { position: relative; }
+[data-abas][data-abas-pronto]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--abas-w, 0);
+  height: var(--abas-h, 0);
+  transform: translate(var(--abas-x, 0), var(--abas-y, 0));
+  pointer-events: none;
+  transition: transform 240ms var(--ease-settle), width 240ms var(--ease-settle), height 240ms var(--ease-settle);
+}
+[data-abas][data-abas-pronto="fixo"]::after { transition: none; }
+[data-abas="linha"][data-abas-pronto]::after {
+  top: auto;
+  bottom: 0;
+  height: 2px;
+  transform: translateX(var(--abas-x, 0));
+  border-radius: 2px;
+  background: var(--color-brand);
+}
+[data-abas="linha"][data-abas-pronto] > [aria-current]:not([aria-current="false"]) { border-bottom-color: transparent; }
+[data-abas="pilula"][data-abas-pronto]::after,
+[data-abas="tinta"][data-abas-pronto]::after { border-radius: 9999px; }
+[data-abas="pilula"][data-abas-pronto]::after { background: var(--color-sheet); box-shadow: var(--shadow-sheet), 0 0 0 1px var(--color-line); }
+[data-abas="tinta"][data-abas-pronto]::after { background: var(--color-ink); box-shadow: var(--shadow-raised); }
+:is([data-abas="pilula"], [data-abas="tinta"])[data-abas-pronto] > * { position: relative; z-index: 1; }
+:is([data-abas="pilula"], [data-abas="tinta"])[data-abas-pronto] > [aria-current]:not([aria-current="false"]) { background-color: transparent; box-shadow: none; }
+/* Na "tinta" a aba atual tem texto claro sobre a pílula escura: a cor do texto acompanha a pílula (240 ms). Sem isso,
+   durante o deslize o rótulo novo fica claro sobre o trilho claro e o antigo fica escuro sobre a pílula. */
+[data-abas="tinta"][data-abas-pronto="sim"] > * { transition-duration: 240ms; transition-timing-function: var(--ease-settle); }
+
+/* 5. Barra fina de navegação (NavProgress): avança sozinha até ~90% e completa quando a URL muda.
+      Só aparece se a troca passar de ~120 ms (cliques rápidos não piscam a barra). */
+.app-progresso {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 60;
+  height: 2px;
+  pointer-events: none;
+  animation: app-surge 160ms ease-out 120ms backwards;
+  transition: opacity 220ms ease-out 120ms;
+}
+.app-progresso > div {
+  height: 100%;
+  background: var(--color-brand-600);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--color-brand) 55%, transparent);
+  transform-origin: left center;
+  transition: transform 260ms var(--ease-settle);
+}
+.app-progresso[data-fim] { opacity: 0; }
+
+/* 3. Número que conta (NumeroQueConta): o valor final reserva a largura enquanto os intermediários passam. */
+.app-num { display: inline-grid; justify-items: end; font-variant-numeric: tabular-nums; }
+.app-num > * { grid-area: 1 / 1; }
+
+/* 6. Reduzir movimento: a regra global (*) já tira animações e transições dos elementos; aqui, os pseudo-elementos
+      e o que precisa ficar visível na hora. */
+@media (prefers-reduced-motion: reduce) {
+  [data-abas]::after, .app-movimento dialog::backdrop { transition: none !important; }
+  .app-progresso { opacity: 1; }
+  .app-progresso[data-fim] { opacity: 0; }
+}
+/* Barras de gráfico do app (Indicadores): crescem da esquerda uma vez, junto com a tela (keyframes sx-barra do site). */
+.app-cresce { animation: sx-barra 340ms var(--ease-settle) backwards; transform-origin: left center; }
+/* Caixas modais feitas com div (véu bg-scrim + role="dialog"/"alertdialog" dentro): caem 6px e aparecem com o véu.
+   As gavetas laterais têm a própria entrada (.app-gaveta-*). */
+.app-movimento .bg-scrim > :is([role="dialog"], [role="alertdialog"]):not(.app-gaveta-dir, .app-gaveta-esq) {
+  animation: app-pop 200ms var(--ease-settle) backwards;
 }

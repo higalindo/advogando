@@ -279,7 +279,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
     <>
       <PageHeader overline="Quadro do escritório" title="Board" sub="Prazos, tarefas e processos do escritório, em colunas.">
         {tab === "prazos" && (
-          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="group" aria-label="Ver como">
+          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" data-abas="pilula" role="group" aria-label="Ver como">
             <Link href={url({ visao: null, card: null })} aria-current={!lista_ ? "true" : undefined} className={toggle(!lista_)}>
               <Columns3 size={14} className="mr-1 inline" aria-hidden />Quadro
             </Link>
@@ -289,7 +289,7 @@ export default async function Board({ searchParams }: { searchParams: Promise<SP
           </div>
         )}
         {tab !== "processos" && (
-          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" role="group" aria-label="Filtrar por responsável">
+          <div className="inline-flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-sm" data-abas="pilula" role="group" aria-label="Filtrar por responsável">
             <Link href={url({ meus: "0", card: null })} aria-current={!meus ? "true" : undefined} className={toggle(!meus)}>Todos</Link>
             <Link href={url({ meus: "1", card: null })} aria-current={meus ? "true" : undefined} className={toggle(meus)}>Só os meus</Link>
           </div>

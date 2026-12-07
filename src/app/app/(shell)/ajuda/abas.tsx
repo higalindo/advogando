@@ -7,7 +7,7 @@ export function AjudaAbas({ atual, naoVistas = 0 }: { atual: "central" | "conver
     ["conversas", "Conversas com o suporte", "/app/ajuda/suporte"],
   ] as const;
   return (
-    <nav className="mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-sunken/70 p-1" aria-label="Áreas da ajuda">
+    <nav className="mb-6 inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-line bg-sunken/70 p-1" data-abas="pilula" aria-label="Áreas da ajuda">
       {abas.map(([k, l, h]) => (
         <Link key={k} href={h} aria-current={atual === k ? "page" : undefined}
           className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${atual === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>

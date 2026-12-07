@@ -40,7 +40,7 @@ export function DeadlineCard(p: {
   const arr = useArrastavel({ id: p.id, from: p.etapa, title: p.title, bloqueios: p.bloqueios, semVoltar: p.semVoltar, desligado: p.sugerido });
 
   return (
-    <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
+    <article {...arr.props} className={`card app-cartao p-3.5 text-sm hover:shadow-raised ${p.sugerido ? "dashed-pending" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={p.title}>
       <Link href={p.openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${p.etapa === "concluido" ? "text-muted line-through" : ""}`}>
         {p.title}
       </Link>

@@ -110,7 +110,7 @@ export function Skeleton({ lines = 3, className = "" }: { lines?: number; classN
 
 export function Tabs({ tabs, current, base }: { tabs: [string, string][]; current: string; base: string }) {
   return (
-    <nav className="relative mb-5 flex gap-1 overflow-x-auto border-b border-line" aria-label="Abas">
+    <nav className="relative mb-5 flex gap-1 overflow-x-auto border-b border-line" data-abas="linha" aria-label="Abas">
       {tabs.map(([key, label]) => (
         <Link key={key} href={`${base}${base.includes("?") ? "&" : "?"}tab=${key}`} aria-current={current === key ? "page" : undefined}
           className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-ui ${current === key ? "border-brand text-ink" : "border-transparent text-muted hover:text-ink"}`}>

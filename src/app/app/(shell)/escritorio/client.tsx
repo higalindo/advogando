@@ -491,7 +491,7 @@ export function EscritorioTabs({ tabs, current }: { tabs: [string, string, strin
   const seta = "absolute inset-y-1 z-10 grid w-8 place-items-center rounded-full bg-sheet text-ink-2 shadow-sheet ring-1 ring-line transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-brand";
   return (
     <div className="relative mb-6">
-      <nav ref={ref} aria-label="Áreas do escritório" className="relative flex snap-x gap-1 overflow-x-auto scroll-smooth rounded-full border border-line bg-sunken/70 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <nav ref={ref} aria-label="Áreas do escritório" data-abas="pilula" className="relative flex snap-x gap-1 overflow-x-auto scroll-smooth rounded-full border border-line bg-sunken/70 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {tabs.map(([key, label, href]) => (
           <Link key={key} href={href} scroll={false} aria-current={current === key ? "page" : undefined}
             className={`snap-start whitespace-nowrap rounded-full px-3.5 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${current === key ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>

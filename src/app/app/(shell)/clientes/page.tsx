@@ -97,7 +97,7 @@ export default async function Clientes({ searchParams }: { searchParams: Promise
         </p>
       )}
       <BuscaClientes q={q} filtro={filtro} />
-      <nav className={`mb-3 ${segTrilho}`} aria-label="Filtrar clientes">
+      <nav className={`mb-3 ${segTrilho}`} data-abas="pilula" aria-label="Filtrar clientes">
         {FILTROS.filter(([k]) => verFin || k !== "vencido").map(([k, label]) => (
           <SegLink key={k} href={href(k)} atual={filtro === k}>
             {label}<SegContagem n={contagem[k]} alerta={k === "vencido" && contagem[k] > 0} rotulo={`${contagem[k]} cliente${contagem[k] === 1 ? "" : "s"}`} />

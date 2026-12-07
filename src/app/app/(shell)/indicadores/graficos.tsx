@@ -38,7 +38,7 @@ export function BarraPrazos({ faixas, rotulo }: { faixas: ContagemFaixas; rotulo
   return (
     <figure className="space-y-3">
       <figcaption className="sr-only">{rotulo}</figcaption>
-      <div className="flex h-4 w-full overflow-hidden rounded-full bg-sunken" aria-hidden>
+      <div className="app-cresce flex h-4 w-full overflow-hidden rounded-full bg-sunken" aria-hidden>
         {presentes.map((f) => (
           <span key={f.key} className={`${COR_FAIXA[f.key]} h-full`} style={{ width: `${(faixas[f.key] / total) * 100}%` }} />
         ))}
@@ -69,7 +69,7 @@ export function BarrasIdade({ caixa }: { caixa: Indicadores["caixa"] }) {
           <li key={f.key} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-small">
             <span className="text-ink-2">{f.label}</span>
             <span className="h-3 overflow-hidden rounded-full bg-sunken" aria-hidden>
-              <span className={`block h-full rounded-full ${velha && n ? (f.key === "mais7" ? "bg-danger" : "bg-warn") : "bg-brand"}`} style={{ width: `${(n / max) * 100}%` }} />
+              <span className={`app-cresce block h-full rounded-full ${velha && n ? (f.key === "mais7" ? "bg-danger" : "bg-warn") : "bg-brand"}`} style={{ width: `${(n / max) * 100}%` }} />
             </span>
             <span className={`text-right font-mono tabular-nums ${f.key === "mais7" && n ? "font-semibold text-danger" : "text-ink"}`}>{n}</span>
           </li>

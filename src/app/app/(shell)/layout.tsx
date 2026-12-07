@@ -11,6 +11,7 @@ import { ShortcutsDialog } from "@/components/app/shortcuts-dialog";
 import { ScreenTip } from "@/components/app/screen-tip";
 import { Tour } from "@/components/app/tour";
 import { NavProgress } from "@/components/app/nav-progress";
+import { AbasDeslizantes } from "@/components/app/abas-deslizantes";
 import { PreviewBanner } from "@/components/app/preview-banner";
 import { podeVerFinanceiro } from "@/components/app/financeiro/guard";
 import { permsFor, type Perm } from "@/lib/permissions";
@@ -176,8 +177,10 @@ export default async function AppShell({ children }: { children: React.ReactNode
   const testeReservado = office.status === "trialing" && !office.trial_ends_at;
   const tipsSeen = Object.entries(prefs.tips ?? {}).filter(([, v]) => v).map(([k]) => k);
 
+  // app-movimento: escopo das micro-interações do app; app-tela no <main>: entrada suave de cada tela
+  // (globals.css, "Movimento da área logada").
   return (
-    <div className="flex min-h-dvh bg-canvas">
+    <div className="app-movimento flex min-h-dvh bg-canvas">
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
       <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": sugeridos ?? 0, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} />
@@ -198,13 +201,14 @@ export default async function AppShell({ children }: { children: React.ReactNode
         {/* Verificação do e-mail não bloqueante: só com a coluna (migração 20261213000100_1; null = ainda não confirmado)
             e com o envio de e-mails configurado (sem RESEND_API_KEY o link nunca chegaria). */}
         {!ctx.preview && emailConfigurado() && (profile as Record<string, unknown> | null)?.email_verificado_em === null && <VerificarEmailAviso userId={user.id} email={user.email ?? ""} />}
-        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:gap-3 lg:px-10">
+        {/* No desktop (lg) o topo vira 3 colunas e a busca fica centralizada; no celular segue em linha. */}
+        <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line/70 bg-canvas/85 px-4 py-2.5 backdrop-blur lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,36rem)_minmax(0,1fr)] lg:gap-3 lg:px-10">
           <MobileNavButton />
-          <div className="flex min-w-0 flex-1 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:col-start-2 lg:justify-center">
             <CommandPalette hidden={novoEscondidos} />
-            <NewMenu hidden={novoEscondidos} />
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 lg:col-start-3 lg:justify-self-end">
+            <div className="mr-1 flex"><NewMenu hidden={novoEscondidos} /></div>
             {ehAdmin && (
               <Link href="/admin" title="Área de administrador" aria-label="ADMIN: Área de administrador"
                 className="mr-1 inline-flex items-center gap-1 rounded-full border border-line bg-sheet px-2.5 py-1 text-overline text-ink-2 shadow-sheet transition-quick hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
@@ -218,7 +222,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
               initialDensity={prefs.densidade ?? null} officeId={office.id} offices={offices.length > 1 ? offices : []} />
           </div>
         </header>
-        <main id="conteudo" tabIndex={-1} className="mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-10">{children}</main>
+        <main id="conteudo" tabIndex={-1} className="app-tela mx-auto w-full min-w-0 max-w-[1200px] flex-1 px-4 py-8 outline-none lg:px-10 lg:py-10">{children}</main>
         {saudeLinha && (
           <footer className="mx-auto w-full max-w-[1200px] px-4 pb-6 lg:px-10">
             <p className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-4 text-caption text-muted">
@@ -235,6 +239,7 @@ export default async function AppShell({ children }: { children: React.ReactNode
       <Tour />
       <ProcessoDrawer />
       <NavProgress />
+      <AbasDeslizantes />
       {ctx.preview && <PreviewBanner name={ctx.preview.name} expiresAt={ctx.preview.expiresAt} />}
     </div>
   );

@@ -455,7 +455,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           <Link href={href({ data: next })} className="btn-ghost px-2.5" aria-label={view === "mes" ? "Próximo mês" : view === "semana" ? "Próxima semana" : view === "lista" ? "30 dias depois" : "Próximo dia"}><ChevronRight size={16} /></Link>
         </div>
         <h2 aria-live="polite" className="ml-1 text-title-2 tabular-nums text-ink first-letter:uppercase">{titulo}</h2>
-        <nav aria-label="Visão da agenda" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
+        <nav aria-label="Visão da agenda" data-abas="tinta" className="ml-auto flex gap-0.5 rounded-full border border-line bg-sunken p-1 text-ui">
           {([["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["lista", "Lista"]] as const).map(([k, l]) => (
             <Link key={k} href={href({ visao: k === padrao ? null : k })} aria-current={view === k ? "page" : undefined}
               className={`transition-quick inline-flex items-center rounded-full px-3.5 py-1.5 pointer-coarse:min-h-10 ${view === k ? "bg-ink font-medium text-sheet shadow-raised" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>{l}</Link>

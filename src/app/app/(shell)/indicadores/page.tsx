@@ -11,6 +11,7 @@ import {
   totalEncerrados, diasEntre, diaBR, type Tempo,
 } from "@/lib/indicadores";
 import { carregarIndicadores } from "./dados";
+import { NumeroQueConta } from "@/components/app/numero-que-conta";
 import { BarraPrazos, BarrasIdade, Kpi, SerieDiaria, TabelaRolavel } from "./graficos";
 
 export const metadata: Metadata = { title: "Indicadores" };
@@ -60,11 +61,11 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
 
   const filtros = (
     <div className="mb-6 flex flex-wrap items-center gap-3">
-      <nav aria-label="Período" className={segTrilho}>
+      <nav aria-label="Período" className={segTrilho} data-abas="pilula">
         {PERIODOS.map((n) => <SegLink key={n} href={href({ dias: n })} atual={n === dias}>{n} dias</SegLink>)}
       </nav>
       {podeEquipe && (
-        <nav aria-label="De quem" className={segTrilho}>
+        <nav aria-label="De quem" className={segTrilho} data-abas="pilula">
           <SegLink href={href({ quem: "equipe" })} atual={equipe}>Toda a equipe</SegLink>
           <SegLink href={href({ quem: "eu" })} atual={!equipe}>Só eu</SegLink>
         </nav>
@@ -119,20 +120,20 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         </p>
       )}
 
-      <dl className="mb-8 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-5">
+      <dl className="app-escada mb-8 grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-5">
         <Kpi titulo="Até a triagem" valor={duracaoLegivel(d.triagem.mediana_h)}
           detalhe={d.triagem.qtd ? <>Mediana de {d.triagem.qtd} publicaç{d.triagem.qtd === 1 ? "ão" : "ões"} · média {duracaoLegivel(d.triagem.media_h)}</> : "Nenhuma triagem no período"} />
         <Kpi titulo="Até confirmar o prazo" valor={duracaoLegivel(d.confirmacao.mediana_h)}
           detalhe={<>{d.confirmacao.qtd ? <>Mediana de {d.confirmacao.qtd} · média {duracaoLegivel(d.confirmacao.media_h)}</> : "Nenhum prazo confirmado"}{d.aConfirmar ? <> · {d.aConfirmar} a confirmar</> : null}</>} />
-        <Kpi titulo="Cumpridos com folga" valor={encerrados ? `${pctFolga}%` : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
+        <Kpi titulo="Cumpridos com folga" valor={encerrados ? <NumeroQueConta valor={pctFolga} sufixo="%" /> : "—"} tom={encerrados && pctFolga >= 80 ? "bom" : "normal"}
           detalhe={encerrados ? <>{d.prazos.folga} de {encerrados} prazos encerrados</> : "Nenhum prazo encerrado"} />
         <Kpi titulo="Vencidos sem baixa" valor={d.prazos.vencido} tom={d.prazos.vencido ? "alerta" : "normal"}
           detalhe={d.prazos.nao_confirmado ? <>e {d.prazos.nao_confirmado} venceram sem confirmar</> : "Confirmados com data passada e sem baixa"} />
-        <Kpi titulo="Caixa para ler" valor={d.caixa.total} tom={d.caixa.mais7 ? "alerta" : "normal"}
+        <Kpi titulo="Caixa para ler" valor={<NumeroQueConta valor={d.caixa.total} />} tom={d.caixa.mais7 ? "alerta" : "normal"}
           detalhe={idadeMaisAntiga != null ? <>A mais antiga chegou há {idadeMaisAntiga === 0 ? "menos de 1 dia" : `${idadeMaisAntiga} dia${idadeMaisAntiga === 1 ? "" : "s"}`}</> : "Nada esperando leitura"} />
       </dl>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+      <div className="app-escada grid grid-cols-1 gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <section aria-labelledby="ind-prazos" className="card p-5">
           <SectionHeader id="ind-prazos" title="Prazos do período" voice="Prazos com data fatal no período, pela data da baixa." />
           <BarraPrazos faixas={d.prazos} rotulo="Prazos do período por faixa de cumprimento" />
@@ -172,7 +173,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                     {faixasTabela.map((f) => <th key={f.key} scope="col" className={THN}>{f.curta}</th>)}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody className="app-escada divide-y divide-line">
                   {pessoas.map((l) => (
                     <tr key={l.user_id ?? "sem"}>
                       <th scope="row" className={`${TD} text-left font-medium`}>{nome(l.user_id)}</th>
@@ -208,7 +209,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                   {faixasTabela.map((f) => <th key={f.key} scope="col" className={THN}>{f.curta}</th>)}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="app-escada divide-y divide-line">
                 {tribunais.map((l) => (
                   <tr key={l.tribunal || "sem"}>
                     <th scope="row" className={`${TD} text-left font-mono font-medium`}>{rotuloTribunal(l.tribunal)}</th>
@@ -240,7 +241,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                   <th scope="col" className={THN}>Ainda para ler</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody className="app-escada divide-y divide-line">
                 {d.porOab.map((o) => (
                   <tr key={o.oab_id ?? "sem"}>
                     <th scope="row" className={`${TD} text-left font-medium`}>{o.rotulo}</th>

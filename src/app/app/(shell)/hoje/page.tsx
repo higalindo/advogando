@@ -343,7 +343,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                 </div>
                 <p className="mt-1 font-serif text-[1.0625rem] italic leading-6 text-danger-700">Vencidos ou vencendo sem baixa. Resolva estes antes do resto.</p>
               </div>
-              <ul className="divide-y divide-line">
+              <ul className="app-escada divide-y divide-line">
                 {atencaoList.map((d) => {
                   const proc = d.processes as unknown as ProcJoin;
                   const pub = d.publications as unknown as PubJoin;
@@ -374,7 +374,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             {sugeridos.data?.length ? (
               <LoteProvider itens={itensLote}>
               <LoteBarra />
-              <ul className="space-y-3">
+              <ul className="app-escada space-y-3">
                 {sugeridos.data.map((d) => {
                   const pub = d.publications as unknown as PubJoin;
                   const proc = d.processes as unknown as ProcJoin;
@@ -475,7 +475,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               </p>
             )}
             {paraLer.length ? (
-              <ul className="card divide-y divide-line overflow-hidden">
+              <ul className="app-escada card divide-y divide-line overflow-hidden">
                 {paraLer.map((p) => {
                   const dias = -diasAte(p.data_disponibilizacao, hoje);
                   return (
@@ -511,7 +511,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
               voice={prox.length || eventos.data?.length ? "Prazos confirmados e compromissos da semana, do mais próximo ao mais distante." : undefined}
               action={<Link href="/app/agenda" className="btn-link text-small">abrir a agenda</Link>} />
             {prox.length || eventos.data?.length ? (
-              <ul className="card divide-y divide-line overflow-hidden">
+              <ul className="app-escada card divide-y divide-line overflow-hidden">
                 {prox.map((d) => (
                   <li key={d.id}>
                     <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex items-center gap-3 px-5 py-3 text-small transition-quick hover:bg-sunken/60">

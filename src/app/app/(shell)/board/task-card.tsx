@@ -26,7 +26,7 @@ export function TaskCard({ id, col, title, priority, due, hoje, processo, client
   const venceHoje = due === hoje && col !== "feito";
   const arr = useArrastavel({ id, from: col, title, desligado: !podeMexer });
   return (
-    <article {...arr.props} className={`card transition-quick p-3.5 text-sm hover:shadow-raised ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
+    <article {...arr.props} className={`card app-cartao p-3.5 text-sm hover:shadow-raised ${priority === "alta" ? "border-l-4 border-l-danger" : ""} ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "cursor-grab active:cursor-grabbing" : ""}`} aria-label={title}>
       <Link href={openHref} scroll={false} className={`block font-semibold leading-snug text-ink hover:underline ${col === "feito" ? "text-muted line-through" : ""}`}>
         {title}
       </Link>

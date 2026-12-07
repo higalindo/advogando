@@ -253,7 +253,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
             Nenhum valor vence, entra ou sai em {mesExtenso(mes)}. Crie um contrato de honorários ou lance um valor a receber e o mês se monta sozinho.
           </Empty>
           {(resumo.a_receber > 0 || resumo.a_pagar > 0 || resumo.dinheiro_clientes > 0) && (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+            <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
               <Kpi label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
               <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
               <Kpi label="Dinheiro de clientes" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-warn" : ""} sub="Levantado e ainda não repassado" />
@@ -262,7 +262,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
         </>
       ) : <>
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="app-escada grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi label="Recebido no mês" value={resumo.recebido_mes} tone="text-brand-700" />
         <Kpi label="Previsto no mês" value={resumo.previsto_mes} sub={resumo.aberto_mes ? `${brl(resumo.aberto_mes)} ainda em aberto` : "Nada em aberto"} />
         <Kpi label="Saídas do mês" value={saidas} tone="text-danger" sub={`Contas ${brl(resumo.pago_mes)} · processos ${brl(resumo.despesas_processo_mes)}`} />
@@ -272,7 +272,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
         <MiniGrafico serie={serie} atual={mes} />
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
           <Kpi label="Total a receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
           <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
           <Kpi label="Contas a pagar" value={resumo.a_pagar} sub={resumo.a_pagar_vencido ? `${brl(resumo.a_pagar_vencido)} vencido` : undefined} />
@@ -284,7 +284,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
           <h3 id="fin-venc" className="text-overline text-ink-2">Vencimentos do mês{(venc ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(venc ?? []).length}</span> : null}</h3>
           <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que deve entrar, dia a dia.</p>
           {(venc ?? []).length ? (
-            <ul className="divide-y divide-line text-ui font-normal">
+            <ul className="app-escada divide-y divide-line text-ui font-normal">
               {((venc ?? []) as V[]).map((v) => (
                 <li key={v.id} className="flex min-h-11 flex-wrap items-center gap-2 py-2">
                   <span className="text-data w-12 text-muted">{dmy(v.due_date).slice(0, 5)}</span>
@@ -301,7 +301,7 @@ async function VisaoDoMes({ mes, mesAtual, ini, fim, resumo, ctx }: { mes: strin
           <h3 id="fin-receb" className="text-overline text-ink-2">Recebimentos do mês{(pags ?? []).length ? <span className="font-mono font-medium tracking-normal text-muted"> · {(pags ?? []).length}</span> : null}</h3>
           <p className="mb-3 mt-1 font-voice text-[1.0625rem] leading-6">O que já entrou, com recibo.</p>
           {(pags ?? []).length ? (
-            <ul className="divide-y divide-line text-ui font-normal">
+            <ul className="app-escada divide-y divide-line text-ui font-normal">
               {((pags ?? []) as P[]).map((p) => {
                 const e = one(p.financial_entries);
                 return (
@@ -434,14 +434,14 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
   return (
     <div className="space-y-4">
       {kind === "receita" ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 [&>*]:min-w-0">
+        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-4 [&>*]:min-w-0">
           <Kpi label="A receber" value={resumo.a_receber} sub={titulos(resumo.a_receber_qtd)} />
           <Kpi label="Vencido" value={resumo.vencido} tone={resumo.vencido ? "text-danger" : ""} sub={resumo.vencido_qtd ? titulos(resumo.vencido_qtd) : "Nada vencido"} />
           <Kpi label="Reembolsos em aberto" value={resumo.reembolsos_abertos} />
           <Kpi label="Recebido no mês" value={resumo.recebido_mes} tone="text-brand-700" />
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
+        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-3 [&>*]:min-w-0">
           <Kpi label="A pagar" value={resumo.a_pagar} />
           <Kpi label="Vencido" value={resumo.a_pagar_vencido} tone={resumo.a_pagar_vencido ? "text-danger" : ""} />
           <Kpi label="Pago no mês" value={resumo.pago_mes} />
@@ -658,7 +658,7 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
   return (
     <div className="space-y-4">
       {(resumo.reembolsos_abertos > 0 || resumo.despesas_nao_pagas > 0) && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+        <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
           <Kpi label="Reembolsos a receber" value={resumo.reembolsos_abertos} sub="O que o escritório adiantou e o cliente ainda deve" />
           {temPagamento && <Kpi label="Despesas não pagas" value={resumo.despesas_nao_pagas} tone={resumo.despesas_nao_pagas ? "text-warn" : ""}
             sub={resumo.despesas_nao_pagas_qtd ? `${resumo.despesas_nao_pagas_qtd} ${resumo.despesas_nao_pagas_qtd === 1 ? "despesa" : "despesas"}` : "Tudo pago"} />}
@@ -937,7 +937,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
+      <div className="app-escada grid grid-cols-1 gap-3 sm:grid-cols-2 [&>*]:min-w-0">
         <Kpi label="Dinheiro de clientes a repassar" value={resumo.dinheiro_clientes} tone={resumo.dinheiro_clientes ? "text-danger" : ""}
           sub={resumo.repasses_pendentes ? `${resumo.repasses_pendentes} ${resumo.repasses_pendentes === 1 ? "repasse pendente" : "repasses pendentes"}` : "Tudo repassado"} />
         <div className="card p-5 text-small text-ink-2">
@@ -946,7 +946,7 @@ async function Levantamentos({ sp, hoje, pagina, ctx, href, processoOpt, resumo 
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <nav className={segTrilho} aria-label="Filtrar por repasse">
+        <nav className={segTrilho} data-abas="pilula" aria-label="Filtrar por repasse">
           {([[null, "Todos"], ["a_repassar", "A repassar"], ["repassado", "Repassados"], ...(temDesfeito ? [["desfeito", "Desfeitos"]] : [])] as [string | null, string][]).map(([k, l]) => (
             <SegLink key={l} href={href({ repasse: k ?? undefined, pagina: undefined })} atual={repasse === k}>{l}</SegLink>
           ))}

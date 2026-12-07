@@ -159,7 +159,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
             className={`group flex h-10 items-center gap-3 rounded-lg border px-3 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${active ? "border-line bg-sheet font-semibold text-ink shadow-sheet" : "border-transparent text-ink-2 hover:bg-sheet/70 hover:text-ink"}`}>
             <Icon size={18} strokeWidth={1.5} aria-hidden className={`shrink-0 ${active ? "text-brand-700" : "text-muted group-hover:text-ink"}`} />{label}
             {n > 0 ? (
-              <span className={`ml-auto min-w-5 rounded-full px-1.5 text-center font-mono text-[11px] font-medium leading-5 tabular-nums ${active ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-2"}`}>
+              <span className={`app-pulso ml-auto min-w-5 rounded-full px-1.5 text-center font-mono text-[11px] font-medium leading-5 tabular-nums ${active ? "bg-brand-50 text-brand-700" : "bg-sunken text-ink-2"}`}>
                 {fmtBadge(n)}<span className="sr-only">{n === 1 ? " pendente" : " pendentes"}</span>
               </span>
             ) : null}
@@ -190,7 +190,7 @@ export function SideNav({ badges, steps, hidden = [] }: { badges: Record<string,
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>
           <div className="absolute inset-0 bg-scrim" onClick={() => setOpen(false)} />
-          <aside ref={drawerRef} className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto overscroll-contain bg-canvas px-4 py-5 shadow-overlay">
+          <aside ref={drawerRef} className="app-gaveta-esq absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col gap-5 overflow-y-auto overscroll-contain bg-canvas px-4 py-5 shadow-overlay">
             <div className="flex items-center justify-between px-2">
               <Logo href="/app/hoje" size="sm" />
               <button className="btn-ghost size-11 shrink-0 p-0 sm:size-9" aria-label="Fechar menu" onClick={() => setOpen(false)}><X size={18} strokeWidth={1.5} /></button>
@@ -261,7 +261,7 @@ function StepsDrawer({ steps, view, onView, onClose }: {
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
       <div className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
+        className="app-gaveta-dir absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
           <div>
             {instalar
@@ -369,7 +369,7 @@ export function NotificationBell({ items, unread }: { items: NotifItem[]; unread
     <details ref={ref} className="relative" onKeyDown={(e) => { if (e.key === "Escape") { close(); ref.current?.querySelector("summary")?.focus(); } }}>
       <summary className="relative grid size-10 cursor-pointer list-none place-items-center rounded-lg text-ink-2 transition-quick hover:bg-sheet hover:text-ink hover:shadow-sheet focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand [&::-webkit-details-marker]:hidden" aria-label={`Avisos${count ? ` (${count} não lidos)` : ""}`} title="Avisos">
         <Bell size={18} strokeWidth={1.5} aria-hidden />
-        {count > 0 && <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-danger px-1 text-center font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-danger ring-2 ring-canvas" aria-hidden>{fmtBadge(count)}</span>}
+        {count > 0 && <span className="app-pulso absolute right-0.5 top-0.5 min-w-4 rounded-full bg-danger px-1 [--app-aro:0_0_0_2px_var(--color-canvas)] [--app-pulso:var(--color-danger)] text-center font-mono text-[10px] leading-4 font-semibold tabular-nums text-on-danger ring-2 ring-canvas" aria-hidden>{fmtBadge(count)}</span>}
       </summary>
       <div ref={panelRef} className="card absolute right-0 z-40 mt-2 w-[22rem] max-w-[calc(100vw-1rem)] p-2 shadow-raised">
         <div className="flex items-center justify-between px-2 py-1">
@@ -695,7 +695,7 @@ export function CommandPalette({ hidden = [] }: { hidden?: string[] }) {
       <button onClick={() => setOpen(true)} className="btn-ghost px-2.5 sm:hidden" aria-label="Buscar ou criar" aria-haspopup="dialog"><Search size={16} strokeWidth={1.5} /></button>
       {open && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-scrim p-4 pt-[10dvh]" onClick={() => setOpen(false)}>
-          <div ref={dialogRef} className="card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
+          <div ref={dialogRef} className="app-pop card flex max-h-[75dvh] w-full max-w-[640px] flex-col p-2 shadow-overlay" onClick={(e) => e.stopPropagation()}
             role="dialog" aria-modal="true" aria-label="Buscar ou criar" onKeyDown={(e) => trapTab(e, dialogRef.current)}>
             <div className="flex items-center gap-2 px-2">
               <Search size={17} strokeWidth={1.5} className="shrink-0 text-muted" aria-hidden />

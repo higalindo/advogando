@@ -37,7 +37,7 @@ export function ProcessCard({ id, numero, titulo, tribunal, classe, cliente, are
   };
   return (
     <article {...arr.props} onClick={abrir}
-      className={`card transition-quick cursor-pointer p-3.5 text-sm hover:shadow-raised ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "active:cursor-grabbing" : ""}`}
+      className={`card app-cartao cursor-pointer p-3.5 text-sm hover:shadow-raised ${arr.movendo ? "opacity-40" : ""} ${"draggable" in arr.props ? "active:cursor-grabbing" : ""}`}
       aria-label={`Processo ${nome}`}>
       <Link href={ficha} className="line-clamp-2 font-semibold leading-snug text-ink hover:underline" title={nome}>{nome}</Link>
       {titulo && <p className="mt-1 truncate text-data text-ink-2">{numero}</p>}

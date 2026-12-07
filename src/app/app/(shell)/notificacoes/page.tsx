@@ -51,7 +51,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
   const { supabase, user, profile } = ctx;
 
   const abas = (
-    <nav className="mb-6 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Áreas dos avisos">
+    <nav className="mb-6 inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" data-abas="pilula" aria-label="Áreas dos avisos">
       {([["avisos", "Avisos"], ["preferencias", "Preferências"]] as const).map(([k, l]) => (
         <Link key={k} href={k === "avisos" ? "/app/notificacoes" : "/app/notificacoes?aba=preferencias"} aria-current={aba === k ? "page" : undefined}
           className={`whitespace-nowrap rounded-full px-4 py-2 text-ui transition-quick focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand ${aba === k ? "bg-sheet text-ink shadow-sheet ring-1 ring-line" : "text-ink-2 hover:bg-sheet/60 hover:text-ink"}`}>
@@ -189,7 +189,7 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
       {abas}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <p className="font-voice text-[1.1875rem] leading-7" role="status">{atencao}</p>
-        <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" aria-label="Filtro">
+        <nav className="inline-flex gap-1 rounded-full border border-line bg-sunken/70 p-1" data-abas="pilula" aria-label="Filtro">
           {([["todos", "Todos", "/app/notificacoes", null], ["nao_lidos", "Não lidos", "/app/notificacoes?f=nao_lidos", naoLidos]] as const).map(([k, l, h, c]) => {
             const on = (k === "nao_lidos") === soNaoLidos;
             return (
@@ -206,13 +206,13 @@ export default async function Notificacoes({ searchParams }: { searchParams: Pro
           {novas.length > 0 && (
             <section aria-labelledby="grupo-novas">
               <SectionHeader id="grupo-novas" title="Novas" count={novas.length} />
-              <ul className="card divide-y divide-line overflow-hidden">{novas.map(linha)}</ul>
+              <ul className="app-escada card divide-y divide-line overflow-hidden">{novas.map(linha)}</ul>
             </section>
           )}
           {lidas.length > 0 && (
             <section aria-labelledby="grupo-lidas">
               <SectionHeader id="grupo-lidas" title="Já lidas" count={lidas.length} />
-              <ul className="card divide-y divide-line overflow-hidden">{lidas.map(linha)}</ul>
+              <ul className="app-escada card divide-y divide-line overflow-hidden">{lidas.map(linha)}</ul>
             </section>
           )}
         </div>
