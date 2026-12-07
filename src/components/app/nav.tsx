@@ -261,7 +261,7 @@ function StepsDrawer({ steps, view, onView, onClose }: {
     <div className="fixed inset-0 z-50" onKeyDown={(e) => { if (e.key === "Escape") onClose(); trapTab(e, ref.current); }}>
       <div className="absolute inset-0 bg-scrim" onClick={onClose} />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId}
-        className="app-gaveta-dir absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-4 overflow-y-auto border-l border-line bg-canvas p-6 shadow-overlay">
+        className="app-gaveta-dir absolute inset-y-0 right-0 flex w-full max-w-[480px] flex-col gap-3 overflow-y-auto border-l border-line bg-canvas p-5 shadow-overlay">
         <div className="flex items-start justify-between gap-3">
           <div>
             {instalar
@@ -279,24 +279,25 @@ function StepsDrawer({ steps, view, onView, onClose }: {
           </>
         ) : steps ? (
           <>
-            <p className="font-voice text-[1.0625rem] leading-6">Cada passo se completa sozinho quando você faz a ação no app.</p>
+            <p className="font-voice text-[1rem] leading-6">Cada passo se completa sozinho quando você faz a ação no app.</p>
             <div className="h-1.5 overflow-hidden rounded-full bg-sunken" aria-hidden>
               <div className="h-1.5 rounded-full bg-brand transition-settle" style={{ width: `${total ? (done / total) * 100 : 0}%` }} />
             </div>
-            <ol className="space-y-2">
+            <ol className="space-y-1.5">
               {items.map((s, i) => (
-                <li key={s.key} className={`card flex gap-3 p-3.5 ${s.done ? "opacity-70" : ""}`}>
-                  <span className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full font-mono text-xs font-medium ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
+                <li key={s.key} className={`card flex gap-3 px-3.5 ${s.done ? "items-center py-2 opacity-70" : "py-2.5"}`}>
+                  <span className={`${s.done ? "" : "mt-0.5 "}grid size-6 shrink-0 place-items-center rounded-full font-mono text-xs font-medium ${s.done ? "bg-brand text-on-brand" : "border border-line-strong text-muted"}`} aria-hidden>
                     {s.done ? <Check size={14} /> : i + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-ui text-ink">{s.label}<span className="sr-only">{s.done ? " (feito)" : s.aguardando ? " (aguardando)" : " (a fazer)"}</span></p>
-                    <p className="mt-0.5 text-small text-muted">{!s.done && s.aguardando ? s.aguardando : s.hint}</p>
+                    {/* Passo feito: só o título (a explicação já não ajuda e encompridava a lista) */}
+                    {!s.done && <p className="mt-0.5 text-small leading-5 text-muted">{s.aguardando ?? s.hint}</p>}
                     {!s.done && !s.aguardando && (
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                         {s.acao === "instalar"
-                          ? <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => onView("instalar")}>{s.cta ?? "Ver como instalar"}</button>
-                          : <Link href={s.href} onClick={onClose} className="btn-ghost px-3 py-1.5 text-small">{s.cta ?? "Fazer agora"}</Link>}
+                          ? <button type="button" className="btn-ghost px-3 py-1 text-small" onClick={() => onView("instalar")}>{s.cta ?? "Ver como instalar"}</button>
+                          : <Link href={s.href} onClick={onClose} className="btn-ghost px-3 py-1 text-small">{s.cta ?? "Fazer agora"}</Link>}
                         {s.extra && <Link href={s.extra.href} onClick={onClose} className="btn-link text-small">{s.extra.label}</Link>}
                       </div>
                     )}
@@ -306,8 +307,8 @@ function StepsDrawer({ steps, view, onView, onClose }: {
               ))}
             </ol>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn-ghost" onClick={() => { onClose(); startTour(); }}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
-              <button type="button" className="btn-ghost" disabled={pending}
+              <button type="button" className="btn-ghost px-3 py-1.5 text-small" onClick={() => { onClose(); startTour(); }}><Compass size={15} aria-hidden />Visita de 1 minuto</button>
+              <button type="button" className="btn-ghost px-3 py-1.5 text-small" disabled={pending}
                 onClick={() => start(async () => {
                   setErr(null);
                   const r = await setStepsHidden(!steps.hidden);

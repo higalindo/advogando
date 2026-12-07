@@ -87,6 +87,9 @@ Responda SOMENTE com um JSON válido no formato pedido. Regras:
   "defensoria" | "litisconsortes" ou "comum" quando não for em dobro.
 - "trecho_prazo": copie literalmente a frase do texto que fixa o prazo (ou null).
 - "exige_providencia": false quando for mera ciência (ex.: "ciência às partes", remessa, conclusão).
+- "providencia": sempre preencha, em uma frase curta e imperativa, o próximo passo prático do advogado
+  (ex.: "Avaliar recurso de apelação", "Conferir se o valor depositado está correto", "Preparar contestação").
+  Se for mera ciência, diga que basta tomar ciência. Só o que o texto sustenta; não invente fatos nem prazos.
 - "categoria": o tipo do ato, um destes valores:
   "sentenca" (sentença, inclusive homologatória ou de extinção); "acordao" (acórdão ou julgamento colegiado);
   "decisao" (decisão interlocutória: liminar, tutela, saneamento, embargos de declaração etc.);

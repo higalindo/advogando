@@ -79,7 +79,7 @@ export default async function Publicacoes({ searchParams }: { searchParams: Prom
           <span><span className="font-semibold text-warn-700">{semPublicar.map(avisoSemPublicar).join(" · ")}.</span> Pode ser feriado local ou falha do tribunal; confira no site do tribunal se esperava algo.</span>
         </p>
       )}
-      <div className="xl:grid xl:grid-cols-[minmax(320px,380px)_minmax(0,1fr)] xl:items-start xl:gap-6">
+      <div className="xl:grid xl:grid-cols-[minmax(340px,400px)_minmax(0,1fr)] xl:items-start xl:gap-6">
         <div className="xl:sticky xl:top-20 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto xl:pr-1">
           <PubList lista={lista} filtros={filtros} hoje={hojeBR()} selecionado={celular ? null : primeiro} selecionadoSoXl podeTriar={podeTriar} eu={ctx.user.id} atalhos={atalhos} />
         </div>

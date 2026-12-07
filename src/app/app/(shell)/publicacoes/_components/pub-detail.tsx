@@ -1,5 +1,6 @@
 import { rotuloOab } from "@/lib/oab-formato";
 import Link from "next/link";
+import { CATEGORIAS } from "../_lib/categorias";
 import { TriangleAlert, ArrowLeft, ExternalLink, FileText, ShieldCheck, Sparkles, Scale, LifeBuoy, Clock, Info, Undo2 } from "lucide-react";
 import type { requireOffice } from "@/lib/auth";
 import { can } from "@/lib/permissions";
@@ -293,24 +294,24 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             ? <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · {externa.modo === "ciencia" ? "ciência em" : "no Diário em"} <span className="font-mono tabular-nums">{dmy(externa.data_informada)}</span> (informada)</span>
             : <span className="text-caption text-muted"><span className="text-data text-ink-2">{p.tribunal ?? "—"}</span> · disponibilizada em <span className="font-mono tabular-nums">{dmy(p.data_disponibilizacao)}</span></span>}
         </div>
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="min-w-0 flex-1 basis-72">
+        <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
+          <div className="min-w-0 flex-1 basis-[28rem]">
             <Titulo id="pub-titulo" className="text-title-2 text-ink">{titulo}</Titulo>
-            <p className="mt-1.5 text-small text-ink-2">
+            <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-small text-ink-2">
               {[p.tipo_comunicacao, p.tipo_documento].filter(Boolean).join(" · ") || "Comunicação"}
               {p.ai_status === "done" && (
-                <span className={`badge ml-2 align-middle ${conferidas ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line text-muted"}`}>
+                <span className={`badge ${conferidas ? "border-brand/30 bg-brand-50 text-brand-700" : "border-line text-muted"}`}>
                   <Sparkles size={11} aria-hidden />{conferidas ? "Lido pela IA, conferido no texto" : "Lido pela IA"}
                 </span>
               )}
               {pelasRegras && (
-                <span className="badge ml-2 border-line align-middle text-muted" title="Categoria e prazo vieram das regras do tipo de comunicação, sem leitura da IA">
+                <span className="badge border-line text-muted" title="Categoria e prazo vieram das regras do tipo de comunicação, sem leitura da IA">
                   <Scale size={11} aria-hidden />Pelas regras
                 </span>
               )}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {podeTriar && !cancelada && status === "nova" && <StatusButton id={id} para="lida" className="btn-ghost" proximoHref={proximoHref} title="Atalho: A">Marcar como lida</StatusButton>}
             {podeTriar && !cancelada && (status === "nova" || status === "lida") && (
               <StatusButton id={id} para="arquivada" className="btn-primary" proximoHref={proximoHref} domId="pub-arquivar" title="Atalho: A"
@@ -327,7 +328,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             )}
           </div>
         </div>
-        <dl className="grid gap-x-6 gap-y-1.5 text-small @2xl:grid-cols-2">
+        <dl className="grid gap-x-8 gap-y-2 text-small @3xl:grid-cols-2">
           {partes.length > 0 && (
             <div>
               <dt className="sr-only">Partes</dt>
@@ -352,6 +353,24 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
       <div className="grid gap-5 @4xl:grid-cols-[1fr_340px] @4xl:items-start">
         {/* Coluna do processo e dos prazos: vem primeiro em telas estreitas */}
         <aside className="space-y-4 @4xl:order-2" aria-label="Processo e prazos">
+          {/* Providência sugerida: o que fazer com esta publicação. Da leitura da IA; sem IA, a orientação da categoria. */}
+          {(() => {
+            const daIA = p.ai_status === "done" && typeof p.ai_providencia === "string" && p.ai_providencia.trim() ? p.ai_providencia.trim() : null;
+            const cat = typeof p.categoria === "string" && p.categoria in CATEGORIAS ? CATEGORIAS[p.categoria as keyof typeof CATEGORIAS] : null;
+            const texto = daIA ?? cat?.desc ?? null;
+            if (!texto) return null;
+            return (
+              <section className="card border-brand/25 bg-brand-50/60 p-5" aria-labelledby="h-providencia">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 id="h-providencia" className="eyebrow text-brand-700">Providência sugerida</h2>
+                  <span className="badge border-line text-muted">{daIA ? <><Sparkles size={11} aria-hidden />IA</> : "pela categoria"}</span>
+                </div>
+                <p className="mt-2 text-ui font-semibold text-ink">{texto}</p>
+                <p className="mt-2 text-caption text-muted">Sugestão para orientar a triagem. A decisão é sua.</p>
+                {daIA && leituras.length > 0 && <a href="#h-leitura" className="btn-link mt-2 inline-flex items-center gap-1 text-small">→ De onde saiu esta leitura</a>}
+              </section>
+            );
+          })()}
           <section className={`card p-5 ${!proc && p.numero_processo ? "border-warn/50 bg-warn-50" : ""}`} aria-labelledby="h-proc">
             <h2 id="h-proc" className="eyebrow">Processo</h2>
             {proc ? (
@@ -598,7 +617,6 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
                     {pontos.map((x) => <li key={x}>{x}</li>)}
                   </ul>
                 )}
-                {p.ai_providencia && <p className="mt-4 rounded-lg border border-brand/20 bg-brand-50 px-4 py-3 text-small text-ink"><strong className="font-semibold text-brand-700">Providência:</strong> {p.ai_providencia}</p>}
                 {(prazoIncerto || prazoAlertas.length > 0) && (
                   <div role="note" className="mt-3 rounded-lg border border-warn/40 bg-warn-50 px-4 py-3 text-small text-ink">
                     <p className="text-ui">{prazoIncerto ? "Prazo com leitura incerta: confira no texto integral" : "Pontos de atenção no prazo"}</p>
