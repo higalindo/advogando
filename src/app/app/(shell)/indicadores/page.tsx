@@ -12,9 +12,9 @@ import {
   PERIODOS, FAIXAS_PRAZO, duracaoLegivel, lerPeriodo, linhasPorPessoa, linhasPorTribunal, percentual, rotuloTribunal,
   totalEncerrados, diasEntre, diaBR, type Tempo,
 } from "@/lib/indicadores";
-import { carregarIndicadores } from "./dados";
+import { carregarIndicadores, carregarPrazosFuturos, resolverQuem, SEMANAS_FUTURAS } from "./dados";
 import { NumeroQueConta } from "@/components/app/numero-que-conta";
-import { BarraPrazos, BarrasIdade, Kpi, SerieDiaria, TabelaRolavel } from "./graficos";
+import { BarraPrazos, BarrasIdade, BarrasPorSemana, Kpi, SerieDiaria, TabelaRolavel } from "./graficos";
 
 export const metadata: Metadata = { title: "Indicadores" };
 
@@ -34,14 +34,22 @@ const LINK_TEXTO = "btn-link max-sm:inline-flex max-sm:min-h-10 max-sm:items-cen
 /** Número "para ler" que leva à caixa já filtrada. */
 const LINK_NUMERO = "rounded-sm font-semibold text-warn-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 const RISCO = "font-semibold text-danger";
+/** Nome na tabela "Por pessoa" que abre os números só daquela pessoa. */
+const LINK_PESSOA = "rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 type ItemCartao = { rotulo: string; valor: ReactNode; classe?: string };
 
 /** Uma linha das tabelas largas como cartão (celular): nome em cima, números em duas colunas, os de risco primeiro. */
-function CartaoLinha({ titulo, mono = false, itens, rodape }: { titulo: string; mono?: boolean; itens: ItemCartao[]; rodape?: ReactNode }) {
+function CartaoLinha({ titulo, mono = false, itens, rodape, hrefTitulo, rotuloHref }: {
+  titulo: string; mono?: boolean; itens: ItemCartao[]; rodape?: ReactNode; hrefTitulo?: string; rotuloHref?: string;
+}) {
   return (
     <li className="card min-w-0 p-3.5">
-      <p className={`break-words text-ui text-ink ${mono ? "font-mono" : ""}`}>{titulo}</p>
+      <p className={`break-words text-ui text-ink ${mono ? "font-mono" : ""}`}>
+        {hrefTitulo
+          ? <Link href={hrefTitulo} aria-label={rotuloHref} className={`${LINK_PESSOA} inline-flex min-h-10 max-w-full items-center`}>{titulo}</Link>
+          : titulo}
+      </p>
       <dl className="mt-2.5 grid grid-cols-2 gap-x-4 gap-y-1.5 text-small">
         {itens.map((i) => (
           <div key={i.rotulo} className="flex min-w-0 items-baseline justify-between gap-2">
@@ -60,26 +68,34 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
   const ctx = await requireOffice();
   const podeEquipe = await can(ctx, "indicadores.ver");
   const dias = lerPeriodo(sp.dias);
-  const equipe = podeEquipe && sp.quem !== "eu";
-  const [{ dados: d, erro }, membros] = await Promise.all([
-    carregarIndicadores(ctx, { dias, pessoa: equipe ? null : ctx.user.id }),
-    membrosDoEscritorio(ctx.supabase, ctx.office.id, ctx.user.id),
+  const membrosP = membrosDoEscritorio(ctx.supabase, ctx.office.id, ctx.user.id);
+  // Outra pessoa só para quem vê a equipe e só se o id for de um membro do escritório (conferido em resolverQuem).
+  const { equipe, pessoa, outro } = await resolverQuem(ctx, typeof sp.quem === "string" ? sp.quem : null, podeEquipe, membrosP);
+  const [{ dados: d, erro }, membros, futuros] = await Promise.all([
+    carregarIndicadores(ctx, { dias, pessoa }),
+    membrosP,
+    carregarPrazosFuturos(ctx, { pessoa }),
   ]);
+  const quemAtual = equipe ? "equipe" : outro ? outro.id : "eu";
+  const ehMembro = new Set(membros.map((m) => m.id));
   const nomes = new Map(membros.map((m) => [m.id, m.id === ctx.user.id ? `${m.nome} (você)` : m.nome]));
   const nome = (uid: string | null) => (!uid ? "Sem responsável" : nomes.get(uid) ?? "Saiu da equipe");
   const href = (q: { dias?: number; quem?: string }) => {
     const p = new URLSearchParams();
     const dd = q.dias ?? dias;
     if (dd !== 30) p.set("dias", String(dd));
-    const qq = q.quem ?? (equipe ? "equipe" : "eu");
-    if (podeEquipe && qq === "eu") p.set("quem", "eu");
+    const qq = q.quem ?? quemAtual;
+    if (podeEquipe && qq !== "equipe") p.set("quem", qq);
     const s = p.toString();
     return `/app/indicadores${s ? `?${s}` : ""}`;
   };
-  const csvHref = `/app/indicadores/csv?${new URLSearchParams({ dias: String(dias), ...(equipe ? {} : { quem: "eu" }) }).toString()}`;
+  const csvHref = `/app/indicadores/csv?${new URLSearchParams({ dias: String(dias), ...(equipe ? {} : { quem: quemAtual }) }).toString()}`;
+  /** Link "ver só os números desta pessoa" (linhas da tabela Por pessoa); sem link para quem saiu ou "Sem responsável". */
+  const hrefPessoa = (uid: string | null) => (uid && ehMembro.has(uid) ? href({ quem: uid === ctx.user.id ? "eu" : uid }) : undefined);
+  const rotuloPessoa = (uid: string | null) => `Ver só os números de ${uid ? nomes.get(uid) ?? "" : ""}`;
 
   const cabecalho = (
-    <PageHeader title="Indicadores" overline={equipe ? "Toda a equipe" : "Seus números"}
+    <PageHeader title="Indicadores" overline={equipe ? "Toda a equipe" : outro ? `Números de ${outro.nome}` : "Seus números"}
       sub="Onde está o risco de perder prazo: quanto tempo as publicações esperam, como os prazos são cumpridos e o que está parado na caixa." />
   );
 
@@ -92,7 +108,8 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         {podeEquipe && (
           <nav aria-label="De quem" className={TRILHO} data-abas="pilula">
             <SegLink href={href({ quem: "equipe" })} atual={equipe}>Equipe</SegLink>
-            <SegLink href={href({ quem: "eu" })} atual={!equipe}>Só eu</SegLink>
+            <SegLink href={href({ quem: "eu" })} atual={!equipe && !outro}>Só eu</SegLink>
+            {outro && <SegLink href={href({})} atual><span className="max-w-28 truncate sm:max-w-48">{outro.curto}</span></SegLink>}
           </nav>
         )}
         {d && (
@@ -143,7 +160,13 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
 
   const avisos = (
     <>
-      {!equipe && (
+      {outro && (
+        <p className="mb-4 flex gap-2 text-small text-ink-2">
+          <Info size={15} aria-hidden className="mt-0.5 shrink-0" />
+          <span className="min-w-0 break-words">Só os números de {outro.nome}: publicações que essa pessoa triou, prazos que confirmou ou dos quais é responsável e a caixa das OABs que acompanha.</span>
+        </p>
+      )}
+      {!equipe && !outro && (
         <p className="mb-4 flex gap-2 text-small text-ink-2">
           <Info size={15} aria-hidden className="mt-0.5 shrink-0" />
           {podeEquipe
@@ -159,6 +182,43 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
       )}
     </>
   );
+
+  // Prazos em aberto daqui em diante: não segue o seletor de período (a seção avisa). Some se a consulta falhar.
+  const totalFuturos = futuros ? futuros.confirmados + futuros.sugeridos : 0;
+  const agendaHref = equipe ? "/app/agenda" : `/app/agenda?resp=${outro ? outro.id : "meus"}`;
+  // A agenda filtra só pelo responsável; o quadro também conta o prazo sem responsável para quem o confirmou.
+  const semRespFuturos = !equipe && futuros ? futuros.semResponsavel : 0;
+  const avisoParcialFuturos = futuros?.parcial
+    ? <p className="mt-2 text-caption text-muted">Há muitos prazos em aberto e a conta foi feita com uma parte deles.</p>
+    : null;
+  const prazosFuturos = futuros ? (
+    <section aria-labelledby="ind-futuros" className="card mt-6 p-4 sm:p-5">
+      <SectionHeader id="ind-futuros" title="Prazos em aberto por semana" count={totalFuturos}
+        voice={`Daqui em diante, pela semana da data fatal, nas próximas ${SEMANAS_FUTURAS} semanas. Este quadro não segue o período escolhido acima.`} />
+      {totalFuturos ? (
+        <>
+          <BarrasPorSemana semanas={futuros.semanas} confirmados={futuros.confirmados} sugeridos={futuros.sugeridos} />
+          {avisoParcialFuturos}
+          {semRespFuturos > 0 ? (
+            <>
+              <p className="mt-3 text-small text-ink-2">
+                {semRespFuturos === 1 ? "1 destes prazos está sem responsável e entra" : `${semRespFuturos} destes prazos estão sem responsável e entram`} {outro ? `na conta de ${outro.nome}` : "na sua conta"} por causa da confirmação. O filtro por responsável da agenda não mostra {semRespFuturos === 1 ? "esse prazo" : "esses prazos"}.
+              </p>
+              <p className="mt-1 flex flex-wrap gap-x-4 text-small">
+                <Link href="/app/agenda" className={LINK_TEXTO}>Ver todos os prazos na agenda</Link>
+                {totalFuturos > semRespFuturos && <Link href={agendaHref} className={LINK_TEXTO}>{outro ? "Ver só os que têm essa pessoa como responsável" : "Ver só os que têm você como responsável"}</Link>}
+              </p>
+            </>
+          ) : <p className="mt-3 text-small max-sm:mt-1.5"><Link href={agendaHref} className={LINK_TEXTO}>Ver os prazos na agenda</Link></p>}
+        </>
+      ) : (
+        <>
+          <p className="text-small text-muted">{futuros.parcial ? `Nenhum prazo em aberto encontrado até aqui nas próximas ${SEMANAS_FUTURAS} semanas.` : `Nenhum prazo em aberto com data fatal nas próximas ${SEMANAS_FUTURAS} semanas.`}</p>
+          {avisoParcialFuturos}
+        </>
+      )}
+    </section>
+  ) : null;
 
   const comoCalculamos = (
     <details className="card mt-8 p-4 sm:p-5 text-small text-ink-2">
@@ -191,6 +251,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         <Empty icon={BarChart3} title="Sem movimento neste período" action={saidas.length ? saidas : undefined}>
           Os indicadores aparecem conforme as publicações chegam e os prazos são confirmados.
         </Empty>
+        {(totalFuturos > 0 || futuros?.parcial) && prazosFuturos}
         {comoCalculamos}
       </div>
     );
@@ -234,6 +295,8 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
         </section>
       </div>
 
+      {prazosFuturos}
+
       <section aria-labelledby="ind-serie" className="card mt-6 p-4 sm:p-5">
         <SectionHeader id="ind-serie" title="Chegadas e triagens por dia" count={d.chegaram} />
         <SerieDiaria serie={d.serie} />
@@ -247,7 +310,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
             <>
             <ul className="space-y-2.5 md:hidden">
               {pessoas.map((l) => (
-                <CartaoLinha key={l.user_id ?? "sem"} titulo={nome(l.user_id)} itens={[
+                <CartaoLinha key={l.user_id ?? "sem"} titulo={nome(l.user_id)} hrefTitulo={hrefPessoa(l.user_id)} rotuloHref={rotuloPessoa(l.user_id)} itens={[
                   ...itensFaixa(l.faixas, faixasCartao.filter((f) => ehRisco(f.key))),
                   { rotulo: "Triadas", valor: l.triagem.qtd },
                   { rotulo: "Até a triagem", valor: tempoCelula(l.triagem) },
@@ -274,7 +337,11 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
                 <tbody className="app-escada divide-y divide-line">
                   {pessoas.map((l) => (
                     <tr key={l.user_id ?? "sem"}>
-                      <th scope="row" className={`${TD} text-left font-medium`}>{nome(l.user_id)}</th>
+                      <th scope="row" className={`${TD} text-left font-medium`}>
+                        {hrefPessoa(l.user_id)
+                          ? <Link href={hrefPessoa(l.user_id)!} aria-label={rotuloPessoa(l.user_id)} title="Ver só os números desta pessoa" className={LINK_PESSOA}>{nome(l.user_id)}</Link>
+                          : nome(l.user_id)}
+                      </th>
                       <td className={TDN}>{l.triagem.qtd}</td>
                       <td className={TDN}>{tempoCelula(l.triagem)}</td>
                       <td className={TDN}>{l.confirmacao.qtd}</td>
@@ -381,7 +448,7 @@ export default async function IndicadoresPage({ searchParams }: { searchParams: 
               </tbody>
             </table>
           </TabelaRolavel>
-        ) : <p className="text-small text-muted">{equipe ? "Nenhuma publicação chegou no período." : "Nenhuma publicação das OABs que você acompanha chegou no período."}</p>}
+        ) : <p className="text-small text-muted">{equipe ? "Nenhuma publicação chegou no período." : outro ? `Nenhuma publicação das OABs que ${outro.nome} acompanha chegou no período.` : "Nenhuma publicação das OABs que você acompanha chegou no período."}</p>}
       </section>
 
       {comoCalculamos}

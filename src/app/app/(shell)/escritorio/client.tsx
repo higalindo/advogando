@@ -664,10 +664,11 @@ export function PersonalPrefsForm({ value }: { value: ProfilePrefs }) {
       if (d === "compacta" || d === "conforto") { setV((o) => ({ ...o, densidade: d })); setBase((o) => ({ ...o, densidade: d })); }
     } catch { /* ok */ }
   }, []);
-  const changed = v.densidade !== base.densidade || v.atalhos !== base.atalhos;
+  const changed = v.densidade !== base.densidade || v.atalhos !== base.atalhos || v.barra_inferior !== base.barra_inferior;
   const efeitos: string[] = [];
   if (v.densidade !== base.densidade) efeitos.push(v.densidade === "compacta" ? "As listas ficam mais juntas: cabem mais itens por tela." : "As listas voltam ao espaçamento confortável.");
   if (v.atalhos !== base.atalhos) efeitos.push(v.atalhos ? "Atalhos de uma letra passam a funcionar (N, G e uma letra, ?)." : "Atalhos de uma letra deixam de funcionar; Ctrl K continua.");
+  if (v.barra_inferior !== base.barra_inferior) efeitos.push(v.barra_inferior ? "No celular, a barra com Hoje, Publicações, Agenda, Processos e Mais volta a aparecer embaixo." : "No celular, a barra de baixo some; as telas continuam no botão de menu, no alto.");
   if (efeitos.length) efeitos.push("Vale só para você.");
   return (
     <form className="mt-3 space-y-4" onSubmit={(e) => {
@@ -676,7 +677,7 @@ export function PersonalPrefsForm({ value }: { value: ProfilePrefs }) {
       document.documentElement.classList.toggle("dense", v.densidade === "compacta");
       // uma única gravação (densidade e atalhos juntos) para uma não sobrescrever a outra em profiles.prefs
       start(async () => {
-        const r = await updateProfilePrefs({ densidade: v.densidade, atalhos: v.atalhos });
+        const r = await updateProfilePrefs({ densidade: v.densidade, atalhos: v.atalhos, barra_inferior: v.barra_inferior });
         if (r.ok) { setBase(v); setMsg({ ok: true, text: "Salvo." }); router.refresh(); } else setMsg({ ok: false, text: r.error });
       });
     }}>
@@ -695,6 +696,11 @@ export function PersonalPrefsForm({ value }: { value: ProfilePrefs }) {
         <input type="checkbox" role="switch" className="mt-0.5 size-4" checked={v.atalhos} onChange={(e) => setV({ ...v, atalhos: e.target.checked })} aria-describedby="pf-at-h" />
         <span><span className="font-semibold">Atalhos de uma letra</span>
           <span id="pf-at-h" className="block text-small font-normal text-muted">Ex.: N abre o Novo; G e uma letra trocam de tela. Desligue se usa leitor de tela com atalhos próprios.</span></span>
+      </label>
+      <label className="flex items-start gap-3 text-sm">
+        <input type="checkbox" role="switch" className="mt-0.5 size-4" checked={v.barra_inferior} onChange={(e) => setV({ ...v, barra_inferior: e.target.checked })} aria-describedby="pf-bi-h" />
+        <span><span className="font-semibold">Barra de abas embaixo no celular</span>
+          <span id="pf-bi-h" className="block text-small font-normal text-muted">Hoje, Publicações, Agenda, Processos e Mais sempre à mão. Desligue se preferir mais espaço para as listas; no computador não muda nada.</span></span>
       </label>
       {changed && <OQueMuda itens={efeitos} />}
       <div className="flex items-center gap-3">

@@ -40,3 +40,38 @@ export function cruzaRecesso(inicio: string | null | undefined, fim: string | nu
   }
   return false;
 }
+
+/** Soma dias corridos a uma data YYYY-MM-DD (meio-dia UTC: sem efeito de fuso). */
+function somaDias(iso: string, n: number): string {
+  const d = new Date(`${iso.slice(0, 10)}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Até onde procurar o próximo dia útil (dias corridos). Cobre fim de semana emendado com feriados. */
+export const JANELA_PROXIMO_UTIL = 10;
+
+/**
+ * Primeiro dia útil depois de `hoje` (YYYY-MM-DD). Quem diz o que é dia útil é `ehDiaUtil`
+ * (a página passa o isDiaUtil do painel, com os feriados gerais). Na sexta devolve a segunda;
+ * na véspera de feriado, o dia seguinte ao feriado. Sem dia útil na janela, devolve o fim dela.
+ */
+export function proximoDiaUtil(hoje: string, ehDiaUtil: (iso: string) => boolean): string {
+  for (let i = 1; i <= JANELA_PROXIMO_UTIL; i++) {
+    const d = somaDias(hoje, i);
+    if (ehDiaUtil(d)) return d;
+  }
+  return somaDias(hoje, JANELA_PROXIMO_UTIL);
+}
+
+/**
+ * Quando vence um fatal de hoje ou do próximo dia útil: "hoje", "amanhã" ou, quando o próximo dia útil
+ * não é amanhã, o dia da semana com a data ("segunda-feira, 14/12"). Datas em YYYY-MM-DD.
+ */
+export function quandoVence(dataFim: string, hoje: string): string {
+  const d = dataFim.slice(0, 10);
+  if (d === hoje) return "hoje";
+  if (d === somaDias(hoje, 1)) return "amanhã";
+  const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${d}T12:00:00Z`));
+  return `${semana}, ${d.slice(8, 10)}/${d.slice(5, 7)}`;
+}

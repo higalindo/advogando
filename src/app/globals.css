@@ -852,6 +852,37 @@ tbody.app-escada > tr { animation-name: app-surge; animation-duration: 200ms; }
    durante o deslize o rótulo novo fica claro sobre o trilho claro e o antigo fica escuro sobre a pílula. */
 [data-abas="tinta"][data-abas-pronto="sim"] > * { transition-duration: 240ms; transition-timing-function: var(--ease-settle); }
 
+/* 4b. Barra de abas do celular (nav.tsx, .barra-inferior): fixa embaixo só abaixo de lg, onde a lateral vira gaveta.
+       --barra-inferior é a altura dela (3.5rem + área segura do iPhone) e vale zero no computador e na impressão.
+       O layout do casco soma a variável ao rodapé da coluna; aqui, o que já era fixo/grudado embaixo sobe junto,
+       para nada ficar por baixo da barra. Fora de @layer de propósito: vence os utilitários bottom-* do Tailwind.
+       Gavetas, diálogos e a paleta (fixed inset-0, z-50, ou <dialog> na camada do topo) cobrem a barra (z-30). */
+@media screen and (width < 64rem) {
+  /* scroll-padding: scrollIntoView({ block: "nearest" }) e o foco com Tab param acima da barra, não atrás dela. */
+  :root:has(.barra-inferior) { --barra-inferior: calc(3.5rem + env(safe-area-inset-bottom, 0px)); scroll-padding-bottom: var(--barra-inferior, 0px); }
+  /* Avisos (toast), dica da tela e o cartão da visita quando centralizado embaixo. */
+  .app-movimento .fixed.bottom-4 { bottom: calc(1rem + var(--barra-inferior, 0px)); }
+  /* Faixa "Visualizando como função": encosta em cima da barra. */
+  .app-movimento .fixed.inset-x-0.bottom-0:not(.barra-inferior) { bottom: var(--barra-inferior, 0px); }
+  /* Barras de ação grudadas no fim da tela (ex.: importar a carteira); dentro de gaveta ou diálogo ficam como estão. */
+  .app-movimento main .sticky.bottom-0:not(:is([role="dialog"], dialog) *) { bottom: var(--barra-inferior, 0px); }
+  /* Gaveta do menu: com viewport-fit=cover, o conteúdo não entra sob o recorte da tela (celular deitado) nem sob o indicador de início. */
+  .app-gaveta-esq { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-bottom: max(1.25rem, env(safe-area-inset-bottom, 0px)); }
+}
+/* Teclado virtual aberto (nav.tsx mede a altura visível e marca data-teclado): a barra sai da frente e devolve o espaço.
+   Só o foco não serve de sinal: o teclado fecha com o campo ainda em foco, e campo de data ou de arquivo não abre teclado. */
+@media screen and (width < 64rem) {
+  :root:has(.barra-inferior[data-teclado]) { --barra-inferior: 0px; }
+  .barra-inferior[data-teclado] { display: none; }
+}
+/* 4c. Recorte da tela com o celular deitado (o casco usa viewport-fit=cover; fora dele env() vale zero e nada muda).
+       O que está no fluxo recua pela raiz do casco (layout.tsx); aqui, o que é fixo na janela. */
+:is(.app-gaveta-dir, dialog.fixed.right-0) { padding-right: env(safe-area-inset-right, 0px); }
+.app-gaveta-dir.p-5 { padding-right: max(1.25rem, env(safe-area-inset-right, 0px)); }
+.app-movimento .fixed.right-4 { right: max(1rem, env(safe-area-inset-right, 0px)); }
+.fixed:is(.inset-0, .inset-x-0):is(.p-4, .px-4) { padding-left: max(1rem, env(safe-area-inset-left, 0px)); padding-right: max(1rem, env(safe-area-inset-right, 0px)); }
+@media print { .barra-inferior { display: none; } }
+
 /* 5. Barra fina de navegação (NavProgress): avança sozinha até ~90% e completa quando a URL muda.
       Só aparece se a troca passar de ~120 ms (cliques rápidos não piscam a barra). */
 .app-progresso {

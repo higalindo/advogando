@@ -136,6 +136,11 @@ export type PubItem = {
   vencidoNaEntrada: string | null;
   /** `recesso`: a contagem passou pelo recesso forense e o vencimento caiu depois dele. */
   prazo: { status: "sugerido" | "confirmado" | "cumprido"; fim: string | null; meta: string | null; recesso: boolean } | null;
+  /**
+   * Audiência lida na publicação (audiencias_sugeridas, migração opcional 20261215000100_1): a que espera
+   * confirmação ou, sem pendente, a que já foi para a agenda. Sem a tabela ou em falha, fica null.
+   */
+  audiencia: { status: "sugerida" | "confirmada"; data: string; hora: string | null } | null;
 };
 
 export type Contagens = Partial<Record<Aba | "canceladas", number>>;
@@ -204,6 +209,7 @@ function paraItem(r: Row, dls: Dl[]): PubItem {
       status: dl.status as "sugerido" | "confirmado" | "cumprido", fim: dl.data_fim ?? null, meta: dl.meta_interna ?? null,
       recesso: passouRecesso(dl.data_inicio ?? data, dl.data_fim),
     } : null,
+    audiencia: null,
   };
 }
 
@@ -395,7 +401,36 @@ export async function carregarLista(ctx: Ctx, f: Filtros): Promise<Lista> {
   }
   if (res.error) console.error("publicacoes.lista", res.error.message);
 
-  const [contagens, tribunais, oabs, orgaos, membros] = await Promise.all([contagensP, tribunaisP, oabsP, orgaosP, membrosP]);
+  // Audiência sugerida/confirmada das publicações da página (só leitura). Sem a tabela ou em erro: mapa vazio.
+  // Publicação cancelada no DJEN ou descartada fica fora do fluxo (como em gravarSugestoes): não cobra audiência.
+  const idsPagina = res.itens.filter((i) => i.ativo && i.status !== "descartada").map((i) => i.id);
+  const hojeAud = hojeBR();
+  type Aud = NonNullable<PubItem["audiencia"]>;
+  const audienciasP: PromiseLike<Map<string, Aud>> = idsPagina.length
+    ? sb.from("audiencias_sugeridas").select("publication_id, data, hora, status").eq("office_id", officeId)
+      .in("publication_id", idsPagina).in("status", ["sugerida", "confirmada"]).order("data").order("hora", { nullsFirst: false }).limit(500)
+      .then((r: { data: unknown; error: unknown }) => {
+        const m = new Map<string, Aud>();
+        if (r.error || !Array.isArray(r.data)) return m;
+        for (const x of r.data as { publication_id?: string | null; data?: string | null; hora?: string | null; status?: string | null }[]) {
+          const pid = String(x.publication_id ?? "");
+          const dia = String(x.data ?? "").slice(0, 10);
+          if (!pid || !dia || (x.status !== "sugerida" && x.status !== "confirmada")) continue;
+          // Pendente com data passada não pede mais ação (a Agenda também só lista de hoje em diante).
+          if (x.status === "sugerida" && dia < hojeAud) continue;
+          const cur = m.get(pid);
+          // Linhas em ordem crescente de data. A pendente mais próxima (de hoje em diante) vence a que já está
+          // na agenda: é a que pede ação. Entre as confirmadas, a próxima futura; sem futura, a passada mais recente.
+          if (cur?.status === "sugerida") continue;
+          if (cur && x.status === "confirmada" && cur.data >= hojeAud) continue;
+          m.set(pid, { status: x.status, data: dia, hora: x.hora ? String(x.hora).slice(0, 5) : null });
+        }
+        return m;
+      }, () => new Map<string, Aud>())
+    : Promise.resolve(new Map<string, Aud>());
+
+  const [contagens, tribunais, oabs, orgaos, membros, audiencias] = await Promise.all([contagensP, tribunaisP, oabsP, orgaosP, membrosP, audienciasP]);
+  if (audiencias.size) for (const i of res.itens) i.audiencia = i.ativo && i.status !== "descartada" ? audiencias.get(i.id) ?? null : null;
 
   // Feriados para "faltam N dias úteis" nos cartões com prazo
   const tribs = [...new Set(res.itens.filter((i) => i.prazo?.fim).map((i) => i.tribunal))];

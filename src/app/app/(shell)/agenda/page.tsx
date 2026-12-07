@@ -183,13 +183,38 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     if (proc) q = q.eq("process_id", proc);
     return q;
   };
+  // Lista começando em hoje: prazos abertos (a confirmar ou confirmados, sem baixa) que já venceram ficam no topo,
+  // senão sumiriam da janela de 30 dias. Só leitura, com os mesmos filtros de responsável e processo.
+  const ATRASO_MAX = 50;
+  const verAtraso = view === "lista" && ref === hoje && verPrazos;
+  // Uma consulta por situação, da mais recente para a mais antiga: os confirmados (os que exigem ação, os mesmos do
+  // "Atenção agora" do Hoje) entram primeiro e as sugestões antigas esquecidas não tomam o lugar deles no limite.
+  const atrasoQuery = (cols: string, status: "confirmado" | "sugerido") => {
+    let q = supabase.from("events").select(cols.replace("deadlines(", "deadlines!inner(")).eq("office_id", office.id)
+      .eq("kind", "prazo").lt("starts_at", `${hoje}T00:00:00-03:00`)
+      .eq("deadlines.status", status).is("deadlines.done_at", null)
+      .order("starts_at", { ascending: false }).limit(ATRASO_MAX);
+    if (resp) q = q.eq("assigned_to", resp);
+    if (proc) q = q.eq("process_id", proc);
+    return q;
+  };
+  // Migrações pendentes: sem auto_agendado/revisado_em e/ou sem location, refaz sem elas (como a consulta principal).
+  const buscarAtraso = async (status: "confirmado" | "sugerido"): Promise<{ data: unknown; error: unknown }> => {
+    if (!verAtraso) return { data: [], error: null };
+    let r: { data: unknown; error: unknown } = await atrasoQuery(evCols, status);
+    if (r.error && colunaAutoAusente(r.error as Parameters<typeof colunaAutoAusente>[0])) r = await atrasoQuery(evCols.replace(COLS_AUTO, ""), status);
+    if (r.error) r = await atrasoQuery(evCols.replace(COLS_AUTO, "").replace(", location", ""), status);
+    return r;
+  };
 
   // Processos e clientes só vão para a tela quando o diálogo "Novo" ou a gaveta estão abertos (antes: até 500/2000
   // em toda troca de semana). Os campos "Processo" buscam o resto no servidor (buscar-processos.ts).
   const novoAberto = !!novo;
   const precisaOpcoes = novoAberto || !!abrir;
-  const [evRes0, aConfirmar, autoRes, metasRes, tarefasRes, membrosRes, procRes, feedsRes, tribRes, clientesRes] = await Promise.all([
+  const [evRes0, atrasoConfRes, atrasoSugRes, aConfirmar, autoRes, metasRes, tarefasRes, membrosRes, procRes, feedsRes, tribRes, clientesRes] = await Promise.all([
     eventsQuery(evCols),
+    buscarAtraso("confirmado"),
+    buscarAtraso("sugerido"),
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "sugerido"),
     // Agendados automaticamente ainda não revisados (aviso com link para o Hoje). Sem a coluna (migração pendente): 0.
     supabase.from("deadlines").select("id", { count: "exact", head: true }).eq("office_id", office.id).eq("status", "confirmado").eq("auto_agendado", true).is("revisado_em", null),
@@ -241,6 +266,16 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     if (st === "cumprido") return cumpridos;
     return true;
   });
+  // Em atraso: a data fatal (ou, na falta dela, o dia do evento) já passou. Falha na consulta: grupo vazio, sem derrubar a tela.
+  const fatalDe = (e: EvRow) => e.deadlines?.data_fim?.slice(0, 10) ?? brDay(e.starts_at);
+  const brutoAtraso = (r: { data: unknown; error: unknown }) => (r.error ? [] : ((r.data ?? []) as unknown as EvRow[]));
+  const vencidos = (rows: EvRow[]) => rows.filter((e) => e.deadlines && fatalDe(e) < hoje).sort((a, b) => fatalDe(a).localeCompare(fatalDe(b)));
+  const atrasoConf = brutoAtraso(atrasoConfRes), atrasoSug = brutoAtraso(atrasoSugRes);
+  // Confirmados primeiro, depois os a confirmar; em cada parte, do vencimento mais antigo para o mais recente.
+  const atrasoTodos = [...vencidos(atrasoConf), ...vencidos(atrasoSug)];
+  const emAtraso = atrasoTodos.slice(0, ATRASO_MAX);
+  // "Há mais do que isso": pelo retorno bruto das consultas (o limite é aplicado no banco, antes do filtro acima).
+  const atrasoCortado = atrasoConf.length >= ATRASO_MAX || atrasoSug.length >= ATRASO_MAX || atrasoTodos.length > ATRASO_MAX;
   const metas = ((metasRes.data ?? []) as { id: string; title: string; data_fim: string | null; meta_interna: string | null; assigned_to?: string | null }[])
     .filter((m) => m.meta_interna && m.meta_interna !== m.data_fim);
   const tarefas = (tarefasRes.data ?? []) as { id: string; title: string; due_date: string; col: string; assigned_to?: string | null }[];
@@ -287,14 +322,29 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
     .map((f): FeedInfo => ({ id: f.id, scope: f.scope === "escritorio" ? "escritorio" : "meus", createdAt: f.created_at, lastUsedAt: f.last_used_at, hint: f.token_hint, mine: f.user_id === user.id, owner: nomeDe.get(f.user_id) ?? null }));
 
   // Feriados: dos tribunais dos prazos na tela e dos processos do escritório (para pintar a grade)
-  const tribPrazos = events.map((e) => e.deadlines?.processes?.tribunal ?? e.deadlines?.publications?.tribunal ?? null);
-  const lo = hoje < start ? hoje : start, hi = hoje > end ? hoje : end;
-  const { data: ferRows } = await supabase.from("holidays").select("day, scope, name")
-    .in("scope", escoposDe([...tribPrazos, ...tribOffice])).gte("day", addDays(lo, -30)).lte("day", addDays(hi, 30));
+  const tribPrazos = [...events, ...emAtraso].map((e) => e.deadlines?.processes?.tribunal ?? e.deadlines?.publications?.tribunal ?? null);
+  // Com prazos em atraso, os feriados recuam até o mais antigo (no máximo 400 dias) para contar os dias úteis vencidos.
+  const loAtraso = emAtraso.reduce((m, e) => { const k = fatalDe(e); return k < m ? k : m; }, hoje);
+  const piso = addDays(hoje, -400);
+  const lo0 = hoje < start ? hoje : start;
+  const lo = loAtraso < lo0 ? (loAtraso < piso ? piso : loAtraso) : lo0, hi = hoje > end ? hoje : end;
+  // Em páginas ordenadas: a janela pode passar de um ano (prazo em atraso antigo) e o teto de linhas por resposta do
+  // banco cortaria feriados sem aviso. Falha em uma página: segue com o que já veio.
+  const FER_PAG = 1000;
+  const ferEscopos = escoposDe([...tribPrazos, ...tribOffice]);
+  const ferRows: { day: string; scope: string | null; name: string | null }[] = [];
+  for (let pag = 0; pag < 8; pag++) {
+    const { data: parte, error: ferErro } = await supabase.from("holidays").select("day, scope, name")
+      .in("scope", ferEscopos).gte("day", addDays(lo, -30)).lte("day", addDays(hi, 30))
+      .order("day").order("scope").order("name").range(pag * FER_PAG, (pag + 1) * FER_PAG - 1);
+    if (ferErro || !parte) break;
+    ferRows.push(...(parte as { day: string; scope: string | null; name: string | null }[]));
+    if (parte.length < FER_PAG) break;
+  }
   const ferCache = new Map<string, Set<string>>();
-  const fer = (t: string | null) => { const k = t ?? ""; if (!ferCache.has(k)) ferCache.set(k, feriadosDoTribunal(ferRows ?? [], t)); return ferCache.get(k)!; };
+  const fer = (t: string | null) => { const k = t ?? ""; if (!ferCache.has(k)) ferCache.set(k, feriadosDoTribunal(ferRows, t)); return ferCache.get(k)!; };
   const feriadoDia = new Map<string, string>();
-  for (const h of (ferRows ?? []) as { day: string; scope: string | null; name: string | null }[]) {
+  for (const h of ferRows) {
     const day = String(h.day).slice(0, 10);
     const sc = (h.scope ?? "").toUpperCase();
     const nome = sc === "NACIONAL" ? (h.name ?? "Feriado") : `${h.name ?? "Feriado"} (${sc})`;
@@ -381,6 +431,69 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   const LINHA_MIOLO = "flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:items-start sm:gap-3";
   const LINHA_LADO = "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-caption sm:max-w-48 sm:shrink-0 sm:flex-col sm:items-end sm:text-right";
 
+  const linhaEvento = (e: EvRow) => {
+    const sit = sitDe(e);
+    const feito = e.deadlines?.status === "cumprido";
+    const comHora = !(e.all_day || e.kind === "prazo");
+    const detalhes = [tipo(e.kind).label, comHora ? null : "dia inteiro", e.processes?.numero_mask, e.location].filter(Boolean).join(" · ");
+    const quem = e.assigned_to ? nomeDe.get(e.assigned_to) : null;
+    return (
+      <li key={e.id}>
+        <Link href={abrirHref(base, refDe(e))} scroll={false} className={LINHA}>
+          <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
+          <span className={LINHA_MIOLO}>
+            <span className="min-w-0 flex-1">
+              <span className={`line-clamp-2 text-ui [overflow-wrap:anywhere] ${feito ? "text-muted line-through decoration-muted/70" : "text-ink"}`} title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}{autoRevisar(e.deadlines) && <span className={`${SELO_AUTO} ml-1.5`}>Automático · revisar</span>}</span>
+              <span className="mt-0.5 block text-caption tabular-nums text-muted [overflow-wrap:anywhere]">
+                {comHora && <><span className="font-mono font-semibold text-ink">{brTime(e.starts_at)}{e.ends_at ? `–${brTime(e.ends_at)}` : ""}</span>{" · "}</>}{detalhes}
+              </span>
+            </span>
+            {(sit || quem) && (
+              <span className={LINHA_LADO}>
+                {sit && <span className={`font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
+                {quem && <span className="max-w-full truncate text-muted">{quem}</span>}
+              </span>
+            )}
+          </span>
+        </Link>
+      </li>
+    );
+  };
+  const linhaMeta = (m: (typeof metas)[number]) => {
+    const quem = m.assigned_to ? nomeDe.get(m.assigned_to) : null;
+    return (
+      <li key={`m-${m.id}`}>
+        <Link href={abrirHref(base, `prazo:${m.id}`)} scroll={false} className={LINHA}>
+          <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-dashed border-warn/60 text-warn"><Flag size={14} aria-hidden /></span>
+          <span className={LINHA_MIOLO}>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={m.title}>Meta: {m.title}</span>
+              <span className="mt-0.5 block text-caption tabular-nums text-muted">Meta interna{m.data_fim ? <> · data fatal em <span className="font-mono">{dm(m.data_fim)}</span></> : null}</span>
+            </span>
+            {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
+          </span>
+        </Link>
+      </li>
+    );
+  };
+  const linhaTarefa = (t: (typeof tarefas)[number]) => {
+    const quem = t.assigned_to ? nomeDe.get(t.assigned_to) : null;
+    return (
+      <li key={`t-${t.id}`}>
+        <Link href={`/app/board?tab=tarefas&meus=0&card=t.${t.id}`} className={LINHA}>
+          <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={14} /></span>
+          <span className={LINHA_MIOLO}>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={t.title}>{t.title}</span>
+              <span className="mt-0.5 block text-caption text-muted">Tarefa do Board</span>
+            </span>
+            {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
+          </span>
+        </Link>
+      </li>
+    );
+  };
+
   const byDay = new Map<string, EvRow[]>();
   for (const e of events) { const k = brDay(e.starts_at); byDay.set(k, [...(byDay.get(k) ?? []), e]); }
   const metasByDay = new Map<string, typeof metas>();
@@ -410,12 +523,21 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
   }
 
   // Lista para "N de M" na gaveta (ordem da tela)
-  const lista: string[] = [];
+  const lista: string[] = emAtraso.map(refDe);
   for (const d of allDays) {
     for (const e of byDay.get(d) ?? []) lista.push(refDe(e));
     for (const m of metasByDay.get(d) ?? []) lista.push(`prazo:${m.id}`);
   }
   const listaUnica = [...new Set(lista)];
+  /** Linhas de um dia, no molde da Lista (também no painel do dia da visão Mês, no celular). */
+  const linhasDoDia = (d: string) => (
+    <>
+      {(byDay.get(d) ?? []).map(linhaEvento)}
+      {(metasByDay.get(d) ?? []).map(linhaMeta)}
+      {(tarefasByDay.get(d) ?? []).map(linhaTarefa)}
+    </>
+  );
+  const totalDoDia = (d: string) => (byDay.get(d)?.length ?? 0) + (metasByDay.get(d)?.length ?? 0) + (tarefasByDay.get(d)?.length ?? 0);
 
   // Tipo pedido na URL (?novo=): os tipos do diálogo e os subtipos de compromisso (reuniao, pericia, outro).
   const tipoNovo: TipoNovo | null = isTipoNovo(novo) ? novo
@@ -458,7 +580,7 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
       {verPrazos && totalAutoRevisar > 0 && (
         <div role="status" className="card mb-5 flex flex-wrap items-center gap-3 px-4 py-3 text-small text-ink">
           <span className="badge border-line bg-sunken text-ink-2">Automático · revisar</span>
-          <span className="min-w-0 flex-1">
+          <span className="w-full min-w-0 sm:w-auto sm:flex-1">
             <strong className="font-semibold tabular-nums">{totalAutoRevisar === 1 ? "1 prazo agendado automaticamente espera" : `${totalAutoRevisar} prazos agendados automaticamente esperam`}</strong> revisão. Já estão na Agenda e com lembretes.
           </span>
           <Link href="/app/hoje#h-auto" className="btn-ghost">Revisar</Link>
@@ -582,11 +704,12 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
           startHour={gradeIni} endHour={gradeFim}
         />
       ) : view === "mes" ? (
+        <>
         <div className="card relative overflow-x-auto">
-          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} min-w-[640px] border-b border-line bg-sunken text-center text-overline text-muted`} aria-hidden>
+          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} sm:min-w-[640px] border-b border-line bg-sunken text-center text-overline text-muted`} aria-hidden>
             {WD_SEG.filter((w) => !semFds || (w !== 0 && w !== 6)).map((w) => <div key={w} className="py-2">{WD_CURTO[w]}</div>)}
           </div>
-          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} min-w-[640px]`}>
+          <div className={`grid ${semFds ? "grid-cols-5" : "grid-cols-7"} sm:min-w-[640px]`}>
             {days.map((d) => {
               const inMonth = fromISO(d).getUTCMonth() === refD.getUTCMonth();
               const list = byDay.get(d) ?? [];
@@ -599,17 +722,32 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
               const hidden = total - Math.min(list.length, max) - shownMetas.length - shownTasks.length;
               const fimDeSemana = dow(d) === 0 || dow(d) === 6;
               const marca = marcaDia(d);
+              // Celular: até 3 pontos na cor do tipo (meta em âmbar, cumprido em cinza, tarefa em cinza-claro).
+              const pontos = [
+                ...list.map((e) => (e.deadlines?.status === "cumprido" ? "bg-line-strong" : tipo(e.kind).ponto)),
+                ...ms.map(() => "bg-warn"),
+                ...ts.map(() => TIPOS.tarefa.ponto),
+              ];
               return (
                 <section key={d} aria-label={`${longo(d)}${d === hoje ? " (hoje)" : ""}: ${total ? plural(total, "item", "itens") : "nada marcado"}${marca ? `. ${marca}` : ""}`}
-                  className={`group/dia relative min-h-28 border-b border-r border-line p-1.5 hover:bg-brand-50/40 ${!inMonth ? "bg-sunken/50 text-muted" : feriadoDia.has(d) ? "bg-warn-50/60" : fimDeSemana ? "bg-sunken/60" : ""}`}>
-                  {/* A célula inteira abre o dia; os itens ficam por cima e abrem a gaveta */}
+                  className={`group/dia relative min-h-14 min-w-0 border-b border-r border-line p-1 hover:bg-brand-50/40 sm:min-h-28 sm:p-1.5 ${!inMonth ? "bg-sunken/50 text-muted" : feriadoDia.has(d) ? "bg-warn-50/60" : fimDeSemana ? "bg-sunken/60" : ""} ${d === ref ? "max-sm:ring-2 max-sm:ring-inset max-sm:ring-brand" : ""}`}>
+                  {/* Computador: a célula inteira abre o dia; os itens ficam por cima e abrem a gaveta */}
                   <Link href={href({ visao: "dia", data: d })} aria-label={`Abrir o dia ${longo(d)}${d === hoje ? " (hoje)" : ""}`} aria-current={d === hoje ? "date" : undefined}
-                    className="absolute inset-0 z-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand" />
-                  <div className="pointer-events-none relative z-10 mb-1 flex items-center gap-1">
+                    className="absolute inset-0 z-0 hidden outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:block" />
+                  {/* Celular: a célula escolhe o dia sem sair do mês; os itens aparecem no painel abaixo da grade */}
+                  <Link href={href({ visao: "mes", data: d })} scroll={false} aria-label={`Ver o dia ${longo(d)}${d === hoje ? " (hoje)" : ""}`} aria-current={d === hoje ? "date" : undefined}
+                    className="absolute inset-0 z-0 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:hidden" />
+                  <div className="pointer-events-none relative z-10 flex flex-col items-center gap-1 sm:mb-1 sm:flex-row">
                     <span aria-hidden className={`inline-grid size-6 shrink-0 place-items-center rounded-full font-mono text-caption tabular-nums ${d === hoje ? "bg-brand font-semibold text-on-brand" : "group-hover/dia:bg-sunken"}`}>{Number(d.slice(8))}</span>
-                    {marca && inMonth && <span className="truncate text-caption font-medium text-warn" title={marca}>{feriadoDia.get(d) ?? "Recesso"}</span>}
+                    {marca && inMonth && <span className="hidden truncate text-caption font-medium text-warn sm:block" title={marca}>{feriadoDia.get(d) ?? "Recesso"}</span>}
+                    {pontos.length > 0 && (
+                      <span aria-hidden className="flex items-center gap-0.5 sm:hidden">
+                        {pontos.slice(0, max).map((p, i) => <span key={i} className={`size-1.5 rounded-full ${p}`} />)}
+                        {pontos.length > max && <span className="text-[10px] leading-none text-muted">+</span>}
+                      </span>
+                    )}
                   </div>
-                  <div className="pointer-events-none relative z-10 space-y-0.5 [&_a]:pointer-events-auto">
+                  <div className="pointer-events-none relative z-10 hidden space-y-0.5 sm:block [&_a]:pointer-events-auto">
                     {list.slice(0, max).map((e) => {
                       const sit = sitDe(e);
                       return <Link key={e.id} href={abrirHref(base, refDe(e))} scroll={false} title={tipDe(e, sit)} className={`block rounded-md border px-1.5 py-0.5 text-caption ${clsDe(e, sit, false)}`}>{conteudo(e, sit, false)}</Link>;
@@ -623,82 +761,46 @@ export default async function Agenda({ searchParams }: { searchParams: Promise<S
             })}
           </div>
         </div>
+        {/* Celular: painel do dia escolhido na grade (as mesmas linhas da Lista) */}
+        <section aria-live="polite" aria-label="Dia escolhido" className="card mt-4 p-0 sm:hidden">
+          <h3 className={`flex flex-wrap items-center gap-x-2 gap-y-1 rounded-t-[13px] border-b border-line bg-sunken px-4 py-2.5 text-title-3 ${ref === hoje ? "text-brand-700" : "text-ink"}`}>
+            <span className="first-letter:uppercase">{longo(ref)}</span>
+            {ref === hoje && <span className="badge border-brand/30 bg-brand-50 text-brand-700">hoje</span>}
+            {marcaDia(ref) && <span className="font-sans text-caption font-medium text-warn">{marcaDia(ref)}</span>}
+          </h3>
+          {totalDoDia(ref) > 0 ? (
+            <ul className="divide-y divide-line">{linhasDoDia(ref)}</ul>
+          ) : (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-1.5 text-small text-muted">
+              Nada marcado neste dia{filtrosAtivos ? " com esses filtros" : ""}.
+              <Link href={href({ novo: "1", data: ref })} scroll={false} className="btn-link inline-flex min-h-10 items-center">Pôr algo na agenda</Link>
+            </p>
+          )}
+        </section>
+        </>
       ) : (
         // Lista (boa no celular)
         (() => {
-          const comItens = allDays.filter((d) => (byDay.get(d)?.length ?? 0) + (metasByDay.get(d)?.length ?? 0) + (tarefasByDay.get(d)?.length ?? 0) > 0);
-          return comItens.length ? (
+          const comItens = allDays.filter((d) => totalDoDia(d) > 0);
+          return comItens.length || emAtraso.length ? (
             <ol className="space-y-3">
+              {emAtraso.length > 0 && (
+                <li className="card border-danger/30 p-0">
+                  <h3 className="flex flex-wrap items-center gap-2 rounded-t-[13px] border-b border-line bg-danger-50 px-4 py-2.5 text-title-3 text-danger-700">
+                    Em atraso
+                    <span className="badge border-danger/30 bg-sheet text-danger-700">{atrasoCortado ? `${emAtraso.length} ou mais prazos` : plural(emAtraso.length, "prazo", "prazos")}</span>
+                    <span className="font-sans text-caption font-normal text-ink-2">{atrasoCortado ? "Venceram e seguem sem baixa. Há mais do que cabe aqui: confirmados primeiro, depois os a confirmar mais recentes." : "Venceram e seguem sem baixa."}</span>
+                  </h3>
+                  <ul className="divide-y divide-line">{emAtraso.map(linhaEvento)}</ul>
+                </li>
+              )}
               {comItens.map((d) => (
                 <li key={d} className="card p-0">
                   <h3 className={`flex items-center gap-2 rounded-t-[13px] border-b border-line bg-sunken px-4 py-2.5 text-title-3 first-letter:uppercase ${d === hoje ? "text-brand-700" : "text-ink"}`}>
                     {longo(d)}{d === hoje && <span className="badge border-brand/30 bg-brand-50 text-brand-700">hoje</span>}
                     {marcaDia(d) && <span className="font-sans text-caption font-medium text-warn">{marcaDia(d)}</span>}
                   </h3>
-                  <ul className="divide-y divide-line">
-                    {(byDay.get(d) ?? []).map((e) => {
-                      const sit = sitDe(e);
-                      const feito = e.deadlines?.status === "cumprido";
-                      const comHora = !(e.all_day || e.kind === "prazo");
-                      const detalhes = [tipo(e.kind).label, comHora ? null : "dia inteiro", e.processes?.numero_mask, e.location].filter(Boolean).join(" · ");
-                      const quem = e.assigned_to ? nomeDe.get(e.assigned_to) : null;
-                      return (
-                        <li key={e.id}>
-                          <Link href={abrirHref(base, refDe(e))} scroll={false} className={LINHA}>
-                            <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${tipo(e.kind).cls} ${e.provisional ? "border-dashed" : ""}`}><IconeTipo kind={e.kind} size={14} /></span>
-                            <span className={LINHA_MIOLO}>
-                              <span className="min-w-0 flex-1">
-                                <span className={`line-clamp-2 text-ui [overflow-wrap:anywhere] ${feito ? "text-muted line-through decoration-muted/70" : "text-ink"}`} title={e.title}>{e.title}{e.provisional && <span className="font-normal text-muted"> (a confirmar)</span>}{autoRevisar(e.deadlines) && <span className={`${SELO_AUTO} ml-1.5`}>Automático · revisar</span>}</span>
-                                <span className="mt-0.5 block text-caption tabular-nums text-muted [overflow-wrap:anywhere]">
-                                  {comHora && <><span className="font-mono font-semibold text-ink">{brTime(e.starts_at)}{e.ends_at ? `–${brTime(e.ends_at)}` : ""}</span>{" · "}</>}{detalhes}
-                                </span>
-                              </span>
-                              {(sit || quem) && (
-                                <span className={LINHA_LADO}>
-                                  {sit && <span className={`font-semibold tabular-nums ${TOM[sit.tom]}`}>{sit.texto}</span>}
-                                  {quem && <span className="max-w-full truncate text-muted">{quem}</span>}
-                                </span>
-                              )}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                    {(metasByDay.get(d) ?? []).map((m) => {
-                      const quem = m.assigned_to ? nomeDe.get(m.assigned_to) : null;
-                      return (
-                        <li key={`m-${m.id}`}>
-                          <Link href={abrirHref(base, `prazo:${m.id}`)} scroll={false} className={LINHA}>
-                            <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-dashed border-warn/60 text-warn"><Flag size={14} aria-hidden /></span>
-                            <span className={LINHA_MIOLO}>
-                              <span className="min-w-0 flex-1">
-                                <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={m.title}>Meta: {m.title}</span>
-                                <span className="mt-0.5 block text-caption tabular-nums text-muted">Meta interna{m.data_fim ? <> · data fatal em <span className="font-mono">{dm(m.data_fim)}</span></> : null}</span>
-                              </span>
-                              {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                    {(tarefasByDay.get(d) ?? []).map((t) => {
-                      const quem = t.assigned_to ? nomeDe.get(t.assigned_to) : null;
-                      return (
-                        <li key={`t-${t.id}`}>
-                          <Link href={`/app/board?tab=tarefas&meus=0&card=t.${t.id}`} className={LINHA}>
-                            <span className={`grid size-7 shrink-0 place-items-center rounded-lg border ${TIPOS.tarefa.cls}`}><IconeTipo kind="tarefa" size={14} /></span>
-                            <span className={LINHA_MIOLO}>
-                              <span className="min-w-0 flex-1">
-                                <span className="line-clamp-2 text-ui text-ink [overflow-wrap:anywhere]" title={t.title}>{t.title}</span>
-                                <span className="mt-0.5 block text-caption text-muted">Tarefa do Board</span>
-                              </span>
-                              {quem && <span className={LINHA_LADO}><span className="max-w-full truncate text-muted">{quem}</span></span>}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <ul className="divide-y divide-line">{linhasDoDia(d)}</ul>
                 </li>
               ))}
             </ol>

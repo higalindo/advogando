@@ -2,13 +2,14 @@ import { corrigirCaixaAlta } from "@/lib/texto-caixa";
 import Link from "@/components/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { ArrowLeft, CalendarPlus, ChevronDown, ExternalLink, Landmark, Mail, Phone } from "lucide-react";
+import { CalendarPlus, ChevronDown, ExternalLink, Landmark, Mail, Phone } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";
 import { can } from "@/lib/permissions";
 import { hojeBR } from "@/lib/sync";
 import { calendarioContagem, escoposFeriados } from "@/lib/cnj";
 import { VenceEm, SectionHeader, dmy, diaBR, IconeEvento, TIPO_EVENTO } from "@/components/app/bits";
 import { SeloPrazo, Etiqueta, corDaArea } from "../visual";
+import { VoltarLista } from "../voltar-lista";
 import { LinhaDoTempo, type ItemLinha, type ContatoCliente } from "./linha-do-tempo";
 import { CalendarioSelo } from "../novo-form";
 import { areaLabel, faseLabel, nomeNorm, poloPalavra, iaProcessoLigada, tituloProcesso, papelLabel, papelDoPolo, nomeExibicao, type Polo } from "../dados";
@@ -475,7 +476,8 @@ export default async function ProcessoDetalhe({ params, searchParams }: {
 
   return (
     <div className="space-y-6">
-      <Link href="/app/processos" className="btn-link inline-flex items-center gap-1 text-ink-2 max-sm:min-h-10"><ArrowLeft size={14} strokeWidth={1.75} aria-hidden />Processos</Link>
+      {/* Volta para a lista como a pessoa deixou (filtros, ordem e página), guardada pela própria lista. */}
+      <VoltarLista dono={`${user.id}:${office.id}`} processoId={id} />
 
       <header className="card space-y-5 p-6 max-sm:p-5">
         <div className="flex flex-wrap items-start gap-4 xl:flex-nowrap">

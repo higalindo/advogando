@@ -247,19 +247,35 @@ export default async function ClienteDetalhe({ params, searchParams }: {
   /* ---------------- Aba Financeiro ---------------- */
   if (aba === "financeiro") {
     const ano = hoje.slice(0, 4);
-    const [rc, rl, rpg] = await Promise.all([
+    // Valor recebido = original + multa + juros − desconto (received_cents, migração dos encargos), como no recibo e no financeiro.
+    // Sem a coluna, a consulta falha e é refeita só com amount_cents.
+    const lerSoma = (cols: string) => supabase.from("fin_payments").select(cols).eq("office_id", office.id)
+      .eq("financial_entries.client_id", id).eq("financial_entries.kind", "receita").gte("paid_on", `${ano}-01-01`).lte("paid_on", hoje).limit(5000);
+    const lerLista = (cols: string) => supabase.from("fin_payments").select(cols).eq("office_id", office.id)
+      .eq("financial_entries.client_id", id).eq("financial_entries.kind", "receita").gte("paid_on", `${ano}-01-01`).lte("paid_on", hoje)
+      .order("paid_on", { ascending: false }).order("created_at", { ascending: false }).limit(20);
+    const SOMA_COLS = "amount_cents, financial_entries!inner(client_id, kind)";
+    const LISTA_COLS = "id, amount_cents, paid_on, financial_entries!inner(client_id, kind, description)";
+    const [rc, rl, rpg, rrec] = await Promise.all([
       supabase.from("fin_contracts").select("id, kind, description, total_cents, monthly_cents, installments, success_pct, status").eq("office_id", office.id).eq("client_id", id).order("created_at", { ascending: false }).limit(100),
       supabase.from("fin_levantamentos").select("id, kind, received_on, gross_cents, client_cents, transfer_status").eq("office_id", office.id).eq("client_id", id).order("received_on", { ascending: false }).limit(100),
-      supabase.from("fin_payments").select("amount_cents, financial_entries!inner(client_id, kind)").eq("office_id", office.id)
-        .eq("financial_entries.client_id", id).eq("financial_entries.kind", "receita").gte("paid_on", `${ano}-01-01`).lte("paid_on", hoje).limit(5000),
+      lerSoma(`received_cents, ${SOMA_COLS}`).then((r) => (r.error ? lerSoma(SOMA_COLS) : r)),
+      // Lista "Recebidos neste ano": mesma seleção do total acima, só os 20 pagamentos mais recentes.
+      lerLista(`received_cents, ${LISTA_COLS}`).then((r) => (r.error ? lerLista(LISTA_COLS) : r)),
     ]);
+    const valorRecebido = (p: { amount_cents: number; received_cents?: number | null }) => Number(p.received_cents ?? p.amount_cents ?? 0);
     let recebidoAno = 0;
-    if (!rpg.error) recebidoAno = ((rpg.data ?? []) as { amount_cents: number }[]).reduce((s, p) => s + Number(p.amount_cents || 0), 0);
+    if (!rpg.error) recebidoAno = ((rpg.data ?? []) as unknown as { amount_cents: number; received_cents?: number | null }[]).reduce((s, p) => s + valorRecebido(p), 0);
     else {
       const { data } = await supabase.from("financial_entries").select("amount_cents").eq("office_id", office.id).eq("client_id", id).eq("kind", "receita")
         .gte("paid_at", `${ano}-01-01T00:00:00-03:00`).limit(5000);
       recebidoAno = ((data ?? []) as { amount_cents: number }[]).reduce((s, p) => s + Number(p.amount_cents || 0), 0);
     }
+    // No caminho de reserva (sem fin_payments) ou se a consulta da lista falhar, a seção não aparece: fica só o total.
+    type Recebido = { id: string; amount_cents: number; received_cents?: number | null; paid_on: string; financial_entries: { description: string | null } | { description: string | null }[] | null };
+    const recebidos = !rpg.error && !rrec.error ? ((rrec.data ?? []) as unknown as Recebido[]) : null;
+    const totalRecebimentos = rpg.error ? 0 : (rpg.data ?? []).length;
+    const descRecebido = (p: Recebido) => (Array.isArray(p.financial_entries) ? p.financial_entries[0]?.description : p.financial_entries?.description) || "Recebimento";
     const contratos = (rc.error ? [] : rc.data ?? []) as Contrato[];
     const levs = (rl.error ? [] : rl.data ?? []) as Lev[];
     const podeLancarValor = socio || perms.has("fin.lancar");
@@ -339,6 +355,27 @@ export default async function ClienteDetalhe({ params, searchParams }: {
                 </ul>
               ) : <p className={VAZIO_LEVE}>Nada em aberto para este cliente.</p>}
             </section>
+            {recebidos && (
+              <section aria-labelledby="fin-recebidos">
+                <SectionHeader id="fin-recebidos" title="Recebidos neste ano" count={Math.max(totalRecebimentos, recebidos.length)} />
+                {recebidos.length ? (
+                  <>
+                    <ul className="card divide-y divide-line text-ui font-normal">
+                      {recebidos.map((p) => (
+                        <li key={p.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 px-5 py-2.5">
+                          <span className="min-w-0 flex-1 basis-48 [overflow-wrap:anywhere]">{descRecebido(p)}</span>
+                          <span className="shrink-0 whitespace-nowrap text-caption text-muted">recebido em <span className="font-mono tabular-nums">{dmy(p.paid_on)}</span></span>
+                          <strong className="text-data font-semibold text-ink">{brl(valorRecebido(p))}</strong>
+                        </li>
+                      ))}
+                    </ul>
+                    {totalRecebimentos > recebidos.length && (
+                      <p className="hint mt-2">Aparecem os <span className="font-mono tabular-nums">{recebidos.length}</span> recebimentos mais recentes. Os demais estão no financeiro.</p>
+                    )}
+                  </>
+                ) : <p className={VAZIO_LEVE}>Nenhum recebimento deste cliente neste ano.</p>}
+              </section>
+            )}
             <section aria-labelledby="fin-levs">
               <SectionHeader id="fin-levs" title="Levantamentos" count={levs.length} />
               {levs.length ? (

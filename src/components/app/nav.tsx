@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState, useTransition, type Keyboa
 import {
   Sun, Newspaper, CalendarDays, KanbanSquare, FolderOpen, Users, Wallet, Building2, LifeBuoy, Search, Plus, Menu, X, Bell,
   Check, Circle, TriangleAlert, Hourglass, Gavel, ListTodo, UserPlus, FilePlus2, Receipt, BookOpen, Keyboard, Compass, Clock,
-  Handshake, MapPin, Files, Calculator, type LucideIcon,
+  Handshake, MapPin, Files, Calculator, Ellipsis, type LucideIcon,
 } from "lucide-react";
 import { ChartColumn, ClipboardPaste } from "lucide-react";
 import { normalizeBusca } from "@/lib/doc";
@@ -131,7 +131,24 @@ export type SaudeCaptura = { quando: string; tom: "ok" | "warn" | "danger"; esta
 /** Rotas escondidas para a pessoa (ex.: "/app/financeiro" sem acesso ao financeiro). */
 const visivel = (href: string, hidden: readonly string[]) => !hidden.some((h) => href === h || href.startsWith(`${h}?`) || href.startsWith(`${h}/`));
 
-export function SideNav({ badges, steps, hidden = [], saude = null }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[]; saude?: SaudeCaptura | null }) {
+/** Abas preferidas da barra de baixo do celular (as mesmas da demonstração); o resto fica no "Mais" (a gaveta do menu). */
+const ABAS_CELULAR = ["/app/hoje", "/app/publicacoes", "/app/agenda", "/app/processos"];
+
+/**
+ * Abas da barra de baixo para a pessoa: as preferidas que ela pode ver; se alguma estiver escondida,
+ * a vaga vai para a próxima tela permitida do menu (mesmo filtro da lateral, `visivel`).
+ */
+function abasDoCelular(hidden: readonly string[]) {
+  const permitidas = NAV.filter((n) => n.href !== "/app/ajuda" && visivel(n.href, hidden));
+  const abas = permitidas.filter((n) => ABAS_CELULAR.includes(n.href));
+  for (const n of permitidas) {
+    if (abas.length >= ABAS_CELULAR.length) break;
+    if (!abas.includes(n)) abas.push(n);
+  }
+  return abas;
+}
+
+export function SideNav({ badges, steps, hidden = [], saude = null, barraInferior = true }: { badges: Record<string, number>; steps?: StepsData | null; hidden?: string[]; saude?: SaudeCaptura | null; barraInferior?: boolean }) {
   const path = usePainelPath();
   const [open, setOpen] = useState(false);
   const [stepsOpen, setStepsOpen] = useState(false);
@@ -156,6 +173,34 @@ export function SideNav({ badges, steps, hidden = [], saude = null }: { badges: 
     return () => { window.removeEventListener(STEPS_EVENT, show); window.removeEventListener(MOBILE_NAV_EVENT, menu); };
   }, []);
   useStepTracker(path, steps);
+  // Teclado virtual aberto: a barra de baixo sai da frente (globals.css, [data-teclado]). Não dá para saber pelo foco
+  // sozinho (o teclado pode ser fechado com o campo ainda em foco, e campo de data não abre teclado): compara a altura
+  // visível com a maior já vista nesta largura. Girar o aparelho zera a referência.
+  const [teclado, setTeclado] = useState(false);
+  useEffect(() => {
+    if (!barraInferior) return;
+    const altura = () => { const v = window.visualViewport; return v ? v.height * v.scale : window.innerHeight; };
+    const ref = { w: window.innerWidth, h: altura() };
+    const medir = () => {
+      const h = altura();
+      if (window.innerWidth !== ref.w) { ref.w = window.innerWidth; ref.h = 0; }
+      if (h > ref.h) ref.h = h;
+      const el = document.activeElement;
+      const digitando = el instanceof HTMLElement && (el.matches("input, textarea") || el.isContentEditable);
+      setTeclado(digitando && ref.h - h > 150);
+    };
+    const vv = window.visualViewport;
+    vv?.addEventListener("resize", medir);
+    window.addEventListener("resize", medir);
+    document.addEventListener("focusin", medir);
+    document.addEventListener("focusout", medir);
+    return () => {
+      vv?.removeEventListener("resize", medir);
+      window.removeEventListener("resize", medir);
+      document.removeEventListener("focusin", medir);
+      document.removeEventListener("focusout", medir);
+    };
+  }, [barraInferior]);
 
   // Ajuda fica separada, no rodapé da lateral.
   const navItem = ({ href, label, icon: Icon }: (typeof SIDE_NAV)[number]) => {
@@ -194,6 +239,43 @@ export function SideNav({ badges, steps, hidden = [], saude = null }: { badges: 
       )}
     </>
   );
+  // Barra de baixo (só abaixo de lg, onde a lateral vira gaveta). "Mais" abre a mesma gaveta do botão de menu do topo.
+  const abas = abasDoCelular(hidden);
+  const abaAtual = abas.find((a) => path.startsWith(a.href));
+  const pendentesDoMais = Object.entries(badges).reduce((s, [href, n]) => (abas.some((a) => a.href === href) || !visivel(href, hidden) ? s : s + n), 0);
+  const ABA = "relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium leading-none transition-quick focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand max-[359px]:text-[10px]";
+  const miolo = (rotulo: string, Icone: LucideIcon, ativo: boolean, n: number) => (
+    <>
+      <span className="relative">
+        <Icone size={20} strokeWidth={ativo ? 1.9 : 1.5} aria-hidden />
+        {n > 0 && (
+          <span className="absolute -right-2.5 -top-1.5 min-w-4 rounded-full bg-brand px-1 text-center font-mono text-[10px] font-semibold leading-4 tabular-nums text-on-brand">
+            {fmtBadge(n)}<span className="sr-only">{n === 1 ? " pendente" : " pendentes"}</span>
+          </span>
+        )}
+      </span>
+      <span className="max-w-full truncate px-0.5">{rotulo}</span>
+    </>
+  );
+  const maisAtivo = open || !abaAtual;
+  const barra = (
+    <nav aria-label="Abas" data-teclado={teclado ? "" : undefined} className="barra-inferior fixed inset-x-0 bottom-0 z-30 border-t border-line bg-sheet pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] lg:hidden print:hidden">
+      <div className="flex h-14 items-stretch px-1">
+        {abas.map(({ href, label, icon }) => {
+          const ativo = !open && abaAtual?.href === href;
+          return (
+            <Link key={href} href={href} aria-current={ativo ? "page" : undefined} className={`${ABA} ${ativo ? "text-brand-700" : "text-muted"}`}>
+              {miolo(label, icon, ativo, badges[href] ?? 0)}
+            </Link>
+          );
+        })}
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} className={`${ABA} ${maisAtivo ? "text-brand-700" : "text-muted"}`}>
+          {miolo("Mais", Ellipsis, maisAtivo, pendentesDoMais)}
+        </button>
+      </div>
+    </nav>
+  );
+
   const pending = steps?.items.filter((s) => !s.done).length ?? 0;
   const card = steps && !steps.hidden && pending > 0 ? <StepsCard steps={steps} onOpen={() => { setStepsView("lista"); setStepsOpen(true); }} /> : null;
 
@@ -204,6 +286,7 @@ export function SideNav({ badges, steps, hidden = [], saude = null }: { badges: 
         {card}
         {links}
       </aside>
+      {barraInferior && barra}
       {open && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu"
           onKeyDown={(e) => { if (e.key === "Escape") setOpen(false); trapTab(e, drawerRef.current); }}>

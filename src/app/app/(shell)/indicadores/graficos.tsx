@@ -149,3 +149,50 @@ export function TabelaRolavel({ rotulo, children }: { rotulo: string; children: 
     </div>
   );
 }
+
+/**
+ * Prazos em aberto por semana da data fatal: barra empilhada (confirmados + a confirmar) com o número ao lado.
+ * A lista já diz tudo em texto; a barra é só reforço visual.
+ */
+export function BarrasPorSemana({ semanas, confirmados, sugeridos }: {
+  semanas: { inicio: string; fim: string; confirmados: number; sugeridos: number }[]; confirmados: number; sugeridos: number;
+}) {
+  const max = Math.max(1, ...semanas.map((s) => s.confirmados + s.sugeridos));
+  const rotulo = (i: number, s: { inicio: string; fim: string }) => (i === 0 ? "Esta semana" : i === 1 ? "Próxima semana" : `${dm(s.inicio)} a ${dm(s.fim)}`);
+  return (
+    <figure className="space-y-3">
+      <figcaption className="sr-only">Prazos em aberto por semana da data fatal</figcaption>
+      <ul className="space-y-2">
+        {semanas.map((s, i) => {
+          const n = s.confirmados + s.sugeridos;
+          return (
+            <li key={s.inicio} className="grid grid-cols-[7.5rem_minmax(0,1fr)_2.5rem] items-center gap-2 text-small">
+              <span className={`text-ink-2 ${i > 1 ? "font-mono tabular-nums" : ""}`}>{rotulo(i, s)}</span>
+              <span className="flex h-3 overflow-hidden rounded-full bg-sunken" aria-hidden>
+                {s.confirmados > 0 && <span className="app-cresce block h-full bg-brand" style={{ width: `${(s.confirmados / max) * 100}%` }} />}
+                {s.sugeridos > 0 && <span className="app-cresce block h-full bg-warn" style={{ width: `${(s.sugeridos / max) * 100}%` }} />}
+              </span>
+              <span className="text-right font-mono tabular-nums text-ink">
+                {n}
+                <span className="sr-only">
+                  {n === 1 ? " prazo" : " prazos"}{s.sugeridos ? `, ${s.sugeridos} a confirmar` : ""}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1.5 text-small">
+        <li className="flex items-center gap-2">
+          <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm bg-brand" />
+          <span className="text-ink-2">Confirmados</span><span className="font-mono tabular-nums text-ink">{confirmados}</span>
+        </li>
+        <li className="flex items-center gap-2">
+          <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm bg-warn" />
+          <span className="text-ink-2">A confirmar</span>
+          <span className={`font-mono tabular-nums ${sugeridos ? "font-semibold text-warn-700" : "text-ink"}`}>{sugeridos}</span>
+        </li>
+      </ul>
+    </figure>
+  );
+}

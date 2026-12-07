@@ -17,7 +17,7 @@ import { ocultarOnboardingAction } from "../../_actions/agenda";
 import { setStepsHidden } from "../../_actions/shell";
 import { IconeTipo, tipo } from "../agenda/tipos";
 import { passosJuridicos, motivoAguardando } from "./passos";
-import { saudacaoBR, dataExtensoBR, cruzaRecesso } from "./tempo";
+import { saudacaoBR, dataExtensoBR, cruzaRecesso, proximoDiaUtil, quandoVence, JANELA_PROXIMO_UTIL } from "./tempo";
 import { VerComoInstalar, VerTodosPassos } from "./passos-botoes";
 import { ocultarLeveComVoce } from "../../_actions/hoje-prefs";
 import { CopiarLink } from "./copiar-link";
@@ -26,6 +26,9 @@ import { VisitaButton, HojeAoVivo } from "./hoje-client";
 import { LoteProvider, LoteBarra, SelecionarPrazo, type ItemLote } from "./confirmar-lote";
 import { EscolhaPrazos } from "./escolha-prazos";
 import { AutoRevisar, type ItemAuto } from "./auto-revisar";
+import { ItemLer } from "./marcar-lida";
+import { AnotarTarefa } from "./anotar-tarefa";
+import { Toaster } from "../publicacoes/_components/toast";
 import { modoEfetivo, precisaEscolherModo, colunaAutoAusente } from "@/lib/prazos-modo";
 import { DobroDuvida } from "@/components/app/dobro-duvida";
 import { InstalarApp } from "@/components/app/instalar-app";
@@ -42,34 +45,45 @@ type PubNova = { id: string; ai_title: string | null; ai_summary: string | null;
 const HORAS_ATRASO = 26;
 /** Publicações novas lidas para montar "Para ler e decidir" (contagem e idade da fila). */
 const LIMITE_FILA = 300;
+/** Fatais confirmados lidos para "Seu dia" e "No escritório" (janela de hoje até o próximo dia útil). */
+const LIMITE_FATAIS = 200;
 
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 const URG_ORDEM: Record<string, number> = { alta: 0, media: 1, baixa: 2 };
 const hmBR = (ts: string) => new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(ts));
 /** "qua." a partir de uma data YYYY-MM-DD (sem fuso: meio-dia UTC). */
 const semanaCurta = (iso: string) => new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T12:00:00Z`));
 const idade = (dias: number) => (dias <= 0 ? "hoje" : dias === 1 ? "ontem" : `há ${dias} dias`);
 
-export default async function Hoje({ searchParams }: { searchParams: Promise<{ bemvindo?: string; abrir?: string | string[]; rever?: string | string[] }> }) {
-  const { bemvindo, abrir, rever } = await searchParams;
+export default async function Hoje({ searchParams }: { searchParams: Promise<{ bemvindo?: string; abrir?: string | string[]; rever?: string | string[]; urg?: string | string[] }> }) {
+  const { bemvindo, abrir, rever, urg } = await searchParams;
+  // Filtro da fila "Para ler e decidir": ?urg=alta (Urgentes) ou ?urg=media (Atenção); qualquer outro valor é "Todas".
+  const urgParam = Array.isArray(urg) ? urg[0] : urg;
+  const filtroUrg: "alta" | "media" | null = urgParam === "alta" || urgParam === "media" ? urgParam : null;
+  // Endereço da página com o filtro em vigor: a visão rápida (abrir, fechar, j/k) e os links de abrir preservam o filtro.
+  const rota = "/app/hoje";
+  const base = filtroUrg ? `${rota}?urg=${filtroUrg}` : rota;
+  const qv = (ref: string) => abrirHref(base, ref);
   // Escritório › Primeiros passos › "Rever as boas-vindas" navega para ?rever=boas-vindas
   const reverBoasVindas = (Array.isArray(rever) ? rever.includes("boas-vindas") : rever === "boas-vindas");
   const { supabase, office, profile, role, user, preview } = await requireOffice();
   const socio = role === "owner" || role === "admin";
   // Botões seguem a permissão da pessoa (o servidor confere de novo na ação)
-  const [podeConfirmar, podeBaixar, verPubs, podeDescartar, podePreferencias] = await Promise.all([
+  const [podeConfirmar, podeBaixar, verPubs, podeDescartar, podePreferencias, podeTriar, podeTarefa] = await Promise.all([
     can({ supabase, office, user }, "prazo.confirmar"),
     can({ supabase, office, user }, "prazo.baixar"),
     // pub.ver: sem a permissão, "Para ler e decidir" não busca nem mostra publicações
     can({ supabase, office, user }, "pub.ver"),
     can({ supabase, office, user }, "prazo.descartar"),
     can({ supabase, office, user }, "preferencias.editar"),
+    // "Marcar como lida" na fila: mesma permissão da lista de Publicações
+    can({ supabase, office, user }, "pub.triar"),
+    // "Anotar uma tarefa para hoje": mesma permissão de criar tarefa no Board
+    can({ supabase, office, user }, "tarefa.editar"),
   ]);
   // Modo dos prazos (offices.settings.prazos_publicacao). A pergunta do 1º acesso: veja mostrarEscolha, depois das consultas.
   const officeSettings = (office as unknown as { settings?: unknown }).settings;
   const automatico = modoEfetivo(officeSettings) === "automatico";
   const hoje = hojeBR();
-  const amanha = addDiasISO(hoje, 1);
   const em7 = addDiasISO(hoje, 7);
   const dowHoje = new Date(`${hoje}T12:00:00Z`).getUTCDay();
   const fimSemana = addDiasISO(hoje, (7 - dowHoje) % 7); // domingo desta semana
@@ -77,7 +91,23 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
   const agoraISO = new Date().toISOString();
   const metaDias = (() => { const n = (office as unknown as { meta_dias?: number | null }).meta_dias; return typeof n === "number" ? n : 2; })();
 
-  const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisHojeAmanha, minhasTarefas, membrosRes, extras, autoRes] = await Promise.all([
+  // Publicações novas, das mais antigas para as mais recentes (as canceladas no DJEN, ativo = false, não entram; sem a
+  // coluna, cai na consulta antiga). Com `urg`, só as daquela urgência: usada quando a fila passa do limite.
+  const buscarNovas = async (urg?: "alta" | "media") => {
+    const cols = "id, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, numero_processo_mask, data_disponibilizacao";
+    const q = (comAtivo: boolean) => {
+      let b = supabase.from("publications").select(cols).eq("office_id", office.id).eq("status", "nova");
+      if (comAtivo) b = b.neq("ativo", false);
+      if (urg) b = b.eq("ai_urgencia", urg);
+      return b.order("data_disponibilizacao", { ascending: true }).order("id").limit(LIMITE_FILA);
+    };
+    const r = await q(true);
+    return r.error ? await q(false) : r;
+  };
+  const colsFatal = "id, title, data_fim, assigned_to";
+  const fimJanelaFatal = addDiasISO(hoje, JANELA_PROXIMO_UTIL);
+
+  const [sugeridos, sugeridosCount, atencao, novasRes, dlPubs, proximos, eventos, oabs, semanaCount, meusEventos, fataisProximos, meusFataisRes, minhasTarefas, membrosRes, extras, autoRes] = await Promise.all([
     supabase.from("deadlines")
       .select("id, title, data_inicio, data_fim, meta_interna, prazo_dias, contagem, em_dobro, conferido_tribunal, publication_id, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask, data_disponibilizacao, destinatarios, ai_json, oab_id, ai_title)")
       .eq("office_id", office.id).eq("status", "sugerido").order("data_fim", { ascending: true, nullsFirst: false }).limit(8),
@@ -87,15 +117,8 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       .select("id, title, data_fim, meta_interna, publication_id, assigned_to, process_id, processes(numero_mask, tribunal), publications(tribunal, numero_processo_mask)", { count: "exact" })
       .eq("office_id", office.id).eq("status", "confirmado").is("done_at", null)
       .or(`data_fim.lte.${hoje},meta_interna.lte.${hoje}`).order("data_fim").limit(15),
-    // Fila de publicações novas (as canceladas no DJEN, ativo = false, não entram); sem a coluna, cai na consulta antiga
-    (async () => {
-      if (!verPubs) return { data: [] as PubNova[], error: null };
-      const cols = "id, ai_title, ai_summary, ai_urgencia, ai_status, tribunal, numero_processo_mask, data_disponibilizacao";
-      const r = await supabase.from("publications").select(cols).eq("office_id", office.id).eq("status", "nova").neq("ativo", false)
-        .order("data_disponibilizacao", { ascending: true }).limit(LIMITE_FILA);
-      if (!r.error) return r;
-      return supabase.from("publications").select(cols).eq("office_id", office.id).eq("status", "nova").order("data_disponibilizacao", { ascending: true }).limit(LIMITE_FILA);
-    })(),
+    // Fila de publicações novas (buscarNovas, acima)
+    verPubs ? buscarNovas() : Promise.resolve({ data: [] as PubNova[], error: null }),
     // Publicações que já têm prazo em andamento (saem de "Para ler e decidir": estão em "Prazos para confirmar" ou na Agenda)
     supabase.from("deadlines").select("publication_id").eq("office_id", office.id).not("publication_id", "is", null).in("status", ["sugerido", "confirmado"]).limit(1000),
     supabase.from("deadlines").select("id, title, data_fim, meta_interna, publication_id, processes(numero_mask, tribunal), publications(tribunal)", { count: "exact" })
@@ -118,9 +141,15 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     supabase.from("events").select("id, title, kind, starts_at, ends_at, all_day").eq("office_id", office.id).neq("kind", "prazo").is("deadline_id", null)
       .or(`assigned_to.eq.${user.id},and(assigned_to.is.null,created_by.eq.${user.id})`)
       .gte("starts_at", `${hoje}T00:00:00-03:00`).lte("starts_at", `${hoje}T23:59:59-03:00`).order("starts_at").limit(12),
-    // Seu dia / no escritório: fatais de hoje e amanhã (confirmados, sem baixa)
-    supabase.from("deadlines").select("id, title, data_fim, assigned_to").eq("office_id", office.id).eq("status", "confirmado").is("done_at", null)
-      .gte("data_fim", hoje).lte("data_fim", amanha).order("data_fim").limit(30),
+    // Seu dia / no escritório: fatais de hoje e do próximo dia útil (confirmados, sem baixa). O próximo dia útil depende
+    // dos feriados, lidos logo abaixo: a consulta traz uma janela de dias corridos e o corte fica para depois.
+    // Em ordem de vencimento (com desempate, para a ordem não mudar entre recargas), os de hoje e do próximo dia útil
+    // vêm antes dos demais. O limite é do escritório inteiro: se ele cortar, a lista "No escritório" avisa.
+    supabase.from("deadlines").select(colsFatal).eq("office_id", office.id).eq("status", "confirmado").is("done_at", null)
+      .gte("data_fim", hoje).lte("data_fim", fimJanelaFatal).order("data_fim").order("id").limit(LIMITE_FATAIS),
+    // Os meus vêm em consulta própria: nunca são cortados pelo volume de fatais do resto do escritório.
+    supabase.from("deadlines").select(colsFatal).eq("office_id", office.id).eq("status", "confirmado").is("done_at", null).eq("assigned_to", user.id)
+      .gte("data_fim", hoje).lte("data_fim", fimJanelaFatal).order("data_fim").order("id").limit(LIMITE_FATAIS),
     // Seu dia: minhas tarefas de hoje e atrasadas, sem as arquivadas (as de prazo já aparecem como prazo)
     (async () => {
       const q = () => supabase.from("tasks").select("id, title, due_date").eq("office_id", office.id).eq("assigned_to", user.id).neq("col", "feito").is("deadline_id", null)
@@ -229,27 +258,66 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
       publicada: pub?.data_disponibilizacao ? dmy(pub.data_disponibilizacao) : null, fim: dmy(d.data_fim),
       numero: d.process_id ? proc?.numero_mask ?? pub?.numero_processo_mask ?? "sem número"
         : pub?.numero_processo_mask ? `${pub.numero_processo_mask} · Processo não cadastrado` : null,
-      href: abrirHref("/app/hoje", `prazo:${d.id}`),
+      href: qv(`prazo:${d.id}`),
     };
   });
   const totalAuto = Math.max(autoRes.count, itensAuto.length);
 
   // Para ler e decidir: só publicações novas sem prazo em andamento, com a idade da fila
   const comPrazo = new Set(((dlPubs.data ?? []) as { publication_id: string | null }[]).map((d) => d.publication_id).filter(Boolean) as string[]);
-  const fila = ((novasRes.data ?? []) as PubNova[]).filter((p) => !comPrazo.has(p.id));
-  const filaCheia = (novasRes.data?.length ?? 0) >= LIMITE_FILA;
+  const semPrazo = (l: PubNova[]) => l.filter((p) => !comPrazo.has(p.id));
+  const novas = (novasRes.data ?? []) as PubNova[];
+  const fila = semPrazo(novas);
+  const filaCheia = novas.length >= LIMITE_FILA;
   const maisAntiga = fila[0]?.data_disponibilizacao ?? null;
-  const paraLer = [...fila].sort((a, b) => (URG_ORDEM[a.ai_urgencia ?? ""] ?? 3) - (URG_ORDEM[b.ai_urgencia ?? ""] ?? 3) || (a.data_disponibilizacao < b.data_disponibilizacao ? -1 : 1)).slice(0, 8);
   const nLer = fila.length;
-  const nUrgentes = fila.filter((p) => p.ai_urgencia === "alta").length;
-  const nAtencao = fila.filter((p) => p.ai_urgencia === "media").length;
+  // Fila no limite: as urgentes e as de atenção podem estar entre as mais recentes, fora do recorte. Aí cada urgência
+  // vem em consulta própria, para a contagem das abas, a lista filtrada e o "mais urgentes primeiro" não dependerem
+  // do recorte das mais antigas. Se a consulta falhar, vale o recorte e a contagem fica marcada como parcial.
+  let altaRows: PubNova[] | null = null, mediaRows: PubNova[] | null = null;
+  if (filaCheia && verPubs) {
+    const [a, m] = await Promise.all([buscarNovas("alta"), buscarNovas("media")]);
+    if (!a.error) altaRows = (a.data ?? []) as PubNova[];
+    if (!m.error) mediaRows = (m.data ?? []) as PubNova[];
+  }
+  const pubsUrgentes = altaRows ? semPrazo(altaRows) : fila.filter((p) => p.ai_urgencia === "alta");
+  const pubsAtencao = mediaRows ? semPrazo(mediaRows) : fila.filter((p) => p.ai_urgencia === "media");
+  const nUrgentes = pubsUrgentes.length, nAtencao = pubsAtencao.length;
+  /** A contagem daquela urgência só cobre parte da fila (consulta no limite, ou recorte das mais antigas). */
+  const parcialUrg = { alta: altaRows ? altaRows.length >= LIMITE_FILA : filaCheia, media: mediaRows ? mediaRows.length >= LIMITE_FILA : filaCheia };
+  // Filtro por urgência (?urg=): a lista, o "Mostrando N de M" e a ordem da visão rápida (j/k) seguem o que está na tela.
+  // Em "Todas" com a fila no limite, as urgentes e de atenção de fora do recorte entram na ordenação (sem repetir).
+  const filaFiltrada = filtroUrg === "alta" ? pubsUrgentes : filtroUrg === "media" ? pubsAtencao
+    : filaCheia ? [...new Map([...pubsUrgentes, ...pubsAtencao, ...fila].map((p) => [p.id, p])).values()] : fila;
+  const nFiltro = filtroUrg ? filaFiltrada.length : nLer;
+  const paraLer = [...filaFiltrada].sort((a, b) => (URG_ORDEM[a.ai_urgencia ?? ""] ?? 3) - (URG_ORDEM[b.ai_urgencia ?? ""] ?? 3) || (a.data_disponibilizacao < b.data_disponibilizacao ? -1 : 1)).slice(0, 8);
+  const mais = filaCheia ? "+" : "";
+  /** "+" da contagem do filtro em vigor. */
+  const maisFiltro = (filtroUrg ? parcialUrg[filtroUrg] : filaCheia) ? "+" : "";
+  const filtrosUrg: { id: "alta" | "media" | null; rotulo: string; n: number; parcial: boolean; href: string }[] = [
+    { id: null, rotulo: "Todas", n: nLer, parcial: filaCheia, href: rota },
+    { id: "alta", rotulo: "Urgentes", n: nUrgentes, parcial: parcialUrg.alta, href: `${rota}?urg=alta` },
+    { id: "media", rotulo: "Atenção", n: nAtencao, parcial: parcialUrg.media, href: `${rota}?urg=media` },
+  ];
+  // A barra só aparece quando há o que separar (ou quando um filtro está ligado, para dar como sair dele).
+  const mostrarFiltroUrg = nLer > 0 && (filtroUrg !== null || nUrgentes > 0 || nAtencao > 0);
 
   // Seu dia
   type Membro = { user_id: string; profiles: { full_name: string | null; email: string | null } | null };
   const nomes = new Map(((membrosRes.data ?? []) as unknown as Membro[]).map((m) => [m.user_id, (m.profiles?.full_name || m.profiles?.email || "Sem nome").split(" ")[0]]));
-  const fatais = (fataisHojeAmanha.data ?? []) as { id: string; title: string; data_fim: string; assigned_to: string | null }[];
-  const meusFatais = fatais.filter((d) => d.assigned_to === user.id);
+  // Fatais de hoje e do próximo dia útil (na sexta, o de segunda; antes de feriado, o do dia seguinte a ele).
+  // Dia útil pelo mesmo motor do resto da página: sem sábado, domingo nem feriado geral. Fatal lançado num
+  // sábado, domingo ou feriado do intervalo entra junto (vence antes do próximo dia útil).
+  const proximoUtil = proximoDiaUtil(hoje, (iso) => isDiaUtil(iso, fer(null)));
+  type Fatal = { id: string; title: string; data_fim: string; assigned_to: string | null };
+  const ateProximoUtil = (l: Fatal[]) => l.filter((d) => d.data_fim.slice(0, 10) <= proximoUtil);
+  const fataisEscritorio = (fataisProximos.data ?? []) as Fatal[];
+  const fatais = ateProximoUtil(fataisEscritorio);
+  // Os meus: da consulta própria; se ela falhar, os que vieram na do escritório.
+  const meusFatais = meusFataisRes.error ? fatais.filter((d) => d.assigned_to === user.id) : ateProximoUtil((meusFataisRes.data ?? []) as Fatal[]);
   const outrosFatais = socio ? fatais.filter((d) => d.assigned_to !== user.id) : [];
+  // A consulta do escritório bateu no limite antes de passar do próximo dia útil: pode haver mais do que a lista mostra.
+  const fataisCortados = fataisEscritorio.length >= LIMITE_FATAIS && fatais.length === fataisEscritorio.length;
   const meusEv = (meusEventos.data ?? []) as { id: string; title: string; kind: string; starts_at: string; ends_at: string | null; all_day: boolean }[];
   const tarefas = (minhasTarefas.data ?? []) as { id: string; title: string; due_date: string }[];
 
@@ -267,7 +335,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     temClienteLigado: !clienteCount.error && (clienteCount.count ?? 0) > 0,
     temEquipe: (!membrosCount.error && (membrosCount.count ?? 0) > 1) || (!convitesCount.error && (convitesCount.count ?? 0) > 0),
     temSugerido: totalSugeridos > 0,
-    prazoParaVer: primeiroSugerido ? abrirHref("/app/hoje", `prazo:${primeiroSugerido.id}`) : null,
+    prazoParaVer: primeiroSugerido ? qv(`prazo:${primeiroSugerido.id}`) : null,
   });
   const feitos = passos.filter((p) => p.estado === "feito").length;
   const ocultou = (k: unknown) => Array.isArray(k) && k.includes(user.id);
@@ -290,8 +358,6 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
     ...meusEv.map((e) => `evento:${e.id}`),
     ...outrosFatais.slice(0, 8).map((d) => `prazo:${d.id}`),
   ])];
-  const base = "/app/hoje";
-  const qv = (ref: string) => abrirHref(base, ref);
 
   const firstName = (profile?.full_name ?? "").split(" ")[0];
   // Overline do cabeçalho: "DOMINGO, 6 DE DEZEMBRO" (o eyebrow põe em maiúsculas). Data e saudação sempre no fuso de Brasília.
@@ -368,7 +434,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {proximoPasso.acao === "instalar"
               ? <><InstalarApp compacto /><VerComoInstalar /></>
-              : <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(base) ? false : undefined} className="btn-ghost">{proximoPasso.cta} <ArrowRight size={14} strokeWidth={1.75} aria-hidden /></Link>}
+              : <Link href={proximoPasso.href} scroll={proximoPasso.href.startsWith(rota) ? false : undefined} className="btn-ghost">{proximoPasso.cta} <ArrowRight size={14} strokeWidth={1.75} aria-hidden /></Link>}
             <VerTodosPassos />
           </span>
         </section>
@@ -562,23 +628,30 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <Clock size={13} strokeWidth={1.5} aria-hidden className="shrink-0" />
                   <span>A mais antiga saiu em <DataCurta iso={maisAntiga} ano /> ({idade(diasAte(maisAntiga, hoje) * -1)}).</span>
                 </span>
-                {(nUrgentes > 0 || nAtencao > 0) && (
-                  <span className="tabular-nums">
-                    {filaCheia ? "Pelo menos " : ""}
-                    {nUrgentes > 0 && <strong className="font-semibold text-danger">{plural(nUrgentes, "urgente", "urgentes")}</strong>}
-                    {nUrgentes > 0 && nAtencao > 0 && " e "}
-                    {nAtencao > 0 && <strong className="font-semibold text-warn">{nAtencao} de atenção</strong>}
-                    {" "}entre as {nLer}{filaCheia ? "+" : ""}.
-                  </span>
-                )}
               </p>
+            )}
+            {/* Filtro por urgência: links (?urg=) tratados no servidor, sem rolar a página. Quebra linha, não rola de lado. */}
+            {mostrarFiltroUrg && (
+              <nav aria-label="Filtrar por urgência" className="mb-3 flex flex-wrap gap-2">
+                {filtrosUrg.map((f) => {
+                  const ativo = f.id === filtroUrg;
+                  return (
+                    <Link key={f.rotulo} href={f.href} scroll={false} aria-current={ativo ? "true" : undefined}
+                      title={!f.parcial ? undefined : f.id && (f.id === "alta" ? altaRows : mediaRows) ? `Contagem parcial: há mais de ${LIMITE_FILA} na fila` : `Contagem entre as ${LIMITE_FILA} publicações mais antigas da fila`}
+                      className={`inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-ui transition-quick ${ativo ? "border-ink bg-ink text-sheet" : "border-line bg-sheet text-ink-2 hover:bg-sunken hover:text-ink"}`}>
+                      {f.rotulo}
+                      <span className={`rounded-sm px-1.5 font-mono text-caption font-semibold tabular-nums ${ativo ? "bg-sheet/20" : "bg-sunken text-muted"}`}>{f.n}{f.parcial ? "+" : ""}</span>
+                    </Link>
+                  );
+                })}
+              </nav>
             )}
             {paraLer.length ? (
               <ul className="app-escada card divide-y divide-line overflow-hidden">
                 {paraLer.map((p) => {
                   const dias = -diasAte(p.data_disponibilizacao, hoje);
                   return (
-                    <li key={p.id}>
+                    <ItemLer key={p.id} id={p.id} titulo={p.ai_title ?? p.numero_processo_mask ?? "Publicação"} podeMarcar={podeTriar}>
                       <Link href={qv(`pub:${p.id}`)} scroll={false} className="block px-5 py-4 transition-quick hover:bg-sunken/60 focus-visible:bg-sunken/60 focus-visible:outline-none">
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                           <span className="text-data text-ink-2">{p.tribunal}</span>
@@ -592,17 +665,28 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         <p className="mt-0.5 line-clamp-2 text-small text-ink-2">{p.ai_status === "done" ? p.ai_summary : p.ai_status === "skipped" ? "Sem resumo automático. Leia o texto integral." : p.ai_status === "error" ? "Resumo indisponível agora. Leia o texto integral." : "Resumo em preparação…"}</p>
                         {p.ai_title && p.numero_processo_mask && <p className="mt-1 text-data text-muted">{p.numero_processo_mask}</p>}
                       </Link>
-                    </li>
+                    </ItemLer>
                   );
                 })}
               </ul>
+            ) : filtroUrg && nLer > 0 ? (
+              <p className="card px-5 py-4 text-small text-ink-2">
+                {maisFiltro
+                  ? `Nenhuma publicação ${filtroUrg === "alta" ? "urgente" : "de atenção"} entre as ${LIMITE_FILA} mais antigas da fila. Pode haver outras entre as mais recentes: confira na caixa de Publicações.`
+                  : filtroUrg === "alta" ? "Nenhuma publicação urgente na fila." : "Nenhuma publicação de atenção na fila."}{" "}
+                <Link href={rota} scroll={false} className="btn-link inline-flex min-h-10 items-center sm:inline sm:min-h-0">Ver todas as {nLer}{mais}</Link>
+              </p>
             ) : (
               <Empty title="Tudo lido" ilustracao={<CaixaEntrada size={112} />}
                 action={<Link href="/app/publicacoes" className="btn-ghost">Ver a caixa</Link>}>
                 Novas publicações aparecem aqui assim que saírem no DJEN.
               </Empty>
             )}
-            {nLer > paraLer.length && <p className="mt-3 text-small text-muted">Mostrando {paraLer.length} de {nLer}{filaCheia ? "+" : ""}, as mais urgentes primeiro. <Link href="/app/publicacoes" className="btn-link">Ver todas</Link></p>}
+            {/* aviso de "Marcada como lida" com Desfazer (o mesmo da tela de Publicações) */}
+            {podeTriar && <Toaster />}
+            {nFiltro > paraLer.length && <p className="mt-3 text-small text-muted">Mostrando {paraLer.length} de {nFiltro}{maisFiltro}{filtroUrg === "alta" ? " urgentes" : filtroUrg === "media" ? " de atenção" : ""}, {filtroUrg ? "as mais antigas primeiro" : "as mais urgentes primeiro"}. {filtroUrg
+              ? <>As demais aparecem aqui conforme você lê estas. <Link href="/app/publicacoes" className="btn-link">Abrir a caixa de Publicações</Link></>
+              : <Link href="/app/publicacoes" className="btn-link">Ver todas</Link>}</p>}
           </section>}
 
           <section aria-labelledby="h-semana">
@@ -654,7 +738,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   <li key={d.id}>
                     <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex min-h-10 items-start gap-2 py-1.5 hover:underline">
                       <IconeTipo kind="prazo" size={15} className="mt-0.5 text-danger" />
-                      <span className="min-w-0 flex-1"><span className="block text-ui text-ink [overflow-wrap:anywhere]" title={d.title}>{d.title}</span><span className="text-caption font-medium text-danger">{d.data_fim === hoje ? "vence hoje" : "vence amanhã"}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block text-ui text-ink [overflow-wrap:anywhere]" title={d.title}>{d.title}</span><span className="text-caption font-medium text-danger">vence {quandoVence(d.data_fim, hoje)}</span></span>
                     </Link>
                   </li>
                 ))}
@@ -678,20 +762,23 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
             ) : (
               <p className="mt-2 text-small text-muted">Nada com você hoje. <Link href="/app/agenda?novo=1#novo" className="btn-link text-small">Marcar compromisso</Link></p>
             )}
+            {podeTarefa && <AnotarTarefa hoje={hoje} userId={user.id} />}
             {outrosFatais.length > 0 && (
               <div className="mt-4 border-t border-line pt-3">
-                <h3 className="eyebrow mb-1">No escritório: fatais hoje e amanhã</h3>
+                <h3 className="eyebrow mb-1">No escritório: fatais de hoje e do próximo dia útil</h3>
                 <ul className="text-small">
                   {outrosFatais.slice(0, 8).map((d) => (
                     <li key={d.id}>
                       <Link href={qv(`prazo:${d.id}`)} scroll={false} className="flex min-h-10 flex-col justify-center py-1 hover:underline">
                         <span className="text-ink [overflow-wrap:anywhere]" title={d.title}>{d.title}</span>
-                        <span className="text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {d.data_fim === hoje ? "hoje" : "amanhã"}</span>
+                        <span className="text-caption text-muted">{d.assigned_to ? nomes.get(d.assigned_to) ?? "—" : "sem responsável"} · {quandoVence(d.data_fim, hoje)}</span>
                       </Link>
                     </li>
                   ))}
                 </ul>
-                {outrosFatais.length > 8 && <p className="mt-1 text-caption text-muted">e mais {outrosFatais.length - 8}.</p>}
+                {(outrosFatais.length > 8 || fataisCortados) && <p className="mt-1 text-caption text-muted">{fataisCortados
+                  ? <>{outrosFatais.length > 8 ? `e pelo menos mais ${outrosFatais.length - 8}.` : "Pode haver mais."} <Link href="/app/agenda?visao=lista" className="btn-link text-caption">Ver na Agenda</Link></>
+                  : `e mais ${outrosFatais.length - 8}.`}</p>}
               </div>
             )}
           </section>
@@ -760,7 +847,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                           {s.acao === "instalar"
                             ? <><InstalarApp className="btn-brand px-3 py-1 text-small" compacto /><VerComoInstalar className="btn-ghost px-3 py-1 text-small" /></>
-                            : <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className="btn-ghost px-3 py-1 text-small">{s.cta}</Link>}
+                            : <Link href={s.href} scroll={s.href.startsWith(rota) ? false : undefined} className="btn-ghost px-3 py-1 text-small">{s.cta}</Link>}
                           {s.extra && <Link href={s.extra.href} className="btn-link text-small">{s.extra.label}</Link>}
                         </div>
                       </div>
@@ -768,7 +855,7 @@ export default async function Hoje({ searchParams }: { searchParams: Promise<{ b
                   );
                   return (
                     <li key={s.key}>
-                      <Link href={s.href} scroll={s.href.startsWith(base) ? false : undefined} className={`flex items-start gap-2 ${s.estado === "feito" ? "text-muted" : "hover:underline"}`}>
+                      <Link href={s.href} scroll={s.href.startsWith(rota) ? false : undefined} className={`flex items-start gap-2 ${s.estado === "feito" ? "text-muted" : "hover:underline"}`}>
                         {icone}{texto}
                       </Link>
                     </li>

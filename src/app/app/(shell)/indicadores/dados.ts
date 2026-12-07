@@ -136,3 +136,99 @@ async function calcularNoServidor(ctx: Ctx, p: { desde: string; ate: string; hoj
     parcial: conf.cheio || listas.some((l) => (l?.length ?? 0) >= LIMITE),
   });
 }
+
+/* ---------- Prazos em aberto por semana (daqui em diante) ---------- */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const SEMANAS_FUTURAS = 8;
+/** O PostgREST do Supabase devolve no máximo 1000 linhas por requisição: a leitura é paginada. */
+const PAGINA_FUTUROS = 1000;
+/** Teto de linhas da consulta de prazos futuros (acima disso o quadro avisa que é parcial). */
+const LIMITE_FUTUROS = 10_000;
+
+export type SemanaFutura = { inicio: string; fim: string; confirmados: number; sugeridos: number };
+/** `semResponsavel`: na visão de uma pessoa, quantos entram na conta só por ela ter confirmado (sem responsável). */
+export type PrazosFuturos = { semanas: SemanaFutura[]; confirmados: number; sugeridos: number; semResponsavel: number; parcial: boolean };
+
+/**
+ * Prazos em aberto (confirmados ou a confirmar, sem baixa) com data fatal de hoje até o fim da 8ª semana,
+ * agrupados pela semana (segunda a domingo) da data fatal. Não segue o período da tela: olha para a frente.
+ * Só leitura, filtrada pelo escritório. `pessoa` segue a regra dos indicadores: o prazo conta para o
+ * responsável; sem responsável, para quem confirmou. null = equipe (quem chama já conferiu indicadores.ver).
+ * O recorte por pessoa é feito no banco (antes de qualquer corte de linhas) e a leitura é paginada de 1000 em 1000
+ * até esgotar; `parcial` só fica verdadeiro se o teto for atingido ou uma página seguinte falhar.
+ * Devolve null se a primeira consulta falhar (a seção some, o resto da tela continua).
+ */
+export async function carregarPrazosFuturos(ctx: Ctx, opts: { pessoa: string | null }): Promise<PrazosFuturos | null> {
+  try {
+    const hoje = hojeBR();
+    const diaSemana = new Date(`${hoje}T12:00:00Z`).getUTCDay(); // 0 = domingo
+    const segunda = addDias(hoje, -((diaSemana + 6) % 7));
+    const semanas: SemanaFutura[] = Array.from({ length: SEMANAS_FUTURAS }, (_, i) => ({
+      inicio: i === 0 ? hoje : addDias(segunda, i * 7), fim: addDias(segunda, i * 7 + 6), confirmados: 0, sugeridos: 0,
+    }));
+    const ultimo = semanas[semanas.length - 1].fim;
+    type Linha = { data_fim: string | null; status: string; assigned_to: string | null; confirmed_by: string | null };
+    // Só um UUID entra no filtro .or() (o valor vem de resolverQuem: quem está logado ou um membro do escritório).
+    const pessoa = opts.pessoa && UUID.test(opts.pessoa) ? opts.pessoa : null;
+    if (opts.pessoa && !pessoa) return null;
+    const pagina = (de: number) => {
+      let q = ctx.supabase.from("deadlines").select("data_fim, status, assigned_to, confirmed_by")
+        .eq("office_id", ctx.office.id).in("status", ["sugerido", "confirmado"]).is("done_at", null)
+        .gte("data_fim", hoje).lte("data_fim", ultimo);
+      if (pessoa) q = q.or(`assigned_to.eq.${pessoa},and(assigned_to.is.null,confirmed_by.eq.${pessoa})`);
+      return q.order("data_fim").order("id").range(de, de + PAGINA_FUTUROS - 1);
+    };
+    const linhas: Linha[] = [];
+    let parcial = false;
+    for (let de = 0; ; de += PAGINA_FUTUROS) {
+      if (de >= LIMITE_FUTUROS) { parcial = true; break; }
+      const { data, error } = await pagina(de);
+      if (error) {
+        console.error("indicadores.futuros", error.code, (error.message ?? "").slice(0, 120));
+        if (de === 0) return null;
+        parcial = true;
+        break;
+      }
+      const lote = (data ?? []) as Linha[];
+      linhas.push(...lote);
+      if (lote.length < PAGINA_FUTUROS) break;
+    }
+    let confirmados = 0, sugeridos = 0, semResponsavel = 0;
+    for (const l of linhas) {
+      if (!l.data_fim) continue;
+      if (pessoa && (l.assigned_to ?? l.confirmed_by) !== pessoa) continue;
+      const dia = l.data_fim.slice(0, 10);
+      const s = semanas.find((x) => dia >= x.inicio && dia <= x.fim);
+      if (!s) continue;
+      if (l.status === "confirmado") { s.confirmados++; confirmados++; } else { s.sugeridos++; sugeridos++; }
+      if (pessoa && !l.assigned_to) semResponsavel++;
+    }
+    return { semanas, confirmados, sugeridos, semResponsavel, parcial };
+  } catch (e) {
+    console.error("indicadores.futuros", (e as Error)?.message?.slice(0, 120));
+    return null;
+  }
+}
+
+/* ---------- De quem são os números ---------- */
+
+/**
+ * Lê ?quem= e decide de quem são os números. É AQUI que a permissão de ver outra pessoa é conferida
+ * (o cálculo de reserva em calcularNoServidor não confere sozinho): só quem tem indicadores.ver, e só
+ * para um id que é membro deste escritório. Qualquer outro valor cai na equipe (com a permissão) ou em "só eu".
+ * `outro` = a pessoa escolhida quando não é quem está logado.
+ */
+export async function resolverQuem<M extends { id: string }>(
+  ctx: Ctx, quem: string | null | undefined, podeEquipe: boolean, membros: Promise<M[]>,
+): Promise<{ equipe: boolean; pessoa: string | null; outro: M | null }> {
+  const v = typeof quem === "string" ? quem.trim().toLowerCase() : "";
+  const eu = String(ctx.user.id).toLowerCase();
+  if (!podeEquipe || v === "eu" || v === eu) return { equipe: false, pessoa: ctx.user.id, outro: null };
+  if (UUID.test(v)) {
+    const outro = (await membros).find((m) => m.id.toLowerCase() === v) ?? null;
+    if (outro) return { equipe: false, pessoa: outro.id, outro };
+  }
+  return { equipe: true, pessoa: null, outro: null };
+}

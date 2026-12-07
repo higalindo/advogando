@@ -105,6 +105,25 @@ const SITUACAO_CLS: Record<string, string> = {
   parcial: "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon",
   pago: "border-brand-100 bg-brand-50 text-brand-700",
 };
+/*
+ * Listas no celular (abaixo de 640px): a mesma <table> vira uma pilha de cartões, sem rolagem lateral.
+ * Cada linha é uma grade de 2 colunas (descrição | valor na 1ª faixa; o resto ocupa a largura toda) e o cabeçalho
+ * fica só para leitor de tela. Os role="..." repetem a semântica de tabela, que o navegador descarta quando o
+ * display muda. Do sm para cima nada muda: todas as classes são max-sm:.
+ */
+const T_TABELA = "data-table max-sm:block";
+const T_LINHA = "max-sm:grid max-sm:h-auto max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:gap-y-2 max-sm:border-b max-sm:border-line max-sm:p-4 max-sm:last:border-b-0";
+const T_CEL = "max-sm:block max-sm:min-w-0 max-sm:border-0 max-sm:bg-transparent max-sm:p-0";
+const T_DESC = `${T_CEL} max-sm:col-start-1 max-sm:row-start-1 max-sm:font-medium max-sm:[overflow-wrap:anywhere]`;
+const T_VALOR = `${T_CEL} max-sm:col-start-2 max-sm:row-start-1`;
+const T_LARGA = `${T_CEL} max-sm:col-span-2`;
+/* Célula sem dado: no celular some só da vista. Continua na árvore de acessibilidade para não deslocar as colunas
+   seguintes em relação ao cabeçalho (com display:none o leitor de tela anunciaria cada célula sob o título errado). */
+const T_OCULTA = "max-sm:sr-only";
+/* Ações da linha: no celular alinham à esquerda e todo botão, link ou rótulo de anexo tem 40px de toque. */
+const T_ACOES = "flex flex-wrap items-center justify-end gap-1 max-sm:justify-start max-sm:gap-2 max-sm:pt-1 max-sm:[&>:is(button,a)]:min-h-10 max-sm:[&>:is(button,a)]:min-w-10 max-sm:[&>span>:is(button,label)]:min-h-10 max-sm:[&>span>:is(button,label)]:min-w-10 max-sm:[&>div>button]:min-h-10 max-sm:[&>span>div>button]:min-h-10";
+const ROTULO_CEL = "font-sans text-caption font-normal text-muted sm:hidden";
+
 function Situacao({ status, due, hoje }: { status: string; due: string | null; hoje: string }) {
   const s = situacaoTitulo(status, due, hoje);
   const st = STATUS_TITULO[s];
@@ -529,19 +548,19 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
             {total} {total === 1 ? "título" : "títulos"} · valor <span className="mono">{brl(somaValor)}</span> · {kind === "receita" ? "recebido" : "pago"} <span className="mono">{brl(somaPago)}</span> · <strong className="font-semibold text-ink">em aberto <span className="mono">{brl(somaAberto)}</span></strong>
           </p>
           <div className="card relative max-w-full overflow-x-auto">
-            <table className="data-table">
+            <table className={T_TABELA} role="table">
               <caption className="sr-only">{kind === "receita" ? "Títulos a receber" : "Contas a pagar"}</caption>
-              <thead>
-                <tr>
-                  <th scope="col" className="px-3 py-2.5">Descrição</th>
-                  {kind === "receita" && <th scope="col" className="px-3 py-2.5">Cliente / processo</th>}
-                  <th scope="col" className="px-3 py-2.5">Vencimento</th>
-                  <th scope="col" className="px-3 py-2.5">Situação</th>
-                  <th scope="col" className="px-3 py-2.5 text-right">Valor</th>
-                  <th scope="col" className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
+              <thead className="max-sm:sr-only" role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader" className="px-3 py-2.5">Descrição</th>
+                  {kind === "receita" && <th scope="col" role="columnheader" className="px-3 py-2.5">Cliente / processo</th>}
+                  <th scope="col" role="columnheader" className="px-3 py-2.5">Vencimento</th>
+                  <th scope="col" role="columnheader" className="px-3 py-2.5">Situação</th>
+                  <th scope="col" role="columnheader" className="px-3 py-2.5 text-right">Valor</th>
+                  <th scope="col" role="columnheader" className="px-3 py-2.5"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block" role="rowgroup">
                 {rows.map((e) => {
                   const cl = one(e.clients), pr = one(e.processes);
                   const emAberto = e.status === "aberto" || e.status === "parcial";
@@ -568,34 +587,34 @@ async function Titulos({ kind, sp, vence, hoje, pagina, ctx, href, processoOpt, 
                     ? tryPixPayload({ key: st.pix_key, name: st.pix_name ?? office.name, city: st.pix_city ?? office.city ?? "", amountCents: e.open_cents, txid: e.id.replace(/-/g, "").slice(0, 25) })
                     : null;
                   return (
-                    <tr key={e.id} className={`h-11 ${e.status === "cancelado" ? "text-muted" : ""}`}>
-                      <td className="p-3 align-top">
+                    <tr key={e.id} role="row" className={`h-11 ${T_LINHA} ${e.status === "cancelado" ? "text-muted" : ""}`}>
+                      <td role="cell" className={`p-3 align-top ${T_DESC}`}>
                         <span className={e.status === "cancelado" ? "line-through" : "text-ink"}>{e.description}</span>
                         <span className="block text-small font-normal text-muted">
                           {[kind === "receita" ? TIPO_RECEITA[e.tipo ?? ""] : e.category, e.contract_id ? "contrato" : null, e.last_contact_at ? `cobrado ${dmy(diaBR(e.last_contact_at))}` : null].filter(Boolean).join(" · ")}
                         </span>
                       </td>
                       {kind === "receita" && (
-                        <td className="p-3 align-top">
+                        <td role="cell" className={`p-3 align-top ${T_LARGA} ${cl || pr ? "" : T_OCULTA}`}>
                           {cl ? <Link href={`/app/clientes/${cl.id}`} className="btn-link">{cl.name}</Link> : <span className="text-muted">—</span>}
                           {pr && <Link href={`/app/processos/${pr.id}`} className="mono block text-small font-normal text-muted hover:text-ink">{pr.numero_mask ?? pr.numero}</Link>}
                         </td>
                       )}
-                      <td className={`text-data whitespace-nowrap p-3 align-top ${late ? "font-semibold text-danger" : ""}`}>
-                        {dmy(e.due_date)}
+                      <td role="cell" className={`text-data whitespace-nowrap p-3 align-top ${T_CEL} max-sm:whitespace-normal ${late ? "font-semibold text-danger" : ""}`}>
+                        <span className={ROTULO_CEL}>Vencimento </span>{dmy(e.due_date)}
                         {relativo && <span className={`block font-sans text-caption font-normal ${late ? "text-danger" : "text-muted"}`}>{relativo}</span>}
                         {e.paid_at && <span className="block text-caption font-normal text-muted">{kind === "receita" ? "recebido" : "pago"} {dmy(e.paid_at)}</span>}
                       </td>
-                      <td className="p-3 align-top"><Situacao status={e.status} due={e.due_date} hoje={hoje} /></td>
-                      <td className="text-data whitespace-nowrap p-3 text-right align-top font-medium">
+                      <td role="cell" className={`p-3 align-top ${T_CEL} max-sm:justify-self-end`}><Situacao status={e.status} due={e.due_date} hoje={hoje} /></td>
+                      <td role="cell" className={`text-data whitespace-nowrap p-3 text-right align-top font-medium ${T_VALOR}`}>
                         {brl(e.amount_cents)}
                         {e.status === "parcial" && <span className="block text-small font-normal text-muted">falta {brl(e.open_cents)}</span>}
                         {encargosHoje && encargosHoje.totalCents > e.open_cents && (
-                          <span className="block text-small font-normal text-danger" title={encargosHoje.memoria.join(" ")}>com encargos hoje {brl(encargosHoje.totalCents)}</span>
+                          <span className="block text-small font-normal text-danger" title={encargosHoje.memoria.join(" ")}><span className="max-sm:block max-sm:font-sans">com encargos hoje</span> {brl(encargosHoje.totalCents)}</span>
                         )}
                       </td>
-                      <td className="p-3 align-top">
-                        <div className="flex flex-wrap items-center justify-end gap-1">
+                      <td role="cell" className={`p-3 align-top ${T_LARGA}`}>
+                        <div className={T_ACOES}>
                           {podeCobrar && (
                             <CobrancaButton entryId={e.id} clientName={cl?.name ?? null} phone={cl?.phone ?? null} email={cl?.email ?? null}
                               subject={`Pagamento: ${e.description}`}
@@ -740,16 +759,16 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
       {error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar as despesas.</Empty> : rows.length ? (
         <>
           <div className="card relative max-w-full overflow-x-auto">
-            <table className="data-table">
+            <table className={T_TABELA} role="table">
               <caption className="sr-only">Despesas de processos</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Despesa</th><th scope="col">Processo</th><th scope="col">Data</th>
-                  {temPagamento && <th scope="col">Pagamento</th>}
-                  <th scope="col">Reembolso</th><th scope="col" className="text-right">Valor</th><th scope="col"><span className="sr-only">Ações</span></th>
+              <thead className="max-sm:sr-only" role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Despesa</th><th scope="col" role="columnheader">Processo</th><th scope="col" role="columnheader">Data</th>
+                  {temPagamento && <th scope="col" role="columnheader">Pagamento</th>}
+                  <th scope="col" role="columnheader">Reembolso</th><th scope="col" role="columnheader" className="text-right">Valor</th><th scope="col" role="columnheader"><span className="sr-only">Ações</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="max-sm:block" role="rowgroup">
                 {rows.map((x) => {
                   const pr = one(x.processes), cl = one(x.clients), r = rBy.get(x.id);
                   const naoPaga = temPagamento && !x.paid_on && x.paid_by !== "cliente";
@@ -757,15 +776,15 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
                   // "fin.lancar" mexe em todas; só "fin.despesas", nas que a própria pessoa lançou (igual ao servidor).
                   const podeMexer = ctx.fin.lancar || (ctx.fin.despesas && x.created_by === ctx.user.id);
                   return (
-                    <tr key={x.id} className="h-11">
-                      <td className="align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
-                      <td className="align-top">
+                    <tr key={x.id} role="row" className={`h-11 ${T_LINHA}`}>
+                      <td role="cell" className={`align-top ${T_DESC}`}>{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
+                      <td role="cell" className={`align-top ${T_LARGA} ${pr || cl ? "" : T_OCULTA}`}>
                         {pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}
                         {cl && <span className="block text-small font-normal text-muted">{cl.name}</span>}
                       </td>
-                      <td className="text-data whitespace-nowrap align-top">{dmy(x.spent_on)}</td>
+                      <td role="cell" className={`text-data whitespace-nowrap align-top ${T_LARGA}`}><span className={ROTULO_CEL}>Data </span>{dmy(x.spent_on)}</td>
                       {temPagamento && (
-                        <td className="align-top">
+                        <td role="cell" className={`align-top ${T_LARGA} ${x.paid_by === "cliente" ? T_OCULTA : ""}`}>
                           {x.paid_by === "cliente" ? <span className="text-small text-muted">—</span>
                             : x.paid_on ? <span className="text-small text-ink-2">Paga em <span className="text-data">{dmy(x.paid_on)}</span></span>
                               : <span className={`badge rounded-md ${vencida ? "border-deadline-critical-line bg-deadline-critical-bg text-deadline-critical" : "border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon"}`}>
@@ -773,13 +792,13 @@ async function Despesas({ sp, hoje, pagina, ctx, href, processoOpt, clienteOpt, 
                               </span>}
                         </td>
                       )}
-                      <td className="align-top">
+                      <td role="cell" className={`align-top ${T_LARGA}`}>
                         {r ? <span className={`badge ${STATUS_TITULO[situacaoTitulo(r.status, null, hoje)].cls}`}>{r.status === "pago" ? "Reembolsado" : r.status === "cancelado" ? "Cancelado" : `A reembolsar ${brl(r.open_cents)}`}</span>
                           : <span className="text-small text-muted">{x.paid_by === "cliente" ? "Pago pelo cliente" : "Sem reembolso"}</span>}
                       </td>
-                      <td className="text-data whitespace-nowrap text-right align-top font-medium">{brl(x.amount_cents)}</td>
-                      <td className="align-top">
-                        <div className="flex flex-wrap items-center justify-end gap-1">
+                      <td role="cell" className={`text-data whitespace-nowrap text-right align-top font-medium ${T_VALOR}`}>{brl(x.amount_cents)}</td>
+                      <td role="cell" className={`align-top ${T_LARGA}`}>
+                        <div className={T_ACOES}>
                           {naoPaga && podeMexer && <MarcarPagaButton id={x.id} hoje={hoje} />}
                           {temPagamento && x.paid_on && x.paid_by !== "cliente" && podeMexer && (
                             <ActionButton action={setExpensePaidAction.bind(null, x.id, null)} className="btn-ghost px-2 py-1 text-small" title="Voltar para não paga"
@@ -860,34 +879,34 @@ async function MinhasDespesas({ ctx, sp }: { ctx: Ctx; sp: SP }) {
       )}
       {res.error ? <Empty ilustracao={<Moeda size={112} />} title="A lista não carregou.">Não foi possível carregar as despesas.</Empty> : rows.length ? (
         <div className="card relative max-w-full overflow-x-auto">
-          <table className="data-table">
+          <table className={T_TABELA} role="table">
             <caption className="sr-only">Suas despesas de processos</caption>
-            <thead>
-              <tr>
-                <th scope="col">Despesa</th><th scope="col">Processo</th><th scope="col">Data</th>
-                {temPagamento && <th scope="col">Pagamento</th>}
-                <th scope="col" className="text-right">Valor</th><th scope="col"><span className="sr-only">Ações</span></th>
+            <thead className="max-sm:sr-only" role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">Despesa</th><th scope="col" role="columnheader">Processo</th><th scope="col" role="columnheader">Data</th>
+                {temPagamento && <th scope="col" role="columnheader">Pagamento</th>}
+                <th scope="col" role="columnheader" className="text-right">Valor</th><th scope="col" role="columnheader"><span className="sr-only">Ações</span></th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="max-sm:block" role="rowgroup">
               {rows.map((x) => {
                 const pr = one(x.processes);
                 const naoPaga = temPagamento && !x.paid_on && x.paid_by !== "cliente";
                 return (
-                  <tr key={x.id} className="h-11">
-                    <td className="align-top">{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
-                    <td className="align-top">{pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}</td>
-                    <td className="text-data whitespace-nowrap align-top">{dmy(x.spent_on)}</td>
+                  <tr key={x.id} role="row" className={`h-11 ${T_LINHA}`}>
+                    <td role="cell" className={`align-top ${T_DESC}`}>{x.description}<span className="block text-small font-normal text-muted">{CATEGORIA_DESPESA[x.category] ?? x.category} · {x.paid_by === "cliente" ? "cliente pagou direto" : `${(QUEM_PAGOU[x.paid_by] ?? x.paid_by).toLowerCase()} adiantou`}</span></td>
+                    <td role="cell" className={`align-top ${T_LARGA} ${pr ? "" : T_OCULTA}`}>{pr ? <Link href={`/app/processos/${pr.id}`} className="mono btn-link">{pr.numero_mask ?? pr.numero}</Link> : <span className="text-muted">—</span>}</td>
+                    <td role="cell" className={`text-data whitespace-nowrap align-top ${T_LARGA}`}><span className={ROTULO_CEL}>Data </span>{dmy(x.spent_on)}</td>
                     {temPagamento && (
-                      <td className="align-top">
+                      <td role="cell" className={`align-top ${T_LARGA} ${x.paid_by === "cliente" ? T_OCULTA : ""}`}>
                         {x.paid_by === "cliente" ? <span className="text-small text-muted">—</span>
                           : x.paid_on ? <span className="text-small text-ink-2">Paga em <span className="text-data">{dmy(x.paid_on)}</span></span>
                             : <span className="badge rounded-md border-deadline-soon-line bg-deadline-soon-bg text-deadline-soon">Não paga</span>}
                       </td>
                     )}
-                    <td className="text-data whitespace-nowrap text-right align-top font-medium">{brl(x.amount_cents)}</td>
-                    <td className="align-top">
-                      <div className="flex flex-wrap items-center justify-end gap-1">
+                    <td role="cell" className={`text-data whitespace-nowrap text-right align-top font-medium ${T_VALOR}`}>{brl(x.amount_cents)}</td>
+                    <td role="cell" className={`align-top ${T_LARGA}`}>
+                      <div className={T_ACOES}>
                         {naoPaga && <MarcarPagaButton id={x.id} hoje={hoje} />}
                         {x.receipt_path
                           ? <a href={`/api/financeiro/comprovante?despesa=${x.id}`} target="_blank" rel="noopener" className="btn-ghost px-2 py-1 text-small" title={x.receipt_name ?? "Comprovante"}><Paperclip size={12} aria-hidden className="mr-1 inline" />Comprovante</a>

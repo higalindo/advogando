@@ -12,6 +12,7 @@ import { NovoProcessoForm } from "./novo-form";
 import { ModalUrl } from "./modal";
 import { SelecaoProcessos, CheckboxLinha, CheckboxTodos, BarraLote } from "./tabela-selecao";
 import { LoteProcessos } from "./lote";
+import { GuardarLista } from "./voltar-lista";
 import { AREAS, FASES, areaLabel, faseLabel, iaProcessoLigada } from "./dados";
 import { membrosDoEscritorio } from "./membros";
 import { ABAS, ORDENS, lerFiltros, aplicarFiltros, clientesDaBusca, type Aba, type FiltrosSP } from "./filtros";
@@ -318,6 +319,9 @@ export default async function Processos({ searchParams }: { searchParams: Promis
         </>
       )}
 
+      {/* A ficha do processo usa este endereço no link "Processos": volta com os mesmos filtros, ordem e página. */}
+      <GuardarLista destino={params({ pag: pagina > 1 ? String(pagina) : null })} dono={`${user.id}:${office.id}`} />
+
       <nav className={`mb-4 ${segTrilho}`} data-abas="pilula" aria-label="Visões de processos">
         {ABAS.map(([k, label]) => {
           const n = k === "precisam" ? cont.precisam : k === "novidade" ? cont.novidade : k === "ativos" ? cont.ativos : k === "encerrados" ? cont.encerrados : cont.total;
@@ -388,7 +392,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
           <BarraLote membros={membros} userId={user.id} podeEditar={podeEditar} podeTrocarResponsavel={podeTrocarResp} />
           <p className="mb-2 text-small text-muted" aria-live="polite"><span className="font-mono tabular-nums text-ink-2">{total}</span> processo{total === 1 ? "" : "s"}</p>
           <div className="card relative overflow-x-auto">
-            {/* Celular (< md): um cartão por processo no lugar da tabela de 9 colunas. */}
+            {/* Celular (< md): um cartão por processo no lugar da tabela. */}
             <label className="flex min-h-10 cursor-pointer items-center gap-2.5 border-b border-line px-4 py-1 text-small text-ink-2 md:hidden">
               <CheckboxTodos ids={linhas.map((p) => p.id)} /><span>Marcar todos</span>
             </label>
@@ -431,11 +435,10 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                 <tr>
                   <th scope="col" className="w-10 pl-4"><CheckboxTodos ids={linhas.map((p) => p.id)} /></th>
                   <th scope="col" aria-sort={ordemAria("processo")}>{cabecalho("processo", "Processo")}</th>
-                  <th scope="col">Tribunal</th>
                   <th scope="col">Cliente</th>
                   <th scope="col">Acompanhamento</th>
                   <th scope="col" aria-sort={ordemAria("prazo")}>{cabecalho("prazo", "Próximo prazo")}</th>
-                  <th scope="col" className="text-right">Novas</th><th scope="col">Responsável</th><th scope="col" className="pr-4">Situação</th>
+                  <th scope="col" className="text-right">Novas</th><th scope="col" className="pr-4">Responsável</th>
                 </tr>
               </thead>
               <tbody>
@@ -444,21 +447,28 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                   const parado = um ? -diasAte(um.dia, hoje) : null;
                   const numero = p.numero_mask ?? p.numero;
                   const sub = [areaLabel(p.area), p.etapa ? faseLabel(p.etapa)?.toLowerCase() : null].filter(Boolean).join(", ");
+                  const foraDoAtivo = p.status !== "ativo";
                   return (
                     <tr key={p.id} className="h-11">
                       <td className="pl-4"><CheckboxLinha id={p.id} rotulo={p.titulo ?? numero} /></td>
                       <td className="min-w-56">
                         <Link href={`/app/processos/${p.id}`} className="text-ui font-semibold text-ink underline-offset-2 hover:text-brand-700 hover:underline">{p.titulo ?? numero}</Link>
                         {p.titulo && <span className="mt-0.5 block font-mono text-caption text-ink-2">{numero}</span>}
-                        {sub && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
+                        {/* Tribunal e vara numa linha da própria célula (antes, coluna à parte). */}
+                        {(p.tribunal || p.orgao) && (
+                          <span className="mt-0.5 block max-w-72 truncate text-caption text-muted" title={p.orgao ?? undefined}>
+                            {p.tribunal && <span className="font-mono text-ink-2">{p.tribunal}</span>}
+                            {p.tribunal && p.orgao && " · "}
+                            {p.orgao}
+                          </span>
+                        )}
+                        {(sub || foraDoAtivo) && <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-caption text-muted">
                           {p.area && areaLabel(p.area) && <Etiqueta cor={corDaArea(p.area)} className="py-0">{areaLabel(p.area)}</Etiqueta>}
                           {p.etapa && <span>{faseLabel(p.etapa)}</span>}
                           {p.classe && <span className="hidden xl:inline">· {corrigirCaixaAlta(p.classe)}</span>}
+                          {/* Situação só aparece quando foge do normal: "Ativo" em toda linha era ruído. */}
+                          {foraDoAtivo && <span className="badge rounded-md border-line bg-sunken py-0 text-ink-2"><span className="sr-only">Situação: </span>{STATUS_LABEL[p.status] ?? p.status}</span>}
                         </span>}
-                      </td>
-                      <td className="max-w-52">
-                        {p.tribunal ? <span className="font-mono text-data text-ink">{p.tribunal}</span> : <span className="text-muted">—</span>}
-                        {p.orgao && <span className="mt-0.5 block truncate text-caption text-muted" title={p.orgao}>{p.orgao}</span>}
                       </td>
                       <td className="text-ink">{clienteDaLinha(p, "—")}</td>
                       <td className="min-w-56 max-w-80">
@@ -473,8 +483,7 @@ export default async function Processos({ searchParams }: { searchParams: Promis
                       </td>
                       <td className="whitespace-nowrap">{blocoPrazo(p)}</td>
                       <td className="text-right">{p.novas > 0 ? <span className="badge rounded-full border-info/30 bg-info-50 font-mono text-info">{p.novas}</span> : <span className="text-data text-muted">0</span>}</td>
-                      <td className="text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
-                      <td className="pr-4">{STATUS_LABEL[p.status] ?? p.status}</td>
+                      <td className="pr-4 text-ink-2">{p.responsible_id ? nomeResp.get(p.responsible_id) ?? <span className="text-muted">fora da equipe</span> : <span className="text-muted">—</span>}</td>
                     </tr>
                   );
                 })}

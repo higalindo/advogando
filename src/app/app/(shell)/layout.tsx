@@ -1,6 +1,6 @@
 import { numeroOab } from "@/lib/oab-formato";
 import Link from "@/components/link";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import { ShieldCheck } from "lucide-react";
 import { requireOffice, officeHasAccess } from "@/lib/auth";
@@ -23,7 +23,13 @@ import { passosJuridicos, motivoAguardando } from "./hoje/passos";
 
 export const metadata: Metadata = { title: { default: "App", template: "%s · Advogando" }, robots: { index: false, follow: false } };
 
-type Prefs = { tips?: Record<string, boolean>; passos_ocultos?: boolean; densidade?: "conforto" | "compacta"; atalhos?: boolean };
+// A barra de abas do celular encosta na borda de baixo: com viewport-fit=cover o iPhone (PWA instalado) informa a área
+// do indicador de início em env(safe-area-inset-bottom), que a barra soma ao próprio rodapé. Vale só para o casco do painel.
+// Com "cover" o navegador deixa de recuar a página para dentro do recorte da tela (celular deitado): quem recua é a raiz
+// do casco (pl/pr com env(), abaixo) e, para o que é fixo, as regras "4c" do globals.css.
+export const viewport: Viewport = { viewportFit: "cover" };
+
+type Prefs = { tips?: Record<string, boolean>; passos_ocultos?: boolean; densidade?: "conforto" | "compacta"; atalhos?: boolean; barra_inferior?: boolean };
 type OabRow = { uf: string; number: string; last_sync_error?: string | null; last_synced_at?: string | null; created_at?: string | null };
 
 /** Permissão exigida por item do "+ Novo" (a tela confere de novo no servidor). */
@@ -183,13 +189,14 @@ export default async function AppShell({ children }: { children: React.ReactNode
   // app-movimento: escopo das micro-interações do app; app-tela no <main>: entrada suave de cada tela
   // (globals.css, "Movimento da área logada").
   return (
-    <div className="app-movimento flex min-h-dvh bg-canvas">
+    <div className="app-movimento flex min-h-dvh bg-canvas pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       <script nonce={nonce} dangerouslySetInnerHTML={{ __html: DENSITY_BOOT }} />
       <a href="#conteudo" className="sr-only z-[60] rounded-lg bg-ink px-3 py-2 text-sm text-sheet focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Pular para o conteúdo</a>
-      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": (sugeridos ?? 0) + autoN, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} saude={saudeLinha} />
-      {/* Na visualização como função, pb-16 reserva o lugar da faixa fixa do PreviewBanner dentro da altura da página
-          (a coluna estica até a altura da linha, min-h-dvh): em tela curta não sobra rolagem além do fim. */}
-      <div className={`flex min-w-0 flex-1 flex-col${ctx.preview ? " pb-16" : ""}`}>
+      <SideNav badges={{ "/app/publicacoes": novas, "/app/hoje": (sugeridos ?? 0) + autoN, "/app/ajuda": suporte }} steps={steps} hidden={escondidas} saude={saudeLinha} barraInferior={prefs.barra_inferior !== false} />
+      {/* O rodapé da coluna reserva o lugar do que fica fixo embaixo, dentro da altura da página (a coluna estica até
+          a altura da linha, min-h-dvh): a barra de abas do celular (--barra-inferior, definida no globals.css só abaixo
+          de lg; zero no computador e na impressão) e, na visualização como função, a faixa de 4rem da visualização (preview-banner.tsx). */}
+      <div className="flex min-w-0 flex-1 flex-col" style={{ paddingBottom: `calc(var(--barra-inferior, 0px) + ${ctx.preview ? "4rem" : "0px"})` }}>
         {/* No teste reservado quem avisa do modo leitura é o TrialBanner (cadastrar o cartão libera). */}
         {!access && !testeReservado && (
           <div className="bg-danger px-4 py-2 text-center text-sm text-on-danger">

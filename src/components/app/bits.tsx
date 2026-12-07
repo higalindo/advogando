@@ -197,7 +197,7 @@ export function situacaoPrazo(fim: string | null | undefined, hoje: string, feri
   }
   if (f === hoje) return { texto: "Vence hoje", tom: "danger" };
   const n = diasUteisAte(hoje, f, feriados);
-  const faltam = n > 0 ? `faltam ${plural(n, "dia útil", "dias úteis")}` : `vence ${dm(f)}`;
+  const faltam = n === 1 ? "falta 1 dia útil" : n > 0 ? `faltam ${plural(n, "dia útil", "dias úteis")}` : `vence ${dm(f)}`;
   const m = meta?.slice(0, 10);
   if (m && m < f) {
     if (m < hoje) return { texto: `Meta interna vencida · ${faltam}`, tom: "warn" };

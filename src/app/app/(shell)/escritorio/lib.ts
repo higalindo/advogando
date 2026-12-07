@@ -8,7 +8,7 @@
 
 export type AiSettings = { resumo_publicacao: boolean; resumo_processo: boolean };
 /** Mesmos valores usados pelo shell (src/app/app/_actions/shell.ts → setDensity). */
-export type ProfilePrefs = { densidade: "conforto" | "compacta"; atalhos: boolean };
+export type ProfilePrefs = { densidade: "conforto" | "compacta"; atalhos: boolean; barra_inferior: boolean };
 
 const obj = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 const bool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
@@ -30,6 +30,7 @@ export function readProfilePrefs(profile: unknown): ProfilePrefs {
   return {
     densidade: p.densidade === "compacta" ? "compacta" : "conforto",
     atalhos: bool(p.atalhos, true),
+    barra_inferior: bool(p.barra_inferior, true),
   };
 }
 

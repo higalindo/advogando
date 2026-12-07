@@ -723,10 +723,10 @@ export async function updateOfficeSettingsBlock(block: string, values: unknown):
  * Preferências pessoais (profiles.prefs): densidade (mesmos valores do setDensity do shell) e atalhos de uma letra.
  * Grava as duas de uma vez, lendo o valor atual do banco, para não sobrescrever as outras chaves (dicas, visita).
  */
-export async function updateProfilePrefs(input: { densidade?: "conforto" | "compacta"; atalhos?: boolean }): Promise<R> {
+export async function updateProfilePrefs(input: { densidade?: "conforto" | "compacta"; atalhos?: boolean; barra_inferior?: boolean }): Promise<R> {
   const ctx = await requireOffice();
   if (ctx.preview) return fail(PREVIEW_BLOCKED_MSG);
-  const p = z.object({ densidade: z.enum(["conforto", "compacta"]).optional(), atalhos: z.boolean().optional() }).safeParse(input ?? {});
+  const p = z.object({ densidade: z.enum(["conforto", "compacta"]).optional(), atalhos: z.boolean().optional(), barra_inferior: z.boolean().optional() }).safeParse(input ?? {});
   if (!p.success) return fail("Valores inválidos.");
   const { data: cur, error: rErr } = await ctx.supabase.from("profiles").select("prefs").eq("id", ctx.user.id).maybeSingle();
   if (rErr) return fail("Preferências indisponíveis: atualização do banco pendente.");

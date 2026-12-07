@@ -94,6 +94,14 @@ function Cartao({ i, href, selecionado, soXl, compacto, hoje, feriados, botoes }
             {sit && <span className={TOM[sit.tom]}> · {sit.texto}</span>}
           </p>
         )}
+        {i.audiencia && (
+          <p className="mt-1.5 text-caption" data-audiencia={i.audiencia.status}>
+            <span className={i.audiencia.status === "sugerida" ? "font-semibold text-warn" : "font-semibold text-brand-700"}>
+              {i.audiencia.status === "sugerida" ? "Audiência a confirmar" : "Audiência na agenda"}
+            </span>
+            <span className="font-mono tabular-nums text-ink-2"> · {dm(i.audiencia.data)}{i.audiencia.hora ? `, ${i.audiencia.hora}` : ""}</span>
+          </p>
+        )}
       </div>
     </Link>
   );
