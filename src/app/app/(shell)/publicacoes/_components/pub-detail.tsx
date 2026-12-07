@@ -379,8 +379,10 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, embutido = false }: {
             <h2 id="h-proc" className="eyebrow">Processo</h2>
             {proc ? (
               <p className="mt-2 text-small">
-                <Link href={gavetaHref ?? `/app/processos/${proc.id}`} scroll={false} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
-                <Link href={`/app/processos/${proc.id}`} className="btn-link ml-2 text-caption">Abrir completo</Link>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <Link href={gavetaHref ?? `/app/processos/${proc.id}`} scroll={false} className="text-data font-semibold text-ink hover:underline">{proc.numero_mask}</Link>
+                  <Link href={`/app/processos/${proc.id}`} className="btn-link text-caption">Abrir completo</Link>
+                </span>
                 {proc.clients?.name ? <span className="mt-1 block text-muted">Cliente: {normalizarNome(proc.clients.name)}</span>
                   : procRaw?.clients ? <span className="block text-muted">Cliente informado (sem acesso a clientes).</span>
                   : <span className="block text-muted">Sem cliente vinculado.</span>}
