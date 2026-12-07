@@ -7,6 +7,7 @@ import { runSyncNow } from "../actions";
 import { rodarRechecagem, rodarAndamentos, classificarSemCategoriaLote } from "../actions-djen";
 import { H1, Table, Stat, dt } from "../ui";
 import { RepararTextos } from "./reparar-textos";
+import { LiberacaoEdicao } from "./liberacao";
 
 export const metadata = { title: "Captura DJEN" };
 export const maxDuration = 300;
@@ -59,6 +60,8 @@ export default async function AdminDjen() {
         <Stat label="Fila de IA" value={filaIa ?? 0} />
         <Stat label="Falhas de IA (3 tentativas)" value={errosIa ?? 0} />
       </div>
+
+      <LiberacaoEdicao />
 
       <section aria-labelledby="manutencao" className="mb-10 space-y-3">
         <h2 id="manutencao" className="text-heading text-ink">Manutenção</h2>
