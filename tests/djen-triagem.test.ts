@@ -5,8 +5,10 @@ import { supabaseFalso, type Linha } from "./_supabase-falso.ts";
 import {
   triarPublicacao, hojeEmBrasilia, compromissoJaPassou, ehCargaInicial, marcasDaCarga, aiJsonDaCargaInicial,
   montarTriagem, lerTriagem, textoAvisoTriagem, textoResumoCarga, duvidasDoVencimento, diaDeReferencia,
-  FOLGA_VENCIDO_UTEIS, CHAVE_AVISO_CARGA, FILTRO_SEM_TRIAGEM,
+  FOLGA_VENCIDO_UTEIS, FOLGA_DUVIDA_UTEIS, CHAVE_AVISO_CARGA, FILTRO_SEM_TRIAGEM, folgaExigida, textoDuvidasToleradas,
+  contagemTocaRecesso, type DuvidaTriagem,
 } from "../src/lib/djen-triagem.ts";
+import { diasCitados } from "../src/lib/ai-guard.ts";
 import { calcularPrazo, diasUteisAte } from "../src/lib/prazos.ts";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -170,15 +172,208 @@ test("triagem: folga em dias úteis. Vencido há pouco segue o fluxo normal (fer
   assert.equal(triarPublicacao({ ...b, dataFim: "2026-11-01", uteisDesdeVencimento: Number.NaN }).arquivar, false);
 });
 
-test("triagem: qualquer dúvida sobre o vencimento impede o arquivamento", () => {
-  const b = { hoje: HOJE, capturadaEm: HOJE, primeiraCaptura: true, dataFim: "2026-11-13", uteisDesdeVencimento: 15 };
-  assert.equal(triarPublicacao({ ...b, duvidas: [] }).arquivar, true);
-  assert.deepEqual(triarPublicacao({ ...b, duvidas: ["dobro"] }), { arquivar: false, motivo: "duvida" });
-  assert.deepEqual(triarPublicacao({ ...b, duvidas: ["mais_de_um_prazo", "data_futura"] }), { arquivar: false, motivo: "duvida" });
-  // Dúvida sobre o INÍCIO do prazo: "ainda não começou a contar" (regra 2 do dono)
-  for (const d of ["citacao", "intimacao_pessoal", "inicio_depende_de_ato"] as const) {
-    assert.deepEqual(triarPublicacao({ ...b, duvidas: [d] }), { arquivar: false, motivo: "ainda_nao_comecou" });
+// Base das dúvidas: prazo de 15 dias úteis, vencido em 13/11; os dias úteis desde o vencimento vêm em cada caso.
+const comDuvida = (duvidas: DuvidaTriagem[], uteis: number | null | undefined, extra: Partial<Parameters<typeof triarPublicacao>[0]> = {}) =>
+  triarPublicacao({ hoje: HOJE, capturadaEm: HOJE, primeiraCaptura: true, dataInicio: "2026-10-23", dataFim: "2026-11-13", prazoDias: 15, dobroAplicado: false, duvidas, uteisDesdeVencimento: uteis, ...extra });
+const NAO = { arquivar: false, motivo: "duvida" } as const;
+
+test("triagem: dúvida simples (confiança, aviso do cálculo, réu preso) arquiva só com MAIS de 5 dias úteis de vencido", () => {
+  assert.equal(FOLGA_DUVIDA_UTEIS, 5);
+  assert.equal(FOLGA_VENCIDO_UTEIS, 3, "sem dúvida a folga continua 3");
+  for (const d of ["confianca", "aviso_calculo", "reu_preso"] as const) {
+    assert.deepEqual(comDuvida([d], 4), NAO, d);
+    assert.deepEqual(comDuvida([d], 5), NAO, `${d}: 5 dias úteis ainda não arquiva`);
+    assert.deepEqual(comDuvida([d], 6), { arquivar: true, motivo: "prazo_vencido", dataFim: "2026-11-13", duvidasToleradas: [d], folgaExigida: 5 }, `${d}: 6 arquiva`);
   }
+  // As três juntas não somam nada: continuam valendo os 5
+  assert.deepEqual(comDuvida(["confianca", "aviso_calculo", "reu_preso"], 5), NAO);
+  assert.equal(comDuvida(["confianca", "aviso_calculo", "reu_preso"], 6).arquivar, true);
+  // Sem dúvida nenhuma, nada muda: 4 dias úteis bastam e a decisão não carrega campos de dúvida
+  assert.deepEqual(comDuvida([], 4), { arquivar: true, motivo: "prazo_vencido", dataFim: "2026-11-13" });
+  assert.deepEqual(comDuvida([], 3), { arquivar: false, motivo: "vencido_ha_pouco" });
+});
+
+test("triagem: dobro incerto ou afastado só arquiva o que estaria vencido mesmo contando em dobro, mais 5 dias úteis", () => {
+  // Prazo de 15: em dobro venceria 15 dias úteis depois. Folga 15 + 5 = 20
+  assert.equal(folgaExigida({ duvidas: ["dobro"], prazoDias: 15 }), 20);
+  assert.deepEqual(comDuvida(["dobro"], 20), NAO);
+  assert.deepEqual(comDuvida(["dobro"], 21), { arquivar: true, motivo: "prazo_vencido", dataFim: "2026-11-13", duvidasToleradas: ["dobro"], folgaExigida: 20 });
+  // Prazo de 5: folga 10
+  assert.equal(comDuvida(["dobro"], 10, { prazoDias: 5 }).arquivar, false);
+  assert.equal(comDuvida(["dobro"], 11, { prazoDias: 5 }).arquivar, true);
+  // A conta já foi feita em dobro: a dúvida é o inverso (o prazo real seria menor). Bastam os 5
+  assert.equal(folgaExigida({ duvidas: ["dobro"], prazoDias: 15, dobroAplicado: true }), 5);
+  assert.equal(comDuvida(["dobro"], 5, { dobroAplicado: true }).arquivar, false);
+  assert.equal(comDuvida(["dobro"], 6, { dobroAplicado: true }).arquivar, true);
+  // Dias corridos: cada dia corrido de diferença é exigido como dia ÚTIL de folga (mais rigoroso), a conta é a mesma
+  assert.equal(comDuvida(["dobro"], 20, { prazoDias: 15 }).arquivar, false);
+});
+
+test("triagem: mais de um prazo no texto só arquiva o que estaria vencido pelo MAIOR prazo citado, mais 5 dias úteis", () => {
+  // Texto com 5 e 15 dias, conta feita com 5: folga (15 - 5) + 5 = 15
+  const b = { prazoDias: 5, maiorPrazoCitado: 15 };
+  assert.equal(folgaExigida({ duvidas: ["mais_de_um_prazo"], ...b }), 15);
+  assert.deepEqual(comDuvida(["mais_de_um_prazo"], 15, b), NAO);
+  assert.deepEqual(comDuvida(["mais_de_um_prazo"], 16, b), { arquivar: true, motivo: "prazo_vencido", dataFim: "2026-11-13", duvidasToleradas: ["mais_de_um_prazo"], folgaExigida: 15 });
+  // A conta já usou o maior (ou um prazo maior que os do texto): mínimo 0, valem os 5
+  assert.equal(comDuvida(["mais_de_um_prazo"], 5, { prazoDias: 15, maiorPrazoCitado: 15 }).arquivar, false);
+  assert.equal(comDuvida(["mais_de_um_prazo"], 6, { prazoDias: 15, maiorPrazoCitado: 15 }).arquivar, true);
+  assert.equal(folgaExigida({ duvidas: ["mais_de_um_prazo"], prazoDias: 30, maiorPrazoCitado: 15 }), 5);
+  // Sem saber o maior prazo citado, não arquiva, por mais antigo que seja o vencimento
+  for (const maiorPrazoCitado of [undefined, null, 0, Number.NaN, -3]) {
+    assert.deepEqual(comDuvida(["mais_de_um_prazo"], 500, { prazoDias: 5, maiorPrazoCitado }), NAO, String(maiorPrazoCitado));
+  }
+});
+
+test("triagem: várias dúvidas juntas valem pela exigência mais rigorosa", () => {
+  // Dobro incerto + mais de um prazo (5 e 15), conta com 5 simples. Pior hipótese: 15 em dobro = 30. Folga 30 - 5 + 5 = 30
+  // (nunca menos do que a soma das folgas adicionais: 5 do dobro + 10 do maior prazo + 5 = 20)
+  const b = { prazoDias: 5, maiorPrazoCitado: 15 };
+  assert.equal(folgaExigida({ duvidas: ["dobro", "mais_de_um_prazo"], ...b }), 30);
+  assert.equal(comDuvida(["dobro", "mais_de_um_prazo"], 20, b).arquivar, false, "a soma simples das folgas não basta");
+  assert.equal(comDuvida(["dobro", "mais_de_um_prazo"], 30, b).arquivar, false);
+  assert.deepEqual(comDuvida(["mais_de_um_prazo", "dobro", "confianca"], 31, b),
+    { arquivar: true, motivo: "prazo_vencido", dataFim: "2026-11-13", duvidasToleradas: ["mais_de_um_prazo", "dobro", "confianca"], folgaExigida: 30 });
+  // Quando o maior prazo citado é o usado, a pior hipótese é exatamente a soma: 15 (dobro) + 0 + 5 = 20
+  assert.equal(folgaExigida({ duvidas: ["dobro", "mais_de_um_prazo"], prazoDias: 15, maiorPrazoCitado: 15 }), 20);
+  // Conta já em dobro com mais de um prazo no texto: o maior prazo citado também entra em dobro. (15 - 5) x 2 + 5 = 25
+  assert.equal(folgaExigida({ duvidas: ["mais_de_um_prazo"], prazoDias: 5, maiorPrazoCitado: 15, dobroAplicado: true }), 25);
+  assert.equal(comDuvida(["mais_de_um_prazo"], 25, { ...b, dobroAplicado: true }).arquivar, false);
+  assert.equal(comDuvida(["mais_de_um_prazo"], 26, { ...b, dobroAplicado: true }).arquivar, true);
+  // Dúvida simples junto com dobro: vale a do dobro
+  assert.equal(comDuvida(["reu_preso", "dobro"], 20).arquivar, false);
+  assert.equal(comDuvida(["reu_preso", "dobro"], 21).arquivar, true);
+  // Dúvida tolerável junto com uma que impede sempre: impede
+  assert.deepEqual(comDuvida(["confianca", "data_futura"], 500), NAO);
+  assert.deepEqual(comDuvida(["mais_de_um_prazo", "data_futura"], 500, b), NAO);
+  assert.deepEqual(comDuvida(["dobro", "citacao"], 500), { arquivar: false, motivo: "ainda_nao_comecou" });
+});
+
+test("triagem: réu preso com contagem que encosta em 20/12 a 20/01 não arquiva (se a detecção errou, o prazo estava suspenso)", () => {
+  assert.equal(contagemTocaRecesso("2026-10-23", "2026-11-13"), false);
+  assert.equal(contagemTocaRecesso("2026-12-10", "2026-12-18"), false, "termina na sexta antes do recesso");
+  assert.equal(contagemTocaRecesso("2026-12-10", "2026-12-21"), true, "vencimento prorrogado para dentro do recesso");
+  assert.equal(contagemTocaRecesso("2026-12-31", "2027-01-11"), true);
+  assert.equal(contagemTocaRecesso("2027-01-20", "2027-01-29"), true);
+  assert.equal(contagemTocaRecesso("2027-01-21", "2027-02-01"), false);
+  assert.equal(contagemTocaRecesso("2026-12-01", "2027-02-01"), true, "atravessa o recesso inteiro");
+  for (const [a, b] of [[null, "2026-11-13"], ["2026-10-23", null], [undefined, undefined], ["2026-11-13", "2026-10-23"], ["x", "y"]]) {
+    assert.equal(contagemTocaRecesso(a, b), null);
+  }
+  // Fora do recesso a conta é a mesma com ou sem réu preso: valem os 5 dias úteis
+  assert.equal(folgaExigida({ duvidas: ["reu_preso"], prazoDias: 10, dataInicio: "2026-10-23", dataFim: "2026-11-03" }), 5);
+  assert.equal(folgaExigida({ duvidas: ["reu_preso"], prazoDias: 10, dataInicio: "2026-12-31", dataFim: "2027-01-11" }), null);
+  assert.equal(folgaExigida({ duvidas: ["reu_preso", "dobro"], prazoDias: 10, dataInicio: "2026-12-31", dataFim: "2027-01-11" }), null);
+
+  // Cenário real, com o motor: disponibilizada em 29/12/2026, 10 dias corridos, "réu preso" detectado por engano.
+  // Conta com réu preso: início 31/12, fatal 11/01/2027. Com réu solto, o prazo só corre a partir de 21/01: fatal 01/02.
+  const feriados = [{ day: "2027-01-01", name: "Confraternização Universal", scope: "NACIONAL" }];
+  for (const [disp, dias] of [["2026-12-29", 10], ["2027-01-04", 10], ["2026-12-29", 8]] as const) {
+    const preso = calcularPrazo({ dataDisponibilizacao: disp, dias, contagem: "corridos", emDobro: false, holidays: feriados, reuPreso: true });
+    const solto = calcularPrazo({ dataDisponibilizacao: disp, dias, contagem: "corridos", emDobro: false, holidays: feriados, reuPreso: false });
+    assert.ok(solto.dataFim >= "2027-01-28", `${disp}: com réu solto o prazo vai além de 28/01 (${solto.dataFim})`);
+    for (const captura of ["2027-01-28", "2027-01-29", "2027-02-01", "2027-02-26"]) {
+      const uteis = diasUteisAte(preso.dataFim, captura, new Set(feriados.map((f) => f.day)));
+      assert.ok(uteis > FOLGA_DUVIDA_UTEIS, "a folga simples de 5 não seguraria");
+      assert.deepEqual(triarPublicacao({
+        hoje: captura, capturadaEm: captura, primeiraCaptura: true, dataInicio: preso.dataInicio, dataFim: preso.dataFim,
+        duvidas: ["reu_preso"], uteisDesdeVencimento: uteis, prazoDias: dias, dobroAplicado: false,
+      }), NAO, `${disp} ${dias}d capturada em ${captura}`);
+    }
+  }
+});
+
+test("triagem: prazos sucessivos no texto (um começa quando o outro termina) não arquivam; alternativos seguem a regra do maior prazo", () => {
+  const sinais = (texto: string) => duvidasDoVencimento({ ref: "2026-04-01", confianca: "alta", texto, tipoComunicacao: "Intimação", diasNoTexto: diasCitados(texto) });
+  for (const texto of [
+    "Manifeste-se o autor em réplica no prazo de 15 dias. Em seguida, independentemente de nova intimação, especifiquem as partes as provas em 10 dias.",
+    "Diga o autor em 5 dias. Após, manifeste-se o réu no prazo de 15 (quinze) dias.",
+    "Às partes para alegações finais no prazo sucessivo de 15 dias, e ao perito para esclarecimentos em 5 dias.",
+    "Réplica em 15 dias. Decorrido o prazo, digam as partes em cinco dias se têm provas a produzir.",
+    "Prazo de 15 dias para a réplica e, na sequência, 10 dias para especificação de provas.",
+    "Manifestem-se em 10 dias e, depois, em 5 dias, sobre o laudo.",
+  ]) {
+    const d = sinais(texto);
+    assert.ok(d.includes("mais_de_um_prazo") && d.includes("prazos_sucessivos"), texto);
+  }
+  // Sem sinal de sequência ligado a um prazo: só "mais de um prazo" (regra do maior prazo citado)
+  for (const texto of [
+    "Manifeste-se o autor em 15 dias sobre a contestação e em 5 dias sobre os documentos. Após, conclusos.",
+    "Prazo de 5 dias para o autor e de 15 dias para o réu.",
+  ]) assert.deepEqual(sinais(texto), ["mais_de_um_prazo"], texto);
+  // Um prazo só no texto: "em seguida" não vira dúvida
+  assert.deepEqual(sinais("Manifeste-se em 15 dias. Em seguida, voltem conclusos."), []);
+  assert.deepEqual(sinais("Decorrido o prazo de 15 dias, certifique-se."), []);
+
+  // Cenário real, com o motor: 15 dias e depois 10, disponibilizada em 02/03/2026, capturada em 01/04/2026.
+  // O prazo das provas (15 + 10 dias úteis) vence em 08/04: está vivo. Pela regra do maior prazo seria arquivada.
+  const texto = "Manifeste-se o autor em réplica no prazo de 15 dias. Em seguida, independentemente de nova intimação, especifiquem as partes as provas em 10 dias.";
+  const feriados = [{ day: "2026-04-03", name: "Sexta-feira da Paixão", scope: "NACIONAL" }, { day: "2026-04-21", name: "Tiradentes", scope: "NACIONAL" }];
+  const citados = diasCitados(texto);
+  for (const lido of [15, 10]) {
+    const calc = calcularPrazo({ dataDisponibilizacao: "2026-03-02", dias: lido, contagem: "uteis", emDobro: false, holidays: feriados });
+    const uteis = diasUteisAte(calc.dataFim, "2026-04-01", new Set(feriados.map((f) => f.day)));
+    const entrada = {
+      hoje: "2026-04-01", capturadaEm: "2026-04-01", primeiraCaptura: true, dataInicio: calc.dataInicio, dataFim: calc.dataFim,
+      uteisDesdeVencimento: uteis, prazoDias: lido, dobroAplicado: false, maiorPrazoCitado: Math.max(...citados),
+    };
+    assert.equal(triarPublicacao({ ...entrada, duvidas: ["mais_de_um_prazo"] }).arquivar, true, "só pelo maior prazo, arquivaria");
+    assert.deepEqual(triarPublicacao({ ...entrada, duvidas: sinais(texto) }), NAO, `lido ${lido}`);
+  }
+});
+
+test("triagem: dúvidas que continuam impedindo SEMPRE, por mais antigo que seja o vencimento", () => {
+  // Início do prazo que pode depender de outro ato: "ainda não começou a contar" (regra 2 do dono)
+  for (const d of ["citacao", "intimacao_pessoal", "inicio_depende_de_ato"] as const) {
+    assert.deepEqual(comDuvida([d], 500), { arquivar: false, motivo: "ainda_nao_comecou" }, d);
+    assert.equal(folgaExigida({ duvidas: [d], prazoDias: 15 }), null, d);
+  }
+  for (const d of ["prazo_suspenso", "audiencia_futura", "data_futura", "prazos_sucessivos"] as const) {
+    assert.deepEqual(comDuvida([d], 500), NAO, d);
+    assert.equal(folgaExigida({ duvidas: [d], prazoDias: 15 }), null, d);
+  }
+  // Dúvida que a triagem não conhece: impede
+  assert.deepEqual(comDuvida(["outra_coisa" as DuvidaTriagem], 500), NAO);
+});
+
+test("triagem: com dúvida e sem dados confiáveis (dias do prazo, dias úteis desde o vencimento), não arquiva", () => {
+  for (const d of ["confianca", "aviso_calculo", "reu_preso", "dobro"] as const) {
+    // Sem os dias úteis desde o vencimento (não informado, nulo ou inválido)
+    for (const u of [undefined, null, Number.NaN, Number.POSITIVE_INFINITY]) assert.deepEqual(comDuvida([d], u), NAO, `${d} uteis=${String(u)}`);
+    // Sem o número de dias do prazo
+    for (const prazoDias of [undefined, null, 0, -5, Number.NaN]) assert.deepEqual(comDuvida([d], 500, { prazoDias }), NAO, `${d} prazo=${String(prazoDias)}`);
+  }
+  assert.equal(folgaExigida({ duvidas: ["confianca"] }), null);
+  // Réu preso sem as datas da contagem (não dá para saber se encostou no recesso): não arquiva
+  assert.equal(folgaExigida({ duvidas: ["reu_preso"], prazoDias: 15 }), null);
+  assert.deepEqual(comDuvida(["reu_preso"], 500, { dataInicio: null }), NAO);
+  assert.deepEqual(comDuvida(["reu_preso"], 500, { dataInicio: "data" }), NAO);
+  assert.equal(folgaExigida({ duvidas: [] }), FOLGA_VENCIDO_UTEIS);
+  // O resto da regra não muda com dúvida tolerável: captura diária, prazo em aberto, vence no dia, ainda não começou
+  assert.deepEqual(comDuvida(["confianca"], 500, { primeiraCaptura: false }), { arquivar: false, motivo: "nao_e_primeira_captura" });
+  assert.deepEqual(comDuvida(["confianca"], 500, { dataFim: HOJE }), { arquivar: false, motivo: "em_aberto" });
+  assert.deepEqual(comDuvida(["confianca"], 500, { dataFim: "2026-12-20" }), { arquivar: false, motivo: "em_aberto" });
+  assert.deepEqual(comDuvida(["confianca"], 500, { dataInicio: "2026-12-09" }), { arquivar: false, motivo: "ainda_nao_comecou" });
+  // Em aberto quando ENTROU (capturada em 12/11, fatal 13/11): não arquiva mesmo lida semanas depois
+  assert.deepEqual(comDuvida(["confianca"], 500, { capturadaEm: "2026-11-12" }), { arquivar: false, motivo: "em_aberto" });
+  assert.deepEqual(comDuvida(["confianca"], 500, { capturadaEm: null }), NAO);
+});
+
+test("triagem gravada: as dúvidas toleradas ficam em ai_json.triagem e o cartão explica; sem dúvida, nada muda", () => {
+  const semDuvida = montarTriagem({ dataFim: "2026-11-13", prazoDias: 5, contagem: "uteis", em: "2026-12-07T12:00:00Z", duvidasToleradas: [], folgaExigida: 3, uteisDesdeVencimento: 16 });
+  assert.equal("duvidas_toleradas" in semDuvida, false);
+  assert.equal("folga_uteis" in semDuvida, false);
+  assert.equal(textoDuvidasToleradas(semDuvida), null);
+  const t = montarTriagem({ dataFim: "2026-11-13", prazoDias: 5, contagem: "uteis", em: "2026-12-07T12:00:00Z", duvidasToleradas: ["dobro", "mais_de_um_prazo"], folgaExigida: 30, uteisDesdeVencimento: 31 });
+  assert.deepEqual(t.duvidas_toleradas, ["dobro", "mais_de_um_prazo"]);
+  assert.equal(t.folga_uteis, 30);
+  assert.equal(t.uteis_vencido, 31);
+  assert.deepEqual(lerTriagem({ origem: "ia", triagem: t }), t);
+  assert.equal(textoDuvidasToleradas(t), "Havia dúvida na conta: o prazo em dobro era incerto; e o texto cita mais de um prazo em dias. Mesmo assim, contado em dobro e pelo maior prazo citado, o prazo já estaria vencido há mais de 5 dias úteis quando a publicação entrou. Confira se quiser ter certeza.");
+  assert.equal(textoDuvidasToleradas({ duvidas_toleradas: ["confianca"] }), "Havia dúvida na conta: a leitura do prazo não pôde ser conferida com segurança no texto. Mesmo assim o prazo já estaria vencido há mais de 5 dias úteis quando a publicação entrou. Confira se quiser ter certeza.");
+  // Lixo gravado em ai_json não vira dúvida nem quebra a leitura
+  assert.equal("duvidas_toleradas" in lerTriagem({ triagem: { motivo: "prazo_vencido", data_fim: "2026-11-13", duvidas_toleradas: ["citacao", 3, null] } })!, false);
+  assert.ok(!textoDuvidasToleradas(t)!.includes("\u2014"));
 });
 
 test("dúvidas do vencimento: leitura limpa não tem nenhuma; cada sinal é reconhecido", () => {
@@ -348,11 +543,11 @@ const pub = (id: string, disp: string, texto: string, inicial: boolean, extra: L
   created_at: "2026-12-07T12:00:00Z", ai_json: inicial ? aiJsonDaCargaInicial() : null, ...extra,
 });
 // Um feriado nacional cadastrado por ano: sem isso o motor gera os feriados por regra e avisa ("confira"), o que
-// impede o agendamento automático e, na triagem, o arquivamento.
+// impede o agendamento automático e, na triagem, exige folga maior para arquivar.
 const FERIADOS = [2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => ({ day: `${y}-01-01`, name: "Confraternização Universal", scope: "NACIONAL" }));
 const tabelasVazias = () => ({ deadlines: [], events: [], activity_log: [], notifications: [], oabs: [], office_roles: [], member_permissions: [] });
 
-test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para Lidas; o resto segue o fluxo", async (t) => {
+test("fila da IA: na primeira captura, só o prazo vencido sem dúvida (ou vencido mesmo na pior hipótese) vai para Lidas; o resto segue o fluxo", async (t) => {
   mock.timers.enable({ apis: ["Date"], now: AGORA });
   t.after(() => mock.timers.reset());
   push.length = 0;
@@ -377,8 +572,12 @@ test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para 
       pub("J", VENCIDA, "prazo 3", true, { created_at: "2026-11-12T12:00:00Z" }),
       // Vencida há pouco: disponibilizada sexta 27/11, fatal quinta 03/12 (2 dias úteis até hoje)
       pub("K", "2026-11-27", "prazo 3", true),
-      // Dobro lido e afastado pela regra (litisconsortes em autos eletrônicos): em dobro ainda poderia estar vivo
+      // Dobro lido e afastado pela regra (litisconsortes em autos eletrônicos), prazo de 3 vencido há 16 dias úteis:
+      // mesmo em dobro (mais 3) estaria vencido com folga (3 + 5 = 8) → Lidas, com a dúvida anotada
       pub("L", VENCIDA, "prazo 3 litisconsortes com procuradores diferentes", true),
+      // Mesmo dobro afastado com prazo de 15: disponibilizada em 26/10, fatal 17/11 (14 dias úteis até hoje).
+      // Em dobro (mais 15) ainda poderia estar vivo: folga 15 + 5 = 20 → fluxo normal
+      pub("N", "2026-10-26", "prazo 15 litisconsortes com procuradores diferentes", true),
     ],
     // Modo automático: o que estiver em aberto e sem dúvida é agendado sozinho
     offices: [{ id: OFF, onboarding: { etapa: "concluido" }, meta_dias: 2, settings: { prazos_publicacao: { modo: "automatico" } } }],
@@ -393,7 +592,7 @@ test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para 
   });
 
   const r = await processAiQueue(25, { budgetMs: 60_000 });
-  assert.equal(r.processed, 13);
+  assert.equal(r.processed, 14);
   const P = (id: string) => db.publications.find((p) => p.id === id)!;
   const prazosDe = (id: string) => db.deadlines.filter((d) => d.publication_id === id);
   const eventosDe = (id: string) => db.events.filter((e) => prazosDe(id).some((d) => d.id === e.deadline_id));
@@ -409,9 +608,17 @@ test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para 
   assert.equal(ehCargaInicial(P("A").ai_json), true, "a leitura preserva a marca da carga");
   assert.equal(prazosDe("A").length, 0);
   assert.ok(db.events.every((e) => db.deadlines.some((d) => d.id === e.deadline_id)), "nenhum evento solto");
-  // Só A foi arquivada pela triagem
-  assert.deepEqual(db.publications.filter((p) => lerTriagem(p.ai_json)).map((p) => p.id), ["A"]);
-  assert.deepEqual(db.publications.filter((p) => p.status !== "nova").map((p) => p.id), ["A"]);
+  assert.equal("duvidas_toleradas" in lerTriagem(P("A").ai_json)!, false, "A não tinha dúvida");
+  // L: dobro afastado, mas vencido mesmo contando em dobro → Lidas, com a dúvida tolerada gravada para a tela explicar
+  assert.equal(P("L").status, "lida");
+  assert.equal(P("L").read_by, null);
+  assert.equal(prazosDe("L").length, 0);
+  assert.deepEqual(lerTriagem(P("L").ai_json)?.duvidas_toleradas, ["dobro"]);
+  assert.equal(lerTriagem(P("L").ai_json)?.folga_uteis, 8);
+  assert.equal(lerTriagem(P("L").ai_json)?.uteis_vencido, 16);
+  // Só A e L foram arquivadas pela triagem
+  assert.deepEqual(db.publications.filter((p) => lerTriagem(p.ai_json)).map((p) => p.id), ["A", "L"]);
+  assert.deepEqual(db.publications.filter((p) => p.status !== "nova").map((p) => p.id), ["A", "L"]);
 
   // B: em aberto depois do recesso → agendado sozinho (modo automático)
   assert.equal(prazosDe("B").length, 1);
@@ -434,10 +641,12 @@ test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para 
   assert.ok(String(prazosDe("E")[0].data_inicio) > "2026-12-07");
   assert.equal(prazosDe("E")[0].status, "confirmado");
 
-  // F, G, M (início depende de outro ato), H (audiência futura), I (mais de um prazo), J (em aberto quando entrou),
-  // K (vencida há pouco) e L (dobro afastado): a conta dá vencido, mas há dúvida → aparecem como prazo a confirmar,
+  // F, G, M (início depende de outro ato), H (audiência futura), I (mais de um prazo: 3 usado, 15 citado, folga
+  // 12 + 5 = 17 e só passaram 16 dias úteis), J (em aberto quando entrou), K (vencida há pouco) e N (dobro afastado,
+  // ainda vivo se contado em dobro): a conta dá vencido, mas há dúvida → aparecem como prazo a confirmar,
   // exatamente como na captura diária
-  for (const id of ["F", "G", "M", "H", "I", "J", "K", "L"]) {
+  assert.equal(prazosDe("N")[0]?.data_fim, "2026-11-17");
+  for (const id of ["F", "G", "M", "H", "I", "J", "K", "N"]) {
     assert.equal(P(id).status, "nova", `${id} continua em Para ler`);
     assert.equal(lerTriagem(P(id).ai_json), null, `${id} não foi arquivada`);
     assert.equal(prazosDe(id).length, 1, `${id} tem prazo`);
@@ -449,8 +658,8 @@ test("fila da IA: na primeira captura, só o prazo vencido SEM DÚVIDA vai para 
   // Sem push nem e-mail; um único aviso no sino com o resumo da primeira busca (todas menos C são da carga)
   assert.equal(push.length, 0);
   assert.equal(db.notifications.length, 1);
-  assert.equal(db.notifications[0].title, "Primeira busca concluída: encontramos 12 publicações dos últimos 30 dias");
-  assert.equal(db.notifications[0].body, "2 têm prazo em aberto para você conferir. 1 já estava com o prazo vencido quando você entrou e foi direto para Lidas, sem alerta. As outras 9 estão na caixa para você ler quando puder.");
+  assert.equal(db.notifications[0].title, "Primeira busca concluída: encontramos 13 publicações dos últimos 30 dias");
+  assert.equal(db.notifications[0].body, "2 têm prazo em aberto para você conferir. 2 já estavam com o prazo vencido quando você entrou e foram direto para Lidas, sem alerta. As outras 9 estão na caixa para você ler quando puder.");
   assert.equal(db.notifications[0].user_id, "u1");
   // A trava fica no escritório, sem apagar o resto de onboarding; nenhuma publicação é tocada por causa do aviso
   const ob = db.offices[0].onboarding as Record<string, unknown>;
@@ -479,15 +688,16 @@ test("fila da IA: quem já mexeu na publicação antes da leitura não tem a sit
   assert.equal(lerTriagem(db.publications[0].ai_json)?.data_fim, "2026-11-13");
 });
 
-test("fila da IA: sem dia de captura confiável ou com feriados calculados por regra, nada é arquivado", async (t) => {
+test("fila da IA: sem dia de captura confiável ou com feriados calculados por regra e vencimento recente, nada é arquivado", async (t) => {
   mock.timers.enable({ apis: ["Date"], now: AGORA });
   t.after(() => mock.timers.reset());
   for (const caso of [
     { nome: "created_at ausente", pubs: [pub("S", "2026-11-09", "prazo 3", true, { created_at: null })], holidays: FERIADOS },
     { nome: "created_at inválido", pubs: [pub("S", "2026-11-09", "prazo 3", true, { created_at: "ontem" })], holidays: FERIADOS },
-    // Sem feriado cadastrado no ano, o motor calcula por regra (Finados, 02/11, cai na conta) e avisa "confira":
-    // a data fatal não é inequívoca
-    { nome: "feriados por regra", pubs: [pub("S", "2026-10-30", "prazo 3", true)], holidays: [] },
+    // Sem feriado cadastrado no ano, o motor calcula por regra (Consciência Negra, 20/11, cai na conta) e avisa
+    // "confira": a data fatal não é inequívoca. Disponibilizada em 19/11 com 5 dias: fatal 30/11, 5 dias úteis até
+    // hoje. Sem a dúvida arquivaria (folga 3); com ela, só com MAIS de 5
+    { nome: "feriados por regra", pubs: [pub("S", "2026-11-19", "prazo 5", true)], holidays: [] },
   ]) {
     const { sb, db } = supabaseFalso({
       publications: caso.pubs, offices: [{ id: OFF, onboarding: {}, meta_dias: 2, settings: {} }],
@@ -501,6 +711,54 @@ test("fila da IA: sem dia de captura confiável ou com feriados calculados por r
     assert.equal(db.deadlines.length, 1, caso.nome);
     assert.equal(db.deadlines[0].status, "sugerido", caso.nome);
   }
+});
+
+test("fila da IA: com feriados por regra, os dias úteis desde o vencimento usam os mesmos feriados da conta (limite de 5 e 6)", async (t) => {
+  mock.timers.enable({ apis: ["Date"], now: AGORA });
+  t.after(() => mock.timers.reset());
+  // Sem feriado cadastrado. Disponibilizada sexta 30/10 com 8 dias: Finados (02/11, por regra) entra na conta e gera o
+  // aviso; publicação 03/11, fatal sexta 13/11. Consciência Negra (20/11, por regra) NÃO é dia útil depois do vencimento:
+  // capturada em 23/11 são 5 dias úteis (16, 17, 18, 19 e 23), não 6 → não arquiva. Capturada em 24/11 são 6 → arquiva.
+  for (const caso of [{ criada: "2026-11-23T15:00:00Z", arquiva: false }, { criada: "2026-11-24T15:00:00Z", arquiva: true }]) {
+    const { sb, db } = supabaseFalso({
+      publications: [pub("S", "2026-10-30", "prazo 8", true, { created_at: caso.criada })], offices: [{ id: OFF, onboarding: {}, meta_dias: 2, settings: {} }],
+      office_members: [], holidays: [], ...tabelasVazias(),
+    });
+    const cliente = comExtras(sb);
+    definirFalsos({ createAdminClient: (() => cliente) as never, analisarPublicacao: (async (p: { texto: string }) => leitura(p.texto)) as never });
+    await processAiQueue(25, { budgetMs: 60_000 });
+    const tr = lerTriagem(db.publications[0].ai_json);
+    if (caso.arquiva) {
+      assert.equal(db.publications[0].status, "lida", caso.criada);
+      assert.equal(tr?.data_fim, "2026-11-13");
+      assert.deepEqual(tr?.duvidas_toleradas, ["aviso_calculo"]);
+      assert.equal(tr?.uteis_vencido, 6);
+    } else {
+      assert.equal(db.publications[0].status, "nova", caso.criada);
+      assert.equal(tr, null, caso.criada);
+      assert.equal(db.deadlines[0]?.data_fim, "2026-11-13");
+      assert.equal(db.deadlines[0]?.status, "sugerido");
+    }
+  }
+});
+
+test("fila da IA: feriados calculados por regra com vencimento antigo (mais de 5 dias úteis) vai para Lidas, com a dúvida anotada", async (t) => {
+  mock.timers.enable({ apis: ["Date"], now: AGORA });
+  t.after(() => mock.timers.reset());
+  // Disponibilizada em 30/10 com 3 dias (Finados cai na conta): fatal no começo de novembro, semanas antes da captura
+  const { sb, db } = supabaseFalso({
+    publications: [pub("S", "2026-10-30", "prazo 3", true)], offices: [{ id: OFF, onboarding: {}, meta_dias: 2, settings: {} }],
+    office_members: [], holidays: [], ...tabelasVazias(),
+  });
+  const cliente = comExtras(sb);
+  definirFalsos({ createAdminClient: (() => cliente) as never, analisarPublicacao: (async (p: { texto: string }) => leitura(p.texto)) as never });
+  await processAiQueue(25, { budgetMs: 60_000 });
+  assert.equal(db.publications[0].status, "lida");
+  assert.equal(db.deadlines.length, 0);
+  const tr = lerTriagem(db.publications[0].ai_json);
+  assert.deepEqual(tr?.duvidas_toleradas, ["aviso_calculo"]);
+  assert.equal(tr?.folga_uteis, 5);
+  assert.ok((tr?.uteis_vencido ?? 0) > 5);
 });
 
 // ---------- Aviso "primeira busca concluída" ----------

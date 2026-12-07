@@ -35,7 +35,7 @@ import { BotaoExplicarCliente } from "@/components/app/explicar-cliente/servidor
 import { OrigemRegras } from "./regras-origem";
 import { ehPublicacaoExterna, lerExterna, rotuloFonte, rotuloOrigemExterna, rotularPassosExternos, trocarResumoExterno } from "@/lib/intimacao-externa";
 import { sugestoesDaPublicacao } from "@/lib/audiencias-sugeridas-db";
-import { lerTriagem, textoAvisoTriagem } from "@/lib/djen-triagem";
+import { lerTriagem, textoAvisoTriagem, textoDuvidasToleradas } from "@/lib/djen-triagem";
 import { AudienciaSugeridaCartao } from "@/components/app/audiencia-sugerida-cartao";
 import { paraCartao } from "@/app/app/(shell)/agenda/audiencias-sugeridas";
 
@@ -320,6 +320,7 @@ export async function PubDetalhe({ ctx, id, qs, proximoId, anteriorId = null, po
               {triagem.prazo_dias ? <>A leitura encontrou um prazo de {triagem.prazo_dias} {triagem.contagem === "corridos" ? (triagem.prazo_dias === 1 ? "dia corrido" : "dias corridos") : (triagem.prazo_dias === 1 ? "dia útil" : "dias úteis")}{triagem.em_dobro ? ", em dobro" : ""}, contado da disponibilização. </> : null}
               Por isso ela não virou prazo a confirmar, não entrou na Agenda e não gerou alerta. Se o prazo ainda valer para você (por exemplo, intimação pessoal depois desta publicação), lance o prazo à mão aqui embaixo ou marque a publicação como não lida.
             </p>
+            {textoDuvidasToleradas(triagem) ? <p className="mt-1 text-ink-2" data-triagem-duvidas>{textoDuvidasToleradas(triagem)}</p> : null}
           </div>
         </div>
       )}

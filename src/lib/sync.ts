@@ -1108,24 +1108,34 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
         // agenda (nem no modo automático), sem tarefa e sem aviso. A data fatal fica em ai_json.triagem para a tela
         // explicar. Captura diária nunca passa por aqui: prazo que chega vencido continua aparecendo e alertando.
         // Só arquiva o vencimento inequívoco (src/lib/djen-triagem.ts): medido contra o dia em que a publicação ENTROU,
-        // com folga em dias úteis, e sem nenhuma dúvida sobre o início do prazo, o dobro, a conta ou outras datas.
+        // com folga em dias úteis, e sem dúvida sobre o início do prazo, suspensão ou outras datas por vir. Dúvida que
+        // só muda o tamanho do prazo (confiança, aviso do cálculo, dobro, mais de um prazo no texto, réu preso com a
+        // contagem fora de 20/12 a 20/01) é tolerada quando o prazo estaria vencido mesmo na pior hipótese, com folga
+        // maior (folgaExigida). Réu preso com contagem no recesso e prazos sucessivos impedem sempre.
+        // Os dias úteis desde o vencimento usam os MESMOS feriados da conta: `holidays` já vem de holidaysFor com os
+        // feriados calculados por regra dos anos sem cadastro (completarFeriados).
         let triagem: DecisaoTriagem = { arquivar: false, motivo: "nao_e_primeira_captura" };
         let capturadaEm: string | null = null;
+        let uteisVencido: number | null = null;
         if (ehCargaInicial(p.ai_json)) {
           try {
             capturadaEm = dataBRouNull(p.created_at);
             const ref = diaDeReferencia(hoje, capturadaEm);
+            const citados = diasCitados(p.texto);
             const duvidas = duvidasDoVencimento({
               ref, confianca: ai.prazo_confianca ?? null, texto: p.texto, trechoPrazo: ai.trecho_prazo, providencia: ai.providencia,
               tipoComunicacao: p.tipo_comunicacao, categoriaFina: ai.categoria_fina ?? null, ato: ai.ato, prazoAto: ai.prazo_ato ?? null,
               dobroLido: !!ai.em_dobro, dobroMotivo: ai.dobro_motivo, dobroAplicado: emDobro, avisoDobro: regra?.aviso ?? null,
               reuPreso: !!ai.reu_preso, avisoBloqueante: avisoPedeConferencia(calc.avisos),
               audiencia: ai.audiencia ?? null, datasCitadas: ai.datas_citadas,
-              datasDoTexto: ref ? datasNoTexto(p.texto, ref, 200) : [], diasNoTexto: diasCitados(p.texto),
+              datasDoTexto: ref ? datasNoTexto(p.texto, ref, 200) : [], diasNoTexto: citados,
             });
+            uteisVencido = ref ? diasUteisAte(calc.dataFim, ref, feriadosSet(holidays)) : null;
             triagem = triarPublicacao({
               hoje, capturadaEm, primeiraCaptura: true, dataFim: calc.dataFim, dataInicio: calc.dataInicio, duvidas,
-              uteisDesdeVencimento: ref ? diasUteisAte(calc.dataFim, ref, feriadosSet(holidays)) : null,
+              uteisDesdeVencimento: uteisVencido,
+              // Dados da pior hipótese: dias do prazo (sem dobrar), se a conta foi em dobro e o maior prazo do texto
+              prazoDias: ai.prazo_dias, dobroAplicado: emDobro, maiorPrazoCitado: citados.length ? Math.max(...citados) : null,
             });
           } catch (e) {
             // Qualquer falha na triagem: a publicação segue o fluxo normal (nunca esconder prazo por erro nosso)
@@ -1141,6 +1151,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
               triagem: montarTriagem({
                 dataFim: triagem.dataFim, dataInicio: calc.dataInicio, prazoDias: ai.prazo_dias,
                 contagem: ai.contagem ?? "uteis", emDobro, capturadaEm, em: quando,
+                duvidasToleradas: triagem.duvidasToleradas, folgaExigida: triagem.folgaExigida, uteisDesdeVencimento: uteisVencido,
               }),
             },
           }).eq("id", p.id).eq("ativo", true);
