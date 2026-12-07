@@ -86,7 +86,7 @@ export function AiForm({ initial }: { initial: Ai }) {
 
 type Djen = { enabled?: boolean; backfill_days?: number; max_pages_per_oab?: number };
 export function DjenForm({ initial }: { initial: Djen }) {
-  const [v, setV] = useState({ enabled: initial.enabled ?? true, backfill_days: String(initial.backfill_days ?? 30), max_pages_per_oab: String(initial.max_pages_per_oab ?? 10) });
+  const [v, setV] = useState({ enabled: initial.enabled ?? true, backfill_days: String(initial.backfill_days ?? 10), max_pages_per_oab: String(initial.max_pages_per_oab ?? 10) });
   const { run, fail, Footer } = useSave();
   return (
     <form className="card space-y-4 p-5" noValidate onSubmit={(e) => {

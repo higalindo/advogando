@@ -162,7 +162,7 @@ export async function syncDjen(trigger: SyncTrigger, opts?: SyncOpts | string) {
     await finish({});
     return { skipped: true as const };
   }
-  const backfillDias = Math.max(1, Math.min(365, Number(settings.backfill_days ?? 30) || 30));
+  const backfillDias = Math.max(1, Math.min(365, Number(settings.backfill_days ?? 10) || 10));
 
   // OABs ativas (paginando: PostgREST devolve no máximo 1000 linhas)
   const oabs: OabRow[] = [];

@@ -4,7 +4,7 @@
  *
  * Regra da busca sem cartão (escritório com o teste grátis RESERVADO: status "trialing" sem trial_ends_at,
  * ou seja, concluiu o cadastro mas ainda não cadastrou o cartão):
- *  1. Logo após o cadastro (onboarding), UMA busca inicial da OAB: os últimos `backfill_days` (30) dias.
+ *  1. Logo após o cadastro (onboarding), UMA busca inicial da OAB: os últimos `backfill_days` (10) dias.
  *     Só para quem ganhou o teste (OAB e e-mail nunca usados: trial_registry), então cada OAB tem no
  *     máximo uma busca inicial grátis, em toda a plataforma.
  *  2. Depois, por até 3 dias contados do cadastro do escritório, no máximo 1 nova busca a cada 20 h
