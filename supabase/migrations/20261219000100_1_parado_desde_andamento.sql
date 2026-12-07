@@ -1,7 +1,7 @@
 -- Achado 2: "parado_desde" passa a considerar também o último andamento do DataJud (igual à ficha e ao aviso semanal).
 -- Nova migração sugerida: supabase/migrations/20261219000100_1_parado_desde_andamento.sql
 -- create or replace (sem drop) preserva os grants; colunas, ordem e tipos idênticos aos de 20261210000500_1_paridade_processos.sql.
--- Só muda a linha de parado_desde. Não foi executado: confira num ambiente de teste antes.
+-- Só muda a linha de parado_desde. Aplicado em produção em 07/12/2026 (colado no SQL Editor).
 create or replace view public.process_overview with (security_invoker = true) as
 select
   p.id, p.office_id, p.numero, p.numero_mask, p.tribunal, p.classe, p.orgao, p.area, p.etapa, p.status, p.polo,

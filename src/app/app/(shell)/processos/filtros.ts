@@ -111,7 +111,7 @@ export function aplicarFiltros(query: any, f: Filtros, aba: Aba, legado = false,
   if (f.fase) q = q.eq("etapa", f.fase);
   if (f.resp) q = q.eq("responsible_id", f.resp);
   if (f.semCliente) q = q.is("client_id", null);
-  // parado_desde = última publicação (ou o cadastro), no fuso de Brasília
+  // parado_desde = o mais recente entre a última publicação e o último andamento do DataJud (ou o cadastro), no fuso de Brasília
   if (f.parado) q = q.lte("parado_desde", somarDias(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()), -f.parado));
   const needle = f.busca ? termoBusca(f.busca) : "";
   if (needle && !cli.verClientes) {
