@@ -1,142 +1,141 @@
 WEBVTT
 
 ab1
-00:00:00.400 --> 00:00:04.324
+00:00:00.400 --> 00:00:03.712
 Um dia com o Advogando, do começo ao fim.
 
 ab2
-00:00:04.974 --> 00:00:09.114
+00:00:04.662 --> 00:00:08.166
 Telas reais do sistema, com dados fictícios.
 
 pub1
-00:00:09.864 --> 00:00:16.284
+00:00:09.216 --> 00:00:14.784
 Todo dia útil, de manhã, o Advogando busca no DJEN as publicações da sua OAB.
 
 pub2
-00:00:16.734 --> 00:00:23.442
+00:00:15.534 --> 00:00:21.366
 Elas chegam numa caixa só, separada em Para ler, A confirmar, Leia e decida e Lidas.
 
 pub3
-00:00:23.592 --> 00:00:29.556
+00:00:21.816 --> 00:00:26.976
 Cada uma vem com um título que diz o que aconteceu, um resumo e a providência sugerida.
 
 pub4
-00:00:29.706 --> 00:00:35.214
+00:00:27.426 --> 00:00:32.178
 E o trecho em que a leitura se baseia fica marcado no texto, para você conferir.
 
 pz1
-00:00:35.964 --> 00:00:44.784
+00:00:33.228 --> 00:00:40.980
 O prazo já vem sugerido. E a data não é chute: sai de regras fixas, com a conta à mostra, dia por dia.
 
 pz2
-00:00:44.934 --> 00:00:51.018
+00:00:41.430 --> 00:00:46.710
 Fins de semana, feriados e o recesso ficam fora da conta, cada um com o motivo.
 
 pz3
-00:00:51.168 --> 00:00:56.868
+00:00:47.160 --> 00:00:52.080
 A meta interna marca uma data antes do fatal, para você revisar com folga.
 
 pz4
-00:00:57.018 --> 00:01:04.350
+00:00:52.530 --> 00:00:58.938
 Conferiu? Clique em Confirmar prazo. Ele vai para a Agenda e vira tarefa no Board.
 
 ag1
-00:01:05.100 --> 00:01:10.488
+00:00:59.988 --> 00:01:04.644
 Na Agenda ficam os prazos, as audiências e os compromissos do escritório.
 
 ag2
-00:01:10.638 --> 00:01:16.410
+00:01:05.094 --> 00:01:10.086
 Prazo que ninguém confirmou ainda aparece tracejado, para não passar despercebido.
 
 ag3
-00:01:16.560 --> 00:01:23.196
+00:01:10.536 --> 00:01:16.320
 A audiência lida na publicação chega como sugestão. É só conferir e confirmar.
 
 ag4
-00:01:23.346 --> 00:01:28.206
+00:01:16.770 --> 00:01:20.946
 E você filtra por tipo, por responsável, ou só os seus.
 
 bd1
-00:01:28.956 --> 00:01:33.336
+00:01:21.996 --> 00:01:25.716
 No Board, o trabalho do escritório fica em colunas.
 
 bd2
-00:01:33.486 --> 00:01:39.306
+00:01:26.166 --> 00:01:31.182
 Cada cartão mostra o que fazer, o processo, o vencimento e o responsável.
 
 bd3
-00:01:39.456 --> 00:01:42.900
+00:01:31.632 --> 00:01:34.488
 É só arrastar de uma coluna para outra.
 
 bd4
-00:01:43.450 --> 00:01:47.710
+00:01:35.338 --> 00:01:38.938
 Com Só os meus, cada pessoa vê o que está com ela.
 
 fi1
-00:01:48.460 --> 00:01:52.576
+00:01:39.988 --> 00:01:43.468
 Cada processo tem uma ficha com tudo num lugar só.
 
 fi2
-00:01:52.726 --> 00:01:58.138
+00:01:43.918 --> 00:01:48.598
 Número, vara, responsável, cliente e as partes de cada lado.
 
 fi3
-00:01:58.288 --> 00:02:04.372
+00:01:49.048 --> 00:01:54.328
 A linha do tempo junta publicações, andamentos do tribunal, prazos e agenda.
 
 fi4
-00:02:04.522 --> 00:02:08.998
+00:01:54.778 --> 00:01:58.594
 E os documentos do caso ficam guardados na própria ficha.
 
 ce1
-00:02:09.748 --> 00:02:15.520
+00:01:59.644 --> 00:02:04.636
 No celular, o Advogando vira app: é só adicionar à tela inicial.
 
 ce2
-00:02:16.070 --> 00:02:23.282
+00:02:05.486 --> 00:02:11.774
 Embaixo ficam Hoje, Publicações, Agenda e Processos. O resto está em Mais.
 
 ce3
-00:02:23.432 --> 00:02:29.756
+00:02:12.224 --> 00:02:17.720
 Ative os avisos e, quando sair publicação, o aviso chega mesmo com o app fechado.
 
 ce4
-00:02:29.906 --> 00:02:36.638
+00:02:18.170 --> 00:02:24.026
 E de manhã chega o resumo do dia: prazos, o que falta confirmar e as publicações novas.
 
 ex1
-00:02:37.388 --> 00:02:40.736
+00:02:25.076 --> 00:02:27.836
 E a intimação que não passa pelo DJEN?
 
 ex2
-00:02:40.886 --> 00:02:49.058
+00:02:28.286 --> 00:02:35.462
 Com a extensão do Advogando no Chrome, você seleciona o texto no PJe, no e-SAJ ou no eproc e clica no ícone.
 
 ex3
-00:02:50.008 --> 00:02:59.260
+00:02:36.712 --> 00:02:44.872
 O Advogando abre com tudo preenchido. Você confere a data da ciência e inclui na caixa, com o prazo contado do mesmo jeito.
 
 ex4
-00:02:59.810 --> 00:03:07.862
+00:02:45.722 --> 00:02:52.802
 Processo novo? Selecione o número e clique em Cadastrar: o que estiver publicado no DJEN já vem preenchido.
 
 fn1
-00:03:09.612 --> 00:03:16.200
+00:02:54.852 --> 00:03:00.588
 No Financeiro, você vê o mês de uma vez: o que entrou, o que está previsto e o que saiu.
 
 fn2
-00:03:16.350 --> 00:03:22.098
+00:03:01.038 --> 00:03:06.006
 Os honorários a receber ficam numa lista, e o que venceu aparece como atrasado.
 
 fn3
-00:03:22.248 --> 00:03:27.588
+00:03:06.456 --> 00:03:11.040
 Recebeu? Clique em Receber, confirme, e pronto.
 
 fe1
-00:03:28.738 --> 00:03:33.646
+00:03:12.490 --> 00:03:16.690
 Menos tempo no diário. Mais tempo para advogar.
 
 fe2
-00:03:34.196 --> 00:03:38.912
+00:03:17.540 --> 00:03:21.572
 Advogando. Teste grátis por sete dias.
-

@@ -3,16 +3,16 @@ import { useEffect, useRef, useState } from "react";
 
 /** Capítulos do vídeo "Um dia com o Advogando" (início em segundos, tirado da linha do tempo da narração). */
 const CAPITULOS = [
-  { titulo: "Publicações", ini: 9.6 },
-  { titulo: "Prazo", ini: 35.7 },
-  { titulo: "Agenda", ini: 64.8 },
-  { titulo: "Board", ini: 88.7 },
-  { titulo: "Ficha do processo", ini: 108.2 },
-  { titulo: "Celular", ini: 129.5 },
-  { titulo: "Extensão do Chrome", ini: 157.1 },
-  { titulo: "Financeiro", ini: 189.3 },
+  { titulo: "Publicações", ini: 9.2 },
+  { titulo: "Prazo", ini: 33.2 },
+  { titulo: "Agenda", ini: 60 },
+  { titulo: "Board", ini: 82 },
+  { titulo: "Ficha do processo", ini: 100 },
+  { titulo: "Celular", ini: 119.6 },
+  { titulo: "Extensão do Chrome", ini: 145.1 },
+  { titulo: "Financeiro", ini: 174.9 },
 ] as const;
-const DURACAO = 221;
+const DURACAO = 204;
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 
