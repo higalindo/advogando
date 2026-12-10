@@ -95,7 +95,9 @@ export async function buscarProcessoDatajud(
   tribunal?: string | null,
   opts?: { timeoutMs?: number },
 ): Promise<DatajudResultado> {
-  const key = process.env.DATAJUD_API_KEY?.trim();
+  // Aceita a chave colada como "APIKey xxx", "Authorization: APIKey xxx" ou entre aspas
+  const key = process.env.DATAJUD_API_KEY?.trim()
+    .replace(/^["']|["']$/g, "").replace(/^authorization:\s*/i, "").replace(/^apikey\s+/i, "").trim();
   if (!key) return { ok: false, error: "DataJud não configurado (DATAJUD_API_KEY).", semChave: true, parar: true };
   const digits = String(numero ?? "").replace(/\D/g, "");
   if (digits.length !== 20) return { ok: false, error: "Número do processo inválido." };
@@ -123,7 +125,7 @@ export async function buscarProcessoDatajud(
       return { ok: false, error: `DataJud indisponível: ${(e as Error).message.slice(0, 120)}` };
     }
     if (res.status === 401 || res.status === 403) {
-      return { ok: false, status: res.status, parar: true, error: "DataJud recusou a chave (DATAJUD_API_KEY). O CNJ pode ter trocado a chave pública." };
+      return { ok: false, status: res.status, parar: true, error: `DataJud recusou a chave (DATAJUD_API_KEY, HTTP ${res.status}${(await res.text().catch(() => "")).slice(0, 80).replace(/\s+/g, " ").replace(/^/, ": ")}). O CNJ pode ter trocado a chave pública.` };
     }
     if (res.status === 429) return { ok: false, status: 429, parar: true, error: "DataJud pediu uma pausa (limite de requisições)." };
     if (res.status >= 500 && tentativa < 2) { await sleep(2000 * (tentativa + 1)); continue; }
