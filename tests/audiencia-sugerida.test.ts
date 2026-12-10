@@ -10,7 +10,7 @@ apelidos();
 const {
   sanearAudienciaIA, extrairAudienciaDoTexto, sugestaoDaPublicacao, chaveSugestao, inicioDoCompromisso, tituloDoCompromisso,
   ehPublicacaoDeAudiencia, horasNoTexto, linkNoTexto, modalidadeNoTexto, normMesmoTamanho, trechoDaData,
-  ehRedesignacao,
+  ehRedesignacao, dataDoMovimentoProjudi, semDataDoMovimento, semDataDoMovimentoNaFrase,
 } = await import("../src/lib/audiencia-sugerida.ts");
 
 const TEXTO = "Designo audiência de conciliação para o dia 10/03/2027, às 14h30, a ser realizada por videoconferência " +
@@ -123,4 +123,54 @@ test("ehRedesignacao: remarcação de audiência substitui a sugestão antiga", 
   assert.equal(ehRedesignacao("Designo audiência de conciliação para 10/03/2026, às 9h."), false);
   assert.equal(ehRedesignacao("Prazo redesignado para manifestação."), false);
   assert.equal(ehRedesignacao(null), false);
+});
+
+// ---------- Projudi: a data entre parênteses no fim é a do movimento, não a da audiência ----------
+const PROJ_AIJ = "Intimação referente ao movimento (seq. 132) AUDIÊNCIA DE INSTRUÇÃO E JULGAMENTO DESIGNADA (27/11/2026). " +
+  "Acesse o sistema Projudi do Tribunal de Justiça do Paraná para mais detalhes.";
+const PROJ_PAUTA = "Intimação referente ao movimento (seq. 52) INCLUÍDO EM PAUTA PARA SESSÃO VIRTUAL DE 01/02/2027 00:00 " +
+  "ATÉ 05/02/2027 23:59 (05/11/2026). Acesse o sistema Projudi do Tribunal de Justiça do Paraná para mais detalhes.";
+const PROJ_PRES = "Intimação referente ao movimento (seq. 24) INCLUÍDO EM PAUTA PARA SESSÃO PRESENCIAL/VIDEOCONFERÊNCIA DE " +
+  "28/01/2027 13:30 (11/11/2026). Acesse o sistema Projudi do Tribunal de Justiça do Paraná para mais detalhes.";
+
+test("Projudi: acha a data do movimento e a posição dela", () => {
+  const m = dataDoMovimentoProjudi(PROJ_AIJ);
+  assert.equal(m?.iso, "2026-11-27");
+  assert.equal(PROJ_AIJ.slice(m!.ini, m!.fim), "(27/11/2026)");
+  assert.equal(dataDoMovimentoProjudi(PROJ_PAUTA)?.iso, "2026-11-05");
+  assert.equal(dataDoMovimentoProjudi(TEXTO), null);
+  const s = semDataDoMovimento(PROJ_AIJ);
+  assert.equal(s.length, PROJ_AIJ.length);
+  assert.ok(!s.includes("27/11/2026"));
+});
+
+test("Projudi: IA que leu a data do movimento como audiência cai fora", () => {
+  assert.equal(sanearAudienciaIA({ data: "2026-11-27", tipo: "Audiência de instrução e julgamento" }, PROJ_AIJ), null);
+});
+
+test("Projudi: data da sessão na descrição continua valendo", () => {
+  const a = sanearAudienciaIA({ data: "2027-01-28", hora: "13:30", tipo: "Sessão de julgamento" }, PROJ_PRES);
+  assert.equal(a?.data, "2027-01-28");
+  assert.equal(a?.hora, "13:30");
+  // e a data do movimento não serve
+  assert.equal(sanearAudienciaIA({ data: "2026-11-11", tipo: "Sessão de julgamento" }, PROJ_PRES), null);
+});
+
+test("Projudi: extração pelo texto ignora a data do movimento", () => {
+  assert.equal(extrairAudienciaDoTexto(PROJ_AIJ), null);
+  const p = extrairAudienciaDoTexto(PROJ_PRES);
+  assert.equal(p?.data, "2027-01-28");
+  assert.equal(p?.hora, "13:30");
+  const s = sugestaoDaPublicacao({ id: "p1", categoria: "audiencia", texto: PROJ_AIJ, data_disponibilizacao: "2026-12-04",
+    ai_json: { audiencia: { data: "2026-11-27", tipo: "Audiência de instrução e julgamento" } } }, "2026-11-20");
+  assert.equal(s, null);
+});
+
+test("Projudi: tira a data do movimento do título e do resumo", () => {
+  assert.equal(semDataDoMovimentoNaFrase("Audiência de instrução e julgamento designada para 27/11/2026", "27/11/2026"),
+    "Audiência de instrução e julgamento designada");
+  assert.equal(semDataDoMovimentoNaFrase("Audiência marcada para o dia 27/11/2026, sem horário.", "27/11/2026"), "Audiência, sem horário.");
+  assert.equal(semDataDoMovimentoNaFrase("Audiência de instrução (27/11/2026)", "27/11/2026"), "Audiência de instrução");
+  assert.equal(semDataDoMovimentoNaFrase("Prazo até 10/12/2026", "27/11/2026"), "Prazo até 10/12/2026");
+  assert.equal(semDataDoMovimentoNaFrase(null, "27/11/2026"), "");
 });

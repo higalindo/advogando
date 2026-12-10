@@ -91,14 +91,53 @@ export function modalidadeNoTexto(texto: string): Modalidade | null {
   return null;
 }
 
+/**
+ * Projudi (TJPR) manda só o movimento: "Intimação referente ao movimento (seq. 132) AUDIÊNCIA DE INSTRUÇÃO E
+ * JULGAMENTO DESIGNADA (27/11/2026). Acesse o sistema Projudi…". A data entre parênteses no fim é a do
+ * MOVIMENTO (quando foi lançado), nunca a da audiência; a data da audiência, quando vem, está na descrição
+ * ("SESSÃO VIRTUAL DE 01/02/2027 00:00"). Devolve a data do movimento e a posição dela no texto.
+ */
+const PROJUDI_MOV = /intimacao referente ao movimento \(seq\.\s*\d+\)[\s\S]{0,600}?\((\d{2})\/(\d{2})\/(\d{4})\)\s*\.?\s*acesse o sistema projudi/;
+export function dataDoMovimentoProjudi(texto: string | null | undefined): { iso: string; br: string; ini: number; fim: number } | null {
+  const orig = String(texto ?? "");
+  const m = PROJUDI_MOV.exec(normMesmoTamanho(orig.slice(0, 30_000)));
+  if (!m) return null;
+  const br = `${m[1]}/${m[2]}/${m[3]}`;
+  const ini = m.index + m[0].lastIndexOf(`(${br})`);
+  return { iso: `${m[3]}-${m[2]}-${m[1]}`, br, ini, fim: ini + br.length + 2 };
+}
+
+/** O texto sem a data do movimento do Projudi (trocada por espaços: as posições continuam batendo). */
+export function semDataDoMovimento(texto: string): string {
+  const mov = dataDoMovimentoProjudi(texto);
+  return mov ? texto.slice(0, mov.ini) + " ".repeat(mov.fim - mov.ini) + texto.slice(mov.fim) : texto;
+}
+
+/**
+ * Tira de uma frase a data do movimento do Projudi lida como data da audiência:
+ * "Audiência de instrução designada para 27/11/2026" → "Audiência de instrução designada".
+ */
+export function semDataDoMovimentoNaFrase(frase: string | null | undefined, br: string): string {
+  if (!frase) return "";
+  const d = br.replace(/\//g, "\\/");
+  return frase
+    .replace(new RegExp(`\\s*,?\\s*(?:marcad[ao]s?\\s+|agendad[ao]s?\\s+)?(?:para o dia|para|no dia|em|dia)\\s+${d}`, "gi"), "")
+    .replace(new RegExp(`\\s*\\(?${d}\\)?`, "g"), "")
+    .replace(/\s+([,.;:])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
 const URL_OK = (v: string) => /^https?:\/\/[^\s<>"]{4,}$/i.test(v) && v.length <= 500;
 
 /**
  * Confere a audiência lida pela IA contra o texto. A data precisa aparecer no texto; hora e link só ficam
  * se aparecerem também (senão, saem e a pessoa confere). Devolve null se não houver audiência utilizável.
  */
-export function sanearAudienciaIA(v: unknown, texto: string): AudienciaLida | null {
+export function sanearAudienciaIA(v: unknown, textoOriginal: string): AudienciaLida | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  // A data do movimento do Projudi não conta como data no texto
+  const texto = semDataDoMovimento(String(textoOriginal ?? ""));
   const o = v as Record<string, unknown>;
   const data = typeof o.data === "string" ? o.data.trim().slice(0, 10) : "";
   if (!ISO.test(data)) return null;
@@ -163,10 +202,10 @@ const TIPOS_AUDIENCIA = /audiencia (?:de |do |da )?(?:una|inicial|preliminar|adm
  * com hora, a primeira data, sem hora (a pessoa completa ao confirmar).
  */
 export function extrairAudienciaDoTexto(texto: string, aPartirDe?: string | null): AudienciaLida | null {
-  const orig = String(texto ?? "").slice(0, 30_000);
+  const orig = semDataDoMovimento(String(texto ?? "").slice(0, 30_000));
   const tn = normMesmoTamanho(orig);
-  const aud = /\baudiencia/.test(tn);
-  const sessao = /(sessao (virtual |presencial |telepresencial )?de julgamento|pauta de julgamento|sessao (ordinaria|extraordinaria|virtual))/.test(tn);
+  const aud =/\baudiencia/.test(tn);
+  const sessao = /(sessao (virtual |presencial |telepresencial )?de julgamento|pauta de julgamento|sessao (ordinaria|extraordinaria|virtual)|incluid[ao] em pauta para sessao)/.test(tn);
   if (!aud && !sessao) return null;
   const cancel = /(cancelad|desmarcad|retirad[ao] de pauta|tornad[ao] sem efeito|cancelo a audiencia)/.test(tn);
   const remarca = /(redesign|remarc|adiad|transferid|reagend)/.test(tn);

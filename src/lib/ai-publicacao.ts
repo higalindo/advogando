@@ -4,7 +4,8 @@ import { acharTrecho } from "@/lib/highlight";
 import { randomBytes } from "node:crypto";
 import { conferirPrazo, cortarNaPalavra, limparProvidencia, pareceInjecao } from "@/lib/ai-guard";
 import { categoriaPeloTipo, isCategoriaFina, refinarCategoria, type CategoriaFina } from "@/lib/prazos";
-import { sanearAudienciaIA, type AudienciaLida } from "@/lib/audiencia-sugerida";
+import { sanearAudienciaIA, dataDoMovimentoProjudi, semDataDoMovimentoNaFrase, type AudienciaLida } from "@/lib/audiencia-sugerida";
+
 import { cnjDigits, isValidCNJ } from "@/lib/cnj";
 import { ATOS_PRAZO, correNoRecessoPenal, isAtoPrazo, prazoLegal, RESUMO_PRAZOS_PROMPT, ritoCorrido, ritoDoProcesso, type AtoPrazo, type Rito } from "@/lib/prazos-legais";
 
@@ -124,7 +125,13 @@ ${RESUMO_PRAZOS_PROMPT}
   {"data": "AAAA-MM-DD", "hora": "HH:mm" ou null, "tipo": o nome usado no texto (ex.: "Audiência de conciliação",
   "Sessão de julgamento"), "modalidade": "presencial" | "virtual" | "hibrida" | null, "link": o endereço da sala
   virtual copiado do texto ou null, "local": sala, fórum ou endereço ou null, "cancelada": true se o texto cancela
-  ou retira de pauta}. Em redesignação, use a NOVA data. Sem audiência ou sessão marcada, use null.`;
+  ou retira de pauta}. Em redesignação, use a NOVA data. Sem audiência ou sessão marcada, use null.
+- Projudi: no texto "Intimação referente ao movimento (seq. N) DESCRIÇÃO (dd/mm/aaaa). Acesse o sistema Projudi…",
+  a data entre parênteses no fim é a data em que o MOVIMENTO foi lançado, nunca a data da audiência ou da sessão.
+  Ex.: "AUDIÊNCIA DE INSTRUÇÃO E JULGAMENTO DESIGNADA (27/11/2026)" quer dizer que a audiência foi designada
+  em 27/11/2026; a data da audiência não está no texto: "audiencia": null, título sem data (ex.: "Audiência de
+  instrução e julgamento designada") e providência de consultar a data no Projudi. Quando a data vem na descrição
+  ("INCLUÍDO EM PAUTA PARA SESSÃO VIRTUAL DE 01/02/2027 00:00 ATÉ 05/02/2027 23:59 (26/11/2026)"), essa é a da sessão.`;
 
 const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
 /** Texto curto exibido na tela: corta no fim de palavra (nunca "Comparec"). */
@@ -233,7 +240,15 @@ orgao (vara ou juízo, ou null), classe (classe processual, ou null)` : ""}.`;
   parsed.valores = strList(parsed.valores, 20, 80);
   parsed.datas_citadas = strList(parsed.datas_citadas, 20, 40);
   // Audiência: data (e hora/link) conferidas no texto; o que não estiver lá cai fora
+  const audienciaIA = parsed.audiencia as { data?: unknown } | null | undefined;
   parsed.audiencia = sanearAudienciaIA(parsed.audiencia, texto);
+  // Projudi: a IA tomou a data do movimento pela da audiência → tira essa data do título, do resumo e dos pontos
+  const mov = dataDoMovimentoProjudi(texto);
+  if (mov && audienciaIA && typeof audienciaIA === "object" && String(audienciaIA.data ?? "").slice(0, 10) === mov.iso) {
+    parsed.titulo = semDataDoMovimentoNaFrase(parsed.titulo as string, mov.br) || "Audiência designada (data no Projudi)";
+    parsed.resumo = semDataDoMovimentoNaFrase(parsed.resumo as string, mov.br);
+    parsed.pontos_chave = (parsed.pontos_chave as string[]).map((p) => semDataDoMovimentoNaFrase(p, mov.br)).filter(Boolean);
+  }
   if (params.externa) {
     // Número só se for CNJ válido e estiver no texto (a escolha final é de escolherNumero, em intimacao-externa.ts)
     const n = cnjDigits(typeof parsed.numero_processo === "string" ? parsed.numero_processo : "");
