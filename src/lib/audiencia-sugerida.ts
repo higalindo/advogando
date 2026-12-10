@@ -92,24 +92,35 @@ export function modalidadeNoTexto(texto: string): Modalidade | null {
 }
 
 /**
- * Projudi (TJPR) manda só o movimento: "Intimação referente ao movimento (seq. 132) AUDIÊNCIA DE INSTRUÇÃO E
- * JULGAMENTO DESIGNADA (27/11/2026). Acesse o sistema Projudi…". A data entre parênteses no fim é a do
- * MOVIMENTO (quando foi lançado), nunca a da audiência; a data da audiência, quando vem, está na descrição
- * ("SESSÃO VIRTUAL DE 01/02/2027 00:00"). Devolve a data do movimento e a posição dela no texto.
+ * Intimações que trazem só o MOVIMENTO/EVENTO do processo, com a data em que ele foi lançado. Essa data nunca é a
+ * da audiência (a da audiência, quando vem, está na descrição: "SESSÃO VIRTUAL DE 01/02/2027 00:00").
+ *  - Projudi: "Intimação referente ao movimento (seq. 132) AUDIÊNCIA DE INSTRUÇÃO E JULGAMENTO DESIGNADA (27/11/2026).
+ *    Acesse o sistema Projudi…" (data entre parênteses no fim);
+ *  - eproc: "O ato refere-se ao seguinte evento: Evento 4 - 30/11/2026 - Audiência de conciliação designada".
+ * Devolve a data do lançamento, o sistema e a posição da data no texto.
  */
-const PROJUDI_MOV = /intimacao referente ao movimento \(seq\.\s*\d+\)[\s\S]{0,600}?\((\d{2})\/(\d{2})\/(\d{4})\)\s*\.?\s*acesse o sistema projudi/;
-export function dataDoMovimentoProjudi(texto: string | null | undefined): { iso: string; br: string; ini: number; fim: number } | null {
-  const orig = String(texto ?? "");
-  const m = PROJUDI_MOV.exec(normMesmoTamanho(orig.slice(0, 30_000)));
-  if (!m) return null;
-  const br = `${m[1]}/${m[2]}/${m[3]}`;
-  const ini = m.index + m[0].lastIndexOf(`(${br})`);
-  return { iso: `${m[3]}-${m[2]}-${m[1]}`, br, ini, fim: ini + br.length + 2 };
+const FORMATOS_MOVIMENTO: { sistema: string; re: RegExp; comParenteses: boolean }[] = [
+  { sistema: "Projudi", comParenteses: true,
+    re: /intimacao referente ao movimento \(seq\.\s*\d+\)[\s\S]{0,600}?\((\d{2})\/(\d{2})\/(\d{4})\)\s*\.?\s*acesse o sistema projudi/ },
+  { sistema: "eproc", comParenteses: false,
+    re: /o ato refere-se ao seguinte evento:\s*evento\s+\d+\s*-\s*(\d{2})\/(\d{2})\/(\d{4})\s*-/ },
+];
+export function dataDoMovimento(texto: string | null | undefined): { iso: string; br: string; ini: number; fim: number; sistema: string } | null {
+  const tn = normMesmoTamanho(String(texto ?? "").slice(0, 30_000));
+  for (const f of FORMATOS_MOVIMENTO) {
+    const m = f.re.exec(tn);
+    if (!m) continue;
+    const br = `${m[1]}/${m[2]}/${m[3]}`;
+    const alvo = f.comParenteses ? `(${br})` : br;
+    const ini = m.index + m[0].lastIndexOf(alvo);
+    return { iso: `${m[3]}-${m[2]}-${m[1]}`, br, ini, fim: ini + alvo.length, sistema: f.sistema };
+  }
+  return null;
 }
 
-/** O texto sem a data do movimento do Projudi (trocada por espaços: as posições continuam batendo). */
+/** O texto sem a data do movimento/evento (trocada por espaços: as posições continuam batendo). */
 export function semDataDoMovimento(texto: string): string {
-  const mov = dataDoMovimentoProjudi(texto);
+  const mov = dataDoMovimento(texto);
   return mov ? texto.slice(0, mov.ini) + " ".repeat(mov.fim - mov.ini) + texto.slice(mov.fim) : texto;
 }
 
@@ -121,7 +132,7 @@ export function semDataDoMovimentoNaFrase(frase: string | null | undefined, br: 
   if (!frase) return "";
   const d = br.replace(/\//g, "\\/");
   return frase
-    .replace(new RegExp(`\\s*,?\\s*(?:marcad[ao]s?\\s+|agendad[ao]s?\\s+)?(?:para o dia|para|no dia|em|dia)\\s+${d}`, "gi"), "")
+    .replace(new RegExp(`\\s*,?\\s*(?<![\\p{L}\\d])(?:marcad[ao]s?\\s+|agendad[ao]s?\\s+)?(?:para o dia|para|no dia|do dia|em|de|dia)\\s+${d}`, "giu"), "")
     .replace(new RegExp(`\\s*\\(?${d}\\)?`, "g"), "")
     .replace(/\s+([,.;:])/g, "$1")
     .replace(/\s{2,}/g, " ")
@@ -134,13 +145,15 @@ const URL_OK = (v: string) => /^https?:\/\/[^\s<>"]{4,}$/i.test(v) && v.length <
  * Confere a audiência lida pela IA contra o texto. A data precisa aparecer no texto; hora e link só ficam
  * se aparecerem também (senão, saem e a pessoa confere). Devolve null se não houver audiência utilizável.
  */
-export function sanearAudienciaIA(v: unknown, textoOriginal: string): AudienciaLida | null {
+export function sanearAudienciaIA(v: unknown, textoOriginal: string, disponibilizacao?: string | null): AudienciaLida | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return null;
   // A data do movimento do Projudi não conta como data no texto
   const texto = semDataDoMovimento(String(textoOriginal ?? ""));
   const o = v as Record<string, unknown>;
   const data = typeof o.data === "string" ? o.data.trim().slice(0, 10) : "";
   if (!ISO.test(data)) return null;
+  // Audiência marcada nunca é anterior à própria publicação: essa data é a do ato/movimento (ou outra citada)
+  if (disponibilizacao && o.cancelada !== true && data < disponibilizacao.slice(0, 10)) return null;
   // A data tem de estar no texto (dd/mm/aaaa, dd.mm.aaaa ou por extenso)
   if (!datasNoTexto(texto, null, 200).includes(data)) return null;
   const horaIA = typeof o.hora === "string" ? o.hora.trim().replace(/^(\d):/, "0$1:").slice(0, 5) : "";
@@ -274,9 +287,9 @@ export function sugestaoDaPublicacao(p: PubParaAudiencia, hoje: string): Sugesta
   const texto = String(p.texto ?? "");
   if (!texto.trim()) return null;
   const ai = (p.ai_json && typeof p.ai_json === "object" ? p.ai_json : {}) as { audiencia?: unknown; partes?: unknown; datas_citadas?: unknown };
-  const daIA = ai.audiencia ? sanearAudienciaIA(ai.audiencia, texto) : null;
-  if (daIA?.cancelada) return null;
   const disp = p.data_disponibilizacao ? String(p.data_disponibilizacao).slice(0, 10) : null;
+  const daIA = ai.audiencia ? sanearAudienciaIA(ai.audiencia, texto, disp) : null;
+  if (daIA?.cancelada) return null;
   let lida: AudienciaLida | null = daIA;
   let origem: SugestaoAudiencia["origem"] = "ia";
   if (!lida && ehPublicacaoDeAudiencia(p)) {

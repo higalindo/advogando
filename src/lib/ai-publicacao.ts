@@ -4,7 +4,7 @@ import { acharTrecho } from "@/lib/highlight";
 import { randomBytes } from "node:crypto";
 import { conferirPrazo, cortarNaPalavra, limparProvidencia, pareceInjecao } from "@/lib/ai-guard";
 import { categoriaPeloTipo, isCategoriaFina, refinarCategoria, type CategoriaFina } from "@/lib/prazos";
-import { sanearAudienciaIA, dataDoMovimentoProjudi, semDataDoMovimentoNaFrase, type AudienciaLida } from "@/lib/audiencia-sugerida";
+import { sanearAudienciaIA, dataDoMovimento, semDataDoMovimentoNaFrase, type AudienciaLida } from "@/lib/audiencia-sugerida";
 
 import { cnjDigits, isValidCNJ } from "@/lib/cnj";
 import { ATOS_PRAZO, correNoRecessoPenal, isAtoPrazo, prazoLegal, RESUMO_PRAZOS_PROMPT, ritoCorrido, ritoDoProcesso, type AtoPrazo, type Rito } from "@/lib/prazos-legais";
@@ -126,8 +126,10 @@ ${RESUMO_PRAZOS_PROMPT}
   "Sessão de julgamento"), "modalidade": "presencial" | "virtual" | "hibrida" | null, "link": o endereço da sala
   virtual copiado do texto ou null, "local": sala, fórum ou endereço ou null, "cancelada": true se o texto cancela
   ou retira de pauta}. Em redesignação, use a NOVA data. Sem audiência ou sessão marcada, use null.
-- Projudi: no texto "Intimação referente ao movimento (seq. N) DESCRIÇÃO (dd/mm/aaaa). Acesse o sistema Projudi…",
-  a data entre parênteses no fim é a data em que o MOVIMENTO foi lançado, nunca a data da audiência ou da sessão.
+- Data do movimento/evento NÃO é data de audiência. Projudi: "Intimação referente ao movimento (seq. N) DESCRIÇÃO
+  (dd/mm/aaaa). Acesse o sistema Projudi…" (a data entre parênteses no fim); eproc: "O ato refere-se ao seguinte evento:
+  Evento N - dd/mm/aaaa - DESCRIÇÃO" (a data depois do número do evento). Essas datas são de quando o MOVIMENTO foi
+  lançado, nunca a data da audiência ou da sessão. Uma audiência marcada também nunca é anterior à publicação.
   Ex.: "AUDIÊNCIA DE INSTRUÇÃO E JULGAMENTO DESIGNADA (27/11/2026)" quer dizer que a audiência foi designada
   em 27/11/2026; a data da audiência não está no texto: "audiencia": null, título sem data (ex.: "Audiência de
   instrução e julgamento designada") e providência de consultar a data no Projudi. Quando a data vem na descrição
@@ -174,6 +176,8 @@ export async function analisarPublicacao(params: {
   /** Órgão julgador (vara/juízo) do DJEN: ajuda a reconhecer o rito (Vara Criminal, Juizado, Vara do Trabalho…). */
   orgao?: string | null;
   officeId: string;
+  /** Data de disponibilização (AAAA-MM-DD): audiência lida com data anterior a ela não é audiência marcada. */
+  dataDisponibilizacao?: string | null;
   /** Intimação colada pelo advogado (PJe, eproc, e-SAJ…), fora do DJEN: pede também número, juízo e classe. */
   externa?: boolean;
   userId?: string | null;
@@ -240,14 +244,27 @@ orgao (vara ou juízo, ou null), classe (classe processual, ou null)` : ""}.`;
   parsed.valores = strList(parsed.valores, 20, 80);
   parsed.datas_citadas = strList(parsed.datas_citadas, 20, 40);
   // Audiência: data (e hora/link) conferidas no texto; o que não estiver lá cai fora
-  const audienciaIA = parsed.audiencia as { data?: unknown } | null | undefined;
-  parsed.audiencia = sanearAudienciaIA(parsed.audiencia, texto);
-  // Projudi: a IA tomou a data do movimento pela da audiência → tira essa data do título, do resumo e dos pontos
-  const mov = dataDoMovimentoProjudi(texto);
-  if (mov && audienciaIA && typeof audienciaIA === "object" && String(audienciaIA.data ?? "").slice(0, 10) === mov.iso) {
-    parsed.titulo = semDataDoMovimentoNaFrase(parsed.titulo as string, mov.br) || "Audiência designada (data no Projudi)";
-    parsed.resumo = semDataDoMovimentoNaFrase(parsed.resumo as string, mov.br);
-    parsed.pontos_chave = (parsed.pontos_chave as string[]).map((p) => semDataDoMovimentoNaFrase(p, mov.br)).filter(Boolean);
+  const audienciaIA = parsed.audiencia as { data?: unknown; cancelada?: unknown } | null | undefined;
+  const disp = params.dataDisponibilizacao ? String(params.dataDisponibilizacao).slice(0, 10) : null;
+  parsed.audiencia = sanearAudienciaIA(parsed.audiencia, texto, disp);
+  // A IA tomou a data do movimento/evento pela da audiência: tira essa data do título, do resumo, dos pontos, da
+  // providência e do ato (a providência vira título de tarefa e de prazo). Em texto de audiência com essa data de
+  // movimento, limpa sempre (mesmo que a IA tenha posto a data só no título). Audiência anterior à publicação sem
+  // ser a do movimento só perde a leitura (sanearAudienciaIA): o texto pode estar falando de uma audiência que já houve.
+  const dataIA = audienciaIA && typeof audienciaIA === "object" ? String(audienciaIA.data ?? "").slice(0, 10) : "";
+  const mov = dataDoMovimento(texto);
+  const textoDeAudiencia = /audi[eê]ncia|sess[aã]o|pauta/i.test(texto);
+  if (mov && audienciaIA?.cancelada !== true && (dataIA === mov.iso || textoDeAudiencia)) {
+    const limpa = (v: unknown) => semDataDoMovimentoNaFrase(typeof v === "string" ? v : "", mov.br);
+    const antesTitulo = parsed.titulo as string;
+    parsed.titulo = limpa(parsed.titulo) || `Audiência designada (data no ${mov.sistema})`;
+    parsed.resumo = limpa(parsed.resumo);
+    parsed.pontos_chave = (parsed.pontos_chave as string[]).map(limpa).filter(Boolean);
+    if (parsed.providencia) parsed.providencia = limpa(parsed.providencia) || `Consultar a data da audiência no ${mov.sistema}`;
+    if (parsed.ato) parsed.ato = limpa(parsed.ato) || "Publicação";
+    if (antesTitulo !== parsed.titulo && textoDeAudiencia && !parsed.audiencia && !/consult|confer|verific/i.test(String(parsed.providencia ?? ""))) {
+      parsed.providencia = `Consultar a data da audiência no ${mov.sistema} e agendar`;
+    }
   }
   if (params.externa) {
     // Número só se for CNJ válido e estiver no texto (a escolha final é de escolherNumero, em intimacao-externa.ts)

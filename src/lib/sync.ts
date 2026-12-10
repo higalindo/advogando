@@ -1075,7 +1075,7 @@ async function lerLoteIa(sb: SB, limit: number, deadline: number, presas: { ids:
     }
     iniciadas.add(p.id);
     try {
-      const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, orgao: p.orgao, officeId: p.office_id });
+      const ai = await analisarPublicacao({ texto: p.texto, tribunal: p.tribunal, tipo: p.tipo_comunicacao, classe: p.classe, orgao: p.orgao, officeId: p.office_id, dataDisponibilizacao: String(p.data_disponibilizacao).slice(0, 10) });
       // Prazo com baixa confiança (número fora do texto, dobro sem base, instrução no texto): não sugere prazo automático
       const vaiTerPrazo = !!(ai.exige_providencia && ai.prazo_dias && ai.prazo_confianca !== "baixa");
       // Título do prazo: providência já validada (sem palavra cortada) ou o ato, sempre cortado no fim de palavra

@@ -10,7 +10,7 @@ apelidos();
 const {
   sanearAudienciaIA, extrairAudienciaDoTexto, sugestaoDaPublicacao, chaveSugestao, inicioDoCompromisso, tituloDoCompromisso,
   ehPublicacaoDeAudiencia, horasNoTexto, linkNoTexto, modalidadeNoTexto, normMesmoTamanho, trechoDaData,
-  ehRedesignacao, dataDoMovimentoProjudi, semDataDoMovimento, semDataDoMovimentoNaFrase,
+  ehRedesignacao, dataDoMovimento, semDataDoMovimento, semDataDoMovimentoNaFrase,
 } = await import("../src/lib/audiencia-sugerida.ts");
 
 const TEXTO = "Designo audiência de conciliação para o dia 10/03/2027, às 14h30, a ser realizada por videoconferência " +
@@ -134,11 +134,11 @@ const PROJ_PRES = "Intimação referente ao movimento (seq. 24) INCLUÍDO EM PAU
   "28/01/2027 13:30 (11/11/2026). Acesse o sistema Projudi do Tribunal de Justiça do Paraná para mais detalhes.";
 
 test("Projudi: acha a data do movimento e a posição dela", () => {
-  const m = dataDoMovimentoProjudi(PROJ_AIJ);
+  const m = dataDoMovimento(PROJ_AIJ);
   assert.equal(m?.iso, "2026-11-27");
   assert.equal(PROJ_AIJ.slice(m!.ini, m!.fim), "(27/11/2026)");
-  assert.equal(dataDoMovimentoProjudi(PROJ_PAUTA)?.iso, "2026-11-05");
-  assert.equal(dataDoMovimentoProjudi(TEXTO), null);
+  assert.equal(dataDoMovimento(PROJ_PAUTA)?.iso, "2026-11-05");
+  assert.equal(dataDoMovimento(TEXTO), null);
   const s = semDataDoMovimento(PROJ_AIJ);
   assert.equal(s.length, PROJ_AIJ.length);
   assert.ok(!s.includes("27/11/2026"));
@@ -173,4 +173,46 @@ test("Projudi: tira a data do movimento do título e do resumo", () => {
   assert.equal(semDataDoMovimentoNaFrase("Audiência de instrução (27/11/2026)", "27/11/2026"), "Audiência de instrução");
   assert.equal(semDataDoMovimentoNaFrase("Prazo até 10/12/2026", "27/11/2026"), "Prazo até 10/12/2026");
   assert.equal(semDataDoMovimentoNaFrase(null, "27/11/2026"), "");
+});
+
+// ---------- eproc: "Evento N - data - descrição" é a data do evento ----------
+const EPROC = "ATO ORDINATÓRIO Intimação realizada no sistema eproc. O ato refere-se ao seguinte evento: " +
+  "Evento 4 - 30/11/2026 - Audiência de conciliação designada";
+
+test("eproc: data do evento não é data da audiência", () => {
+  const m = dataDoMovimento(EPROC);
+  assert.equal(m?.iso, "2026-11-30");
+  assert.equal(m?.sistema, "eproc");
+  assert.equal(EPROC.slice(m!.ini, m!.fim), "30/11/2026");
+  assert.equal(sanearAudienciaIA({ data: "2026-11-30", tipo: "Audiência de conciliação" }, EPROC), null);
+  assert.equal(extrairAudienciaDoTexto(EPROC), null);
+  assert.equal(dataDoMovimento(PROJ_AIJ)?.sistema, "Projudi");
+});
+
+test("qualquer tribunal: audiência marcada antes da publicação não vale", () => {
+  const T2 = "Designo audiência de instrução para o dia 25/11/2026, às 14h. Intimem-se.";
+  assert.equal(sanearAudienciaIA({ data: "2026-11-25", hora: "14:00", tipo: "Audiência de instrução" }, T2, "2026-12-01"), null);
+  // no mesmo dia ou depois, vale
+  assert.equal(sanearAudienciaIA({ data: "2026-11-25", tipo: "Audiência de instrução" }, T2, "2026-11-25")?.data, "2026-11-25");
+  assert.equal(sanearAudienciaIA({ data: "2026-11-25", tipo: "Audiência de instrução" }, T2)?.data, "2026-11-25");
+  // cancelamento de audiência passada continua sendo lido (para não sugerir nada)
+  assert.equal(sanearAudienciaIA({ data: "2026-11-25", tipo: "Audiência", cancelada: true }, T2, "2026-12-01")?.cancelada, true);
+});
+
+test("limpeza de frase não corta fim de palavra", () => {
+  assert.equal(semDataDoMovimentoNaFrase("Mensagem 27/11/2026 e porém 27/11/2026", "27/11/2026"), "Mensagem e porém");
+  assert.equal(semDataDoMovimentoNaFrase("Contagem 27/11/2026; audiência designada em 27/11/2026, para 15/01/2027", "27/11/2026"),
+    "Contagem; audiência designada, para 15/01/2027");
+});
+
+test("sugestão: leitura da IA com data anterior à publicação não vira sugestão", () => {
+  const T3 = "Designo audiência de instrução para o dia 25/11/2026, às 14h. Intimem-se.";
+  const s = sugestaoDaPublicacao({ id: "p2", categoria: "audiencia", texto: T3, data_disponibilizacao: "2026-12-01",
+    ai_json: { audiencia: { data: "2026-11-25", hora: "14:00", tipo: "Audiência de instrução" } } }, "2026-11-20");
+  assert.equal(s, null);
+});
+
+test("limpeza de frase tira também o 'de' antes da data", () => {
+  assert.equal(semDataDoMovimentoNaFrase("Anotar a audiência de conciliação de 06/11/2026 e preparar o cliente.", "06/11/2026"),
+    "Anotar a audiência de conciliação e preparar o cliente.");
 });

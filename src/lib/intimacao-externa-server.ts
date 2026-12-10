@@ -84,7 +84,7 @@ export async function lancarIntimacaoExterna(i: EntradaIntimacao): Promise<Resul
     try {
       ai = await analisarPublicacao({
         texto: i.texto, tribunal: preNumero.tribunal, tipo: "Intimação", classe: null,
-        officeId: i.officeId, userId: i.userId, externa: true,
+        officeId: i.officeId, userId: i.userId, externa: true, dataDisponibilizacao: i.dataInformada,
       });
     } catch (e) {
       const msg = (e as Error).message ?? "";
